@@ -25,12 +25,18 @@ Nothing is claimed as device-tested.
 - 1 done — AI entry points/promises hidden without the AI service (tests + flow 10).
 - 2 done — plan-specific legal text and CTA on the paywall (tests).
 - 3 done — icon OK (1024, no alpha); splash configured (expo-splash-screen), verified by prebuild.
-- 4 in CI — `promptly-store-screenshots` workflow + flow 11 (first run in progress).
+- 4 in CI — `promptly-store-screenshots` workflow + flow 11; now also the largest iPad (English).
 - 5 done — `store/metadata` EN + HE with limit test.
 - 6 done — App Review notes, exact labels checked.
 - 7 partly — local pages match the app; live check impossible here (github.io blocked) → founder.
 - 8 done — checklist walk-through; remaining decisions in `docs/launch/submission-open-items.md`.
-- 9 partly — flow 12 (help); flow 09/10 already cover settings/privacy and AI entry points.
-- 10 running — independent review of the week's changes.
+- 9 partly — flows 12 (help) and 13 (takes list, setup modes/presets); 09/10 cover settings/privacy and AI entry points.
+- 10 done — independent review; every finding fixed or written down (commit e00001c).
 - 11 done — audit extended to take/captions/export/privacy/help/subscription (all pass).
 - 12 done — version 1.0.0; `release-checklist-he.md`.
+
+## Added during the night
+- 14 iPad: `supportsTablet` is true, so content now keeps to a centered 720 pt column on wide screens,
+  and the screenshot workflow makes iPad shots. Keeping iPad or going iPhone-only is the founder's call
+  (`submission-open-items.md`).
+- 15 Age rating draft answers (`docs/launch/age-rating.md`), TestFlight "What to Test" text EN + HE.
