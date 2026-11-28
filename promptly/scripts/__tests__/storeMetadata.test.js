@@ -1,0 +1,27 @@
+/* App Store Connect field limits for the paste-ready listing in store/metadata. */
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.resolve(__dirname, '../../store/metadata');
+const LIMITS = { 'name.txt': 30, 'subtitle.txt': 30, 'keywords.txt': 100, 'promotional_text.txt': 170, 'description.txt': 4000 };
+const locales = fs.readdirSync(ROOT).filter((d) => fs.statSync(path.join(ROOT, d)).isDirectory());
+
+describe.each(locales)('store metadata %s', (locale) => {
+  const read = (f) => fs.readFileSync(path.join(ROOT, locale, f), 'utf8').trim();
+
+  it.each(Object.entries(LIMITS))('%s is present and within %i characters', (file, max) => {
+    const text = read(file);
+    expect(text.length).toBeGreaterThan(0);
+    expect([...text].length).toBeLessThanOrEqual(max);
+  });
+
+  it('keywords are comma-separated without spaces or duplicates', () => {
+    const words = read('keywords.txt').split(',');
+    expect(words.every((w) => w.length > 0 && w === w.trim())).toBe(true);
+    expect(new Set(words).size).toBe(words.length);
+  });
+
+  it('makes no AI claim while the AI service ships off', () => {
+    for (const f of Object.keys(LIMITS)) expect(read(f)).not.toMatch(/\bAI\b|בינה מלאכותית/);
+  });
+});
