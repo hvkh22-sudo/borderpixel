@@ -1,0 +1,28 @@
+# Open items before App Store submission (2026-11-28)
+
+What the code and docs can't settle alone. Each is a founder decision or a check only possible outside
+this cloud environment.
+
+## Verify
+- **Legal pages are live.** The app links to `https://hvkh22-sudo.github.io/borderpixel/apps/promptly/{privacy,terms,support}/`
+  (`src/services/config.ts`). This environment cannot reach github.io, so whether GitHub Pages serves them
+  is unchecked. Open each link in a browser; App Store Connect needs the Privacy Policy URL and a Support URL.
+- **Products in App Store Connect** match the app: Pro Monthly + Pro Annual in one subscription group,
+  Pro Lifetime non-consumable; no AI credit pack while AI is off; no intro offer (the paywall doesn't show
+  trial terms).
+
+## Decide
+- **Legal page wording** (legal representation): the privacy page doesn't mention the optional analytics
+  (fine while no provider is wired); the terms page mentions free AI requests, which a build with AI off
+  doesn't offer; contact is a personal Gmail address on all three pages and in the app
+  (`EXPO_PUBLIC_SUPPORT_EMAIL` default).
+- **Support ID for deletion requests** (checklist C12): the only identifier is the RevenueCat anonymous ID,
+  which also authorizes AI quota (security review 2026-11-01). Showing it for copy-paste is safe only with
+  `PAID_REQUIRES_INTEGRITY=true`; otherwise prefer handling deletion requests by purchase receipt.
+- **Name, prices, bundle id**; age rating questionnaire answers (AI/user content questions).
+
+## Done in code (2026-11-28)
+- No AI entry points or AI promises when the AI service is off (create sheet, editor, paywall, listing).
+- Paywall: plan-specific price/period/renewal text by the button; button says "Subscribe" / "Buy Lifetime".
+- Splash screen configured; icon 1024×1024 without alpha; privacy manifest verified by prebuild.
+- Paste-ready metadata (EN + HE) with limit checks; App Review notes with the app's exact labels.

@@ -414,6 +414,8 @@ export const en = {
     lifetimeNoteNoAi: 'All Pro features on this device, forever. One payment, no renewal.',
     lifetimeNote: 'All on-device Pro features forever + {n} one-time AI credits. Monthly AI allowances are part of subscriptions.',
     benefitLifetimeAi: '{n} AI script credits included (one-time)',
+    subscribeNow: 'Subscribe',
+    buyLifetime: 'Buy Lifetime',
     subscribe: 'Continue',
     restore: 'Restore purchases',
     restored: 'Purchases restored',

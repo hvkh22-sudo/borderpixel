@@ -431,6 +431,8 @@ export const he: Strings = {
     lifetimeNoteNoAi: 'כל תכונות Pro במכשיר, לתמיד. תשלום אחד, בלי חידוש.',
     lifetimeNote: 'כל תכונות ה-Pro שפועלות במכשיר, לתמיד, + {n} קרדיטים חד-פעמיים ל-AI. מכסות AI חודשיות כלולות במינויים.',
     benefitLifetimeAi: '{n} קרדיטים ל-AI לתסריטים (חד-פעמי)',
+    subscribeNow: 'הרשמה למינוי',
+    buyLifetime: 'רכישה לכל החיים',
     subscribe: 'המשך',
     restore: 'שחזור רכישות',
     restored: 'הרכישות שוחזרו',

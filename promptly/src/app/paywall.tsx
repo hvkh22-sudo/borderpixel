@@ -178,7 +178,11 @@ export default function Paywall() {
         ) : null}
       </ScrollView>
       <View style={[styles.footer, { borderTopColor: colors.border }]}>
-        <Button testID="paywall-subscribe" label={t('paywall.subscribe')} size="lg" onPress={buy} loading={busy} disabled={options.length === 0} />
+        <Button
+          testID="paywall-subscribe"
+          // Says what the tap does (App Review and Play police vague purchase buttons).
+          label={!chosen ? t('paywall.subscribe') : chosen.key === 'lifetime' ? t('paywall.buyLifetime') : t('paywall.subscribeNow')}
+          size="lg" onPress={buy} loading={busy} disabled={options.length === 0} />
         <Button testID="paywall-restore" label={t('paywall.restore')} variant="ghost" onPress={doRestore} disabled={busy} />
         <Text testID="paywall-legal" variant="caption" muted center>
           {legal}

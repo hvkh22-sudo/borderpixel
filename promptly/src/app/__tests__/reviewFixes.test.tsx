@@ -216,7 +216,9 @@ describe('Paywall', () => {
     await renderScreen(<Paywall />);
     await screen.findByLabelText('Monthly, $4.99/month');
     expect(screen.getByTestId('paywall-legal')).toHaveTextContent(/^\$4\.99\/month, charged to your .* Renews automatically/);
+    expect(screen.getByTestId('paywall-subscribe')).toHaveTextContent('Subscribe');
     await fireEvent.press(screen.getByLabelText(/^Lifetime/));
+    expect(screen.getByTestId('paywall-subscribe')).toHaveTextContent('Buy Lifetime');
     expect(screen.getByTestId('paywall-legal')).toHaveTextContent('$59.99, a one-time payment charged when you confirm. No subscription; nothing renews.');
   });
 });
