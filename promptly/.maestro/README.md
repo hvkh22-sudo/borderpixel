@@ -34,6 +34,12 @@ Maestro README). On the iPhone, follow the same steps by hand using the flow fil
   05-export.yaml           # new take → Save to Photos → Share sheet opened and dismissed
   06-paywall.yaml          # Settings → Subscription → paywall → Restore → Close (never buys)
   07-hebrew-rtl.yaml       # CLEARS APP DATA. Hebrew screenshots; phone must already be in Hebrew
+  08-tour.yaml             # (tag tour) screenshot tour of every main screen
+  09-settings-privacy.yaml # Settings → Privacy screen content
+  10-ai-hidden.yaml        # without the AI service no AI entry point is shown
+  11-store.yaml            # (tag store) App Store screenshots, run by promptly-store-screenshots
+  12-help.yaml             # Settings → Help: FAQ and support contact
+  13-prepare-takes.yaml    # Takes list (empty state), setup screen modes and presets, no camera
   shared/                  # helpers used with runFlow (launch, onboarding, dialogs, back, record)
 ```
 

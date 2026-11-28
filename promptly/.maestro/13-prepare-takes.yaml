@@ -1,0 +1,39 @@
+# Without the camera: the Takes list opens (empty: it says what to do), then on the recording setup
+# the scrolling modes and presets respond. Runs on emulators and the iOS Simulator; records nothing.
+appId: app.promptly.placeholder
+tags:
+  - core
+---
+- runFlow: shared/launch.yaml
+- runFlow: shared/skip-onboarding.yaml
+- tapOn:
+    id: home-takes
+# On a phone that already ran 03 the list has takes; on a fresh emulator it says what to do.
+- extendedWaitUntil:
+    visible: "(No takes yet|.*:.*)"
+    timeout: 10000
+- runFlow:
+    when:
+      notVisible:
+        id: takes-item
+    commands:
+      - assertVisible: "Recordings you make appear here."
+- takeScreenshot: screenshots/13-1-takes
+- runFlow: shared/go-back.yaml
+- runFlow: shared/new-script-to-prepare.yaml
+- tapOn:
+    id: mode-manual
+- assertVisible: "Drag the script yourself"
+- tapOn:
+    id: mode-timed
+- assertVisible: "Scrolls at a steady pace"
+- scrollUntilVisible:
+    element:
+      id: preset-youtube
+    direction: DOWN
+- tapOn:
+    id: preset-youtube
+- assertVisible:
+    id: preset-youtube
+    selected: true
+- takeScreenshot: screenshots/13-2-setup
