@@ -1,0 +1,10 @@
+Thanks for testing Promptly!
+
+Please try:
+1. Write or paste a short script (or open the sample on Home).
+2. Record a take with the script scrolling (Timed), then try Voice Follow: the script moves as you speak.
+3. Add captions to the take, pick a style, and export it to Photos.
+4. Try the app in Hebrew if your phone is set to Hebrew.
+
+Tell us: anything that crashed, froze or looked wrong; whether the sound and captions were in sync;
+and which phone and iOS version you used. Screenshots help (TestFlight: take a screenshot, then Share Beta Feedback).

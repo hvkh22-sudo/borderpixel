@@ -25,3 +25,13 @@ describe.each(locales)('store metadata %s', (locale) => {
     for (const f of Object.keys(LIMITS)) expect(read(f)).not.toMatch(/\bAI\b|בינה מלאכותית/);
   });
 });
+
+describe('TestFlight "What to Test"', () => {
+  const DIR = path.resolve(__dirname, '../../store/testflight');
+  it.each(['en-US', 'he'])('%s is present, within 4000 characters, without AI claims', (locale) => {
+    const text = fs.readFileSync(path.join(DIR, `what_to_test.${locale}.txt`), 'utf8').trim();
+    expect(text.length).toBeGreaterThan(0);
+    expect([...text].length).toBeLessThanOrEqual(4000);
+    expect(text).not.toMatch(/\bAI\b|בינה מלאכותית/);
+  });
+});
