@@ -94,7 +94,7 @@ export default function Editor() {
       return () => {
         alive = false;
       };
-    }, [id]),
+    }, [id, aiOn]),
   );
 
   const flush = useCallback(async () => {
