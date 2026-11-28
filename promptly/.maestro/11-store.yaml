@@ -1,0 +1,60 @@
+# App Store screenshot drafts (non-camera screens) with realistic content.
+# Env: LANG_TAG (en|he) names the files; TITLE and BODY are the sample script shown in the shots.
+# CLEARS APP DATA. Run on its own (excluded from full runs by the "store" tag), e.g.
+#   maestro test -e LANG_TAG=en -e TITLE="..." -e BODY="..." .maestro/11-store.yaml
+appId: app.promptly.placeholder
+tags:
+  - store
+---
+- runFlow:
+    file: shared/launch.yaml
+    env:
+      CLEAR_STATE: "true"
+- extendedWaitUntil:
+    visible:
+      id: onboarding-start
+    timeout: 30000
+- takeScreenshot: screenshots/store-${LANG_TAG}-1-welcome
+- tapOn:
+    id: onboarding-start
+- extendedWaitUntil:
+    visible:
+      id: home-create
+    timeout: 15000
+
+# A real-looking script in the editor.
+- runFlow: shared/open-create.yaml
+- tapOn:
+    id: create-blank
+- extendedWaitUntil:
+    visible:
+      id: editor-body
+    timeout: 10000
+- tapOn:
+    id: editor-body
+- inputText: ${BODY}
+- hideKeyboard:
+    optional: true
+- tapOn:
+    id: editor-title
+- eraseText: 80
+- inputText: ${TITLE}
+- hideKeyboard:
+    optional: true
+- takeScreenshot: screenshots/store-${LANG_TAG}-2-editor
+
+# Setup with the teleprompter preview of that script.
+- tapOn:
+    id: editor-record
+- extendedWaitUntil:
+    visible:
+      id: prepare-start
+    timeout: 10000
+- takeScreenshot: screenshots/store-${LANG_TAG}-3-setup
+# Home with the script listed (relaunch: the back button's label differs per language).
+- runFlow: shared/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-create
+    timeout: 10000
+- takeScreenshot: screenshots/store-${LANG_TAG}-4-home

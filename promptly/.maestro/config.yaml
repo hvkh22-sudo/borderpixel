@@ -10,6 +10,7 @@ flows:
 excludeTags:
   - hebrew
   - tour
+  - store
 
 executionOrder:
   continueOnFailure: true

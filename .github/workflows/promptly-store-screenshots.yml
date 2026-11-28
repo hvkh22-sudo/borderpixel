@@ -1,0 +1,89 @@
+# App Store screenshot drafts from the iOS Simulator (non-camera screens), English and Hebrew,
+# on the largest iPhone simulator available, with a clean status bar. Manual, or when this file or
+# the store flow changes. Full-size PNGs go to the artifact; small JPEG previews are printed to the log.
+name: promptly-store-screenshots
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/youthful-volta-vdsr0x]
+    paths:
+      - .github/workflows/promptly-store-screenshots.yml
+      - promptly/.maestro/11-store.yaml
+
+concurrency:
+  group: promptly-store-screenshots
+  cancel-in-progress: true
+
+jobs:
+  screenshots:
+    runs-on: macos-26
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: promptly
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        working-directory: .
+        run: |
+          XC=$(ls -d /Applications/Xcode_*.app | sort -V | tail -n 1)
+          sudo xcode-select -s "$XC"
+          xcodebuild -version
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: promptly/package-lock.json
+      - run: npm ci
+      - run: npx expo prebuild --platform ios --no-install --clean
+      - name: Pod install
+        working-directory: promptly/ios
+        run: pod install
+      - name: Build for simulator (unsigned)
+        working-directory: promptly/ios
+        run: |
+          xcodebuild -workspace Promptly.xcworkspace -scheme Promptly -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || { grep -n -E 'error:' -A8 build.log | head -120; tail -n 40 build.log; exit 1; }
+      - name: Capture screenshots
+        run: |
+          curl -fsSL https://get.maestro.mobile.dev | bash
+          export PATH="$HOME/.maestro/bin:$PATH"
+          # Largest iPhone (App Store's main size): prefer a "Pro Max", else any iPhone.
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          phones=[x for k,v in sorted(d.items(),reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone')]
+          best=[x for x in phones if 'Pro Max' in x['name']] or [x for x in phones if 'Plus' in x['name']] or phones
+          print(best[0]['udid'])")
+          xcrun simctl list devices | grep "$UDID"
+          xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+          xcrun simctl install "$UDID" ios/build/Build/Products/Release-iphonesimulator/Promptly.app
+          mkdir -p store
+          run_lang() {
+            maestro --device "$UDID" test -e LANG_TAG="$1" -e TITLE="$2" -e BODY="$3" .maestro/11-store.yaml --test-output-dir "store/out-$1" \
+              || { echo "store flow $1: retrying once"; maestro --device "$UDID" test -e LANG_TAG="$1" -e TITLE="$2" -e BODY="$3" .maestro/11-store.yaml --test-output-dir "store/out-$1"; } \
+              || echo "store flow $1 failed"
+          }
+          run_lang en "3 habits for better videos" "Hey everyone! Today I want to share three simple habits that changed the way I record videos. First, write your script before you hit record. Second, read it out loud once. Third, keep your takes short and easy to fix."
+          xcrun simctl spawn "$UDID" defaults write NSGlobalDomain AppleLanguages -array he en
+          xcrun simctl spawn "$UDID" defaults write NSGlobalDomain AppleLocale he_IL
+          xcrun simctl shutdown "$UDID" && xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+          run_lang he "3 הרגלים לסרטונים טובים יותר" "היי לכולם! היום אני רוצה לשתף שלושה הרגלים פשוטים ששינו את הדרך שבה אני מקליט סרטונים. ראשית, כתבו את התסריט לפני שלוחצים על הקלטה. שנית, קראו אותו בקול פעם אחת. ושלישית, שמרו על טייקים קצרים."
+          find screenshots store -name 'store-*.png' -exec cp {} store/ \; 2>/dev/null || true
+          ls -la store/*.png || true
+          for f in store/store-*.png; do
+            [ -f "$f" ] || continue
+            echo "$f: $(sips -g pixelWidth -g pixelHeight "$f" | tail -2 | awk '{print $2}' | xargs)"
+            sips -s format jpeg -s formatOptions 45 -Z 700 "$f" --out "${f%.png}.preview.jpg" >/dev/null
+            echo "=== SHOT-BEGIN ${f%.png}.preview.jpg"; base64 -i "${f%.png}.preview.jpg" | fold -w 76; echo "=== SHOT-END"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: promptly-store-screenshots
+          path: promptly/store
+          retention-days: 30
