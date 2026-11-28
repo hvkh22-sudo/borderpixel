@@ -20,3 +20,17 @@ Nothing is claimed as device-tested.
 | 11 | Accessibility pass (labels, roles, Dynamic Type at max) on record/take/captions/export | Guideline 1.x / quality |
 | 12 | Version/build number scheme and release checklist (EN + HE) | Submission day |
 | 13 | Morning report (Hebrew) | Founder starts with exact next steps |
+
+## Status (2026-11-28, evening)
+- 1 done — AI entry points/promises hidden without the AI service (tests + flow 10).
+- 2 done — plan-specific legal text and CTA on the paywall (tests).
+- 3 done — icon OK (1024, no alpha); splash configured (expo-splash-screen), verified by prebuild.
+- 4 in CI — `promptly-store-screenshots` workflow + flow 11 (first run in progress).
+- 5 done — `store/metadata` EN + HE with limit test.
+- 6 done — App Review notes, exact labels checked.
+- 7 partly — local pages match the app; live check impossible here (github.io blocked) → founder.
+- 8 done — checklist walk-through; remaining decisions in `docs/launch/submission-open-items.md`.
+- 9 partly — flow 12 (help); flow 09/10 already cover settings/privacy and AI entry points.
+- 10 running — independent review of the week's changes.
+- 11 done — audit extended to take/captions/export/privacy/help/subscription (all pass).
+- 12 done — version 1.0.0; `release-checklist-he.md`.
