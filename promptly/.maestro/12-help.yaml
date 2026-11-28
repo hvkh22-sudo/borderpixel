@@ -1,0 +1,22 @@
+# Settings → Help: the FAQ and the support contact are reachable (App Store needs working support).
+appId: app.promptly.placeholder
+tags:
+  - core
+---
+- runFlow: shared/launch.yaml
+- runFlow: shared/skip-onboarding.yaml
+- tapOn:
+    id: home-settings
+- scrollUntilVisible:
+    element:
+      id: settings-help
+    direction: DOWN
+- tapOn:
+    id: settings-help
+- extendedWaitUntil:
+    visible: "Is the script visible in my video\\?"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Contact support"
+    direction: DOWN
+- takeScreenshot: screenshots/12-1-help
