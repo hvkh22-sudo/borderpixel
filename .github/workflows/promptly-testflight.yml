@@ -6,6 +6,9 @@
 #   ASC_KEY_P8      — the full text of the key's .p8 file
 #   APPLE_TEAM_ID   — Apple Developer team id
 # The bundle id is an input (chosen once by the founder; it cannot change for an App Store Connect app).
+# ONE-TIME before the first run (eas-cli refuses to create a distribution certificate in
+# non-interactive mode): on any computer, `npx eas-cli@27.11.0 credentials -p ios` → log in to Expo and
+# Apple → "Build Credentials" → set up all for the bundle id. EAS then stores them for CI.
 # Nothing here is committed back: app.json / eas.json are patched only inside the runner.
 name: promptly-testflight
 
@@ -89,7 +92,7 @@ jobs:
       - name: Link the EAS project (creates it on first run)
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: npx --yes eas-cli@latest init --non-interactive --force
+        run: npx --yes eas-cli@27.11.0 init --non-interactive --force
 
       - name: Build for the App Store (EAS Build, ~30–40 min)
         env:
@@ -99,7 +102,7 @@ jobs:
           EXPO_ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           EXPO_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           EXPO_APPLE_TEAM_TYPE: ${{ inputs.apple_team_type }}
-        run: npx --yes eas-cli@latest build --platform ios --profile testflight --non-interactive --wait
+        run: npx --yes eas-cli@27.11.0 build --platform ios --profile testflight --non-interactive --wait
 
       - name: Upload to TestFlight
         if: ${{ inputs.submit }}
@@ -109,7 +112,7 @@ jobs:
           EXPO_ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           EXPO_ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           EXPO_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: npx --yes eas-cli@latest submit --platform ios --profile testflight --latest --non-interactive --wait
+        run: npx --yes eas-cli@27.11.0 submit --platform ios --profile testflight --latest --non-interactive --wait
 
       - name: Remove the key file
         if: always()

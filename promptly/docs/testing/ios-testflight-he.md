@@ -29,6 +29,22 @@ github.com/hvkh22-sudo/borderpixel → Settings → Secrets and variables → Ac
 למשל `com.<השם-שלך>.teleprompter`. אחרי שהאפליקציה נוצרת ב-App Store Connect אי אפשר לשנות אותו.
 כותבים לי אותו (זה לא סוד).
 
+## שלב 5 — חד-פעמי: אישורי חתימה (כ-10 דקות)
+כלי הבנייה של Expo לא יוצר אישור חתימה של Apple בפעם הראשונה בלי אדם שעונה לשאלות ומתחבר ל-Apple
+(כולל קוד אימות). זה קורה **פעם אחת**; אחר כך הבנייה ב-GitHub רצה לבד.
+- **הכי פשוט — ביחד:** פותחים את אפליקציית Claude במחשב, מחברים את המחשב לסשן (Remote Control),
+  ואני מריץ את הפקודות; אתה רק מקליד את הסיסמה וקוד האימות של Apple כשהם מתבקשים.
+- **לבד, בטרמינל** (צריך Node.js ו-git):
+  ```
+  git clone https://github.com/hvkh22-sudo/borderpixel && cd borderpixel/promptly
+  git checkout claude/youthful-volta-vdsr0x && npm ci
+  node scripts/testflightConfig.js <המזהה-שבחרת>
+  npx eas-cli@27.11.0 login
+  npx eas-cli@27.11.0 init
+  npx eas-cli@27.11.0 credentials -p ios
+  ```
+  בתפריט: profile `testflight` → **Build Credentials** → **Set up all**.
+
 ## מה קורה אחרי זה
 1. **אני** מפעיל את הבנייה (בלי העלאה). Expo בונה בענן 30–40 דקות, ובדרך רושם את המזהה אצל Apple
    ויוצר את אישורי החתימה עם המפתח שלך.
