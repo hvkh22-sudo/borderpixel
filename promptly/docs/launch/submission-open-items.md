@@ -19,7 +19,10 @@ this cloud environment.
 - **Support ID for deletion requests** (checklist C12): the only identifier is the RevenueCat anonymous ID,
   which also authorizes AI quota (security review 2026-11-01). Showing it for copy-paste is safe only with
   `PAID_REQUIRES_INTEGRITY=true`; otherwise prefer handling deletion requests by purchase receipt.
-- **Name, prices, bundle id**; age rating questionnaire answers (AI/user content questions).
+- **Name, prices, bundle id**; age rating questionnaire answers (draft in `age-rating.md`).
+- **iPad.** `ios.supportsTablet` is true, so App Store Connect asks for 13-inch iPad screenshots and
+  App Review also tries the app on an iPad. Keep it (the screenshot workflow makes iPad shots too) or
+  set it to false for v1 (iPhone only; iPads still run the iPhone version). Founder's call.
 
 ## Done in code (2026-11-28)
 - No AI entry points or AI promises when the AI service is off (create sheet, editor, paywall, listing).

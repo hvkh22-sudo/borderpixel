@@ -1,5 +1,5 @@
 # App Store screenshot drafts from the iOS Simulator (non-camera screens), English and Hebrew,
-# on the largest iPhone simulator available, with a clean status bar. Manual, or when this file or
+# on the largest iPhone simulator available (and the largest iPad, English), with a clean status bar. Manual, or when this file or
 # the store flow changes. Full-size PNGs go to the artifact; small JPEG previews are printed to the log.
 name: promptly-store-screenshots
 
@@ -73,6 +73,24 @@ jobs:
           xcrun simctl shutdown "$UDID" && xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
           xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
           run_lang he "3 הרגלים לסרטונים טובים יותר" "היי לכולם! היום אני רוצה לשתף שלושה הרגלים פשוטים ששינו את הדרך שבה אני מקליט סרטונים. ראשית, כתבו את התסריט לפני שלוחצים על הקלטה. שנית, קראו אותו בקול פעם אחת. ושלישית, שמרו על טייקים קצרים."
+          # iPad (ios.supportsTablet is true, so App Store Connect asks for 13-inch iPad shots too).
+          xcrun simctl shutdown "$UDID"
+          IPAD=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          pads=[x for k,v in sorted(d.items(),reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPad')]
+          best=[x for x in pads if '13-inch' in x['name']] or [x for x in pads if '12.9' in x['name']] or pads
+          print(best[0]['udid'] if best else '')")
+          if [ -n "$IPAD" ]; then
+            UDID="$IPAD"
+            xcrun simctl list devices | grep "$UDID"
+            xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
+            xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiBars 3 --batteryState charged --batteryLevel 100
+            xcrun simctl install "$UDID" ios/build/Build/Products/Release-iphonesimulator/Promptly.app
+            run_lang ipad-en "3 habits for better videos" "Hey everyone! Today I want to share three simple habits that changed the way I record videos. First, write your script before you hit record. Second, read it out loud once. Third, keep your takes short and easy to fix."
+          else
+            echo "::warning::No iPad simulator available; iPad screenshots skipped"
+          fi
           find screenshots store -name 'store-*.png' -exec cp {} store/ \; 2>/dev/null || true
           ls store/store-*.png >/dev/null 2>&1 || { echo "::error::No store screenshots were produced"; exit 1; }
           ls -la store/*.png
