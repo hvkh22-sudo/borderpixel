@@ -14,6 +14,7 @@ import { createHistory, currentText, pushVersion, redo, undo, type VersionHistor
 import { countWords, estimateSpeakingSeconds } from '../../features/voice-follow/text';
 import { formatDuration, t } from '../../localization/i18n';
 import { contentDirectionStyle, flipInRtl } from '../../localization/layoutDirection';
+import { aiAvailable } from '../../services/ai';
 import { getRepositories } from '../../services/db';
 import { deriveTitle, type Folder } from '../../storage/repositories';
 import { useDurationWpm } from '../../state/speakingRate';
@@ -32,6 +33,8 @@ export default function Editor() {
   const [body, setBody] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [missing, setMissing] = useState(false);
+  const aiOn = aiAvailable();
+  const [hasVersions, setHasVersions] = useState(false);
   const [saveState, setSaveState] = useState<'saved' | 'saving'>('saved');
   const [history, setHistory] = useState<VersionHistory>(() => createHistory('', Date.now()));
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -53,6 +56,11 @@ export default function Editor() {
       void (async () => {
         const repos = await getRepositories();
         const s = await repos.scripts.get(id);
+        // Without the AI service the Studio button only opens version history: shown when there is some.
+        if (!aiOn) {
+          const versions = await repos.scripts.listVersions(id).catch(() => []);
+          if (alive) setHasVersions(versions.length > 0);
+        }
         if (!alive) return;
         if (loadedOnce.current) {
           if (!s || latest.current.dirty) return;
@@ -206,7 +214,15 @@ export default function Editor() {
       contentStyle={styles.content}
       footer={
         <View style={styles.footerRow}>
-          <Button testID="editor-ai" label={t('editor.aiImprove')} icon="sparkles-outline" variant="secondary" onPress={async () => (await flush(), router.push(`/studio?scriptId=${id}`))} />
+          {aiOn || hasVersions ? (
+            <Button
+              testID="editor-ai"
+              label={aiOn ? t('editor.aiImprove') : t('studio.history')}
+              icon={aiOn ? 'sparkles-outline' : 'time-outline'}
+              variant="secondary"
+              onPress={async () => (await flush(), router.push(`/studio?scriptId=${id}`))}
+            />
+          ) : null}
           <Button testID="editor-record" label={t('editor.record')} icon="videocam" variant="record" onPress={startRecording} style={styles.flex} />
         </View>
       }

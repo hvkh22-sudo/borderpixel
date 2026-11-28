@@ -208,3 +208,34 @@ describe('Paywall', () => {
     await waitFor(() => expect(mockPurchase).toHaveBeenCalledWith(monthly));
   });
 });
+
+describe('Builds without the AI service (App Review: nothing that says "not available")', () => {
+  it('the paywall does not advertise AI requests', async () => {
+    mockFetchPackages.mockResolvedValue({ monthly: { identifier: 'm', product: { priceString: '$4.99' } }, annual: null, lifetime: null });
+    const Paywall = require('../paywall').default;
+    await renderScreen(<Paywall />);
+    await screen.findByLabelText('Monthly, $4.99/month');
+    expect(screen.queryByText(/AI script requests/)).toBeNull();
+  });
+
+  it('the create sheet has no "Write with AI"', async () => {
+    const Create = require('../create').default;
+    await renderScreen(<Create />);
+    await screen.findByTestId('create-blank');
+    expect(screen.queryByTestId('create-ai')).toBeNull();
+  });
+
+  it('the editor shows Versions instead of AI, and only when the script has versions', async () => {
+    const s = await mockRepos.scripts.create({ title: 'T', body: 'x' });
+    mockParams.id = s.id;
+    const Editor = require('../scripts/[id]').default;
+    const r = await renderScreen(<Editor />);
+    await screen.findByDisplayValue('x');
+    expect(screen.queryByTestId('editor-ai')).toBeNull();
+    await r.unmount();
+    await mockRepos.scripts.addVersion(s.id, 'older', 'before_ai');
+    await renderScreen(<Editor />);
+    expect(await screen.findByLabelText('Versions')).toBeTruthy();
+  });
+});
+

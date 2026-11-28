@@ -14,6 +14,7 @@ import { getRepositories } from '../services/db';
 import { useFirstRun } from '../state/firstRun';
 import { useTheme } from '../theme/ThemeProvider';
 import { radius, spacing } from '../theme/tokens';
+import { aiAvailable } from '../services/ai';
 
 export default function Create() {
   const { colors } = useTheme();
@@ -39,7 +40,10 @@ export default function Create() {
   const options = [
     { testID: 'create-paste', icon: 'clipboard-outline', title: t('create.paste'), hint: t('create.pasteHint'), onPress: paste },
     { testID: 'create-blank', icon: 'create-outline', title: t('create.blank'), hint: '', onPress: () => createAndOpen('', 'blank') },
-    { testID: 'create-ai', icon: 'sparkles-outline', title: t('create.ai'), hint: t('create.aiHint'), onPress: () => router.replace('/studio?tool=generate') },
+    // Offered only in builds with the AI service (App Review: no features that say "not available").
+    ...(aiAvailable()
+      ? [{ testID: 'create-ai', icon: 'sparkles-outline' as const, title: t('create.ai'), hint: t('create.aiHint'), onPress: () => router.replace('/studio?tool=generate') }]
+      : []),
   ] as const;
 
   return (

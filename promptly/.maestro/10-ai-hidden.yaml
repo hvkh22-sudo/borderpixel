@@ -1,0 +1,27 @@
+# A build without the AI service (CI) shows no AI entry points: no "Write with AI" in the create
+# sheet, no AI button in the editor (App Review: nothing that only says "not available").
+appId: app.promptly.placeholder
+tags:
+  - core
+---
+- runFlow: shared/launch.yaml
+- runFlow: shared/skip-onboarding.yaml
+- runFlow: shared/open-create.yaml
+- assertNotVisible:
+    id: create-ai
+- tapOn:
+    id: create-blank
+- extendedWaitUntil:
+    visible:
+      id: editor-body
+    timeout: 10000
+- tapOn:
+    id: editor-body
+- inputText: "Check that no AI button is shown."
+- hideKeyboard:
+    optional: true
+- assertVisible:
+    id: editor-record
+- assertNotVisible:
+    id: editor-ai
+- takeScreenshot: screenshots/10-1-editor-without-ai

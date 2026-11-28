@@ -18,6 +18,7 @@ import { fetchPackages, purchase, restore, type PaywallPackages } from '../servi
 import { useAccess } from '../state/access';
 import { useTheme } from '../theme/ThemeProvider';
 import { radius, spacing } from '../theme/tokens';
+import { aiAvailable } from '../services/ai';
 
 type PlanKey = 'monthly' | 'annual' | 'lifetime';
 
@@ -88,10 +89,12 @@ export default function Paywall() {
   };
 
   const triggerKey = isKnownTrigger(trigger) ? (`paywall.trigger.${trigger}` as TKey) : null;
+  // AI allowances are only advertised in builds where the AI service works (no promise we can't keep).
+  const aiOn = aiAvailable();
   const benefits: string[] = [
     t('paywall.benefit1'),
     t('paywall.benefit2'),
-    selected === 'lifetime' ? t('paywall.benefitLifetimeAi', { n: LIMITS.lifetimeAiCreditGrant }) : t('paywall.benefit3'),
+    ...(aiOn ? [selected === 'lifetime' ? t('paywall.benefitLifetimeAi', { n: LIMITS.lifetimeAiCreditGrant }) : t('paywall.benefit3')] : []),
     t('paywall.benefit4'),
   ];
 
@@ -157,7 +160,7 @@ export default function Paywall() {
         </View>
         {selected === 'lifetime' ? (
           <Text variant="caption" muted>
-            {t('paywall.lifetimeNote', { n: LIMITS.lifetimeAiCreditGrant })}
+            {aiOn ? t('paywall.lifetimeNote', { n: LIMITS.lifetimeAiCreditGrant }) : t('paywall.lifetimeNoteNoAi')}
           </Text>
         ) : null}
         {message ? (
