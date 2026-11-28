@@ -207,6 +207,18 @@ describe('Paywall', () => {
     await fireEvent.press(screen.getByTestId('paywall-subscribe'));
     await waitFor(() => expect(mockPurchase).toHaveBeenCalledWith(monthly));
   });
+
+  it("shows the selected plan's price and renewal terms next to the button (Guideline 3.1.2)", async () => {
+    const monthly = { identifier: 'm', product: { priceString: '$4.99' } };
+    const lifetime = { identifier: 'l', product: { priceString: '$59.99' } };
+    mockFetchPackages.mockResolvedValue({ monthly, annual: null, lifetime });
+    const Paywall = require('../paywall').default;
+    await renderScreen(<Paywall />);
+    await screen.findByLabelText('Monthly, $4.99/month');
+    expect(screen.getByTestId('paywall-legal')).toHaveTextContent(/^\$4\.99\/month, charged to your .* Renews automatically/);
+    await fireEvent.press(screen.getByLabelText(/^Lifetime/));
+    expect(screen.getByTestId('paywall-legal')).toHaveTextContent('$59.99, a one-time payment charged when you confirm. No subscription; nothing renews.');
+  });
 });
 
 describe('Builds without the AI service (App Review: nothing that says "not available")', () => {

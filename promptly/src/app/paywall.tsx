@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { PurchasesPackage } from 'react-native-purchases';
 
@@ -12,13 +12,13 @@ import { Text } from '../components/Text';
 import { LIMITS, deriveAccess, paywallPlan } from '../features/monetization/entitlements';
 import { useAnnounce } from '../hooks/useAnnounce';
 import { t, type TKey } from '../localization/i18n';
+import { aiAvailable } from '../services/ai';
 import { track } from '../services/analytics';
 import { config } from '../services/config';
 import { fetchPackages, purchase, restore, type PaywallPackages } from '../services/purchases';
 import { useAccess } from '../state/access';
 import { useTheme } from '../theme/ThemeProvider';
 import { radius, spacing } from '../theme/tokens';
-import { aiAvailable } from '../services/ai';
 
 type PlanKey = 'monthly' | 'annual' | 'lifetime';
 
@@ -57,6 +57,14 @@ export default function Paywall() {
     options.push({ key: 'lifetime', pkg: packages.lifetime, label: t('paywall.lifetime'), price: t('paywall.once', { price: packages.lifetime.product.priceString }) });
   // The offering may lack the preferred plan: fall back to the first available one so Subscribe always works.
   const selected: PlanKey = options.some((o) => o.key === preferred) ? preferred : (options[0]?.key ?? preferred);
+
+  // Guideline 3.1.2: the selected plan's price, period and renewal terms right by the purchase button.
+  const chosen = options.find((o) => o.key === selected);
+  const legal = !chosen
+    ? t('paywall.legal')
+    : chosen.key === 'lifetime'
+      ? t('paywall.legalLifetime', { price: chosen.pkg?.product.priceString ?? chosen.price })
+      : t(Platform.OS === 'ios' ? 'paywall.legalSubIos' : 'paywall.legalSubAndroid', { price: chosen.price });
 
   const buy = async () => {
     const pkg = options.find((o) => o.key === selected)?.pkg;
@@ -172,8 +180,8 @@ export default function Paywall() {
       <View style={[styles.footer, { borderTopColor: colors.border }]}>
         <Button testID="paywall-subscribe" label={t('paywall.subscribe')} size="lg" onPress={buy} loading={busy} disabled={options.length === 0} />
         <Button testID="paywall-restore" label={t('paywall.restore')} variant="ghost" onPress={doRestore} disabled={busy} />
-        <Text variant="caption" muted center>
-          {t('paywall.legal')}
+        <Text testID="paywall-legal" variant="caption" muted center>
+          {legal}
         </Text>
         <View style={styles.links}>
           {config.termsUrl ? <Button label={t('paywall.terms')} variant="ghost" onPress={() => Linking.openURL(config.termsUrl)} /> : null}
