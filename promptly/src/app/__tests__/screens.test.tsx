@@ -212,13 +212,15 @@ describe('Learned speaking rate', () => {
 });
 
 describe('Studio', () => {
-  it('explains AI is not configured and still shows version history', async () => {
+  it('without the AI service is version history only, with nothing saying "not available"', async () => {
     const s = await mockRepos.scripts.create({ title: 'T', body: 'current' });
     await mockRepos.scripts.addVersion(s.id, 'older text', 'before_ai');
     mockParams.scriptId = s.id;
     const Studio = require('../studio').default;
     await renderScreen(<Studio />);
-    expect(screen.getByText('AI Studio isn’t available in this build yet.')).toBeTruthy();
+    expect(await screen.findByText(/Before AI changes/)).toBeTruthy();
+    expect(screen.queryByText(/isn’t available/)).toBeNull();
+    expect(screen.queryByText(/before_ai/)).toBeNull();
     await fireEvent.press(await screen.findByLabelText('Restore'));
     await waitFor(async () => expect((await mockRepos.scripts.get(s.id))?.body).toBe('older text'));
   });

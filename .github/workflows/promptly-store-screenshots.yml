@@ -74,7 +74,8 @@ jobs:
           xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
           run_lang he "3 הרגלים לסרטונים טובים יותר" "היי לכולם! היום אני רוצה לשתף שלושה הרגלים פשוטים ששינו את הדרך שבה אני מקליט סרטונים. ראשית, כתבו את התסריט לפני שלוחצים על הקלטה. שנית, קראו אותו בקול פעם אחת. ושלישית, שמרו על טייקים קצרים."
           find screenshots store -name 'store-*.png' -exec cp {} store/ \; 2>/dev/null || true
-          ls -la store/*.png || true
+          ls store/store-*.png >/dev/null 2>&1 || { echo "::error::No store screenshots were produced"; exit 1; }
+          ls -la store/*.png
           for f in store/store-*.png; do
             [ -f "$f" ] || continue
             echo "$f: $(sips -g pixelWidth -g pixelHeight "$f" | tail -2 | awk '{print $2}' | xargs)"

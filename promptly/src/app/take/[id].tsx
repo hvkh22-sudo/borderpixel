@@ -14,6 +14,7 @@ import { checkFeature } from '../../features/monetization/entitlements';
 import { canRestoreAudio, restoreTakeAudio } from '../../features/recording/finalizeTake';
 import { takeTip } from '../../features/onboarding/firstRun';
 import { useFocusData } from '../../hooks/useAsyncData';
+import { announce } from '../../hooks/useAnnounce';
 import { formatClock, t } from '../../localization/i18n';
 import { getRepositories } from '../../services/db';
 import { logDiagnostic } from '../../services/diagnosticsLog';
@@ -26,6 +27,7 @@ import { radius, spacing } from '../../theme/tokens';
 export default function Take() {
   const { id, audioIssue, notice } = useLocalSearchParams<{ id: string; audioIssue?: string; notice?: string }>();
   const [restoring, setRestoring] = useState(false);
+  const [restored, setRestored] = useState(false);
   const { data, error, reload } = useFocusData(async () => {
     const repos = await getRepositories();
     const r = await repos.recordings.get(id);
@@ -86,9 +88,11 @@ export default function Take() {
     const r = await restoreTakeAudio(rec);
     setRestoring(false);
     if ('error' in r) {
-      Alert.alert(t('preview.restoreSoundFailed'));
+      if (r.error !== 'busy') Alert.alert(t('preview.restoreSoundFailed'));
       return;
     }
+    setRestored(true);
+    announce(t('preview.restoredSound'), 'all');
     reload();
   };
 
@@ -124,9 +128,9 @@ export default function Take() {
             variant="secondary"
             onPress={() => (player.pause(), router.push(`/captions/${rec.id}`))}
             style={styles.flex}
-            disabled={!exists}
+            disabled={!exists || restoring}
           />
-          <Button testID="take-export" label={t('preview.export')} icon="share-outline" onPress={() => (player.pause(), router.push(`/export/${rec.id}`))} style={styles.flex} disabled={!exists} />
+          <Button testID="take-export" label={t('preview.export')} icon="share-outline" onPress={() => (player.pause(), router.push(`/export/${rec.id}`))} style={styles.flex} disabled={!exists || restoring} />
         </View>
       }
     >
@@ -142,7 +146,7 @@ export default function Take() {
           </Text>
         )}
       </View>
-      {audioIssue || rec.audioMissing ? (
+      {(audioIssue && !restored) || rec.audioMissing ? (
         <Text variant="callout" muted center accessibilityLiveRegion="polite">
           {t('record.savedNoAudio')}
         </Text>
@@ -178,7 +182,7 @@ export default function Take() {
         {rec.scriptId && data?.hasScript ? (
           <Button testID="take-retake" label={t('preview.retake')} icon="refresh" variant="ghost" onPress={() => router.replace(`/prepare/${rec.scriptId}`)} />
         ) : null}
-        <Button testID="take-delete" label={t('preview.delete')} icon="trash-outline" variant="danger" onPress={remove} />
+        <Button testID="take-delete" label={t('preview.delete')} icon="trash-outline" variant="danger" onPress={remove} disabled={restoring} />
       </View>
     </Screen>
   );

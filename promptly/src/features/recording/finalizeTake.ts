@@ -92,6 +92,8 @@ async function finalizeNamed(input: FinalizeInput, id: string, inPlace: string |
         // Only now is the muxed take safe; the video-only original and the WAVs can go.
         raw.delete();
         for (const a of input.separateAudio) deleteQuietly(new File(toFileUri(a.uri)));
+        // The recognizer's timing file for those WAVs is no longer needed either.
+        deleteQuietly(recordingFile(audioTimingFileName(rawName)));
       } catch (e) {
         logDiagnostic('mux', `mux_failed_${Platform.OS}`, e);
         audioMergeFailed = true;
@@ -111,21 +113,32 @@ async function finalizeNamed(input: FinalizeInput, id: string, inPlace: string |
 
   if (audioMergeFailed && input.separateAudio.length > 0) {
     // Never lose the speaker's audio: keep it next to the video for a later retry.
-    const kept = await Promise.all(
-      input.separateAudio.map(async (a, i): Promise<AudioTimingSegment | null> => {
-        const src = new File(toFileUri(a.uri));
-        if (!src.exists) return null;
-        // Already kept next to the video (the recognizer wrote it there): nothing to move.
-        if (src.uri.startsWith(recordingFile(`${base}_audio_`).uri)) return { file: src.name, startedAt: a.startedAt };
-        const dest = recordingFile(`${base}_audio_${i}.wav`);
-        if (dest.exists) return null;
-        await src.copy(dest);
-        // The recognizer writes to a cache location; drop it once the documents copy is verified.
-        if (!exists(dest)) return null;
-        deleteQuietly(src);
-        return { file: dest.name, startedAt: a.startedAt };
-      }),
-    );
+    // One at a time: each copy picks a free name, and parallel copies could pick the same one.
+    const kept: (AudioTimingSegment | null)[] = [];
+    for (const [i, a] of input.separateAudio.entries()) {
+      const src = new File(toFileUri(a.uri));
+      if (!src.exists) {
+        kept.push(null);
+        continue;
+      }
+      // Already kept next to the video (the recognizer wrote it there): nothing to move.
+      if (src.uri.startsWith(recordingFile(`${base}_audio_`).uri)) {
+        kept.push({ file: src.name, startedAt: a.startedAt });
+        continue;
+      }
+      // A free name: the recognizer may already have written `_audio_<i>` next to the video.
+      let n = i;
+      let dest = recordingFile(`${base}_audio_${n}.wav`);
+      while (dest.exists) dest = recordingFile(`${base}_audio_${++n}.wav`);
+      await src.copy(dest);
+      // The recognizer writes to a cache location; drop it once the documents copy is verified.
+      if (!exists(dest)) {
+        kept.push(null);
+        continue;
+      }
+      deleteQuietly(src);
+      kept.push({ file: dest.name, startedAt: a.startedAt });
+    }
     // With their offsets, so "Restore sound" on the take can merge them later.
     const segments = kept.filter((k): k is AudioTimingSegment => k !== null);
     if (segments.length > 0) {
@@ -158,7 +171,7 @@ async function finalizeNamed(input: FinalizeInput, id: string, inPlace: string |
   return { recordingId: id, audioMergeFailed };
 }
 
-export type RestoreAudioError = 'unavailable' | 'no_audio' | 'failed';
+export type RestoreAudioError = 'unavailable' | 'no_audio' | 'failed' | 'busy';
 
 /** Whether a take saved without sound has kept audio with timing that Restore sound can merge. */
 export function canRestoreAudio(fileName: string): boolean {
@@ -178,8 +191,21 @@ export function canRestoreAudio(fileName: string): boolean {
  * finalizeTake does, then points the row at it. The video-only original, the WAVs and the timing
  * file are removed only after the merged file is in place; any failure leaves everything as it was.
  */
+/** Takes whose audio is being merged right now (a second tap, or the screen reopened mid-merge). */
+const restoringTakes = new Set<string>();
+
 export async function restoreTakeAudio(rec: { id: string; fileName: string; durationMs: number }): Promise<{ fileName: string } | { error: RestoreAudioError }> {
   if (!PromptlyMedia.isAvailable()) return { error: 'unavailable' };
+  if (restoringTakes.has(rec.id)) return { error: 'busy' };
+  restoringTakes.add(rec.id);
+  try {
+    return await restoreTakeAudioOnce(rec);
+  } finally {
+    restoringTakes.delete(rec.id);
+  }
+}
+
+async function restoreTakeAudioOnce(rec: { id: string; fileName: string; durationMs: number }): Promise<{ fileName: string } | { error: RestoreAudioError }> {
   const stem = rec.fileName.replace(/\.(mov|mp4)$/i, '');
   const raw = recordingFile(rec.fileName);
   const timingFile = recordingFile(audioTimingFileName(rec.fileName));

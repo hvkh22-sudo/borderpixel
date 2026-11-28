@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
@@ -137,14 +137,18 @@ export default function Studio() {
   };
 
   if (!aiAvailable()) {
+    // Without the AI service this screen is version history only (opened by the editor's Versions
+    // button); nothing here may say a feature is unavailable (App Review 2.1).
     return (
       <Screen>
-        <Card>
-          <Ionicons {...decorative} name="sparkles-outline" size={28} color={colors.primary} />
-          <Text variant="headline">{t('studio.title')}</Text>
-          <Text muted>{t('studio.errors.not_configured')}</Text>
-        </Card>
-        {versions.length > 0 ? <VersionList versions={versions} onRestore={restoreVersion} /> : null}
+        <Stack.Screen options={{ title: t('studio.history') }} />
+        {versions.length > 0 ? (
+          <VersionList versions={versions} onRestore={restoreVersion} />
+        ) : (
+          <Text muted center>
+            {t('studio.noVersions')}
+          </Text>
+        )}
       </Screen>
     );
   }
@@ -299,6 +303,14 @@ export default function Studio() {
   );
 }
 
+/** Readable name of where a version came from (the stored value is an internal code). */
+function versionSourceLabel(source: string): string {
+  if (source === 'before_ai') return t('studio.versionSource.beforeAi');
+  if (source === 'before_restore') return t('studio.versionSource.beforeRestore');
+  if (source === 'manual') return '';
+  return t('studio.versionSource.aiDraft');
+}
+
 function VersionList({ versions, onRestore }: { versions: ScriptVersionRow[]; onRestore: (v: ScriptVersionRow) => void }) {
   return (
     <View style={styles.form}>
@@ -308,7 +320,7 @@ function VersionList({ versions, onRestore }: { versions: ScriptVersionRow[]; on
       {versions.slice(0, 10).map((v) => (
         <Card key={v.id}>
           <Text variant="caption" muted>
-            {new Date(v.createdAt).toLocaleString()} · {v.source}
+            {[new Date(v.createdAt).toLocaleString(), versionSourceLabel(v.source)].filter(Boolean).join(' · ')}
           </Text>
           <Text numberOfLines={3}>{v.body}</Text>
           <Button label={t('studio.restore')} variant="ghost" onPress={() => onRestore(v)} />

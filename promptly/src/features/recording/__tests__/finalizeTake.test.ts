@@ -260,6 +260,22 @@ describe('finalizeTake', () => {
       });
     });
 
+    it('removes the timing file after a successful merge', async () => {
+      mockFs.set(`${REC}/take_1_audio.json`, 10);
+      mockMux.mockImplementation(async (_v, _s, out) => (mockFs.set(out, 150), out));
+      await finalizeTake({ ...base, separateAudio: [wav], expectSeparateAudio: true });
+      expect(mockFs.has(`${REC}/take_1_audio.json`)).toBe(false);
+    });
+
+    it('never overwrites audio the recognizer already kept when copying the rest after a failed merge', async () => {
+      mockMux.mockRejectedValue(new Error('mux'));
+      mockFs.set(`${REC}/take_1_audio_0.wav`, 77); // the recognizer's own file, not in separateAudio
+      await finalizeTake({ ...base, separateAudio: [wav], expectSeparateAudio: true });
+      expect(mockFs.get(`${REC}/take_1_audio_0.wav`)).toBe(77);
+      expect(mockFs.has(`${REC}/take_1_audio_1.wav`)).toBe(true);
+      expect(JSON.parse(mockTexts.get(`${REC}/take_1_audio.json`)!).segments).toEqual([{ file: 'take_1_audio_1.wav', startedAt: 1_200 }]);
+    });
+
     it('treats an empty mux output or a failed move as a merge failure without losing anything', async () => {
       mockMux.mockImplementation(async (_v, _s, out) => {
         mockFs.set(out, 150);
@@ -378,6 +394,16 @@ describe('Restore sound (merge kept audio later)', () => {
     expect(await restoreTakeAudio(rec)).toEqual({ error: 'failed' });
     expect(mockRecordings[0]).toMatchObject({ fileName: 'take_1.mp4', audioMissing: true });
     for (const kept of ['take_1.mp4', 'take_1_audio_0.wav', 'take_1_audio.json']) expect(mockFs.has(`${REC}/${kept}`)).toBe(true);
+  });
+
+  it('refuses a second restore of the same take while the first is merging', async () => {
+    setTiming([{ file: 'take_1_audio_0.wav', startedAt: 1_250 }]);
+    let finish: (u: string) => void = () => {};
+    mockMux.mockImplementation((_v, _s, out) => new Promise<string>((res) => (finish = () => (mockFs.set(out, 150), res(out)))));
+    const first = restoreTakeAudio(rec);
+    expect(await restoreTakeAudio(rec)).toEqual({ error: 'busy' });
+    finish('');
+    expect(await first).toEqual({ fileName: 'take_1_av.mp4' });
   });
 
   it('ignores timing entries that point outside the take (no path tricks)', async () => {
