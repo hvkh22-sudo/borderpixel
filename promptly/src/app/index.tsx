@@ -24,7 +24,7 @@ import { useSession } from '../state/session';
 import { useSettings } from '../state/settings';
 import { useDurationWpm } from '../state/speakingRate';
 import { useTheme } from '../theme/ThemeProvider';
-import { radius, spacing } from '../theme/tokens';
+import { radius, readable, spacing } from '../theme/tokens';
 
 export default function Home() {
   const { colors } = useTheme();
@@ -195,8 +195,8 @@ export default function Home() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   row: { flexDirection: 'row' },
-  topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
-  content: { padding: spacing.lg, gap: spacing.xl },
+  topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: spacing.lg, paddingTop: spacing.sm, ...readable },
+  content: { padding: spacing.lg, gap: spacing.xl, ...readable },
   hero: { borderRadius: radius.xl, padding: spacing.xl, flexDirection: 'row', alignItems: 'center', gap: spacing.lg, minHeight: 112 },
   heroIcon: { width: 52, height: 52, borderRadius: 26, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   section: { gap: spacing.md },

@@ -48,7 +48,7 @@ import { useAccess } from '../../state/access';
 import { useSettings } from '../../state/settings';
 import type { Recording } from '../../storage/repositories';
 import { useTheme } from '../../theme/ThemeProvider';
-import { MAX_FONT_SCALE, radius, spacing, touchTarget } from '../../theme/tokens';
+import { MAX_FONT_SCALE, radius, readable, spacing, touchTarget } from '../../theme/tokens';
 
 type Phase = 'idle' | 'working' | 'ready' | 'error';
 
@@ -390,7 +390,7 @@ const styles = StyleSheet.create({
   generate: { gap: spacing.md, alignItems: 'stretch', paddingVertical: spacing.lg },
   controls: { gap: spacing.sm },
   shiftRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  list: { padding: spacing.lg, gap: spacing.sm, paddingBottom: 100 },
+  list: { padding: spacing.lg, gap: spacing.sm, paddingBottom: 100, ...readable },
   cue: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth },
   time: { minWidth: 44, minHeight: touchTarget, justifyContent: 'center' },
   timeText: { fontVariant: ['tabular-nums'] },

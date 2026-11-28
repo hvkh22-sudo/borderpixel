@@ -92,6 +92,12 @@ export const darkColors: ColorTokens = {
 
 export const spacing = { xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48 } as const;
 
+/**
+ * Content column on wide screens (iPad, landscape): text and controls stop stretching past a readable
+ * width and stay centered. No effect on phones in portrait (narrower than this).
+ */
+export const readable = { width: '100%', maxWidth: 720, alignSelf: 'center' } as const;
+
 export const radius = { sm: 8, md: 12, lg: 16, xl: 24, pill: 999 } as const;
 
 /** Minimum touch target per Apple HIG (44pt) / Material (48dp). */

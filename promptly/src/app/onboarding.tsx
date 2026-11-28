@@ -10,7 +10,7 @@ import { t } from '../localization/i18n';
 import { track } from '../services/analytics';
 import { useSettings } from '../state/settings';
 import { useTheme } from '../theme/ThemeProvider';
-import { radius, spacing } from '../theme/tokens';
+import { radius, readable, spacing } from '../theme/tokens';
 
 const POINTS = [
   { icon: 'eye-off-outline', key: 'onboarding.point1' },
@@ -62,10 +62,10 @@ export default function Onboarding() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  body: { flexGrow: 1, padding: spacing.xl, gap: spacing.lg, justifyContent: 'center' },
+  body: { flexGrow: 1, padding: spacing.xl, gap: spacing.lg, justifyContent: 'center', ...readable },
   logo: { width: 64, height: 64, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center' },
   points: { gap: spacing.md, marginTop: spacing.md },
   point: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   pointIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  footer: { paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.xl, gap: spacing.md },
+  footer: { paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.xl, gap: spacing.md, ...readable },
 });

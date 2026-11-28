@@ -18,7 +18,7 @@ import { config } from '../services/config';
 import { fetchPackages, purchase, restore, type PaywallPackages } from '../services/purchases';
 import { useAccess } from '../state/access';
 import { useTheme } from '../theme/ThemeProvider';
-import { radius, spacing } from '../theme/tokens';
+import { radius, readable, spacing } from '../theme/tokens';
 
 type PlanKey = 'monthly' | 'annual' | 'lifetime';
 
@@ -199,13 +199,13 @@ export default function Paywall() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   close: { alignItems: 'flex-end', paddingHorizontal: spacing.sm },
-  content: { padding: spacing.xl, gap: spacing.lg },
+  content: { padding: spacing.xl, gap: spacing.lg, ...readable },
   benefits: { gap: spacing.md },
   benefit: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   options: { gap: spacing.md },
   option: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, borderWidth: 2 },
   badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.sm },
   // Hairline marks where the plans scroll under the fixed purchase area (tall at large text sizes).
-  footer: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm, paddingBottom: spacing.md, gap: spacing.xs, borderTopWidth: StyleSheet.hairlineWidth },
+  footer: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm, paddingBottom: spacing.md, gap: spacing.xs, borderTopWidth: StyleSheet.hairlineWidth, ...readable },
   links: { flexDirection: 'row', justifyContent: 'center' },
 });

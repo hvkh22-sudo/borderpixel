@@ -4,7 +4,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, type Styl
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 import { useTheme } from '../theme/ThemeProvider';
-import { spacing } from '../theme/tokens';
+import { readable, spacing } from '../theme/tokens';
 
 interface Props {
   children: ReactNode;
@@ -33,7 +33,11 @@ export function Screen({ children, scroll = true, edges = ['bottom'], footer, co
   const inner = (
     <>
       {body}
-      {footer ? <View style={[styles.footer, { borderTopColor: colors.border }]}>{footer}</View> : null}
+      {footer ? (
+        <View style={[styles.footer, { borderTopColor: colors.border }]}>
+          <View style={styles.footerInner}>{footer}</View>
+        </View>
+      ) : null}
     </>
   );
   return (
@@ -51,6 +55,8 @@ export function Screen({ children, scroll = true, edges = ['bottom'], footer, co
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { padding: spacing.lg, gap: spacing.lg },
+  content: { padding: spacing.lg, gap: spacing.lg, ...readable },
+  // The hairline spans the screen; the buttons inside keep to the content column.
   footer: { padding: spacing.lg, gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth },
+  footerInner: { gap: spacing.sm, ...readable },
 });

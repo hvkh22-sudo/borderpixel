@@ -12,7 +12,7 @@ import { flipInRtl } from '../localization/layoutDirection';
 import { getRepositories } from '../services/db';
 import type { Recording } from '../storage/repositories';
 import { useTheme } from '../theme/ThemeProvider';
-import { radius, spacing } from '../theme/tokens';
+import { radius, readable, spacing } from '../theme/tokens';
 
 type Colors = ReturnType<typeof useTheme>['colors'];
 
@@ -64,7 +64,7 @@ export default function Takes() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  list: { padding: spacing.lg, gap: spacing.md },
+  list: { padding: spacing.lg, gap: spacing.md, ...readable },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },
   thumb: { width: 48, height: 48, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
 });

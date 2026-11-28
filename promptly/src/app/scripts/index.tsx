@@ -21,7 +21,7 @@ import { useAnnounce } from '../../hooks/useAnnounce';
 import { useDurationWpm } from '../../state/speakingRate';
 import type { FolderWithCount, Script, ScriptSort } from '../../storage/repositories';
 import { useTheme } from '../../theme/ThemeProvider';
-import { MAX_FONT_SCALE, radius, spacing } from '../../theme/tokens';
+import { MAX_FONT_SCALE, radius, readable, spacing } from '../../theme/tokens';
 
 type SheetState =
   | { kind: 'script'; script: Script }
@@ -375,7 +375,7 @@ const styles = StyleSheet.create({
   controls: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.md },
   search: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: radius.pill, paddingHorizontal: spacing.lg, borderWidth: StyleSheet.hairlineWidth, minHeight: 48 },
   searchInput: { flex: 1, fontSize: 16, paddingVertical: spacing.sm },
-  list: { paddingHorizontal: spacing.lg, paddingBottom: 120, gap: spacing.md },
+  list: { paddingHorizontal: spacing.lg, paddingBottom: 120, gap: spacing.md, ...readable },
   item: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.lg, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   snackbar: { position: 'absolute', left: spacing.lg, right: spacing.lg, bottom: spacing.xxl, flexDirection: 'row', alignItems: 'center', paddingStart: spacing.lg, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },
