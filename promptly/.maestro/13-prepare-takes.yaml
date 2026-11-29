@@ -21,16 +21,26 @@ tags:
 - takeScreenshot: screenshots/13-1-takes
 - runFlow: shared/go-back.yaml
 - runFlow: shared/new-script-to-prepare.yaml
+# The mode switch sits below the preview and the presets: scroll to it first. Checked by the
+# selected state (the hint under it can be off screen on small simulators).
+- scrollUntilVisible:
+    element:
+      id: mode-manual
+    direction: DOWN
 - tapOn:
     id: mode-manual
-- assertVisible: "Drag the script yourself"
+- assertVisible:
+    id: mode-manual
+    selected: true
 - tapOn:
     id: mode-timed
-- assertVisible: "Scrolls at a steady pace"
+- assertVisible:
+    id: mode-timed
+    selected: true
 - scrollUntilVisible:
     element:
       id: preset-youtube
-    direction: DOWN
+    direction: UP
 - tapOn:
     id: preset-youtube
 - assertVisible:

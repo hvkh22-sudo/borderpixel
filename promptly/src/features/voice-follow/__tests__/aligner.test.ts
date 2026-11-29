@@ -202,30 +202,39 @@ describe('ScriptAligner', () => {
     const words = Array.from({ length: 10000 }, (_, i) => VOCAB[(i * 7919) % VOCAB.length]!);
     const script = words.join(' ');
 
+    // Best of a few fresh runs: one cold run on a busy CI runner can be slow for reasons that are not
+    // the aligner's (JIT warm-up, GC). A real regression (~240 ms) is slow on every run.
+    const bestOf = (runs: number, measure: () => number) => Math.min(...Array.from({ length: runs }, measure));
+
     it('bounds the cost of unrelated speech (far search)', () => {
-      const a = new ScriptAligner(script);
       const unrelated = ['totally', 'unrelated', 'speech', 'about', 'weather', 'tomorrow', 'morning', 'coffee'];
-      const hyp: string[] = [];
-      const t0 = performance.now();
-      for (let k = 0; k < 40; k++) {
-        hyp.push(`${unrelated[k % unrelated.length]}${k}`);
-        a.update(hyp.join(' '));
-      }
-      const perUpdateMs = (performance.now() - t0) / 40;
-      expect(a.cursor).toBe(-1);
+      const perUpdateMs = bestOf(3, () => {
+        const a = new ScriptAligner(script);
+        const hyp: string[] = [];
+        const t0 = performance.now();
+        for (let k = 0; k < 40; k++) {
+          hyp.push(`${unrelated[k % unrelated.length]}${k}`);
+          a.update(hyp.join(' '));
+        }
+        expect(a.cursor).toBe(-1);
+        return (performance.now() - t0) / 40;
+      });
       // Before the vocabulary/similarity cache this was ~240 ms per update in Jest.
       expect(perUpdateMs).toBeLessThan(40);
     });
 
     it('still finds a far skipped section quickly', () => {
-      const a = new ScriptAligner(script);
-      speak(a, words.slice(0, 5));
       const far = words.slice(7000, 7008);
-      const t0 = performance.now();
-      speak(a, far, words.slice(0, 5));
-      const ms = performance.now() - t0;
-      // The vocabulary repeats every 1,500 words; the nearest copy ahead wins.
-      expect(a.cursor).toBe(7007 % 1500);
+      const ms = bestOf(3, () => {
+        const a = new ScriptAligner(script);
+        speak(a, words.slice(0, 5));
+        const t0 = performance.now();
+        speak(a, far, words.slice(0, 5));
+        const elapsed = performance.now() - t0;
+        // The vocabulary repeats every 1,500 words; the nearest copy ahead wins.
+        expect(a.cursor).toBe(7007 % 1500);
+        return elapsed;
+      });
       expect(ms / far.length).toBeLessThan(40);
     });
   });
