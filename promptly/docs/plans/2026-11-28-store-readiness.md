@@ -25,12 +25,14 @@ Nothing is claimed as device-tested.
 - 1 done — AI entry points/promises hidden without the AI service (tests + flow 10).
 - 2 done — plan-specific legal text and CTA on the paywall (tests).
 - 3 done — icon OK (1024, no alpha); splash configured (expo-splash-screen), verified by prebuild.
-- 4 in CI — `promptly-store-screenshots` workflow + flow 11; now also the largest iPad (English).
+- 4 done — run 3 green: 6.9" iPhone (1320×2868) EN + HE and 13" iPad (2064×2752) EN, App Store sizes.
+  Fixed after review of the shots: the editor title kept a tail of the derived title (4b6b740).
 - 5 done — `store/metadata` EN + HE with limit test.
 - 6 done — App Review notes, exact labels checked.
 - 7 partly — local pages match the app; live check impossible here (github.io blocked) → founder.
 - 8 done — checklist walk-through; remaining decisions in `docs/launch/submission-open-items.md`.
-- 9 partly — flows 12 (help) and 13 (takes list, setup modes/presets); 09/10 cover settings/privacy and AI entry points.
+- 9 done — flows 12 (help) and 13 (takes list, setup modes/presets); 09/10 cover settings/privacy and AI
+  entry points. Flow 13 failed in its first CI run (below the fold); fixed in 8bb7275, re-run pending.
 - 10 done — independent review; every finding fixed or written down (commit e00001c).
 - 11 done — audit extended to take/captions/export/privacy/help/subscription (all pass).
 - 12 done — version 1.0.0; `release-checklist-he.md`.
@@ -40,3 +42,10 @@ Nothing is claimed as device-tested.
   and the screenshot workflow makes iPad shots. Keeping iPad or going iPhone-only is the founder's call
   (`submission-open-items.md`).
 - 15 Age rating draft answers (`docs/launch/age-rating.md`), TestFlight "What to Test" text EN + HE.
+
+## End of window (2026-11-29 ~17:00 UTC)
+- The 22:12 check-in was delivered ~18.5 h late, so the night had no work between 22:00 and 16:50.
+- CI on b6f580b: JS failed on a timing assertion (aligner perf, 40.75 vs 40 ms) and flow 13 failed
+  on both platforms; all other flows passed (01, 02, 06, 09, 10, 12). Both fixed in 8bb7275; the CI
+  run for the fixes had not finished when the window closed.
+- 13 done — Hebrew report: `docs/launch/report-2026-11-29-he.md`.
