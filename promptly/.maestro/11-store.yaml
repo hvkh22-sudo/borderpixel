@@ -30,15 +30,15 @@ tags:
     visible:
       id: editor-body
     timeout: 10000
-- tapOn:
-    id: editor-body
-- inputText: ${BODY}
-- hideKeyboard:
-    optional: true
+# Title first: typing it stops the editor from deriving the title from the body. (Typing it after
+# the body left the end of the derived title behind, e.g. "3 habits for better videos three simpl…".)
 - tapOn:
     id: editor-title
 - eraseText: 80
 - inputText: ${TITLE}
+- tapOn:
+    id: editor-body
+- inputText: ${BODY}
 - hideKeyboard:
     optional: true
 - takeScreenshot: screenshots/store-${LANG_TAG}-2-editor
