@@ -49,3 +49,6 @@ Nothing is claimed as device-tested.
   on both platforms; all other flows passed (01, 02, 06, 09, 10, 12). Both fixed in 8bb7275; the CI
   run for the fixes had not finished when the window closed.
 - 13 done — Hebrew report: `docs/launch/report-2026-11-29-he.md`.
+- 18:35: CI on 8bb7275 — JS, builds and all Android flows green; iOS flow 13 failed (Maestro does not
+  read the selected state on iOS). Flow 13 now checks each mode's hint text; selected checks
+  Android-only. Store screenshots run on 4b6b740 green.

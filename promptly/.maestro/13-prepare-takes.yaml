@@ -21,29 +21,34 @@ tags:
 - takeScreenshot: screenshots/13-1-takes
 - runFlow: shared/go-back.yaml
 - runFlow: shared/new-script-to-prepare.yaml
-# The mode switch sits below the preview and the presets: scroll to it first. Checked by the
-# selected state (the hint under it can be off screen on small simulators).
+# The mode switch sits below the preview and the presets: scroll to it first. Each mode shows its own
+# hint under the switch, so the hint proves the tap took effect on both platforms. (Maestro reads
+# the selected state on Android only, so the selected checks are Android-only.)
 - scrollUntilVisible:
     element:
       id: mode-manual
     direction: DOWN
 - tapOn:
     id: mode-manual
-- assertVisible:
-    id: mode-manual
-    selected: true
+- scrollUntilVisible:
+    element: "Drag the script yourself"
+    direction: DOWN
 - tapOn:
     id: mode-timed
-- assertVisible:
-    id: mode-timed
-    selected: true
+- scrollUntilVisible:
+    element: "Scrolls at a steady pace"
+    direction: DOWN
 - scrollUntilVisible:
     element:
       id: preset-youtube
     direction: UP
 - tapOn:
     id: preset-youtube
-- assertVisible:
-    id: preset-youtube
-    selected: true
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible:
+          id: preset-youtube
+          selected: true
 - takeScreenshot: screenshots/13-2-setup
