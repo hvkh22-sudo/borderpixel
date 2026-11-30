@@ -27,3 +27,10 @@ name/prices, no destructive git. Nothing claimed as device-tested.
 - P1 done (listing text + test), P2 done (feature graphic; emulator screenshots in CI), P3 done
   (manifest permissions checked via prebuild, targetSdk 36; Data safety note), P4 done (workflow +
   Hebrew guide).
+- Q2 done — Takes/Home no longer parse caption JSON (≈50 MB for 500 long takes); timing test.
+  Long scripts were already covered (aligner, teleprompter, scroll model perf tests).
+- Q3 done — record screen accessibility audit (ready, countdown, recording); helper shared.
+- Q4 done — independent Hebrew copy review, 34 fixes.
+- Q5 done — E2E 13 (takes/setup, iOS fix pending CI) and 14 (stale deep links); dark mode and
+  large text are covered by the 08 tour, iPad by the store screenshot run.
+- M1 done — `docs/marketing/launch-kit.md` (preview video script, landing copy, posts).
