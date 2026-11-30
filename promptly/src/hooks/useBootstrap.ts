@@ -9,7 +9,7 @@ import { getLocales } from 'expo-localization';
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { deriveAccess } from '../features/monetization/entitlements';
+import { deriveAccess, FREE_ACCESS } from '../features/monetization/entitlements';
 import { loadFirstRun } from '../features/onboarding/firstRun';
 import { canonicalSpeechLocale } from '../features/settings/speechLocales';
 import { recoverOrphanRecordings } from '../features/recording/orphanRecovery';
@@ -103,7 +103,14 @@ export function useBootstrap(): { ready: boolean; recovered: number } {
           if (alive) useAccess.getState().setAccess(deriveAccess(info));
           return { ok: true as const, info };
         },
-        (error: unknown) => ({ ok: false as const, error }),
+        (error: unknown) => {
+          // RevenueCat answers from its on-device cache when offline, so a failure here means no
+          // cache: a fresh install that has bought nothing on this device yet. Apply the free tier
+          // (its trial takes included) instead of leaving every limit off for the whole session;
+          // the customer-info listener replaces it as soon as RevenueCat answers.
+          if (alive && !useAccess.getState().loaded) useAccess.getState().setAccess(FREE_ACCESS);
+          return { ok: false as const, error };
+        },
       );
 
       // After first paint: the recovery banner and the Takes list read the

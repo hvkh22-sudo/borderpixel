@@ -196,6 +196,16 @@ describe('Delete all my data', () => {
 });
 
 describe('Paywall', () => {
+  it('offers Retry after an offline load failure and shows the plans once it works', async () => {
+    const monthly = { identifier: 'm', product: { priceString: '$4.99' } };
+    mockFetchPackages.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ monthly, annual: null, lifetime: null });
+    const Paywall = require('../paywall').default;
+    await renderScreen(<Paywall />);
+    await fireEvent.press(await screen.findByTestId('paywall-retry'));
+    expect(await screen.findByLabelText('Monthly, $4.99/month')).toBeTruthy();
+    expect(screen.queryByTestId('paywall-unavailable')).toBeNull();
+  });
+
   it('selects an available plan when the offering has no annual package', async () => {
     const monthly = { identifier: 'm', product: { priceString: '$4.99' } };
     mockFetchPackages.mockResolvedValue({ monthly, annual: null, lifetime: null });

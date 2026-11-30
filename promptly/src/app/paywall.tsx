@@ -37,14 +37,21 @@ export default function Paywall() {
   const [message, setMessage] = useState<string | null>(null);
   useAnnounce(message);
 
-  useEffect(() => {
-    track({ name: 'paywall_viewed', trigger: isKnownTrigger(trigger) ? trigger : 'general' });
+  const fetchOffering = () =>
     fetchPackages()
       .then((p) => {
         setPackages(p);
         if (!p.monthly && !p.annual && !p.lifetime) setLoadFailed(true);
       })
       .catch(() => setLoadFailed(true));
+  const retryLoad = () => {
+    setLoadFailed(false);
+    setPackages(null);
+    void fetchOffering();
+  };
+  useEffect(() => {
+    track({ name: 'paywall_viewed', trigger: isKnownTrigger(trigger) ? trigger : 'general' });
+    void fetchOffering();
   }, [trigger]);
 
   const options: { key: PlanKey; pkg: PurchasesPackage | null; label: string; price: string; badge?: string }[] = [];
@@ -134,7 +141,15 @@ export default function Paywall() {
         ) : null}
 
         {!packages && !loadFailed ? <ActivityIndicator color={colors.primary} accessibilityLabel={t('common.loading')} /> : null}
-        {loadFailed ? <Text testID="paywall-unavailable" muted center>{t('paywall.unavailable')}</Text> : null}
+        {loadFailed ? (
+          <>
+            <Text testID="paywall-unavailable" muted center>
+              {t('paywall.unavailable')}
+            </Text>
+            {/* Offline when it opened: try again here instead of closing and reopening. */}
+            <Button testID="paywall-retry" label={t('common.retry')} variant="secondary" onPress={retryLoad} />
+          </>
+        ) : null}
 
         <View style={styles.options} accessibilityRole="radiogroup" accessibilityLabel={t('a11y.plans')}>
           {options.map((o) => {
