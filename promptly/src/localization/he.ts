@@ -353,6 +353,7 @@ export const he: Strings = {
     restoredSound: 'הקול שוחזר.',
     restoreSoundFailed: 'לא הצלחנו לצרף את הקול. הסרטון והאודיו שהוקלט נשמרים.',
     notFound: 'הטייק הזה כבר לא קיים.',
+    recoveredNote: 'שוחזר אחרי ש-Promptly נסגרה באמצע הקלטה. ייתכן שסוף הסרטון חסר.',
     missingFile: 'קובץ הווידאו חסר.',
   },
   captions: {

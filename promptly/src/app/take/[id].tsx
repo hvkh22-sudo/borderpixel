@@ -162,6 +162,12 @@ export default function Take() {
           onPress={() => void restoreSound()}
         />
       ) : null}
+      {rec.status === 'recovered' && !notice ? (
+        // Registered by recovery after the app closed mid-take: the end of the file may be missing.
+        <Text testID="take-recovered-note" variant="callout" muted center>
+          {t('preview.recoveredNote')}
+        </Text>
+      ) : null}
       {notice === 'interrupted' || notice === 'storage_full' || notice === 'audio_partial' ? (
         <Text variant="callout" muted center accessibilityLiveRegion="polite">
           {t(notice === 'storage_full' ? 'record.savedStorageFull' : notice === 'audio_partial' ? 'record.savedAudioPartial' : 'record.savedInterrupted')}

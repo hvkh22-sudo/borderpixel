@@ -336,6 +336,7 @@ export const en = {
     restoredSound: 'Sound restored.',
     restoreSoundFailed: 'The sound could not be added. The video and the recorded audio are kept.',
     notFound: 'This take no longer exists.',
+    recoveredNote: 'Recovered after Promptly closed during recording. The end of the video may be missing.',
     missingFile: 'This video file is missing.',
   },
   captions: {
