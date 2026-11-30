@@ -214,3 +214,43 @@ describe('KeyValueStore', () => {
     expect(await kv.get('vf', 0)).toBe(0);
   });
 });
+
+describe('RecordingRepository list summaries', () => {
+  it('matches the full list minus caption text, with hasCues only for non-empty captions', async () => {
+    const { recordings } = await setup();
+    const a = await recordings.add({ scriptId: null, fileName: 'a.mp4', durationMs: 1000, width: null, height: null, status: 'ready' });
+    const b = await recordings.add({ scriptId: 's', fileName: 'b.mp4', durationMs: 2000, width: 1080, height: 1920, status: 'recovered' });
+    const c = await recordings.add({ scriptId: null, fileName: 'c.mp4', durationMs: 3000, width: null, height: null, status: 'ready' });
+    await recordings.saveCaptions(a.id, [{ id: 'c1', startMs: 0, endMs: 500, text: 'Hi' }] as never, 'bold', 'upper');
+    await recordings.saveCaptions(c.id, [] as never, 'clean');
+    const full = await recordings.list();
+    const sums = await recordings.listSummaries();
+    expect(sums.map((s) => s.id)).toEqual(full.map((r) => r.id));
+    for (const [i, s] of sums.entries()) {
+      const { cues, ...rest } = full[i]!;
+      expect(s).toEqual({ ...rest, hasCues: !!cues?.length });
+      expect('cues' in s).toBe(false);
+    }
+    expect(sums.find((s) => s.id === b.id)).toMatchObject({ status: 'recovered', hasCues: false });
+    expect(await recordings.listSummaries({ limit: 2 })).toHaveLength(2);
+    expect((await recordings.getByFileName('b.mp4'))?.id).toBe(b.id);
+    expect(await recordings.getByFileName('nope.mp4')).toBeNull();
+  });
+
+  it('stays fast with hundreds of long captioned takes (caption JSON is not read)', async () => {
+    const { recordings } = await setup();
+    const cues = Array.from({ length: 300 }, (_, i) => ({ id: `c${i}`, startMs: i * 2000, endMs: i * 2000 + 1800, text: 'some caption words here' }));
+    for (let i = 0; i < 300; i++) {
+      const r = await recordings.add({ scriptId: null, fileName: `t${i}.mp4`, durationMs: 600_000, width: null, height: null, status: 'ready' });
+      await recordings.saveCaptions(r.id, cues as never, 'clean');
+    }
+    const time = async (f: () => Promise<unknown>) => {
+      const t0 = performance.now();
+      await f();
+      return performance.now() - t0;
+    };
+    const summaries = Math.min(await time(() => recordings.listSummaries()), await time(() => recordings.listSummaries()));
+    const full = Math.min(await time(() => recordings.list()), await time(() => recordings.list()));
+    expect(summaries).toBeLessThan(full / 3);
+  });
+});

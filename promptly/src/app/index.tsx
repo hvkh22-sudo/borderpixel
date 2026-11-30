@@ -34,7 +34,7 @@ export default function Home() {
   const { data } = useFocusData(async () => {
     const repos = await getRepositories();
     // Only the three shown: not every script body and every take's captions on each focus.
-    const [scripts, takes] = await Promise.all([repos.scripts.list({ sort: 'recent', limit: 3 }), repos.recordings.list({ limit: 3 })]);
+    const [scripts, takes] = await Promise.all([repos.scripts.list({ sort: 'recent', limit: 3 }), repos.recordings.listSummaries({ limit: 3 })]);
     return { scripts, takes };
   });
   const firstRunHydrated = useFirstRun((s) => s.hydrated);
@@ -170,7 +170,7 @@ export default function Home() {
               <Button testID="home-see-all-takes" label={t('home.seeAll')} variant="ghost" onPress={() => router.push('/takes')} />
             </View>
             {data.takes.map((r) => (
-              <Card key={r.id} testID="home-take-item" onPress={() => router.push(`/take/${r.id}`)} accessibilityLabel={[new Date(r.createdAt).toLocaleString(), formatClock(r.durationMs), r.cues ? t('takes.captioned') : null].filter(Boolean).join(', ')}>
+              <Card key={r.id} testID="home-take-item" onPress={() => router.push(`/take/${r.id}`)} accessibilityLabel={[new Date(r.createdAt).toLocaleString(), formatClock(r.durationMs), r.hasCues ? t('takes.captioned') : null].filter(Boolean).join(', ')}>
                 <View style={styles.takeRow}>
                   <View style={[styles.thumb, { backgroundColor: colors.surfaceRaised }]}>
                     <Ionicons name="play" size={18} color={colors.text} />
@@ -179,7 +179,7 @@ export default function Home() {
                     <Text variant="callout">{new Date(r.createdAt).toLocaleString()}</Text>
                     <Text variant="caption" muted>
                       {formatClock(r.durationMs)}
-                      {r.cues ? ` · ${t('takes.captioned')}` : ''}
+                      {r.hasCues ? ` · ${t('takes.captioned')}` : ''}
                     </Text>
                   </View>
                 </View>

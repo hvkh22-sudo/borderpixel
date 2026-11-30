@@ -10,7 +10,7 @@ import { useFocusData } from '../hooks/useAsyncData';
 import { formatClock, t } from '../localization/i18n';
 import { flipInRtl } from '../localization/layoutDirection';
 import { getRepositories } from '../services/db';
-import type { Recording } from '../storage/repositories';
+import type { RecordingSummary } from '../storage/repositories';
 import { useTheme } from '../theme/ThemeProvider';
 import { radius, readable, spacing } from '../theme/tokens';
 
@@ -19,13 +19,13 @@ type Colors = ReturnType<typeof useTheme>['colors'];
 const openTake = (id: string) => router.push(`/take/${id}`);
 
 /** Memoized row: list re-renders (focus reloads) only touch rows whose recording changed. */
-const TakeRow = memo(function TakeRow({ item, colors }: { item: Recording; colors: Colors }) {
+const TakeRow = memo(function TakeRow({ item, colors }: { item: RecordingSummary; colors: Colors }) {
   const when = new Date(item.createdAt).toLocaleString();
   return (
     <Pressable
       testID="takes-item"
       accessibilityRole="button"
-      accessibilityLabel={[when, formatClock(item.durationMs), item.cues ? t('takes.captioned') : null].filter(Boolean).join(', ')}
+      accessibilityLabel={[when, formatClock(item.durationMs), item.hasCues ? t('takes.captioned') : null].filter(Boolean).join(', ')}
       onPress={() => openTake(item.id)}
       style={({ pressed }) => [styles.row, { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.85 : 1 }]}
     >
@@ -36,7 +36,7 @@ const TakeRow = memo(function TakeRow({ item, colors }: { item: Recording; color
         <Text variant="callout">{when}</Text>
         <Text variant="caption" muted>
           {formatClock(item.durationMs)}
-          {item.cues ? ` · ${t('takes.captioned')}` : ''}
+          {item.hasCues ? ` · ${t('takes.captioned')}` : ''}
         </Text>
       </View>
       <Ionicons {...decorative} name="chevron-forward" size={18} color={colors.textMuted} style={flipInRtl()} />
@@ -44,12 +44,12 @@ const TakeRow = memo(function TakeRow({ item, colors }: { item: Recording; color
   );
 });
 
-const keyOf = (r: Recording) => r.id;
+const keyOf = (r: RecordingSummary) => r.id;
 
 export default function Takes() {
   const { colors } = useTheme();
-  const { data } = useFocusData(async () => (await getRepositories()).recordings.list());
-  const renderItem = useCallback(({ item }: { item: Recording }) => <TakeRow item={item} colors={colors} />, [colors]);
+  const { data } = useFocusData(async () => (await getRepositories()).recordings.listSummaries());
+  const renderItem = useCallback(({ item }: { item: RecordingSummary }) => <TakeRow item={item} colors={colors} />, [colors]);
   return (
     <FlatList
       style={{ backgroundColor: colors.background }}

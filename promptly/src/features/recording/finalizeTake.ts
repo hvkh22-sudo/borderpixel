@@ -156,7 +156,7 @@ async function finalizeNamed(input: FinalizeInput, id: string, inPlace: string |
   const repos = await getRepositories();
   // Idempotent: a take that was already registered (e.g. salvaged after a stop timeout and
   // then reported finished) is never added twice.
-  const existing = (await repos.recordings.list()).find((r) => r.fileName === fileName);
+  const existing = await repos.recordings.getByFileName(fileName);
   if (existing) return { recordingId: existing.id, audioMergeFailed };
   await repos.recordings.add({
     id,

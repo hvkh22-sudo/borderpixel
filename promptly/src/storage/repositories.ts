@@ -374,6 +374,9 @@ export interface Recording {
   audioMissing: boolean;
 }
 
+/** A take for lists (Home, Takes): everything but the caption text, which can be large per take. */
+export type RecordingSummary = Omit<Recording, 'cues'> & { hasCues: boolean };
+
 interface RecordingRow {
   id: string;
   script_id: string | null;
@@ -442,6 +445,29 @@ export class RecordingRepository {
 
   async get(id: string): Promise<Recording | null> {
     const row = await this.deps.db.getFirstAsync<RecordingRow>('SELECT * FROM recordings WHERE id = ?', [id]);
+    return row ? toRecording(row) : null;
+  }
+
+  /**
+   * Lists without the caption JSON (hundreds of long captioned takes would otherwise be parsed on
+   * every focus of the Takes screen). `hasCues` is true when at least one caption is saved.
+   */
+  async listSummaries(opts: { limit?: number } = {}): Promise<RecordingSummary[]> {
+    const limit = opts.limit != null ? ` LIMIT ${Math.max(0, Math.floor(opts.limit))}` : '';
+    const rows = await this.deps.db.getAllAsync<Omit<RecordingRow, 'captions_json'> & { has_cues: number }>(
+      `SELECT id, script_id, file_name, duration_ms, width, height, created_at, caption_style, caption_position, saved_to_library, status, audio_missing,
+         (captions_json IS NOT NULL AND captions_json NOT IN ('', '[]')) AS has_cues
+       FROM recordings ORDER BY created_at DESC${limit}`,
+      [],
+    );
+    return rows.map((r) => {
+      const { cues: _cues, ...rest } = toRecording({ ...r, captions_json: null });
+      return { ...rest, hasCues: r.has_cues === 1 };
+    });
+  }
+
+  async getByFileName(fileName: string): Promise<Recording | null> {
+    const row = await this.deps.db.getFirstAsync<RecordingRow>('SELECT * FROM recordings WHERE file_name = ?', [fileName]);
     return row ? toRecording(row) : null;
   }
 

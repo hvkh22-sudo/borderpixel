@@ -78,6 +78,7 @@ jest.mock('../../../services/db', () => ({
   getRepositories: async () => ({
     recordings: {
       list: async () => mockRecordings,
+      getByFileName: async (f: string) => mockRecordings.find((r) => r.fileName === f) ?? null,
       add: async (r: { id: string; fileName: string; status: string; audioMissing?: boolean }) => {
         if (mockRepoFail.add) throw new Error('db');
         mockRecordings.push(r);
