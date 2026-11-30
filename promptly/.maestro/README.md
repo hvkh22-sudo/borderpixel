@@ -40,6 +40,7 @@ Maestro README). On the iPhone, follow the same steps by hand using the flow fil
   11-store.yaml            # (tag store) App Store screenshots, run by promptly-store-screenshots
   12-help.yaml             # Settings → Help: FAQ and support contact
   13-prepare-takes.yaml    # Takes list (empty state), setup screen modes and presets, no camera
+  14-deep-links.yaml       # stale links to a deleted take / script: not-found state, Back goes home
   shared/                  # helpers used with runFlow (launch, onboarding, dialogs, back, record)
 ```
 

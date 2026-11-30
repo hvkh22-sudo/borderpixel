@@ -1,0 +1,31 @@
+# Stale deep links: a link to a deleted take or script shows a clear "no longer exists" state
+# (not a blank screen or an empty prompter), and Back leads home.
+appId: app.promptly.placeholder
+tags:
+  - core
+---
+- runFlow: shared/launch.yaml
+- runFlow: shared/skip-onboarding.yaml
+- openLink: promptly://export/does-not-exist
+- extendedWaitUntil:
+    visible: "This take no longer exists."
+    timeout: 10000
+- takeScreenshot: screenshots/14-1-export-not-found
+- tapOn:
+    id: export-not-found-back
+- extendedWaitUntil:
+    visible:
+      id: home-create
+    timeout: 10000
+- openLink: promptly://prepare/does-not-exist
+- extendedWaitUntil:
+    visible: "This item no longer exists."
+    timeout: 10000
+- assertNotVisible:
+    id: prepare-start
+- tapOn:
+    id: prepare-not-found-back
+- extendedWaitUntil:
+    visible:
+      id: home-create
+    timeout: 10000
