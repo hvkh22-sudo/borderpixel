@@ -226,6 +226,20 @@ describe('RecordingSession', () => {
     expect(vf.start).toHaveBeenCalledWith({ audioFilePrefix: 'file:///docs/recordings/take_1', recordingStartedAt: expect.any(Number) });
   });
 
+  it.each([
+    [true, true, 'audio_partial'],
+    [true, false, null],
+    [false, true, null], // shared audio: the camera has its own microphone track
+  ])('separate audio %s, recognizer gave up %s → notice %s', async (separateAudio, gaveUp, notice) => {
+    const h = setup();
+    const vf = fakeVoiceFollow({ stoppedEarly: () => gaveUp });
+    const rec = await startRecording(h, { scriptId: 's1', voiceFollow: vf, separateAudio });
+    await h.session.stop();
+    rec.finish();
+    await flush();
+    expect(h.deps.onTakeSaved).toHaveBeenCalledWith(expect.objectContaining({ notice }));
+  });
+
   it('a Voice Follow start failure never stops the recording', async () => {
     const h = setup();
     const vf = fakeVoiceFollow({ start: jest.fn(() => Promise.reject(new Error('no recognizer'))) });

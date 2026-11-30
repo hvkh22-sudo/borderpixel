@@ -162,9 +162,9 @@ export default function Take() {
           onPress={() => void restoreSound()}
         />
       ) : null}
-      {notice === 'interrupted' || notice === 'storage_full' ? (
+      {notice === 'interrupted' || notice === 'storage_full' || notice === 'audio_partial' ? (
         <Text variant="callout" muted center accessibilityLiveRegion="polite">
-          {t(notice === 'storage_full' ? 'record.savedStorageFull' : 'record.savedInterrupted')}
+          {t(notice === 'storage_full' ? 'record.savedStorageFull' : notice === 'audio_partial' ? 'record.savedAudioPartial' : 'record.savedInterrupted')}
         </Text>
       ) : null}
       {tip ? (

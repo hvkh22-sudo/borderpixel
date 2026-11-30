@@ -49,6 +49,8 @@ const BENIGN_ERRORS = new Set(['no-speech', 'speech-timeout', 'aborted', 'nomatc
  */
 const TRANSIENT_ERRORS = new Set(['busy', 'client', 'too-many-requests']);
 const MAX_TRANSIENT_RETRIES = 3;
+/** With separate audio the recognizer is the take's only microphone: try harder before giving up. */
+const MAX_TRANSIENT_RETRIES_PERSISTING = 10;
 
 export class ExpoSpeechEngine implements SpeechEngine {
   private running = false;
@@ -166,7 +168,8 @@ export class ExpoSpeechEngine implements SpeechEngine {
       if (BENIGN_ERRORS.has(e.error)) return;
       // A late error from a session we already stopped is not about the current one.
       if (this.staleEnds > 0) return;
-      if (TRANSIENT_ERRORS.has(e.error) && this.running && this.transientErrors < MAX_TRANSIENT_RETRIES) {
+      const maxRetries = this.lastOptions?.persistAudio ? MAX_TRANSIENT_RETRIES_PERSISTING : MAX_TRANSIENT_RETRIES;
+      if (TRANSIENT_ERRORS.has(e.error) && this.running && this.transientErrors < maxRetries) {
         this.transientErrors++;
         return; // the session's 'end' restarts it, with backoff
       }
@@ -194,7 +197,7 @@ export class ExpoSpeechEngine implements SpeechEngine {
         this.restartTimer = setTimeout(() => {
           this.restartTimer = null;
           if (this.running && !this.nativeActive) this.startNative();
-        }, this.transientErrors > 0 ? 300 * this.transientErrors : Platform.OS === 'android' ? 50 : 150);
+        }, this.transientErrors > 0 ? Math.min(2000, 300 * this.transientErrors) : Platform.OS === 'android' ? 50 : 150);
       }
     });
     return () => sub.remove();

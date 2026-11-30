@@ -16,6 +16,8 @@ export interface VoiceFollowApi {
   stop(): Promise<PersistedAudio[]>;
   /** Audio segments persisted so far (fallback when stop() does not settle). */
   collectedAudio(): PersistedAudio[];
+  /** True when the recognizer stopped with an error during the current run (not by stop()). */
+  stoppedEarly(): boolean;
   resync(charOffset: number): void;
 }
 
@@ -32,6 +34,7 @@ export function useVoiceFollow(script: string): VoiceFollowApi {
   const active = useRef(false);
   // Bumped by stop() and unmount: a start() that resolves afterwards must release the mic.
   const generation = useRef(0);
+  const failedDuringRun = useRef(false);
 
   useEffect(() => {
     const gen = generation;
@@ -47,6 +50,7 @@ export function useVoiceFollow(script: string): VoiceFollowApi {
     const subs = [
       engine.onResult((e) => controller.handleResult(e, Date.now())),
       engine.onError((code, message) => {
+        if (active.current) failedDuringRun.current = true;
         controller.handleError(code);
         logDiagnostic('speech', code, message);
         track({ name: 'voice_follow_failed', code });
@@ -93,6 +97,7 @@ export function useVoiceFollow(script: string): VoiceFollowApi {
         return false;
       }
       persisted.current = [];
+      failedDuringRun.current = false;
       controller.markStarting();
       try {
         await engine.start({
@@ -135,8 +140,9 @@ export function useVoiceFollow(script: string): VoiceFollowApi {
   }, [controller, engine]);
 
   const collectedAudio = useCallback(() => [...persisted.current], []);
+  const stoppedEarly = useCallback(() => failedDuringRun.current, []);
 
   const resync = useCallback((charOffset: number) => controller.resyncToChar(charOffset, Date.now()), [controller]);
 
-  return { snapshot, start, stop, collectedAudio, resync };
+  return { snapshot, start, stop, collectedAudio, stoppedEarly, resync };
 }

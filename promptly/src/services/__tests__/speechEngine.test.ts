@@ -102,6 +102,23 @@ describe('ExpoSpeechEngine', () => {
     expect(errors).toHaveBeenCalledWith('unknown', '');
   });
 
+  it('keeps retrying longer when it is the take\'s only microphone (separate audio), with capped backoff', async () => {
+    const engine = new ExpoSpeechEngine(() => {});
+    const errors = jest.fn();
+    engine.onEnd(() => {});
+    engine.onError(errors);
+    await engine.start({ ...opts, persistAudio: true, audioFilePrefix: 'file:///docs/recordings/take_1', recordingStartedAt: 0 });
+    for (let i = 1; i <= 10; i++) {
+      emit('error', { error: 'busy', message: '' });
+      emit('end');
+      jest.advanceTimersByTime(2000);
+      expect(start).toHaveBeenCalledTimes(1 + i);
+    }
+    expect(errors).not.toHaveBeenCalled();
+    emit('error', { error: 'busy', message: '' });
+    expect(errors).toHaveBeenCalledWith('unknown', '');
+  });
+
   it('ignores a late error from a session that was already stopped', async () => {
     const engine = new ExpoSpeechEngine();
     const errors = jest.fn();

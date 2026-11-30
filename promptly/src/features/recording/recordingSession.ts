@@ -44,10 +44,12 @@ export interface VoiceFollowLike {
   stop(): Promise<PersistedAudio[]>;
   /** Audio segments persisted so far (used when stop() does not settle in time). */
   collectedAudio(): PersistedAudio[];
+  /** True when the recognizer gave up during the take (separate audio: the sound stops there). */
+  stoppedEarly?(): boolean;
 }
 
 /** Why the user should be told something on the take screen. */
-export type TakeNotice = 'interrupted' | 'storage_full';
+export type TakeNotice = 'interrupted' | 'storage_full' | 'audio_partial';
 
 export interface SavedTake extends FinalizeResult {
   notice: TakeNotice | null;
@@ -375,7 +377,11 @@ export class RecordingSession {
   }
 
   private async complete(take: Take, path: string, finishedAt: number, salvaged: boolean): Promise<void> {
+    // Read before stopping: with separate audio the recognizer is the only microphone, so if it gave
+    // up mid-take the sound ends there and the take screen must say so.
+    const audioCutShort = take.opts.separateAudio && take.opts.voiceFollow?.stoppedEarly?.() === true;
     const audio = await this.stopVoiceFollow(take);
+    if (audioCutShort && !take.notice) take.notice = 'audio_partial';
     const startedAt = take.startedAt ?? take.requestedAt;
     const durationMs = Math.max(0, finishedAt - startedAt);
     try {

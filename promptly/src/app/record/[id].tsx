@@ -226,6 +226,7 @@ export default function RecordScreen() {
             }),
           stop: vf.stop,
           collectedAudio: vf.collectedAudio,
+          stoppedEarly: vf.stoppedEarly,
         }
       : null,
   });
