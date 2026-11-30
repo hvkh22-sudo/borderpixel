@@ -41,6 +41,8 @@ export interface Env {
   PLAY_INTEGRITY_SA_JSON?: string;
   UNVERIFIED_PAID_PER_DAY?: string;
   PAID_REQUIRES_INTEGRITY?: string;
+  /** 'true' lets sandbox (test) purchases grant paid AI allowances. Off in production. */
+  ALLOW_SANDBOX_PURCHASES?: string;
   COUNTERS: DurableObjectNamespace<Counters>;
 }
 
@@ -191,7 +193,7 @@ export default {
     return handle(req, {
       store: new DurableQuotaStore(env.COUNTERS),
       llm: new AnthropicLlm(env.ANTHROPIC_API_KEY, env.MODEL),
-      entitlement: (id) => fetchEntitlement(id, env.REVENUECAT_SECRET_KEY, Date.now()),
+      entitlement: (id) => fetchEntitlement(id, env.REVENUECAT_SECRET_KEY, Date.now(), env.ALLOW_SANDBOX_PURCHASES === 'true'),
       now: Date.now,
       config,
       log: (entry) => console.log(JSON.stringify(entry)),

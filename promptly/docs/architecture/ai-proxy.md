@@ -129,3 +129,14 @@ character plus 2,000 tokens for the schema.
   can be spent by one attacker until `enforce` is on. `enforce` is a deploy gate, not optional.
 - Founder approval of model, allowances, budget; set `AI_ENABLED=true`.
 - Quality eval across models (see docs/business/ai-unit-economics.md).
+
+## Security review 2026-11-30
+- Fixed: sandbox (TestFlight / test-track) purchases no longer grant paid AI allowances
+  (`ALLOW_SANDBOX_PURCHASES=true` only for the founder's own testing); a timeout or lost connection
+  keeps the user's charge (bill unknown) instead of being a free retry against the budget; the
+  creator-input tag filter also catches whitespace, zero-width and full-width look-alikes; the Studio
+  `tool` route param is checked before it can reach analytics; release workflows run with
+  `contents: read`.
+- Open (before AI is turned on): the single `integrity` Durable Object prunes by listing every cached
+  key on each attestation (O(users)); bound it with `list({limit})` or an alarm before scale.
+  Also restrict "Sandbox testing access" in the RevenueCat dashboard.

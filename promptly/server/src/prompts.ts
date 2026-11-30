@@ -25,7 +25,14 @@ Reply in the same language as the creator's input unless a target language is gi
 const wordsFor = (sec?: number) => (sec ? Math.round((sec / 60) * 150) : undefined);
 
 /** Creator text must not be able to close its data tag and continue as instructions. */
-const neutralize = (text: string) => text.replace(/<(\/?)\s*creator_input/gi, '<$1creator-input');
+// Zero-width/format characters are dropped and full-width "<" folded first, so look-alikes such as
+// "< /creator_input>", "<\u200b/creator_input" or "\uFF1C/creator_input" cannot slip past.
+const INVISIBLE = /[\u00AD\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]/g;
+const neutralize = (text: string) =>
+  text
+    .replace(INVISIBLE, '')
+    .replace(/[\uFF1C\uFE64]/g, '<')
+    .replace(/<\s*(\/?)\s*creator[\s_-]*input/gi, '<$1creator-input');
 
 function wrap(label: string, text?: string): string {
   return text ? `<creator_input name="${label}">\n${neutralize(text)}\n</creator_input>\n` : '';

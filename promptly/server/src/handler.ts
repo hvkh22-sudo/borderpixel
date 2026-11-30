@@ -315,9 +315,13 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     // (429/overloaded): nothing billed. Otherwise unknown (timeout, disconnect): the worst case stays.
     if (e instanceof LlmError && e.usage) await settle(costMicro(e.usage));
     else if (kind === 'rate_limited' || kind === 'overloaded') await settle(0);
-    // A refused or unusable answer consumed a completion, so it keeps its charge (otherwise it could
-    // be retried for free); so does a request the client abandoned. Provider failures are refunded.
-    if (kind !== 'refused' && kind !== 'bad_output' && kind !== 'aborted') await deps.store.refund(scope, chargedKey);
+    // The user's request is refunded only when the provider certainly did not bill it: rejected
+    // before generation (429/overloaded) or an HTTP error response. A refused or unusable answer, an
+    // abandoned request, and a timeout or lost connection (bill unknown) keep their charge; otherwise
+    // they could be repeated for free while the budget pays (security review 2026-11-30).
+    const providerRejected =
+      kind === 'rate_limited' || kind === 'overloaded' || (kind === 'upstream' && e instanceof LlmError && e.message.startsWith('status '));
+    if (providerRejected) await deps.store.refund(scope, chargedKey);
     deps.log({ event: 'studio_error', tool: parsed.tool, plan: ent.plan, kind, ms: deps.now() - started });
     if (kind === 'rate_limited') return json(429, { error: 'rate_limited' });
     if (kind === 'refused') return json(422, { error: 'refused' });

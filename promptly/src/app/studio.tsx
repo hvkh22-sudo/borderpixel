@@ -33,13 +33,16 @@ import { MAX_FONT_SCALE, radius, spacing, touchTarget, typography } from '../the
 
 const EDIT_TOOLS: StudioTool[] = ['improve', 'shorten', 'conversational', 'hook', 'tone', 'platform'];
 const DURATIONS = [30, 60, 90, 180] as const;
+/** Route params are untrusted (deep links): only known tools pass, so nothing else reaches analytics. */
+const asTool = (v: string | undefined): StudioTool | null =>
+  v === 'generate' || (EDIT_TOOLS as string[]).includes(v ?? '') ? (v as StudioTool) : null;
 
 export default function Studio() {
-  const params = useLocalSearchParams<{ scriptId?: string; tool?: StudioTool }>();
+  const params = useLocalSearchParams<{ scriptId?: string; tool?: string }>();
   const { colors } = useTheme();
   const [script, setScript] = useState<Script | null>(null);
   const [versions, setVersions] = useState<ScriptVersionRow[]>([]);
-  const [tool, setTool] = useState<StudioTool | null>(params.tool ?? (params.scriptId ? null : 'generate'));
+  const [tool, setTool] = useState<StudioTool | null>(asTool(params.tool) ?? (params.scriptId ? null : 'generate'));
   const [topic, setTopic] = useState('');
   const [keyPoints, setKeyPoints] = useState('');
   const [audience, setAudience] = useState('');
