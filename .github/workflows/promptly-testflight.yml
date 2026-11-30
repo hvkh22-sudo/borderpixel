@@ -39,6 +39,10 @@ concurrency:
   group: promptly-testflight
   cancel-in-progress: false
 
+# Least privilege: these jobs only read the repository.
+permissions:
+  contents: read
+
 jobs:
   testflight:
     runs-on: ubuntu-latest

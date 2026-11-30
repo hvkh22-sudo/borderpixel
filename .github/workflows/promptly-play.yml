@@ -1,0 +1,102 @@
+# Manual: builds the Android App Bundle in Expo's cloud (EAS Build) and, when asked, uploads it to
+# Google Play's internal testing track as a draft release.
+# Needs repository secrets (Settings → Secrets and variables → Actions), added by the founder:
+#   EXPO_TOKEN                    — expo.dev access token (same as TestFlight)
+#   GOOGLE_SERVICE_ACCOUNT_JSON   — only for upload: the JSON key of a Google Cloud service account
+#                                   invited in Play Console (Users and permissions) with release rights
+# The package name is an input (chosen once by the founder; it can never change for a Play app).
+# Signing: EAS creates and keeps the upload keystore on the first build (no interactive step needed).
+# FIRST RELEASE: Google accepts the very first upload of a new app only through Play Console, so run
+# the first time with submit off, download the .aab from the EAS build page, and upload it in
+# Play Console → Testing → Internal testing. Later runs can upload with submit on.
+# Nothing here is committed back: app.json / eas.json are patched only inside the runner.
+name: promptly-play
+
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: 'Android package, e.g. com.example.teleprompter'
+        required: true
+        type: string
+      submit:
+        description: 'Upload to the internal testing track as a draft (not for the very first release)'
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: promptly-play
+  cancel-in-progress: false
+
+# Least privilege: these jobs only read the repository.
+permissions:
+  contents: read
+
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: promptly
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: promptly/package-lock.json
+
+      - name: Check secrets are present (names only)
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          SUBMIT: ${{ inputs.submit }}
+        run: |
+          missing=0
+          [ -n "$EXPO_TOKEN" ] || { echo "::error::Repository secret EXPO_TOKEN is not set"; missing=1; }
+          if [ "$SUBMIT" = "true" ] && [ -z "$GOOGLE_SERVICE_ACCOUNT_JSON" ]; then
+            echo "::error::Upload needs the GOOGLE_SERVICE_ACCOUNT_JSON secret"; missing=1
+          fi
+          exit $missing
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Write the service account key to a temp file
+        if: ${{ inputs.submit }}
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          umask 077
+          printf '%s' "$GOOGLE_SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/play_key.json"
+          node -e 'const k=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); if(k.type!=="service_account"||!k.private_key) process.exit(1)' "$RUNNER_TEMP/play_key.json" \
+            || { echo "::error::GOOGLE_SERVICE_ACCOUNT_JSON is not a service account key"; exit 1; }
+
+      - name: Apply the package name (and key path)
+        env:
+          PACKAGE: ${{ inputs.package }}
+          SUBMIT: ${{ inputs.submit }}
+        run: |
+          if [ "$SUBMIT" = "true" ]; then node scripts/playConfig.js "$PACKAGE" "$RUNNER_TEMP/play_key.json"
+          else node scripts/playConfig.js "$PACKAGE"; fi
+
+      - name: Link the EAS project (creates it on first run)
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: npx --yes eas-cli@27.11.0 init --non-interactive --force
+
+      - name: Build the App Bundle (EAS Build, ~20–40 min)
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: npx --yes eas-cli@27.11.0 build --platform android --profile play --non-interactive --wait
+
+      - name: Upload to internal testing (draft)
+        if: ${{ inputs.submit }}
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: npx --yes eas-cli@27.11.0 submit --platform android --profile play --latest --non-interactive --wait
+
+      - name: Remove the key file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/play_key.json"

@@ -15,6 +15,10 @@ concurrency:
   group: promptly-store-screenshots
   cancel-in-progress: true
 
+# Least privilege: these jobs only read the repository.
+permissions:
+  contents: read
+
 jobs:
   screenshots:
     runs-on: macos-26

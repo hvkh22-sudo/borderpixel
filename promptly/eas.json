@@ -29,12 +29,29 @@
       "env": {
         "EXPO_PUBLIC_FLAG_BURN_IN": "on"
       }
+    },
+    "play": {
+      "distribution": "store",
+      "channel": "play",
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_FLAG_BURN_IN": "on"
+      },
+      "android": {
+        "buildType": "app-bundle"
+      }
     }
   },
   "submit": {
     "production": {},
     "testflight": {
       "ios": {}
+    },
+    "play": {
+      "android": {
+        "track": "internal",
+        "releaseStatus": "draft"
+      }
     }
   }
 }
