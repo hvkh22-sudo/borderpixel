@@ -17,7 +17,7 @@ import { useAccess } from '../../state/access';
 import { useFirstRun } from '../../state/firstRun';
 import { useSettings } from '../../state/settings';
 import { useSpeakingRate } from '../../state/speakingRate';
-import { createRepos, renderScreen } from './testUtils';
+import { createRepos, renderScreen, unnamedControls } from './testUtils';
 
 // ---------------------------------------------------------------------------
 // Harness state (names start with `mock` so jest.mock factories may read them).
@@ -403,6 +403,20 @@ function RecordWithScript() {
   const Record = require('../record/[id]').default;
   return <Record />;
 }
+
+describe('Record: accessibility', () => {
+  it('every control has a role and a name: ready, during the countdown and while recording', async () => {
+    useSettings.getState().setPrompter({ countdownSec: 3 });
+    await openRecord();
+    expect(unnamedControls()).toEqual([]);
+    await press('record-button');
+    expect(unnamedControls()).toEqual([]);
+    for (let i = 0; i < 3; i++) await advance(1000);
+    await waitFor(() => expect(screen.getByTestId('record-timer')).toBeTruthy());
+    expect(unnamedControls()).toEqual([]);
+    await stopTakeAndSave();
+  });
+});
 
 describe('Record: timed take', () => {
   it('counts down, records, stops, saves the take and opens it', async () => {

@@ -6,7 +6,7 @@
 import { screen } from '@testing-library/react-native';
 
 import { useSettings } from '../../state/settings';
-import { createRepos, renderScreen } from './testUtils';
+import { createRepos, renderScreen, unnamedControls } from './testUtils';
 
 let mockRepos: Awaited<ReturnType<typeof createRepos>>;
 const mockParams: Record<string, string> = {};
@@ -39,28 +39,6 @@ jest.mock('../../services/purchases', () => ({
   manageSubscriptions: jest.fn(),
   restore: jest.fn(),
 }));
-
-type Node = { type: unknown; props: Record<string, unknown>; children: (Node | string)[] };
-const textOf = (n: Node | string): string =>
-  typeof n === 'string' ? n : [n.props.accessibilityLabel as string | undefined, ...n.children.map(textOf)].filter(Boolean).join(' ');
-function unnamedControls(): string[] {
-  const bad: string[] = [];
-  let controls = 0;
-  const visit = (n: Node | string) => {
-    if (typeof n === 'string') return;
-    if (n.props.accessibilityElementsHidden || n.props.importantForAccessibility === 'no-hide-descendants') return;
-    if (typeof n.type === 'string' && typeof n.props.onClick === 'function' && n.props.accessible !== false) {
-      controls++;
-      const name = ((n.props.accessibilityLabel as string | undefined) ?? textOf(n)).trim();
-      const role = n.props.accessibilityRole ?? n.props.role;
-      if (!name || !role) bad.push(`${String(n.props.testID ?? n.type)} role=${String(role)} name="${name}"`);
-    }
-    n.children.forEach(visit);
-  };
-  visit(screen.toJSON() as unknown as Node);
-  if (controls === 0) bad.push('no controls found');
-  return bad;
-}
 
 beforeEach(async () => {
   mockRepos = await createRepos();
