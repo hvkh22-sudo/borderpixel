@@ -18,3 +18,12 @@ name/prices, no destructive git. Nothing claimed as device-tested.
 | M1 | App Preview script, landing page copy, launch post drafts | marketing |
 
 ## Status
+- Q1 done — independent audit, 13 findings fixed with tests (permission gate, cold deep links,
+  Voice Follow error text + speech prompt before the take, failed caption save, Open Settings for
+  denied speech/Photos, not-found states, Android audio cut short reported, honest 'take kept'
+  message, paywall Retry, free tier when purchases never loaded, recovered-take note).
+- Q6 done — security review: sandbox purchases, timeout refunds, tag filter, deep-link param,
+  workflow permissions fixed; integrity-cache pruning left open (AI off) in ai-proxy.md.
+- P1 done (listing text + test), P2 done (feature graphic; emulator screenshots in CI), P3 done
+  (manifest permissions checked via prebuild, targetSdk 36; Data safety note), P4 done (workflow +
+  Hebrew guide).
