@@ -23,25 +23,30 @@ tags:
 - runFlow: shared/new-script-to-prepare.yaml
 # The mode switch sits below the preview and the presets: scroll to it first. Each mode shows its own
 # hint under the switch, so the hint proves the tap took effect on both platforms. (Maestro reads
-# the selected state on Android only, so the selected checks are Android-only.)
+# the selected state on Android only, so the selected checks are Android-only. iOS can merge the hint
+# into a larger accessibility label, hence the contains-match.)
+# Centered: at the bottom edge the button sits under the fixed "Open camera" footer, which would
+# take the tap.
 - scrollUntilVisible:
     element:
       id: mode-manual
     direction: DOWN
+    centerElement: true
 - tapOn:
     id: mode-manual
 - scrollUntilVisible:
-    element: "Drag the script yourself"
+    element: ".*Drag the script yourself.*"
     direction: DOWN
 - tapOn:
     id: mode-timed
 - scrollUntilVisible:
-    element: "Scrolls at a steady pace"
+    element: ".*Scrolls at a steady pace.*"
     direction: DOWN
 - scrollUntilVisible:
     element:
       id: preset-youtube
     direction: UP
+    centerElement: true
 - tapOn:
     id: preset-youtube
 - runFlow:
