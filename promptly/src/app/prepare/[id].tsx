@@ -27,6 +27,7 @@ import { track } from '../../services/analytics';
 import { getRepositories } from '../../services/db';
 import { support } from '../../services/deviceSupport';
 import { whenMicReleased } from '../../services/micCheck';
+import { ensureSpeechPermission } from '../../services/speechEngine';
 import { useAccess } from '../../state/access';
 import { useFirstRun } from '../../state/firstRun';
 import { useSettings, type ScrollMode } from '../../state/settings';
@@ -101,6 +102,9 @@ export default function Prepare() {
     openingRef.current = true;
     try {
       await whenMicReleased();
+      // Ask for speech recognition here, not over the live take (the record screen asks only if
+      // this was skipped). A denial is handled there: the take goes on with manual scrolling.
+      if (mode === 'voice') await ensureSpeechPermission().catch(() => false);
       router.push(`/record/${id}?mode=${mode}`);
     } finally {
       // Released after the push, so returning to this screen can start again.

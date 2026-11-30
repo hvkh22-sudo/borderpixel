@@ -119,6 +119,30 @@ describe('Mic check', () => {
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith(`/record/${id}?mode=timed`));
   });
 
+  it('asks for speech recognition before the camera opens in Voice Follow mode, not during the take', async () => {
+    const speech = jest.requireMock('expo-speech-recognition').ExpoSpeechRecognitionModule;
+    const order: string[] = [];
+    const getPerm = speech.getPermissionsAsync;
+    speech.getPermissionsAsync = () => Promise.resolve({ granted: false, canAskAgain: true });
+    speech.requestPermissionsAsync = () => (order.push('speech'), Promise.resolve({ granted: true }));
+    mockPush.mockImplementation(() => order.push('push'));
+    try {
+      useSettings.setState((st) => ({ prompter: { ...st.prompter, mode: 'voice' } }));
+      const s = await mockRepos.scripts.create({ title: 'T', body: 'Hello world' });
+      mockParams.id = s.id;
+      const Prepare = require('../prepare/[id]').default;
+      await renderScreen(<Prepare />);
+      await fireEvent.press(await screen.findByLabelText('Open camera'));
+      await waitFor(() => expect(mockPush).toHaveBeenCalledWith(`/record/${s.id}?mode=voice`));
+      expect(order).toEqual(['speech', 'push']);
+    } finally {
+      speech.getPermissionsAsync = getPerm;
+      delete speech.requestPermissionsAsync;
+      mockPush.mockReset();
+      useSettings.setState((st) => ({ prompter: { ...st.prompter, mode: 'timed' } }));
+    }
+  });
+
   it('opens one record screen for a double tap on Open camera', async () => {
     const s = await mockRepos.scripts.create({ title: 'T', body: 'Hello world' });
     mockParams.id = s.id;

@@ -325,7 +325,7 @@ export const he: Strings = {
     voiceListening: 'מאזין',
     voiceSpeaking: 'עוקב',
     voiceLost: 'איבדנו את המקום — הקישו על שורה כדי לקפוץ אליה',
-    voiceError: 'מעקב קולי נעצר. גללו ידנית או הקישו כדי לנסות שוב.',
+    voiceError: 'מעקב קולי נעצר בטייק הזה. גללו ידנית כדי להמשיך.',
     voiceRetry: 'הפעלה מחדש של מעקב קולי',
     failed: 'ההקלטה נעצרה באופן לא צפוי.',
     failedRecovered: 'ההקלטה נעצרה, אבל הטייק נשמר.',

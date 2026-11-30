@@ -8,6 +8,10 @@ import { useBootstrap } from '../hooks/useBootstrap';
 import { t } from '../localization/i18n';
 import { ThemeProvider, useTheme } from '../theme/ThemeProvider';
 
+// A deep link opened with the app closed (promptly://paywall, …/record/<id>) still gets Home under it,
+// so Back / Close always has somewhere to go (several screens have no header and no back gesture).
+export const unstable_settings = { initialRouteName: 'index' };
+
 function Navigator() {
   const { colors, dark } = useTheme();
   const { ready } = useBootstrap();

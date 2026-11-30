@@ -359,7 +359,9 @@ export default function RecordScreen() {
 
   // ---------- Permission gate ----------
   if (!camPerm.hasPermission || !micPerm.hasPermission) {
-    const blocked = !camPerm.canRequestPermission || !micPerm.canRequestPermission;
+    // Blocked only when a permission that is still missing can no longer be asked for in-app.
+    // (VisionCamera's canRequestPermission is false once granted, so a granted one must not count.)
+    const blocked = (!camPerm.hasPermission && !camPerm.canRequestPermission) || (!micPerm.hasPermission && !micPerm.canRequestPermission);
     return (
       <SafeAreaView style={styles.permission}>
         <Ionicons {...decorative} name="videocam-outline" size={44} color={palette.violet300} />

@@ -308,7 +308,7 @@ export const en = {
     voiceListening: 'Listening',
     voiceSpeaking: 'Following',
     voiceLost: 'Lost your place — tap a line to jump',
-    voiceError: 'Voice Follow stopped. Scroll manually or tap to retry.',
+    voiceError: 'Voice Follow stopped for this take. Scroll by hand to keep going.',
     voiceRetry: 'Retry Voice Follow',
     failed: 'Recording stopped unexpectedly.',
     failedRecovered: 'Recording stopped, but your take was saved.',

@@ -384,6 +384,18 @@ describe('Record: permission gate', () => {
     expect(openSettings).toHaveBeenCalled();
     expect(mockCam.requests).toEqual([]);
   });
+
+  it('asks in-app for a camera never requested when the mic was already granted (real hook: granted ⇒ canRequest false)', async () => {
+    const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
+    openSettings.mockClear();
+    mockCam.perms = { camera: { has: false, canRequest: true }, mic: { has: true, canRequest: false } };
+    mockParams.id = 'missing';
+    await renderScreen(<RecordWithScript />);
+    expect(screen.queryByText('Open Settings')).toBeNull();
+    await press('record-permission-allow');
+    expect(openSettings).not.toHaveBeenCalled();
+    expect(mockCam.requests).toEqual(['camera']);
+  });
 });
 
 /** Renders the screen without awaiting the prompter (the gate has no prompter). */
@@ -511,7 +523,7 @@ describe('Record: Voice Follow (iOS)', () => {
 
     // Recognizer failure: message shown, recording continues.
     await act(async () => mockSpeech.emit('error', { error: 'network', message: 'offline' }));
-    expect(await screen.findByText('Voice Follow stopped. Scroll manually or tap to retry.')).toBeTruthy();
+    expect(await screen.findByText('Voice Follow stopped for this take. Scroll by hand to keep going.')).toBeTruthy();
     expect(screen.getByTestId('record-timer')).toBeTruthy();
     expect(recorder().stopCalls).toBe(0);
     expect(events.some((e) => e.name === 'voice_follow_failed' && e.code === 'network')).toBe(true);
