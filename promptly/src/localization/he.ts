@@ -20,6 +20,7 @@ import type { Strings } from './en';
 export const he: Strings = {
   common: {
     cancel: 'ביטול',
+    openSettings: 'פתיחת ההגדרות',
     done: 'סיום',
     save: 'שמירה',
     delete: 'מחיקה',
@@ -355,6 +356,7 @@ export const he: Strings = {
   },
   captions: {
     title: 'כתוביות',
+    saveFailed: 'לא הצלחנו לשמור את הכתוביות. פנו מעט מקום באחסון ונסו שוב.',
     generate: 'יצירת כתוביות',
     generating: 'מאזינים לטייק…',
     onDevice: 'מעובד במכשיר שלכם',

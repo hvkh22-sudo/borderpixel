@@ -1,9 +1,9 @@
 import { File } from 'expo-file-system';
 import * as MediaLibrary from 'expo-media-library';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 
 import { decorative } from '../../components/a11y';
 import { Button } from '../../components/Button';
@@ -33,7 +33,9 @@ type Status = { kind: 'idle' } | { kind: 'rendering'; progress: number } | { kin
 export default function ExportScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors } = useTheme();
-  const [rec, setRec] = useState<Recording | null>(null);
+  // undefined while loading, null when the take does not exist (deleted, or a stale link).
+  const [rec, setRec] = useState<Recording | null | undefined>(undefined);
+  const [photosBlocked, setPhotosBlocked] = useState(false);
   const [burnIn, setBurnIn] = useState(false);
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
   const jobRef = useRef<Job<string> | null>(null);
@@ -49,10 +51,16 @@ export default function ExportScreen() {
   const highlightOn = wordHighlight && checkFeature('captionWordHighlight', access, usage).allowed;
 
   useEffect(() => {
-    void getRepositories().then((r) => r.recordings.get(id).then((x) => {
-      setRec(x);
-      if (x?.cues && burnInAvailable) setBurnIn(true);
-    }));
+    void getRepositories()
+      .then((r) => r.recordings.get(id))
+      .then((x) => {
+        setRec(x ?? null);
+        if (x?.cues && burnInAvailable) setBurnIn(true);
+      })
+      .catch((e: unknown) => {
+        logDiagnostic('storage', 'export_load_failed', e);
+        setRec(null);
+      });
     return () => jobRef.current?.cancel();
   }, [id, burnInAvailable]);
 
@@ -62,7 +70,17 @@ export default function ExportScreen() {
   useAnnounce(milestone === null ? null : t('export.rendering', { p: milestone }), 'all');
   useAnnounce(status.kind === 'done' || status.kind === 'error' ? status.message : null);
 
-  if (!rec) return <Screen>{null}</Screen>;
+  if (rec === undefined) return <Screen>{null}</Screen>;
+  if (rec === null) {
+    return (
+      <Screen>
+        <Text center accessibilityLiveRegion="polite">
+          {t('preview.notFound')}
+        </Text>
+        <Button testID="export-not-found-back" label={t('common.back')} variant="secondary" onPress={() => router.back()} />
+      </Screen>
+    );
+  }
   const source = recordingFile(rec.fileName);
   const hasCaptions = !!rec.cues && rec.cues.length > 0;
 
@@ -103,6 +121,8 @@ export default function ExportScreen() {
       if (action === 'photos') {
         const perm = await MediaLibrary.requestPermissionsAsync(true);
         if (!perm.granted) {
+          // Denied for good: only the system setting can change it.
+          setPhotosBlocked(!perm.canAskAgain);
           setStatus({ kind: 'error', message: t('export.photosPermission') });
           return;
         }
@@ -200,6 +220,9 @@ export default function ExportScreen() {
         <Text testID="export-status" center color={status.kind === 'error' ? colors.danger : colors.success} accessibilityLiveRegion="assertive">
           {status.message}
         </Text>
+      ) : null}
+      {status.kind === 'error' && photosBlocked ? (
+        <Button testID="export-open-settings" label={t('common.openSettings')} variant="secondary" onPress={() => void Linking.openSettings()} />
       ) : null}
       <Text variant="caption" muted center>
         {t('export.originalSafe')}

@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button } from '../../components/Button';
 import { IconButton } from '../../components/IconButton';
@@ -59,6 +59,8 @@ export default function CaptionsEditor() {
   const usage = useAccess((s) => s.usage);
   const speechLocale = useSettings((s) => s.speechLocale);
   const [rec, setRec] = useState<Recording | null>(null);
+  // The take is gone (deleted, or a stale link): say so instead of a Generate button that does nothing.
+  const [missing, setMissing] = useState(false);
   const [scriptBody, setScriptBody] = useState('');
   const [cues, setCues] = useState<Cue[]>([]);
   const [phase, setPhase] = useState<Phase>('idle');
@@ -87,6 +89,7 @@ export default function CaptionsEditor() {
       const repos = await getRepositories();
       const r = await repos.recordings.get(id);
       setRec(r);
+      if (!r) setMissing(true);
       if (r?.scriptId) setScriptBody((await repos.scripts.get(r.scriptId))?.body ?? '');
       // Saved with no cues left: start over from "Generate" instead of an empty editor.
       if (r?.cues?.length) {
@@ -95,7 +98,10 @@ export default function CaptionsEditor() {
         setPosition(r.captionPosition);
         setPhase('ready');
       }
-    })();
+    })().catch((e: unknown) => {
+      logDiagnostic('storage', 'captions_load_failed', e);
+      setMissing(true);
+    });
     return () => abortRef.current?.abort();
   }, [id]);
 
@@ -175,11 +181,19 @@ export default function CaptionsEditor() {
     useSettings.getState().set({ captionWordHighlight: v });
   };
 
-  const persist = async () => {
-    await (await getRepositories()).recordings.saveCaptions(id, normalizeCueTexts(cues), styleId, position);
+  /** Saves the captions; on a failed write (e.g. a full disk) says so and keeps the edits. */
+  const persist = async (): Promise<boolean> => {
+    try {
+      await (await getRepositories()).recordings.saveCaptions(id, normalizeCueTexts(cues), styleId, position);
+      return true;
+    } catch (e) {
+      logDiagnostic('storage', 'captions_save_failed', e);
+      Alert.alert(t('captions.saveFailed'));
+      return false;
+    }
   };
   const save = async () => {
-    await persist();
+    if (!(await persist())) return;
     setDirty(false);
     router.back();
   };
@@ -201,7 +215,8 @@ export default function CaptionsEditor() {
       {
         text: t('captions.save'),
         onPress: () =>
-          void persist().then(() => {
+          void persist().then((ok) => {
+            if (!ok) return;
             setDirty(false);
             repeat();
           }),
@@ -278,6 +293,10 @@ export default function CaptionsEditor() {
                 </Text>
               ) : null}
               {scriptBody ? <ListRow testID="captions-use-script" title={t('captions.useScript')} toggle={{ value: useScript, onChange: setUseScript }} /> : null}
+              {errorKey === 'captions.errors.permission_denied' ? (
+                // Denied for good: asking again does nothing, so offer the system setting.
+                <Button testID="captions-open-settings" label={t('common.openSettings')} variant="secondary" onPress={() => void Linking.openSettings()} />
+              ) : null}
               <Button testID="captions-generate" label={phase === 'error' ? t('common.retry') : t('captions.generate')} icon="text" onPress={generate} />
               <Text variant="caption" muted center>
                 {t('captions.onDevice')}
@@ -326,6 +345,17 @@ export default function CaptionsEditor() {
       )}
     </View>
   );
+
+  if (missing) {
+    return (
+      <View style={[styles.flex, styles.controls, { backgroundColor: colors.background, justifyContent: 'center' }]}>
+        <Text center accessibilityLiveRegion="polite">
+          {t('preview.notFound')}
+        </Text>
+        <Button testID="captions-not-found-back" label={t('common.back')} variant="secondary" onPress={() => router.back()} />
+      </View>
+    );
+  }
 
   return (
     <View style={[styles.flex, { backgroundColor: colors.background }]}>

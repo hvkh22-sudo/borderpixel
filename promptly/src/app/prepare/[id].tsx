@@ -51,9 +51,14 @@ export default function Prepare() {
   const vfSupport = support.voiceFollow();
   const [micOpen, setMicOpen] = useState(false);
   const [micVerdict, setMicVerdict] = useState<MicVerdict | null>(null);
+  // Deleted script or stale link: no recording with an empty prompter.
+  const [missing, setMissing] = useState(false);
 
   useEffect(() => {
-    void getRepositories().then((r) => r.scripts.get(id).then(setScript));
+    void getRepositories()
+      .then((r) => r.scripts.get(id))
+      .then((s) => (s ? setScript(s) : setMissing(true)))
+      .catch(() => setMissing(true));
   }, [id]);
 
   // First visit before any take: a one-time inline hint, and Timed (the most reliable mode) as the
@@ -116,6 +121,17 @@ export default function Prepare() {
 
   const modeHint =
     mode === 'manual' ? t('prepare.modeManualHint') : mode === 'timed' ? t('prepare.modeTimedHint') : t('prepare.modeVoiceHint');
+
+  if (missing) {
+    return (
+      <Screen>
+        <Text center accessibilityLiveRegion="polite">
+          {t('errors.notFound')}
+        </Text>
+        <Button testID="prepare-not-found-back" label={t('common.back')} variant="secondary" onPress={() => router.back()} />
+      </Screen>
+    );
+  }
 
   return (
     <Screen

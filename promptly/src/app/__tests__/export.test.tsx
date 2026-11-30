@@ -127,6 +127,33 @@ describe('Export', () => {
     expect(mockDeleted).toEqual(['file:///cache/exports/captioned_1.mp4']);
   });
 
+  it('offers Open Settings when Photos access was denied for good, not when it can still be asked', async () => {
+    const { Linking } = require('react-native');
+    const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
+    const ml = require('expo-media-library');
+    const Export = require('../export/[id]').default;
+    // No captions burned in, so the permission is asked right away.
+    await mockRepos.recordings.saveCaptions(mockParams.id!, [] as never, 'clean');
+    ml.requestPermissionsAsync.mockResolvedValue({ granted: false, canAskAgain: true });
+    await renderScreen(<Export />);
+    await fireEvent.press(await screen.findByTestId('export-save-photos'));
+    await waitFor(() => expect(screen.getByTestId('export-status')).toHaveTextContent('Photos', { exact: false }));
+    expect(screen.queryByTestId('export-open-settings')).toBeNull();
+    ml.requestPermissionsAsync.mockResolvedValue({ granted: false, canAskAgain: false });
+    await fireEvent.press(screen.getByTestId('export-save-photos'));
+    await fireEvent.press(await screen.findByTestId('export-open-settings'));
+    expect(openSettings).toHaveBeenCalled();
+  });
+
+  it('says the take no longer exists for an unknown id (instead of a blank screen)', async () => {
+    mockParams.id = 'gone';
+    const Export = require('../export/[id]').default;
+    await renderScreen(<Export />);
+    expect(await screen.findByText('This take no longer exists.')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('export-not-found-back'));
+    expect(require('expo-router').router.back).toHaveBeenCalled();
+  });
+
   it('keeps a shared captioned copy (the receiving app may still read it)', async () => {
     const Export = require('../export/[id]').default;
     await renderScreen(<Export />);

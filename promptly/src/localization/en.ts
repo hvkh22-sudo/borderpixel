@@ -2,6 +2,7 @@
 export const en = {
   common: {
     cancel: 'Cancel',
+    openSettings: 'Open Settings',
     done: 'Done',
     save: 'Save',
     delete: 'Delete',
@@ -338,6 +339,7 @@ export const en = {
   },
   captions: {
     title: 'Captions',
+    saveFailed: 'Your captions couldn’t be saved. Free up some storage and try again.',
     generate: 'Generate captions',
     generating: 'Listening to your take…',
     onDevice: 'Processed on your device',

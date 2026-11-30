@@ -81,6 +81,54 @@ describe('Captions editor', () => {
     expect(preventRemove.mock.calls.at(-1)?.[0]).toBe(false);
   });
 
+  it('keeps the edits and says so when saving fails (e.g. a full disk)', async () => {
+    const { Alert } = require('react-native');
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const r = await setupTake();
+    mockTranscribe.mockResolvedValue(timedResult);
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    await fireEvent.press(await screen.findByLabelText('Generate captions'));
+    await screen.findByLabelText('Save captions');
+    jest.spyOn(mockRepos.recordings, 'saveCaptions').mockRejectedValueOnce(new Error('SQLITE_FULL'));
+    const router = require('expo-router').router;
+    router.back.mockClear();
+    await fireEvent.press(screen.getByLabelText('Save captions'));
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('Your captions couldn’t be saved. Free up some storage and try again.'));
+    expect(router.back).not.toHaveBeenCalled();
+    const preventRemove = jest.mocked(require('expo-router/react-navigation').usePreventRemove);
+    expect(preventRemove.mock.calls.at(-1)?.[0]).toBe(true);
+    expect((await mockRepos.recordings.get(r.id))?.cues).toBeFalsy();
+    alert.mockRestore();
+  });
+
+  it('offers Open Settings when speech recognition was denied for good', async () => {
+    await setupTake();
+    const speech = jest.requireMock('expo-speech-recognition').ExpoSpeechRecognitionModule;
+    const getPerm = speech.getPermissionsAsync;
+    speech.getPermissionsAsync = () => Promise.resolve({ granted: false, canAskAgain: false });
+    const { Linking } = require('react-native');
+    const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
+    try {
+      const Captions = require('../captions/[id]').default;
+      await renderScreen(<Captions />);
+      await fireEvent.press(await screen.findByLabelText('Generate captions'));
+      await fireEvent.press(await screen.findByTestId('captions-open-settings'));
+      expect(openSettings).toHaveBeenCalled();
+      expect(mockTranscribe).not.toHaveBeenCalled();
+    } finally {
+      speech.getPermissionsAsync = getPerm;
+    }
+  });
+
+  it('says the take no longer exists for an unknown id', async () => {
+    mockParams.id = 'gone';
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    expect(await screen.findByText('This take no longer exists.')).toBeTruthy();
+    expect(screen.queryByLabelText('Generate captions')).toBeNull();
+  });
+
   it('tells the user when no speech was heard and never invents text', async () => {
     await setupTake();
     const { TranscriptionError } = jest.requireActual('../../services/transcription');
