@@ -35,3 +35,26 @@ describe('TestFlight "What to Test"', () => {
     expect(text).not.toMatch(/\bAI\b|בינה מלאכותית/);
   });
 });
+
+describe('Google Play listing', () => {
+  const DIR = path.resolve(__dirname, '../../store/play');
+  const PLAY = { 'title.txt': 30, 'short_description.txt': 80, 'full_description.txt': 4000 };
+  const playLocales = fs.readdirSync(DIR).filter((d) => fs.statSync(path.join(DIR, d)).isDirectory());
+
+  it('has English and Hebrew', () => expect(playLocales.sort()).toEqual(['en-US', 'he-IL']));
+
+  describe.each(playLocales)('%s', (locale) => {
+    const read = (f) => fs.readFileSync(path.join(DIR, locale, f), 'utf8').trim();
+    it.each(Object.entries(PLAY))('%s is present and within %i characters', (file, max) => {
+      const text = read(file);
+      expect(text.length).toBeGreaterThan(0);
+      expect([...text].length).toBeLessThanOrEqual(max);
+    });
+    it('names Google Play, not the App Store, and makes no AI claim', () => {
+      for (const f of Object.keys(PLAY)) {
+        expect(read(f)).not.toMatch(/App Store|Apple/);
+        expect(read(f)).not.toMatch(/\bAI\b|בינה מלאכותית/);
+      }
+    });
+  });
+});

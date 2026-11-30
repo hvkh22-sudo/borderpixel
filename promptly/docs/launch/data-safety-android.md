@@ -4,6 +4,14 @@
 > Nothing has been entered in Play Console. The data flows are the same as in `app-privacy-ios.md` §1.
 > Read that table first. Items marked **ASSUMPTION** need confirmation.
 
+## 0. First release (2026-11-30 update): AI service off
+The first build ships with `AI_ENABLED` false, so nothing reaches the Worker or Anthropic. For that
+build only the RevenueCat rows apply: **Purchase history** and **Device or other IDs** (both
+collected, not shared, required). The AI text and AI counter rows below apply only to a later build
+with the AI service on; re-answer the form then.
+Deletion requests: "Copy support ID" was decided against (the ID also authorizes AI quota, see
+`submission-open-items.md`); handle requests by purchase receipt instead.
+
 ## 1. Key definitions used (Google)
 
 - **Collected** means data transmitted off the device by the app or its SDKs. It does *not* need to be shown when it is "only stored in the server memory and retained for no longer than necessary to execute a specific request in real time" (ephemeral processing).
