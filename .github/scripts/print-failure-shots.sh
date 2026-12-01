@@ -5,7 +5,12 @@
 DIR="$1"
 CONVERT=$(command -v magick || command -v convert || true)
 # Maestro names its automatic failure screenshots "screenshot-<status>-<time>-(<flow>).png".
-find "$DIR" -name '*.png' \( -path '*screenshot-*' -o -name 'last.png' -o -name 'launch.png' \) | sort | head -n 32 | while read -r f; do
+# Maestro's own failure screenshots (in its output dirs, "screenshot-❌-…") come first, so the cap
+# below never drops the ones that explain a failed flow.
+{
+  find "$DIR" -name 'screenshot-*.png' -path '*/out*' | sort
+  find "$DIR" -name '*.png' \( -path '*screenshot-*' -o -name 'last.png' -o -name 'launch.png' \) ! -path '*/out*' | sort
+} | head -n 40 | while read -r f; do
   if [ -n "$CONVERT" ]; then
     "$CONVERT" "$f" -resize 360x -quality 60 /tmp/shot.jpg
   elif command -v sips >/dev/null 2>&1; then

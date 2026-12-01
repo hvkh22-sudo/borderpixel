@@ -109,6 +109,8 @@ jobs:
         run: |
           curl -fsSL https://get.maestro.mobile.dev | bash
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          # ImageMagick: trims Play screenshots to 2:1 and shrinks the previews printed to the log.
+          command -v convert >/dev/null || command -v magick >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick; }
       - name: Run flows on emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:

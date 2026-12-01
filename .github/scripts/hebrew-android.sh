@@ -24,5 +24,7 @@ if ! maestro test .maestro/07-hebrew-rtl.yaml --test-output-dir e2e/out-he \
   adb exec-out screencap -p > e2e/he/screenshot-he-failure.png
 fi
 find e2e/out-he screenshots -name '07-*.png' 2>/dev/null | while read -r f; do cp "$f" "e2e/he/screenshot-$(basename "$f")"; done
+# Hebrew Play screenshots while the system language is still Hebrew.
+sh ../.github/scripts/play-store-android.sh he
 set_locale en-US
 exit 0

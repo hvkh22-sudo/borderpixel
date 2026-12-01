@@ -54,6 +54,8 @@ jobs:
         run: |
           curl -fsSL https://get.maestro.mobile.dev | bash
           export PATH="$HOME/.maestro/bin:$PATH"
+          # A freshly booted simulator (the iPad above all) can need minutes before the driver answers.
+          export MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
           # Largest iPhone (App Store's main size): prefer a "Pro Max", else any iPhone.
           UDID=$(xcrun simctl list devices available -j | python3 -c "
           import json,sys
