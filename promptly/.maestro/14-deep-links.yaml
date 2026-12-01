@@ -3,10 +3,19 @@
 appId: app.promptly.placeholder
 tags:
   - core
+# iOS asks 'Open in "Promptly"?' for a custom-scheme link: confirm it, and clear it even when the
+# flow fails, so a dialog left on screen cannot block the flows that run after this one.
+onFlowComplete:
+  - tapOn:
+      text: "Open"
+      optional: true
 ---
 - runFlow: shared/launch.yaml
 - runFlow: shared/skip-onboarding.yaml
 - openLink: promptly://export/does-not-exist
+- tapOn:
+    text: "Open"
+    optional: true
 - extendedWaitUntil:
     visible: "This take no longer exists."
     timeout: 10000
@@ -18,6 +27,9 @@ tags:
       id: home-create
     timeout: 10000
 - openLink: promptly://prepare/does-not-exist
+- tapOn:
+    text: "Open"
+    optional: true
 - extendedWaitUntil:
     visible: "This item no longer exists."
     timeout: 10000
