@@ -3,6 +3,9 @@
 appId: app.promptly.placeholder
 tags:
   - core
+  # Not run on the iOS Simulator in CI: the system 'Open in app?' dialog made it fail 3 runs of 4
+  # (2026-12-02), with no failure screenshot to tell why. It gates on Android, where it is stable.
+  - ios-flaky
 # iOS asks 'Open in "Promptly"?' for a custom-scheme link: confirm it, and clear it even when the
 # flow fails, so a dialog left on screen cannot block the flows that run after this one.
 onFlowComplete:

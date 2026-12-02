@@ -193,11 +193,11 @@ jobs:
           # and the failure screenshots still run; the step fails at the end with this code.
           # The XCTest driver sometimes needs more than Maestro's default to come up on a cold simulator.
           export MAESTRO_DRIVER_STARTUP_TIMEOUT=240000
-          CODE=0 ; maestro --device "$UDID" test .maestro/ --exclude-tags camera,hebrew,tour,store --test-output-dir e2e-ios/out 2>&1 | tee e2e-ios/core.log ; CODE=${PIPESTATUS[0]}
+          CODE=0 ; maestro --device "$UDID" test .maestro/ --exclude-tags camera,hebrew,tour,store,ios-flaky --test-output-dir e2e-ios/out 2>&1 | tee e2e-ios/core.log ; CODE=${PIPESTATUS[0]}
           # One retry, only when the driver never started: an app failure is not retried.
           if [ "$CODE" != 0 ] && grep -q "driver not ready in time" e2e-ios/core.log; then
             echo "Core flows: driver did not start, retrying once"
-            CODE=0 ; maestro --device "$UDID" test .maestro/ --exclude-tags camera,hebrew,tour,store --test-output-dir e2e-ios/out || CODE=$?
+            CODE=0 ; maestro --device "$UDID" test .maestro/ --exclude-tags camera,hebrew,tour,store,ios-flaky --test-output-dir e2e-ios/out || CODE=$?
           fi
           echo "--- Dark mode tour (08)"
           xcrun simctl ui "$UDID" appearance dark
