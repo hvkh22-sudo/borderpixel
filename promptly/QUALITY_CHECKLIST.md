@@ -19,6 +19,21 @@ Legend: ✅ verified · 🟡 implemented, not verified on device · ⬜ not star
 | Runs on iOS Simulator (CI `ios`, Release build, unsigned) | 🟡 | 2026-10-22: app launches; Maestro 01 first-run ✅, 02 scripts + folders ✅, 06 paywall ✅. No camera on the simulator: recording, Voice Follow and captions untested on iOS |
 | Lint (`npm run lint`, eslint-config-expo) | ✅ clean |
 
+## Store-readiness and quality pass (2026-11-28 → 2026-12-02)
+| Area | Status | Notes |
+|---|---|---|
+| Unit + screen tests | ✅ | 629 app tests, 73 server tests (2026-12-02) |
+| Edge cases (permissions, offline, full disk, deleted items, cold deep links) | 🟡 | independent audit, 13 findings fixed with tests; second review of those fixes, 8 more fixed. Not run on a device |
+| Android Voice Follow audio cut short | 🟡 | more retries; take screen says the sound may stop early. Needs a phone to confirm |
+| Long takes and big libraries | ✅ (logic) | caption correction bounded (two-hour take 1.3 s in Node), Takes list no longer parses captions; stress tests. Phone timings unknown |
+| Security review (app + server) | ✅ (code) | sandbox purchases, timeout refunds, tag filter, deep-link param, workflow permissions, bounded cache pruning |
+| Accessibility audit (roles + names) | ✅ (render tests) | all main screens incl. record (ready / countdown / recording) and not-found states. VoiceOver / TalkBack not run |
+| Copy | ✅ | independent Hebrew and English reviews applied; singular forms |
+| E2E on emulator / simulator | 🟡 | Android: flows 01, 02, 06, 09, 10, 12, 13, 14 green (2026-11-30). iOS: 14 failed and blocked later flows; fix pushed, see the latest report |
+| App Store screenshots (iPhone 6.9" EN/HE, iPad 13" EN) | 🟡 | generated in CI; iPad run timed out once (timeout raised) |
+| Play listing text, feature graphic, phone screenshots | 🟡 | text + graphic done; screenshots from the emulator, 2:1 crop pending first CI run |
+| TestFlight / Play internal workflows | ⬜ | written, never run (need founder secrets) |
+
 ## Features
 | Feature | Status | Notes |
 |---|---|---|

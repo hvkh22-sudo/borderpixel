@@ -145,6 +145,11 @@ Follow on iOS may still use server recognition for a language without an on-devi
 the privacy drafts); duplicate recovery: recovery now re-reads the DB right before registering (no UNIQUE index yet);
 repeated "Copy report" is announced again (fixed 2026-11-01).
 
+## Store readiness + quality pass (2026-11-28 → 2026-12-02)
+Plans and results: `docs/plans/2026-11-28-store-readiness.md`, `2026-11-30-quality-and-play.md`,
+`2026-12-02-12h.md`; founder reports in `docs/launch/report-*.md`. Open decisions:
+`docs/launch/submission-open-items.md`. Summary of state in `QUALITY_CHECKLIST.md`.
+
 ## Blockers
 - No macOS/Xcode and no Android SDK in this container → native builds run in GitHub Actions instead; device tests need the founder's phones.
 - Store/developer accounts, RevenueCat project, Anthropic key: founder-owned.
