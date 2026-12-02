@@ -1,0 +1,54 @@
+# Settings are kept across an app restart: turn remote control off (it is on by default; its second
+# option only shows while it is on), relaunch, it is still off, then turn it back on.
+appId: app.promptly.placeholder
+tags:
+  - core
+---
+- runFlow: shared/launch.yaml
+- runFlow: shared/skip-onboarding.yaml
+- tapOn:
+    id: home-settings
+- scrollUntilVisible:
+    element:
+      id: settings-remote-enabled
+    direction: DOWN
+    centerElement: true
+# Start from "on" whatever an earlier run left behind.
+- runFlow:
+    when:
+      notVisible:
+        id: settings-remote-record
+    commands:
+      - tapOn:
+          id: settings-remote-enabled
+- assertVisible:
+    id: settings-remote-record
+- tapOn:
+    id: settings-remote-enabled
+- assertNotVisible:
+    id: settings-remote-record
+# Give the save a moment before the app is closed.
+- waitForAnimationToEnd:
+    timeout: 3000
+
+# Relaunch without clearing data: the choice was saved.
+- runFlow: shared/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-settings
+    timeout: 15000
+- tapOn:
+    id: home-settings
+- scrollUntilVisible:
+    element:
+      id: settings-remote-enabled
+    direction: DOWN
+    centerElement: true
+- assertNotVisible:
+    id: settings-remote-record
+- takeScreenshot: screenshots/15-1-remote-off-after-restart
+# Back to the default.
+- tapOn:
+    id: settings-remote-enabled
+- assertVisible:
+    id: settings-remote-record

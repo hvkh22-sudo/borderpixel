@@ -41,6 +41,7 @@ Maestro README). On the iPhone, follow the same steps by hand using the flow fil
   12-help.yaml             # Settings → Help: FAQ and support contact
   13-prepare-takes.yaml    # Takes list (empty state), setup screen modes and presets, no camera
   14-deep-links.yaml       # stale links to a deleted take / script: not-found state, Back goes home
+  15-settings-persist.yaml # a setting changed in Settings survives an app restart
   shared/                  # helpers used with runFlow (launch, onboarding, dialogs, back, record)
 ```
 

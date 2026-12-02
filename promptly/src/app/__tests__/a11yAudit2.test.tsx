@@ -71,4 +71,18 @@ describe('Accessibility audit (take screens and settings pages)', () => {
     await new Promise((res) => setTimeout(res, 50));
     expect(unnamedControls()).toEqual([]);
   });
+
+  it.each([
+    ['Take', () => require('../take/[id]').default],
+    ['Captions', () => require('../captions/[id]').default],
+    ['Export', () => require('../export/[id]').default],
+    ['Prepare', () => require('../prepare/[id]').default],
+  ])('%s for a deleted item: a message and a named Back button, nothing else to press', async (_name, load) => {
+    mockParams.id = 'gone';
+    const Screen = load();
+    await renderScreen(<Screen />);
+    expect(await screen.findByText(/no longer exists/)).toBeTruthy();
+    expect(unnamedControls()).toEqual([]);
+    expect(screen.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual(['Back']);
+  });
 });
