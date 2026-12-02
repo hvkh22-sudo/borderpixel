@@ -8,6 +8,7 @@ import { ListRow } from '../../components/ListRow';
 import { Screen } from '../../components/Screen';
 import { Section } from '../../components/Section';
 import { Text } from '../../components/Text';
+import { aiAvailable } from '../../services/ai';
 import { t } from '../../localization/i18n';
 import { setAnalyticsEnabled } from '../../services/analytics';
 import { shareScriptsBackup } from '../../services/backupExport';
@@ -110,7 +111,8 @@ export default function Privacy() {
     <Screen>
       <Card>
         <Text>{t('privacy.localFirst')}</Text>
-        <Text muted>{t('privacy.ai')}</Text>
+        {/* Only in builds where the AI service works: no description of a feature the user can't find. */}
+        {aiAvailable() ? <Text muted>{t('privacy.ai')}</Text> : null}
         <Text muted>{t('privacy.speech')}</Text>
       </Card>
       <Section>

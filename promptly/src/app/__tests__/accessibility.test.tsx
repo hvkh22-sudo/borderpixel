@@ -62,7 +62,7 @@ describe('Library rows', () => {
     const Library = require('../scripts/index').default;
     await renderScreen(<Library />);
 
-    const row = await screen.findByRole('button', { name: /^Hook ideas, Favorite, ~\d/ });
+    const row = await screen.findByRole('button', { name: /^Hook ideas, In favorites, ~\d/ });
     expect(row.props.accessibilityHint).toBe('Opens the editor');
     expect(row.props.accessibilityActions.map((a: { name: string }) => a.name)).toEqual(['favorite', 'move', 'duplicate', 'delete', 'longpress']);
     expect(row.props.accessibilityActions[0].label).toBe('Remove favorite');
@@ -91,7 +91,7 @@ describe('Library rows', () => {
     await renderScreen(<Library />);
     expect((await screen.findByRole('button', { name: 'All' })).props.accessibilityState).toMatchObject({ selected: true });
     // Containers are not accessibility elements (that would hide their radios on iOS), so query by label.
-    expect(screen.getByLabelText('Sort by').props.accessibilityRole).toBe('radiogroup');
+    expect(screen.getByLabelText('Sort scripts by').props.accessibilityRole).toBe('radiogroup');
     expect(screen.getByRole('radio', { name: 'Last edited' }).props.accessibilityState).toMatchObject({ selected: true });
   });
 });

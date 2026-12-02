@@ -164,7 +164,7 @@ describe('Library folders', () => {
 
     await fireEvent(screen.getByLabelText('Old campaign, 2 scripts'), 'longPress');
     await fireEvent.press(await screen.findByLabelText('Delete folder'));
-    expect(alert).toHaveBeenCalledWith('Delete folder', 'Delete “Old campaign”? Its scripts move to No folder. No script is deleted.', expect.any(Array));
+    expect(alert).toHaveBeenCalledWith('Delete folder', 'Delete “Old campaign”? Its scripts aren’t deleted. They move to No folder.', expect.any(Array));
     const buttons = alert.mock.calls[0]![2] as AlertButton[];
     await act(async () => {
       await buttons.find((x) => x.style === 'destructive')!.onPress!();

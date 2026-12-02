@@ -17,7 +17,7 @@ tags:
       notVisible:
         id: takes-item
     commands:
-      - assertVisible: "Recordings you make appear here."
+      - assertVisible: "Takes you record appear here."
 - takeScreenshot: screenshots/13-1-takes
 - runFlow: shared/go-back.yaml
 - runFlow: shared/new-script-to-prepare.yaml

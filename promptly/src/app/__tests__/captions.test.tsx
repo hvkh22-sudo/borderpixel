@@ -157,10 +157,10 @@ describe('Captions editor', () => {
     const Captions = require('../captions/[id]').default;
     await renderScreen(<Captions />);
     await fireEvent.press(await screen.findByLabelText('Generate captions'));
-    const toggle = await screen.findByLabelText('Highlight the spoken word');
+    const toggle = await screen.findByLabelText('Word highlighting');
     // Clean has no highlight colour: the row explains which styles show it.
     // Toggle rows expose their subtitle as the switch's hint (the visible text is hidden from AT).
-    expect(screen.getByLabelText('Highlight the spoken word').props.accessibilityHint).toBe('Choose Soft Box, Creator Bold or Pop to see the highlight.');
+    expect(screen.getByLabelText('Word highlighting').props.accessibilityHint).toBe('Choose Soft Box, Creator Bold or Pop to see the highlight.');
     await fireEvent.press(screen.getByLabelText('Pop'));
     await fireEvent(toggle, 'valueChange', true);
     expect(useSettings.getState().captionWordHighlight).toBe(true);
@@ -171,7 +171,7 @@ describe('Captions editor', () => {
     // Editing the cue drops its word timing, so nothing is highlighted any more.
     await fireEvent.changeText(screen.getByDisplayValue('Write your script'), 'Write your scripts');
     expect(screen.queryByTestId('caption-active-word', hidden)).toBeNull();
-    expect(screen.queryByLabelText('Highlight the spoken word')).toBeNull();
+    expect(screen.queryByLabelText('Word highlighting')).toBeNull();
   });
 
   it('sends free users to the paywall for word highlight', async () => {
@@ -181,7 +181,7 @@ describe('Captions editor', () => {
     await renderScreen(<Captions />);
     await fireEvent.press(await screen.findByLabelText('Generate captions'));
     await fireEvent.press(await screen.findByLabelText('Soft Box'));
-    await fireEvent(screen.getByLabelText('Highlight the spoken word'), 'valueChange', true);
+    await fireEvent(screen.getByLabelText('Word highlighting'), 'valueChange', true);
     expect(mockPush).toHaveBeenCalledWith('/paywall?trigger=captionWordHighlight');
     expect(useSettings.getState().captionWordHighlight).toBe(false);
   });
@@ -193,7 +193,7 @@ describe('Captions editor', () => {
     await renderScreen(<Captions />);
     await fireEvent.press(await screen.findByLabelText('Generate captions'));
     expect(await screen.findByText('Timing is approximate on this device. Word highlighting is unavailable.')).toBeTruthy();
-    expect(screen.queryByLabelText('Highlight the spoken word')).toBeNull();
+    expect(screen.queryByLabelText('Word highlighting')).toBeNull();
   });
 
   it('shows part progress on long takes and can be cancelled', async () => {

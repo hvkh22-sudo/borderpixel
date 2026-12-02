@@ -156,7 +156,7 @@ describe('Setup first-visit tip', () => {
     const tip = await screen.findByTestId('setup-tip');
     expect(tip).toBeTruthy();
     expect(screen.getByText(/Read from the highlighted line/)).toBeTruthy();
-    expect(screen.getByText('Prefer hands-free? Voice Follow has free trial takes.')).toBeTruthy();
+    expect(screen.getByText('Prefer hands-free? Try Voice Follow free for a few takes.')).toBeTruthy();
     expect(useSettings.getState().prompter.mode).toBe('timed');
     await waitFor(async () => expect((await persisted()).setupTipSeen).toBe(true));
     // The camera stays one tap away; the tip does not block it.
@@ -265,7 +265,7 @@ describe('Take screen states', () => {
     await fireEvent.press(await screen.findByTestId('take-delete'));
     const buttons = alert.mock.calls[0]![2] as { style?: string; onPress?: () => Promise<void> }[];
     await buttons.find((b) => b.style === 'destructive')!.onPress!();
-    expect(alert).toHaveBeenLastCalledWith('Something went wrong.');
+    expect(alert).toHaveBeenLastCalledWith('Something went wrong. Please try again.');
     expect(require('expo-router').router.back).not.toHaveBeenCalled();
   });
 });

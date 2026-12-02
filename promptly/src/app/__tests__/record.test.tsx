@@ -632,7 +632,7 @@ describe('Record: failures and interruptions', () => {
     await startTake();
     mockFs.clear(); // nothing reached the disk
     await act(async () => recorder().fail());
-    expect(await screen.findByText('Recording stopped unexpectedly.')).toBeTruthy();
+    expect(await screen.findByText('Recording stopped unexpectedly. Check Takes, then record again.')).toBeTruthy();
     expect(mockRouter.replace).not.toHaveBeenCalled();
     // The timed prompter stops scrolling once the take has failed.
     expect(mockPrompter.props!.playing).toBe(false);
@@ -692,9 +692,9 @@ describe('Record: learned speaking rate (timed)', () => {
 
   it('does not learn when the prompter was already moved before the take', async () => {
     const samples = await timedTake(async () => {
-      await fireEvent.press(screen.getByLabelText('Play'));
+      await fireEvent.press(screen.getByLabelText('Start scrolling'));
       await advance(500);
-      await fireEvent.press(screen.getByLabelText('Pause'));
+      await fireEvent.press(screen.getByLabelText('Pause scrolling'));
     });
     expect(samples).toHaveLength(0);
   });
@@ -702,7 +702,7 @@ describe('Record: learned speaking rate (timed)', () => {
   it('learns again after Restart puts the prompter back at the top', async () => {
     const samples = await timedTake(async () => {
       await act(async () => mockPrompter.props!.onUserScroll?.());
-      await fireEvent.press(screen.getByLabelText('Back to start'));
+      await fireEvent.press(screen.getByLabelText('Scroll back to the start'));
     });
     expect(samples).toHaveLength(1);
   });

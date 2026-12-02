@@ -183,10 +183,10 @@ describe('Learned speaking rate', () => {
     useSettings.getState().setPrompter({ mode: 'timed', wpm: 150 });
     const Prepare = require('../prepare/[id]').default;
     await renderScreen(<Prepare />);
-    expect(await screen.findByText(/Your pace: \d+ wpm$/)).toBeTruthy();
+    expect(await screen.findByText(/Your pace: \d+ words\/min$/)).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Use my pace'));
     expect(useSettings.getState().prompter.wpm).toBe(170);
-    expect(screen.getByText(/Your pace: \d+ wpm · in use/)).toBeTruthy();
+    expect(screen.getByText(/Your pace: \d+ words\/min · in use/)).toBeTruthy();
     expect(screen.queryByLabelText('Use my pace')).toBeNull();
   });
 

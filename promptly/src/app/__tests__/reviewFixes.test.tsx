@@ -144,7 +144,7 @@ describe('Delete all my data', () => {
     mockWipe.mockReturnValueOnce(2);
     const { diagnosticsLog } = require('../../services/diagnosticsLog');
     await confirmDelete();
-    expect(alert).toHaveBeenLastCalledWith('Something went wrong.');
+    expect(alert).toHaveBeenLastCalledWith('Something went wrong. Please try again.');
     expect(diagnosticsLog.entries().map((e: { code: string }) => e.code)).toContain('delete_all_failed');
   });
 

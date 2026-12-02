@@ -35,3 +35,12 @@ this cloud environment.
   app shows them as Pro. For TestFlight / internal testers and for App Review, point review and test
   builds at a Worker with `ALLOW_SANDBOX_PURCHASES=true`, or reviewers will hit the free AI limit
   after 5 requests despite "Pro".
+
+## From the English copy review (2026-12-02) — founder's call
+- **Headline** "Speak naturally. Never lose your place." is an absolute promise (the app itself has a
+  "lost your place" state). Alternative: "Keep your place." Shown on the welcome screen and in the
+  first store screenshot.
+- **"Photos"** is used for saving on both platforms. On Android many phones call it Gallery; a
+  per-platform wording ("Save to Gallery") is a small change if wanted.
+- **Support contact**: if `EXPO_PUBLIC_SUPPORT_EMAIL` is ever empty the Help screen says "Support
+  contact will be available at launch" — never ship that state.
