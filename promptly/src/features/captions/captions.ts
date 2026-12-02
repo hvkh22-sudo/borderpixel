@@ -172,8 +172,94 @@ export function correctWithScript(words: TimedWord[], script: string, minSimilar
   if (words.length === 0 || scriptTokens.length === 0) return words;
   const spoken = words.map((w) => normalizeWord(w.text.replace(/[^\p{L}\p{N}'’-]/gu, '')));
   const target = scriptTokens.map((t) => t.norm);
-  const m = spoken.length;
-  const n = target.length;
+  // The same pairs of words meet again and again (vocabularies are small): each distinct pair is
+  // compared once, in a table indexed by word ids. Bounded, so a text of all-different words cannot
+  // grow it without limit (pairs past the bound are simply compared each time).
+  const intern = (list: string[], ids: Map<string, number>) =>
+    Int32Array.from(list, (w) => {
+      let id = ids.get(w);
+      if (id === undefined) ids.set(w, (id = ids.size));
+      return id;
+    });
+  const spokenVocab = new Map<string, number>();
+  const targetVocab = new Map<string, number>();
+  const spokenIds = intern(spoken, spokenVocab);
+  const targetIds = intern(target, targetVocab);
+  const spokenWords = [...spokenVocab.keys()];
+  const targetWords = [...targetVocab.keys()];
+  const rows = new Map<number, Float32Array>();
+  const maxRows = Math.max(1, Math.floor(SIMILARITY_CACHE_CELLS / targetWords.length));
+  const sim = (a: number, b: number): number => {
+    let row = rows.get(a);
+    if (!row) {
+      if (rows.size >= maxRows) return wordSimilarity(spokenWords[a]!, targetWords[b]!);
+      rows.set(a, (row = new Float32Array(targetWords.length).fill(NaN)));
+    }
+    let v = row[b]!;
+    if (v !== v) row[b] = v = wordSimilarity(spokenWords[a]!, targetWords[b]!);
+    return v;
+  };
+  const out = words.map((w) => ({ ...w }));
+  const apply = (i: number, j: number) => {
+    const tok = scriptTokens[j]!;
+    out[i] = { ...out[i]!, text: preservePunctuation(words[i]!.text, script.slice(tok.start, tok.end), script, tok.end) };
+  };
+
+  if (spoken.length * target.length <= MAX_ALIGN_CELLS) {
+    alignRange(spokenIds, targetIds, 0, spoken.length, 0, target.length, sim, minSimilarity, apply);
+    return out;
+  }
+  // Long takes: the full table would need (words × script words) cells (gigabytes for an hour).
+  // Align a chunk of speech at a time against a window of the script that starts where the previous
+  // chunk ended. A window with few matches (ad-libbing, a jump ahead) widens the next one.
+  let scriptFrom = 0;
+  for (let from = 0; from < spoken.length; from += ALIGN_CHUNK) {
+    const to = Math.min(spoken.length, from + ALIGN_CHUNK);
+    const size = to - from;
+    const run = (span: number) => {
+      const found: [number, number][] = [];
+      alignRange(spokenIds, targetIds, from, to, Math.max(0, scriptFrom - ALIGN_MARGIN), Math.min(target.length, scriptFrom + span), sim, minSimilarity, (i, j) => found.push([i, j]));
+      return found;
+    };
+    let found = run(Math.ceil(size * 1.5) + ALIGN_MARGIN);
+    // Few matches: the speaker ad-libbed or jumped ahead. Look once more, much further along.
+    if (found.length < size * 0.5) {
+      const wider = run(ALIGN_WIDE_WINDOW);
+      if (wider.length > found.length) found = wider;
+    }
+    for (const [i, j] of found) apply(i, j);
+    // Follow the script only on a confident chunk (repeated words match by chance anywhere).
+    if (found.length >= size * 0.5) scriptFrom = Math.max(scriptFrom, ...found.map(([, j]) => j)) + 1;
+  }
+  return out;
+}
+
+/** Up to ~2,000 spoken words against a ~2,000-word script in one table (a 13-minute take). */
+const MAX_ALIGN_CELLS = 4_000_000;
+/** 4 bytes each: at most 32 MB of cached similarities. */
+const SIMILARITY_CACHE_CELLS = 8_000_000;
+const ALIGN_CHUNK = 1000;
+const ALIGN_MARGIN = 200;
+const ALIGN_WIDE_WINDOW = 5000;
+
+/**
+ * Global alignment of spoken[sFrom, sTo) with target[tFrom, tTo); calls `onMatch(i, j)` for each
+ * spoken word aligned to a similar-enough script word (absolute indexes).
+ */
+function alignRange(
+  spoken: Int32Array,
+  target: Int32Array,
+  sFrom: number,
+  sTo: number,
+  tFrom: number,
+  tTo: number,
+  sim: (a: number, b: number) => number,
+  minSimilarity: number,
+  onMatch: (i: number, j: number) => void,
+): void {
+  const m = sTo - sFrom;
+  const n = tTo - tFrom;
+  if (m <= 0 || n <= 0) return;
   const GAP = -1;
   const width = n + 1;
   const dp = new Float64Array((m + 1) * width);
@@ -188,9 +274,10 @@ export function correctWithScript(words: TimedWord[], script: string, minSimilar
     back[j] = 2;
   }
   for (let i = 1; i <= m; i++) {
+    const word = spoken[sFrom + i - 1]!;
     for (let j = 1; j <= n; j++) {
-      const sim = wordSimilarity(spoken[i - 1]!, target[j - 1]!);
-      const diag = dp[(i - 1) * width + j - 1]! + (sim >= minSimilarity ? 2 * sim : -1);
+      const s = sim(word, target[tFrom + j - 1]!);
+      const diag = dp[(i - 1) * width + j - 1]! + (s >= minSimilarity ? 2 * s : -1);
       const up = dp[(i - 1) * width + j]! + GAP;
       // Skipped script words cost less than inserted speech (speakers skip lines).
       const left = dp[i * width + j - 1]! + (i === m ? 0 : GAP * 0.5);
@@ -208,18 +295,12 @@ export function correctWithScript(words: TimedWord[], script: string, minSimilar
       back[i * width + j] = dir;
     }
   }
-  const out = words.map((w) => ({ ...w }));
   let i = m;
   let j = n;
   while (i > 0 && j > 0) {
     const dir = back[i * width + j];
     if (dir === 0) {
-      const sim = wordSimilarity(spoken[i - 1]!, target[j - 1]!);
-      if (sim >= minSimilarity) {
-        const tok = scriptTokens[j - 1]!;
-        const scriptWord = script.slice(tok.start, tok.end);
-        out[i - 1] = { ...out[i - 1]!, text: preservePunctuation(words[i - 1]!.text, scriptWord, script, tok.end) };
-      }
+      if (sim(spoken[sFrom + i - 1]!, target[tFrom + j - 1]!) >= minSimilarity) onMatch(sFrom + i - 1, tFrom + j - 1);
       i--;
       j--;
     } else if (dir === 1) {
@@ -228,7 +309,6 @@ export function correctWithScript(words: TimedWord[], script: string, minSimilar
       j--;
     }
   }
-  return out;
 }
 
 /** Keep the script's trailing punctuation (it drives segmentation). */
