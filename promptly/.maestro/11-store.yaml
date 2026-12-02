@@ -50,14 +50,6 @@ tags:
       id: prepare-start
     timeout: 10000
 - takeScreenshot: screenshots/store-${LANG_TAG}-3-setup
-# The editor shot is taken on the way back: hideKeyboard does nothing on iOS, and returning to the
-# editor shows it without the keyboard covering half the screen.
-- runFlow: shared/go-back.yaml
-- extendedWaitUntil:
-    visible:
-      id: editor-body
-    timeout: 10000
-- takeScreenshot: screenshots/store-${LANG_TAG}-2-editor
 # Home with the script listed (relaunch: the back button's label differs per language).
 - runFlow: shared/launch.yaml
 - extendedWaitUntil:
@@ -65,3 +57,12 @@ tags:
       id: home-create
     timeout: 10000
 - takeScreenshot: screenshots/store-${LANG_TAG}-4-home
+# The editor shot last, by opening the saved script: the keyboard stays closed (after typing, or on
+# the way back from Setup, iOS keeps it up and it covers half the screen).
+- tapOn:
+    id: home-script-item
+- extendedWaitUntil:
+    visible:
+      id: editor-body
+    timeout: 10000
+- takeScreenshot: screenshots/store-${LANG_TAG}-2-editor

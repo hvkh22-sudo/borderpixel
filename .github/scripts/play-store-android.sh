@@ -12,6 +12,10 @@ else
   TITLE="3 habits for better videos"
   BODY="Hey everyone! Today I want to share three simple habits that changed the way I record videos. First, write your script before you hit record. Second, read it out loud once. Third, keep your takes short and easy to fix."
 fi
+# Play accepts at most 2:1: render at 1080x2160 for these shots (the emulator is 1080x2400), so
+# nothing has to be cropped. Spell-check underlines do not belong in a store screenshot either.
+adb shell wm size 1080x2160 ; sleep 3
+adb shell settings put secure spell_checker_enabled 0
 adb shell settings put global sysui_demo_allowed 1
 adb shell am broadcast -a com.android.systemui.demo -e command enter >/dev/null
 adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 0941 >/dev/null
@@ -22,6 +26,7 @@ maestro test -e LANG_TAG="play-$L" -e TITLE="$TITLE" -e BODY="$BODY" .maestro/11
   || { echo "Play store flow: retrying once"; maestro test -e LANG_TAG="play-$L" -e TITLE="$TITLE" -e BODY="$BODY" .maestro/11-store.yaml --test-output-dir e2e/out-play; } \
   || echo "Play store flow failed (non-gating)"
 adb shell am broadcast -a com.android.systemui.demo -e command exit >/dev/null
+adb shell wm size reset ; adb shell settings put secure spell_checker_enabled 1 ; sleep 3
 mkdir -p e2e/play
 CONVERT=$(command -v magick || command -v convert || true)
 find e2e/out-play screenshots -name "store-play-$L-*.png" 2>/dev/null | sort -u | while read -r f; do

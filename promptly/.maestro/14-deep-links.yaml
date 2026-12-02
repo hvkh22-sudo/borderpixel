@@ -12,13 +12,11 @@ onFlowComplete:
 ---
 - runFlow: shared/launch.yaml
 - runFlow: shared/skip-onboarding.yaml
-- openLink: promptly://export/does-not-exist
-- tapOn:
-    text: "Open"
-    optional: true
-- extendedWaitUntil:
-    visible: "This take no longer exists."
-    timeout: 10000
+- runFlow:
+    file: shared/open-link.yaml
+    env:
+      LINK: promptly://export/does-not-exist
+      EXPECT: "This take no longer exists."
 - takeScreenshot: screenshots/14-1-export-not-found
 - tapOn:
     id: export-not-found-back
@@ -26,13 +24,11 @@ onFlowComplete:
     visible:
       id: home-create
     timeout: 10000
-- openLink: promptly://prepare/does-not-exist
-- tapOn:
-    text: "Open"
-    optional: true
-- extendedWaitUntil:
-    visible: "This item no longer exists."
-    timeout: 10000
+- runFlow:
+    file: shared/open-link.yaml
+    env:
+      LINK: promptly://prepare/does-not-exist
+      EXPECT: "This item no longer exists."
 - assertNotVisible:
     id: prepare-start
 - tapOn:

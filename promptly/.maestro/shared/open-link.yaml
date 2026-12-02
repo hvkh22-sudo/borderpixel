@@ -1,0 +1,20 @@
+# Open a promptly:// link and wait for a text on the screen it leads to.
+# Env: LINK, EXPECT.
+# iOS asks 'Open in "Promptly"?' for a custom-scheme link, sometimes a few seconds late: confirm it
+# when it is there, wait, and confirm once more in case it appeared after the first look.
+appId: app.promptly.placeholder
+---
+- openLink: ${LINK}
+- tapOn:
+    text: "Open"
+    optional: true
+- extendedWaitUntil:
+    visible: ${EXPECT}
+    timeout: 8000
+    optional: true
+- tapOn:
+    text: "Open"
+    optional: true
+- extendedWaitUntil:
+    visible: ${EXPECT}
+    timeout: 20000
