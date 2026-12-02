@@ -88,3 +88,38 @@ export function staleDayKeys(keys: string[], current: string): string[] {
   if (!prefix) return [];
   return keys.filter((k) => k !== current && dayCounterPrefix(k) === prefix && k < current);
 }
+
+/** The part of Durable Object storage the cache pruner needs (so it can be tested with a fake). */
+export interface PrunableStorage {
+  list<T>(opts: { prefix: string; startAfter?: string; limit: number }): Promise<Map<string, T>>;
+  get<T>(key: string): Promise<T | undefined>;
+  put(key: string, value: unknown): Promise<void>;
+  delete(keys: string[]): Promise<unknown>;
+}
+
+export const CACHE_PREFIX = 'cache:';
+/** Where the next pruning batch starts (not under the cache prefix, so it is never listed as an entry). */
+export const PRUNE_CURSOR_KEY = 'prune_cursor';
+export const PRUNE_BATCH = 128;
+
+/**
+ * Removes expired cache entries a bounded batch at a time, walking the keys in order across calls
+ * (the cursor wraps at the end). Each write to the cache costs at most `batch` reads however many
+ * entries exist; before this, every attestation listed every key of every user (security review
+ * 2026-11-30). An expired entry is never served anyway (readers check expiresAt), so pruning late
+ * only affects storage size.
+ */
+export async function pruneCacheBatch(storage: PrunableStorage, now: number, batch = PRUNE_BATCH): Promise<number> {
+  const cursor = await storage.get<string>(PRUNE_CURSOR_KEY);
+  const entries = await storage.list<{ expiresAt: number }>({ prefix: CACHE_PREFIX, startAfter: cursor, limit: batch });
+  const keys = [...entries.keys()];
+  const expired = [...entries].filter(([, e]) => e && e.expiresAt <= now).map(([k]) => k);
+  if (expired.length) await storage.delete(expired);
+  // A short page means the end was reached: start over next time.
+  const next = keys.length < batch ? undefined : keys[keys.length - 1];
+  if (next !== cursor) {
+    if (next === undefined) await storage.delete([PRUNE_CURSOR_KEY]);
+    else await storage.put(PRUNE_CURSOR_KEY, next);
+  }
+  return expired.length;
+}

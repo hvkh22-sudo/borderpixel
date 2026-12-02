@@ -9,7 +9,7 @@ import { handle, type HandlerConfig } from './handler';
 import { INTEGRITY_DEFAULTS, parseIntegrityMode, type IntegrityDeps } from './integrity';
 import { AnthropicLlm } from './llm';
 import { decodeIntegrityToken, parseServiceAccount } from './playIntegrity';
-import { dayCounterPrefix, staleDayKeys, type QuotaStore } from './quota';
+import { dayCounterPrefix, pruneCacheBatch, staleDayKeys, type PrunableStorage, type QuotaStore } from './quota';
 
 export interface Env {
   ANTHROPIC_API_KEY: string;
@@ -61,11 +61,9 @@ export class Counters extends DurableObject {
     if (stale.length) await this.ctx.storage.delete(stale);
   }
 
-  /** Expired cache entries (integrity challenges never redeemed, old key bindings) are removed. */
-  private async pruneExpiredCache(now: number): Promise<void> {
-    const entries = await this.ctx.storage.list<{ expiresAt: number }>({ prefix: 'cache:' });
-    const expired = [...entries].filter(([, e]) => e && e.expiresAt <= now).map(([k]) => k);
-    if (expired.length) await this.ctx.storage.delete(expired);
+  /** Expired cache entries (integrity challenges never redeemed, old key bindings) are removed, a bounded batch per write. */
+  private pruneExpiredCache(now: number): Promise<number> {
+    return pruneCacheBatch(this.ctx.storage as unknown as PrunableStorage, now);
   }
 
   async consume(key: string, limit: number): Promise<{ allowed: boolean; used: number }> {

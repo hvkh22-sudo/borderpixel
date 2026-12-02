@@ -137,6 +137,6 @@ character plus 2,000 tokens for the schema.
   creator-input tag filter also catches whitespace, zero-width and full-width look-alikes; the Studio
   `tool` route param is checked before it can reach analytics; release workflows run with
   `contents: read`.
-- Open (before AI is turned on): the single `integrity` Durable Object prunes by listing every cached
-  key on each attestation (O(users)); bound it with `list({limit})` or an alarm before scale.
-  Also restrict "Sandbox testing access" in the RevenueCat dashboard.
+- Fixed 2026-12-02: cache pruning is bounded (`pruneCacheBatch`: at most 128 keys per cache write,
+  a cursor walks the whole cache across calls), so an attestation no longer lists every user's key.
+- Open (founder, dashboard): restrict "Sandbox testing access" in RevenueCat.
