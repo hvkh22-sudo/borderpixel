@@ -90,7 +90,8 @@ export default function CaptionsEditor() {
       const r = await repos.recordings.get(id);
       setRec(r);
       if (!r) setMissing(true);
-      if (r?.scriptId) setScriptBody((await repos.scripts.get(r.scriptId))?.body ?? '');
+      // The script only improves spelling: failing to read it must not hide an existing take.
+      if (r?.scriptId) setScriptBody((await repos.scripts.get(r.scriptId).catch(() => null))?.body ?? '');
       // Saved with no cues left: start over from "Generate" instead of an empty editor.
       if (r?.cues?.length) {
         setCues(r.cues);
@@ -100,7 +101,7 @@ export default function CaptionsEditor() {
       }
     })().catch((e: unknown) => {
       logDiagnostic('storage', 'captions_load_failed', e);
-      setMissing(true);
+      setMissing(true); // the take itself could not be read
     });
     return () => abortRef.current?.abort();
   }, [id]);

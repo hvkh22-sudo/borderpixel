@@ -381,7 +381,8 @@ export class RecordingSession {
     // up mid-take the sound ends there and the take screen must say so.
     const audioCutShort = take.opts.separateAudio && take.opts.voiceFollow?.stoppedEarly?.() === true;
     const audio = await this.stopVoiceFollow(take);
-    if (audioCutShort && !take.notice) take.notice = 'audio_partial';
+    // No audio at all is reported by finalize as 'saved without sound'; this notice is for sound that stops.
+    if (audioCutShort && audio.length > 0 && !take.notice) take.notice = 'audio_partial';
     const startedAt = take.startedAt ?? take.requestedAt;
     const durationMs = Math.max(0, finishedAt - startedAt);
     try {

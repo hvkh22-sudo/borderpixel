@@ -85,6 +85,7 @@ export function useVoiceFollow(script: string): VoiceFollowApi {
       recordingStartedAt?: number;
     }) => {
       const gen = ++generation.current;
+      failedDuringRun.current = false;
       let granted = false;
       try {
         granted = await ensureSpeechPermission();
@@ -97,7 +98,6 @@ export function useVoiceFollow(script: string): VoiceFollowApi {
         return false;
       }
       persisted.current = [];
-      failedDuringRun.current = false;
       controller.markStarting();
       try {
         await engine.start({

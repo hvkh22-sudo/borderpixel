@@ -240,6 +240,16 @@ describe('RecordingSession', () => {
     expect(h.deps.onTakeSaved).toHaveBeenCalledWith(expect.objectContaining({ notice }));
   });
 
+  it('no audio at all is not reported as "cut short" (finalize reports it as saved without sound)', async () => {
+    const h = setup();
+    const vf = fakeVoiceFollow({ stoppedEarly: () => true, stop: jest.fn(async () => []), collectedAudio: jest.fn(() => []) });
+    const rec = await startRecording(h, { scriptId: 's1', voiceFollow: vf, separateAudio: true });
+    await h.session.stop();
+    rec.finish();
+    await flush();
+    expect(h.deps.onTakeSaved).toHaveBeenCalledWith(expect.objectContaining({ notice: null }));
+  });
+
   it('a Voice Follow start failure never stops the recording', async () => {
     const h = setup();
     const vf = fakeVoiceFollow({ start: jest.fn(() => Promise.reject(new Error('no recognizer'))) });

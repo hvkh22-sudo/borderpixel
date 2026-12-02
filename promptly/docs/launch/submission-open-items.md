@@ -29,3 +29,9 @@ this cloud environment.
 - Paywall: plan-specific price/period/renewal text by the button; button says "Subscribe" / "Buy Lifetime".
 - Splash screen configured; icon 1024×1024 without alpha; privacy manifest verified by prebuild.
 - Paste-ready metadata (EN + HE) with limit checks; App Review notes with the app's exact labels.
+
+## When the AI service is turned on (not for the first release)
+- **Sandbox purchases get no paid AI allowance on the server** (security fix 2026-11-30), while the
+  app shows them as Pro. For TestFlight / internal testers and for App Review, point review and test
+  builds at a Worker with `ALLOW_SANDBOX_PURCHASES=true`, or reviewers will hit the free AI limit
+  after 5 requests despite "Pro".

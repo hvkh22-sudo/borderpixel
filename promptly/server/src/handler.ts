@@ -322,6 +322,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     const providerRejected =
       kind === 'rate_limited' || kind === 'overloaded' || (kind === 'upstream' && e instanceof LlmError && e.message.startsWith('status '));
     if (providerRejected) await deps.store.refund(scope, chargedKey);
+    // An HTTP error response was not billed either: release the reservation, or a persistent 400/401
+    // (bad model or key) would let refunded retries drain the daily budget.
+    if (kind === 'upstream' && providerRejected) await settle(0);
     deps.log({ event: 'studio_error', tool: parsed.tool, plan: ent.plan, kind, ms: deps.now() - started });
     if (kind === 'rate_limited') return json(429, { error: 'rate_limited' });
     if (kind === 'refused') return json(422, { error: 'refused' });

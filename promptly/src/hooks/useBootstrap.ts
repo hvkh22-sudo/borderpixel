@@ -98,6 +98,14 @@ export function useBootstrap(): { ready: boolean; recovered: number } {
       // Purchases (SDK configure + network/cache) overlap orphan recovery
       // instead of running after it; neither blocks the first screen.
       // Applied as soon as it arrives (not after recovery): a paying user must never see the free tier.
+      // Listen before fetching: if the first fetch fails (offline, no cache) and RevenueCat answers a
+      // moment later, that update must not be missed while the free tier is applied below.
+      try {
+        unsubscribePurchases = subscribeCustomerInfo((info) => useAccess.getState().setAccess(deriveAccess(info)));
+        if (!alive) unsubscribePurchases();
+      } catch (e) {
+        if (__DEV__) console.warn('purchases unavailable', e);
+      }
       const customerInfo = fetchCustomerInfo().then(
         (info) => {
           if (alive) useAccess.getState().setAccess(deriveAccess(info));
@@ -140,15 +148,9 @@ export function useBootstrap(): { ready: boolean; recovered: number } {
       }
 
       const purchases = await customerInfo;
-      // Offline / store unavailable at launch: stay on the current state, but still listen, so a
-      // purchase, renewal or expiry later in this session reaches the app.
+      // Offline / store unavailable at launch: the listener above still brings a purchase, renewal
+      // or expiry later in this session.
       if (!purchases.ok && __DEV__) console.warn('purchases unavailable', purchases.error);
-      try {
-        unsubscribePurchases = subscribeCustomerInfo((info) => useAccess.getState().setAccess(deriveAccess(info)));
-        if (!alive) unsubscribePurchases(); // unmounted while fetching
-      } catch (e) {
-        if (__DEV__) console.warn('purchases unavailable', e);
-      }
     })();
     return () => {
       alive = false;

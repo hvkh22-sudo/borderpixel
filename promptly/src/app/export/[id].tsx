@@ -106,6 +106,7 @@ export default function ExportScreen() {
     if (runningRef.current) return;
     runningRef.current = true;
     setRunning(true);
+    setPhotosBlocked(false);
     cancelledRef.current = false;
     let uri: string | null = null;
     // A captioned copy is a full-size temporary file: removed once saved to Photos or abandoned.
@@ -161,6 +162,7 @@ export default function ExportScreen() {
     if (!rec.cues || runningRef.current) return;
     runningRef.current = true;
     setRunning(true);
+    setPhotosBlocked(false);
     try {
       const f = new File(exportsDir(), `captions_${rec.id.slice(0, 8)}.srt`);
       await f.write(toSrt(rec.cues));
