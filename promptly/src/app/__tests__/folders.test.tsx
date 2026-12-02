@@ -94,7 +94,7 @@ describe('Library folders', () => {
     await fireEvent.press(sheetButton('Hooks'));
 
     await waitFor(async () => expect((await mockRepos.scripts.get(s.id))?.folderId).toBe(f.id));
-    expect(await screen.findByLabelText('Hooks, 1 scripts')).toBeTruthy();
+    expect(await screen.findByLabelText('Hooks, 1 script')).toBeTruthy();
   });
 
   it('moves a script into a brand-new folder from the menu', async () => {

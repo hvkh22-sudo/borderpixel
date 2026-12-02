@@ -44,9 +44,20 @@ function lookup(dict: unknown, key: string): unknown {
   return key.split('.').reduce<unknown>((node, part) => (node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined), dict);
 }
 
+/**
+ * A string may carry a singular form before `||`: "{n} word||{n} words". The first form is used
+ * when the numeric `n` parameter is exactly 1, the last otherwise. Strings without `||` are unchanged.
+ */
+const PLURAL_SEPARATOR = '||';
+
 export function t(key: TKey, params?: Record<string, string | number>): string {
-  const raw = lookup(active, key) ?? lookup(en, key);
-  if (typeof raw !== 'string') return key;
+  const found = lookup(active, key) ?? lookup(en, key);
+  if (typeof found !== 'string') return key;
+  let raw = found;
+  if (raw.includes(PLURAL_SEPARATOR)) {
+    const forms = raw.split(PLURAL_SEPARATOR);
+    raw = (params?.n === 1 ? forms[0] : forms[forms.length - 1]) ?? raw;
+  }
   if (!params) return raw;
   return raw.replace(/\{(\w+)\}/g, (_, name: string) => (params[name] != null ? String(params[name]) : `{${name}}`));
 }

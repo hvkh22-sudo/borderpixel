@@ -33,7 +33,7 @@ it('imports scripts from another device without overwriting', async () => {
   const Privacy = require('../settings/privacy').default;
   await renderScreen(<Privacy />);
   await fireEvent.press(screen.getByLabelText('Import scripts'));
-  await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Imported 1 scripts and 0 folders.'));
+  await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Import finished. Scripts: 1 · Folders: 0'));
   expect((await mockRepos.scripts.list()).map((s) => s.title).sort()).toEqual(['From phone A', 'Local']);
 });
 
@@ -53,6 +53,6 @@ it('restores a script that was deleted after the backup was made', async () => {
   const Privacy = require('../settings/privacy').default;
   await renderScreen(<Privacy />);
   await fireEvent.press(screen.getByLabelText('Import scripts'));
-  await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Imported 1 scripts and 0 folders.'));
+  await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Import finished. Scripts: 1 · Folders: 0'));
   expect((await mockRepos.scripts.get(s.id))?.body).toBe('deleted by mistake');
 });

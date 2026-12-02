@@ -1,6 +1,6 @@
 import { en } from '../en';
 import { he } from '../he';
-import { currentLanguage, formatClock, formatDuration, isRtl, setLanguage, strings, t } from '../i18n';
+import { currentLanguage, formatClock, formatDuration, isRtl, setLanguage, strings, t, type TKey } from '../i18n';
 
 /** Every leaf path of a strings tree; arrays are walked by index. */
 function leafPaths(node: unknown, prefix = ''): string[] {
@@ -15,7 +15,9 @@ function at(node: unknown, path: string): unknown {
   return path.split('.').reduce<unknown>((n, p) => (n && typeof n === 'object' ? (n as Record<string, unknown>)[p] : undefined), node);
 }
 
-const placeholders = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort();
+// With a singular form ("one||many") the plural form carries the full placeholder set; a singular
+// form may spell the number out ("1 script", "מילה אחת").
+const placeholders = (s: string) => (s.split('||').pop()!.match(/\{\w+\}/g) ?? []).sort();
 
 describe('i18n', () => {
   afterEach(() => setLanguage('en'));
@@ -71,6 +73,38 @@ describe('i18n', () => {
       if (enValue === heValue && enValue !== '') {
         expect(['common.pro', 'editor.aiImprove', 'studio.toolHints.platform', 'paywall.title', 'subscription.pro', 'captions.style.bold', 'presets.vertical', 'presets.youtube', 'studio.title', 'diagnostics.aiStudio']
           .concat(Object.keys(en.platform).map((k) => `platform.${k}`))).toContain(path);
+      }
+    }
+  });
+});
+
+describe('plural forms (singular||plural)', () => {
+  afterEach(() => setLanguage('en'));
+
+  it('uses the singular form only for exactly 1', () => {
+    setLanguage('en');
+    expect(t('common.words', { n: 1 })).toBe('1 word');
+    expect(t('common.words', { n: 0 })).toBe('0 words');
+    expect(t('common.words', { n: 2 })).toBe('2 words');
+    expect(t('folders.chipLabel', { name: 'Work', n: 1 })).toBe('Work, 1 script');
+    expect(t('folders.chipLabel', { name: 'Work', n: 5 })).toBe('Work, 5 scripts');
+    expect(t('home.recovered', { n: 1 })).toBe('1 unsaved take was recovered');
+  });
+
+  it('works in Hebrew, where the singular has no number', () => {
+    setLanguage('he');
+    expect(t('common.words', { n: 1 })).toBe('מילה אחת');
+    expect(t('common.words', { n: 3 })).toBe('3 מילים');
+  });
+
+  it('never shows the separator, whatever the parameters', () => {
+    const walk = (node: unknown, path: string[]): string[] =>
+      typeof node === 'string' ? (node.includes('||') ? [path.join('.')] : []) : node && typeof node === 'object' && !Array.isArray(node) ? Object.entries(node).flatMap(([k, v]) => walk(v, [...path, k])) : [];
+    for (const lang of ['en', 'he']) {
+      setLanguage(lang);
+      for (const key of walk(strings(), [])) {
+        for (const n of [0, 1, 2, 11]) expect(t(key as TKey, { n, name: 'x' })).not.toContain('||');
+        expect(t(key as TKey)).not.toContain('||');
       }
     }
   });
