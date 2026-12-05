@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { decorative } from '../components/a11y';
+import { useSingleFlight } from '../hooks/useSingleFlight';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { EmptyState } from '../components/EmptyState';
@@ -46,6 +47,9 @@ export default function Home() {
     if (data && firstRunHydrated) useFirstRun.getState().reconcile({ scripts: scriptCount, takes: takeCount });
   }, [data, firstRunHydrated, scriptCount, takeCount]);
 
+  // One screen and one script per tap, however fast the taps.
+  const once = useSingleFlight();
+
   if (!onboardingDone) return <Redirect href="/onboarding" />;
 
   const trySample = async () => {
@@ -84,7 +88,7 @@ export default function Home() {
           accessibilityRole="button"
           accessibilityLabel={t('home.create')}
           accessibilityHint={t('home.createHint')}
-          onPress={() => router.push('/create')}
+          onPress={once(() => router.push('/create'))}
           style={({ pressed }) => [styles.hero, { backgroundColor: colors.primary, opacity: pressed ? 0.9 : 1 }]}
         >
           <View style={styles.heroIcon} {...decorative}>
@@ -105,7 +109,7 @@ export default function Home() {
         {checklist ? (
           <FirstRunChecklist
             view={checklist}
-            onAction={checklistAction}
+            onAction={once(checklistAction)}
             onHide={() => useFirstRun.getState().dismiss('checklistHidden', 'checklist_hidden')}
           />
         ) : null}
@@ -131,13 +135,13 @@ export default function Home() {
         {/* With the 3-step card on screen, a second "your first video" block only repeats it: keep the
             sample as a quiet alternative to writing a script. */}
         {empty && checklist ? (
-          <Button testID="home-try-sample" label={t('home.trySample')} variant="ghost" icon="play" onPress={trySample} />
+          <Button testID="home-try-sample" label={t('home.trySample')} variant="ghost" icon="play" onPress={once(trySample)} />
         ) : empty ? (
           <EmptyState
             icon="sparkles-outline"
             title={t('home.emptyTitle')}
             body={t('home.emptyBody')}
-            action={<Button testID="home-try-sample" label={t('home.trySample')} variant="secondary" icon="play" onPress={trySample} />}
+            action={<Button testID="home-try-sample" label={t('home.trySample')} variant="secondary" icon="play" onPress={once(trySample)} />}
           />
         ) : null}
 

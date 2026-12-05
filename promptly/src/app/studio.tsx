@@ -21,6 +21,7 @@ import {
   type Tone,
 } from '../features/ai-script-studio/studio';
 import { useAnnounce } from '../hooks/useAnnounce';
+import { useSingleFlight } from '../hooks/useSingleFlight';
 import { t, type TKey } from '../localization/i18n';
 import { AiError, aiAvailable, runStudio } from '../services/ai';
 import { track } from '../services/analytics';
@@ -50,6 +51,8 @@ export default function Studio() {
   const [tone, setTone] = useState<Tone>('friendly');
   const [duration, setDuration] = useState<(typeof DURATIONS)[number]>(60);
   const [busy, setBusy] = useState(false);
+  // Restoring a version writes history and leaves: once per tap.
+  const once = useSingleFlight();
   const [result, setResult] = useState<StudioResponse | null>(null);
   const [compare, setCompare] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -146,7 +149,7 @@ export default function Studio() {
       <Screen>
         <Stack.Screen options={{ title: t('studio.history') }} />
         {versions.length > 0 ? (
-          <VersionList versions={versions} onRestore={restoreVersion} />
+          <VersionList versions={versions} onRestore={once(restoreVersion)} />
         ) : (
           <Text muted center>
             {t('studio.noVersions')}
@@ -166,7 +169,7 @@ export default function Studio() {
           <Button label={t('studio.consentAllow')} onPress={() => useSettings.getState().set({ aiConsent: true })} />
           <Button label={t('studio.consentNotNow')} variant="ghost" onPress={() => router.back()} />
         </Card>
-        {versions.length > 0 ? <VersionList versions={versions} onRestore={restoreVersion} /> : null}
+        {versions.length > 0 ? <VersionList versions={versions} onRestore={once(restoreVersion)} /> : null}
       </Screen>
     );
   }
@@ -197,7 +200,7 @@ export default function Studio() {
               </Text>
             </Card>
           ))}
-          {versions.length > 0 ? <VersionList versions={versions} onRestore={restoreVersion} /> : null}
+          {versions.length > 0 ? <VersionList versions={versions} onRestore={once(restoreVersion)} /> : null}
         </View>
       ) : (
         <View style={styles.form}>

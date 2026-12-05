@@ -464,6 +464,29 @@ describe('Record: timed take', () => {
     expect(mockCam.recorders).toHaveLength(0);
   });
 
+  it('leaving during the countdown cancels it and records nothing (it used to start the take anyway)', async () => {
+    const { Alert, BackHandler } = require('react-native');
+    const alert = jest.spyOn(Alert, 'alert');
+    alert.mockClear();
+    // The Close button is covered by the countdown; Android's Back key is the way out here.
+    const backHandlers: (() => boolean)[] = [];
+    const spy = jest.spyOn(BackHandler, 'addEventListener').mockImplementation(((_e: string, h: () => boolean) => {
+      backHandlers.push(h);
+      return { remove: () => {} };
+    }) as never);
+    useSettings.getState().setPrompter({ countdownSec: 3 });
+    await openRecord();
+    await press('record-button');
+    await act(async () => {
+      backHandlers.at(-1)!();
+    });
+    spy.mockRestore();
+    expect(alert).not.toHaveBeenCalled();
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    await advance(5000);
+    expect(mockCam.recorders).toHaveLength(0);
+  });
+
   it('ignores a double-tap on Stop: one stop, one saved take', async () => {
     await openRecord();
     await startTake();

@@ -12,6 +12,7 @@ import { Sheet, SheetActions } from '../../components/Sheet';
 import { Text } from '../../components/Text';
 import { createHistory, currentText, pushVersion, redo, undo, type VersionHistory } from '../../features/ai-script-studio/studio';
 import { countWords, estimateSpeakingSeconds } from '../../features/voice-follow/text';
+import { useSingleFlight } from '../../hooks/useSingleFlight';
 import { formatDuration, t } from '../../localization/i18n';
 import { contentDirectionStyle, flipInRtl } from '../../localization/layoutDirection';
 import { aiAvailable } from '../../services/ai';
@@ -185,6 +186,7 @@ export default function Editor() {
     await moveTo(f.id);
   };
 
+  const once = useSingleFlight();
   const startRecording = async () => {
     if (!body.trim()) {
       Alert.alert(t('editor.emptyRecord'));
@@ -223,7 +225,7 @@ export default function Editor() {
               onPress={async () => (await flush(), router.push(`/studio?scriptId=${id}`))}
             />
           ) : null}
-          <Button testID="editor-record" label={t('editor.record')} icon="videocam" variant="record" onPress={startRecording} style={styles.flex} />
+          <Button testID="editor-record" label={t('editor.record')} icon="videocam" variant="record" onPress={() => once(startRecording)()} style={styles.flex} />
         </View>
       }
     >

@@ -333,6 +333,16 @@ export default function RecordScreen() {
   }, [remoteEnabled, appActive, focused]);
 
   const close = () => {
+    // Nothing is recorded yet: leaving cancels the countdown (the stop alert's Stop did nothing here,
+    // and the take then started anyway).
+    if (state.status === 'countdown') {
+      dispatch({ type: 'CANCEL_COUNTDOWN' });
+      router.back();
+      return;
+    }
+    // The take is already being saved: there is nothing left to stop, and leaving now would unmount
+    // the screen mid-save. The 'saving' line is on screen; ignore the request.
+    if (state.status === 'stopping' || state.status === 'finalizing') return;
     if (isBusy(state.status)) {
       Alert.alert(t('record.discardTitle'), undefined, [
         { text: t('common.cancel'), style: 'cancel' },

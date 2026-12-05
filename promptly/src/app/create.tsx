@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { decorative } from '../components/a11y';
+import { useSingleFlight } from '../hooks/useSingleFlight';
 import { Screen } from '../components/Screen';
 import { Text } from '../components/Text';
 import { deriveTitle } from '../storage/repositories';
@@ -19,6 +20,8 @@ import { aiAvailable } from '../services/ai';
 export default function Create() {
   const { colors } = useTheme();
   const [message, setMessage] = useState<string | null>(null);
+  // A double tap must not create two scripts.
+  const once = useSingleFlight();
 
   const createAndOpen = async (body: string, source: 'blank' | 'paste') => {
     const repos = await getRepositories();
@@ -38,11 +41,11 @@ export default function Create() {
   };
 
   const options = [
-    { testID: 'create-paste', icon: 'clipboard-outline', title: t('create.paste'), hint: t('create.pasteHint'), onPress: paste },
-    { testID: 'create-blank', icon: 'create-outline', title: t('create.blank'), hint: '', onPress: () => createAndOpen('', 'blank') },
+    { testID: 'create-paste', icon: 'clipboard-outline', title: t('create.paste'), hint: t('create.pasteHint'), onPress: once(paste) },
+    { testID: 'create-blank', icon: 'create-outline', title: t('create.blank'), hint: '', onPress: once(() => createAndOpen('', 'blank')) },
     // Offered only in builds with the AI service (App Review: no features that say "not available").
     ...(aiAvailable()
-      ? [{ testID: 'create-ai', icon: 'sparkles-outline' as const, title: t('create.ai'), hint: t('create.aiHint'), onPress: () => router.replace('/studio?tool=generate') }]
+      ? [{ testID: 'create-ai', icon: 'sparkles-outline' as const, title: t('create.ai'), hint: t('create.aiHint'), onPress: once(() => router.replace('/studio?tool=generate')) }]
       : []),
   ] as const;
 

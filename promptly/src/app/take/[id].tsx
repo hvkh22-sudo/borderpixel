@@ -14,6 +14,7 @@ import { checkFeature } from '../../features/monetization/entitlements';
 import { canRestoreAudio, restoreTakeAudio } from '../../features/recording/finalizeTake';
 import { takeTip } from '../../features/onboarding/firstRun';
 import { useFocusData } from '../../hooks/useAsyncData';
+import { useSingleFlight } from '../../hooks/useSingleFlight';
 import { announce } from '../../hooks/useAnnounce';
 import { formatClock, t } from '../../localization/i18n';
 import { getRepositories } from '../../services/db';
@@ -28,6 +29,8 @@ export default function Take() {
   const { id, audioIssue, notice } = useLocalSearchParams<{ id: string; audioIssue?: string; notice?: string }>();
   const [restoring, setRestoring] = useState(false);
   const [restored, setRestored] = useState(false);
+  // One captions editor / export screen per tap (two stacked caption editors could save over each other).
+  const once = useSingleFlight();
   const { data, error, reload } = useFocusData(async () => {
     const repos = await getRepositories();
     const r = await repos.recordings.get(id);
@@ -126,11 +129,11 @@ export default function Take() {
             label={rec.cues ? t('preview.editCaptions') : t('preview.addCaptions')}
             icon="text"
             variant="secondary"
-            onPress={() => (player.pause(), router.push(`/captions/${rec.id}`))}
+            onPress={once(() => (player.pause(), router.push(`/captions/${rec.id}`)))}
             style={styles.flex}
             disabled={!exists || restoring}
           />
-          <Button testID="take-export" label={t('preview.export')} icon="share-outline" onPress={() => (player.pause(), router.push(`/export/${rec.id}`))} style={styles.flex} disabled={!exists || restoring} />
+          <Button testID="take-export" label={t('preview.export')} icon="share-outline" onPress={once(() => (player.pause(), router.push(`/export/${rec.id}`)))} style={styles.flex} disabled={!exists || restoring} />
         </View>
       }
     >
@@ -186,7 +189,7 @@ export default function Take() {
       </Text>
       <View style={styles.row}>
         {rec.scriptId && data?.hasScript ? (
-          <Button testID="take-retake" label={t('preview.retake')} icon="refresh" variant="ghost" onPress={() => router.replace(`/prepare/${rec.scriptId}`)} />
+          <Button testID="take-retake" label={t('preview.retake')} icon="refresh" variant="ghost" onPress={once(() => router.dismissTo(`/prepare/${rec.scriptId}`))} />
         ) : null}
         <Button testID="take-delete" label={t('preview.delete')} icon="trash-outline" variant="danger" onPress={remove} disabled={restoring} />
       </View>

@@ -14,6 +14,7 @@ import { Sheet, SheetActions } from '../../components/Sheet';
 import { Text } from '../../components/Text';
 import { estimateSpeakingSeconds } from '../../features/voice-follow/text';
 import { useFocusData } from '../../hooks/useAsyncData';
+import { useSingleFlight } from '../../hooks/useSingleFlight';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { formatDuration, t } from '../../localization/i18n';
 import { getRepositories } from '../../services/db';
@@ -102,6 +103,8 @@ const openScript = (s: Script) => router.push(`/scripts/${s.id}`);
 export default function Library() {
   const { colors } = useTheme();
   const [query, setQuery] = useState('');
+  // A double tap on + must not create two Untitled scripts.
+  const once = useSingleFlight();
   // SQLite is queried once typing pauses (200 ms), not on every keystroke;
   // clearing the field applies at once.
   const debouncedQuery = useDebouncedValue(query, 200);
@@ -291,12 +294,12 @@ export default function Library() {
               testID="library-new-script"
               icon="add"
               label={t('library.newScript')}
-              onPress={async () => {
+              onPress={once(async () => {
                 // A new script starts in the folder being viewed.
                 const folderId = activeFilter.kind === 'folder' ? activeFilter.id : null;
                 const s = await (await getRepositories()).scripts.create({ title: t('common.untitled'), body: '', folderId });
                 router.push(`/scripts/${s.id}`);
-              }}
+              })}
             />
           ),
         }}

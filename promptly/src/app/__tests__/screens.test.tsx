@@ -2,7 +2,7 @@
  * @jest-environment node
  */
 /* Render smoke tests for the main screens with real storage (node:sqlite). */
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { useSettings } from '../../state/settings';
 import { SPEAKING_RATE_KEY, useSpeakingRate } from '../../state/speakingRate';
@@ -52,6 +52,21 @@ describe('Home', () => {
     await fireEvent.press(screen.getByLabelText('Try a sample script'));
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith(expect.stringMatching(/^\/prepare\/id\d+$/)));
     expect((await mockRepos.scripts.list()).length).toBe(1);
+  });
+
+  it('a double tap on Try a sample script creates one script and opens one setup screen', async () => {
+    mockPush.mockClear();
+    const Home = require('../index').default;
+    await renderScreen(<Home />);
+    const button = await screen.findByLabelText('Try a sample script');
+    await act(async () => {
+      fireEvent.press(button);
+      fireEvent.press(button);
+    });
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith(expect.stringMatching(/^\/prepare\//)));
+    await new Promise((r) => setTimeout(r, 50));
+    expect((await mockRepos.scripts.list()).length).toBe(1);
+    expect(mockPush.mock.calls.filter(([p]) => String(p).startsWith('/prepare/'))).toHaveLength(1);
   });
 
   it('lists recent scripts', async () => {
