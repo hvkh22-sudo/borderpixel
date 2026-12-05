@@ -259,7 +259,7 @@ These are table stakes: every profiled paid competitor offers them, or their abs
    - show the charge date on the paywall (already a rule in `pricing-model.md`);
    - Manage/cancel ≤ 2 taps from Settings;
    - no weekly plan.
-6. **Captions fixed to one area of the frame** (BIGVU, §1.2). **Could not verify** whether Promptly lets you move captions. If it does not, add it to the device test list rather than as a feature.
+6. **Captions fixed to one area of the frame** (BIGVU, §1.2). Promptly lets you choose one of three caption positions, upper, middle or lower, all clear of the platforms' bottom UI (checked in code on 2026-12-06: `src/features/captions/captionStyles.ts`, the `Position` control in the captions editor). How it looks in the exported video still needs a device check.
 7. **Gaze "fixes" that look fake.** BIGVU's eye fix "looks unnatural" (§1.2). Promptly's answer is layout (text close to the lens), not AI correction. Keep correction out of v1 (see (e)).
 
 ### (d) Focused improvements, ranked by value/effort (max 5)

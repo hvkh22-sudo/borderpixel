@@ -9,6 +9,18 @@ tests, render tests, CI builds, and Maestro flows on the Android emulator and th
 (which has no camera). Camera, microphone, Voice Follow, captions on real speech, export, purchases
 and iPad are unverified.
 
+**Resume point (2026-12-06 morning).**
+- **Last work:** a night of stabilization; see `docs/plans/2026-12-05-night.md`. The Hebrew report
+  for the founder is `docs/launch/report-2026-12-06-he.md`.
+- **CI record:** the consecutive-green tally is in the night plan.
+- **Next, in order:**
+  1. The founder's first device test, on Android with the CI APK, following
+     `docs/testing/device-smoke-25min-he.md`. Triage what it finds before anything else.
+  2. If the Android SIGSEGV or the iOS 01/02 timeouts come back, read the diagnostics CI now
+     prints. Do not add retries.
+  3. Apple account setup (founder), then TestFlight.
+  4. The founder's decisions: name, prices, iPad, AI timing (`docs/launch/decisions-2026-12-06.md`).
+
 ---
 
 ## 1. Product
