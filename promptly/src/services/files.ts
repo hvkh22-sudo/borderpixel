@@ -148,7 +148,13 @@ export function findOrphanRecordings(known: ReadonlySet<string>): File[] {
   return recordingsDir()
     .list()
     .filter((e): e is File => e instanceof File)
-    .filter((f) => /\.(mov|mp4)$/i.test(f.name) && !known.has(f.name) && (f.info().size ?? 0) > 0);
+    .filter((f) => /\.(mov|mp4)$/i.test(f.name) && !known.has(f.name) && (f.info().size ?? 0) > 0)
+    // X_av.mp4 next to a registered X.mp4/.mov is a Restore sound that was interrupted before the
+    // database switched to it: the take is already listed (as X), so it is not a second take.
+    .filter((f) => {
+      const raw = /^(.*)_av\.mp4$/i.exec(f.name)?.[1];
+      return !raw || !(known.has(`${raw}.mp4`) || known.has(`${raw}.mov`));
+    });
 }
 
 /**

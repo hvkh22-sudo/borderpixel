@@ -202,6 +202,7 @@ export const en = {
   },
   prepare: {
     title: 'Set up',
+    writeScript: 'Write the script',
     mode: 'Scrolling',
     modeManual: 'Manual',
     modeTimed: 'Timed',

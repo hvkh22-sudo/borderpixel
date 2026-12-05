@@ -133,6 +133,19 @@ export default function Prepare() {
     );
   }
 
+  // An empty script (Create › Blank, then Back) reached from the Home checklist: there is nothing to
+  // read, so send the user to write it instead of recording under an empty prompter.
+  if (script && !script.body.trim()) {
+    return (
+      <Screen>
+        <Text center accessibilityLiveRegion="polite">
+          {t('editor.emptyRecord')}
+        </Text>
+        <Button testID="prepare-empty-edit" label={t('prepare.writeScript')} onPress={() => router.replace(`/scripts/${id}`)} />
+      </Screen>
+    );
+  }
+
   return (
     <Screen
       footer={<Button testID="prepare-start" label={t('prepare.start')} icon="videocam" variant="record" size="lg" onPress={() => void openCamera()} />}

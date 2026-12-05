@@ -88,8 +88,16 @@ export default function Take() {
     if (restoring) return;
     setRestoring(true);
     player.pause();
-    const r = await restoreTakeAudio(rec);
-    setRestoring(false);
+    // Always clear the busy state: it disables Captions, Export and Delete.
+    let r: Awaited<ReturnType<typeof restoreTakeAudio>>;
+    try {
+      r = await restoreTakeAudio(rec);
+    } catch (e) {
+      logDiagnostic('mux', 'restore_audio_threw', e);
+      r = { error: 'failed' };
+    } finally {
+      setRestoring(false);
+    }
     if ('error' in r) {
       if (r.error !== 'busy') Alert.alert(t('preview.restoreSoundFailed'));
       return;

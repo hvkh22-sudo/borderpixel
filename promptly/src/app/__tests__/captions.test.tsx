@@ -81,6 +81,31 @@ describe('Captions editor', () => {
     expect(preventRemove.mock.calls.at(-1)?.[0]).toBe(false);
   });
 
+  it('saves generated captions when the app goes to the background (the OS may close it there)', async () => {
+    const { AppState } = require('react-native');
+    const listeners: ((s: string) => void)[] = [];
+    const original = AppState.addEventListener;
+    AppState.addEventListener = (e: string, h: (s: string) => void) => {
+      if (e === 'change') listeners.push(h);
+      return { remove: () => {} };
+    };
+    const r = await setupTake();
+    mockTranscribe.mockResolvedValue(timedResult);
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    await fireEvent.press(await screen.findByLabelText('Generate captions'));
+    await screen.findByLabelText('Save captions');
+    expect((await mockRepos.recordings.get(r.id))?.cues).toBeFalsy();
+    await act(async () => {
+      listeners.forEach((l) => l('background'));
+    });
+    try {
+      await waitFor(async () => expect((await mockRepos.recordings.get(r.id))?.cues?.length).toBeGreaterThan(0));
+    } finally {
+      AppState.addEventListener = original;
+    }
+  });
+
   it('keeps the edits and says so when saving fails (e.g. a full disk)', async () => {
     const { Alert } = require('react-native');
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});

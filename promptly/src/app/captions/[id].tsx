@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, FlatList, Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button } from '../../components/Button';
 import { IconButton } from '../../components/IconButton';
@@ -202,6 +202,21 @@ export default function CaptionsEditor() {
     setCues(f);
     setDirty(true);
   };
+  // Generated captions can take minutes and live only in this screen until saved: if the app goes to
+  // the background (where the OS may close it), save them so the work is not lost.
+  const backgroundSave = useRef<() => void>(() => {});
+  useEffect(() => {
+    backgroundSave.current = () => {
+      if (dirty && phase === 'ready') void persist().then((ok) => ok && setDirty(false));
+    };
+  });
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'background') backgroundSave.current();
+    });
+    return () => sub.remove();
+  }, []);
+
   usePreventRemove(dirty, ({ repeat }) => {
     Alert.alert(t('captions.unsavedTitle'), undefined, [
       { text: t('common.cancel'), style: 'cancel' },

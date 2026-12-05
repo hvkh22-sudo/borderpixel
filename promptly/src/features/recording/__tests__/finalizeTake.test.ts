@@ -50,6 +50,8 @@ jest.mock('expo-file-system', () => {
     }
     async move(dest: File) {
       if (mockFail.move) throw new Error('move failed');
+      // Like iOS FileManager.moveItem: an existing destination is an error.
+      if (mockFs.has(dest.uri)) throw new Error('destination exists');
       mockFs.set(dest.uri, mockFs.get(this.uri) ?? 0);
       mockFs.delete(this.uri);
       this.uri = dest.uri;
@@ -395,6 +397,18 @@ describe('Restore sound (merge kept audio later)', () => {
     expect(await restoreTakeAudio(rec)).toEqual({ error: 'failed' });
     expect(mockRecordings[0]).toMatchObject({ fileName: 'take_1.mp4', audioMissing: true });
     for (const kept of ['take_1.mp4', 'take_1_audio_0.wav', 'take_1_audio.json']) expect(mockFs.has(`${REC}/${kept}`)).toBe(true);
+  });
+
+  it('succeeds after an earlier attempt left a merged file behind without updating the take', async () => {
+    setTiming([{ file: 'take_1_audio_0.wav', startedAt: 1_250 }]);
+    mockFs.set(`${REC}/take_1_av.mp4`, 120); // interrupted before the database switched to it
+    mockMux.mockImplementation(async (_v, _s, out) => {
+      mockFs.set(out, 150);
+      return out;
+    });
+    expect(await restoreTakeAudio(rec)).toEqual({ fileName: 'take_1_av.mp4' });
+    expect(mockRecordings[0]).toMatchObject({ fileName: 'take_1_av.mp4', audioMissing: false });
+    expect(mockFs.get(`${REC}/take_1_av.mp4`)).toBe(150);
   });
 
   it('refuses a second restore of the same take while the first is merging', async () => {

@@ -220,6 +220,7 @@ export const he: Strings = {
   },
   prepare: {
     title: 'הכנה',
+    writeScript: 'כתיבת התסריט',
     mode: 'גלילה',
     modeManual: 'ידנית',
     modeTimed: 'בקצב קבוע',

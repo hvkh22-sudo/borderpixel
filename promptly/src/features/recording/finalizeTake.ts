@@ -229,6 +229,10 @@ async function restoreTakeAudioOnce(rec: { id: string; fileName: string; duratio
     await withTimeout(job.promise, muxTimeoutMs(rec.durationMs), () => job.cancel());
     if (!exists(tmp)) throw new Error('mux produced no output');
     const dest = recordingFile(mergedName);
+    // Left by an earlier attempt that was interrupted before the database pointed at it (the row
+    // still names the raw file, which is kept with its audio): a byproduct, replaced by this output.
+    // Without this the move fails on iOS (destination exists) and Restore can never succeed.
+    if (exists(dest)) dest.delete();
     await tmp.move(dest);
     if (!exists(dest)) throw new Error('merged file missing after move');
     await (await getRepositories()).recordings.replaceWithMerged(rec.id, mergedName);

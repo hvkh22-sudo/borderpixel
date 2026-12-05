@@ -151,6 +151,15 @@ describe('Mic check', () => {
     expect(screen.queryByLabelText('Open camera')).toBeNull();
   });
 
+  it('an empty script sends the user to write it instead of recording under an empty prompter', async () => {
+    const s = await mockRepos.scripts.create({ title: 'Untitled', body: '   ' });
+    mockParams.id = s.id;
+    const Prepare = require('../prepare/[id]').default;
+    await renderScreen(<Prepare />);
+    expect(await screen.findByText('Add some text to your script first.')).toBeTruthy();
+    expect(screen.queryByLabelText('Open camera')).toBeNull();
+  });
+
   it('opens one record screen for a double tap on Open camera', async () => {
     const s = await mockRepos.scripts.create({ title: 'T', body: 'Hello world' });
     mockParams.id = s.id;
