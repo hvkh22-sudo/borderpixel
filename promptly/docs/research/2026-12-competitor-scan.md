@@ -351,3 +351,15 @@ All five are offline and on-device. None needs the AI proxy or a new vendor.
 - https://www.igeeksblog.com/instagram-built-in-teleprompter-feature/
 - https://www.capcut.com/resource/best-teleprompter-app
 - https://www.teleprompter.com/blog/teleprompter-com-vs-capcut-teleprompter
+
+## What was done with this (2026-12-05)
+- **d5, free Voice Follow takes left:** already shown on the setup screen before a take
+  (`prepare.voiceTrial`). Nothing to add.
+- **d2, start from a tapped line:** tapping the script already jumps there during a take.
+  Starting a new take from a chosen line would be a feature; deferred.
+- **d1, Bluetooth warning before Voice Follow:** the mic check already detects Bluetooth and warns.
+  A warning without a mic check would need the audio route before recording. Deferred until device
+  tests show whether Bluetooth actually hurts Voice Follow.
+- **d3, start captions automatically:** deferred until device tests show the mic is free in time.
+- **d4, import a .txt script:** needs a new dependency (document picker), which needs approval.
+- **Pricing:** the points above went into `docs/launch/decisions-2026-12-06.md` §6.

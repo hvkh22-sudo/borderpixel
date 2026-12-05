@@ -84,4 +84,9 @@ device-tested.
   - **The business decision** (price levels) is the founder's.
   - **Configuring the products** in App Store Connect / Play / RevenueCat happens only after it.
   - **The code** reads prices from the store and has no hardcoded amounts.
+- **Re-check before deciding:** the competitor scan (`docs/research/2026-12-competitor-scan.md`)
+  saw Teleprompter for Video's US annual at $29.99, below the proposed $34.99. Teleprompter.com puts
+  voice scrolling on its free plan, with watermarked exports. Promptly is the reverse: no watermark,
+  but 3 free Voice Follow takes. Both points bear on the annual price and the free Voice Follow
+  limit. These come from search snippets; the store pages could not be fetched.
 - **Working default:** none configured.
