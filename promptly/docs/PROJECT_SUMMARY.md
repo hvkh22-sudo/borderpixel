@@ -1,4 +1,4 @@
-# Promptly — project summary for a second opinion (2026-12-05)
+# Promptly — project summary for a second opinion (2026-12-05, updated 2026-12-06)
 
 Written for an outside reviewer (e.g. another coding agent) who has not seen the history. Everything
 here can be checked in the repository `hvkh22-sudo/borderpixel`, branch `claude/youthful-volta-vdsr0x`
@@ -125,6 +125,31 @@ and iPad are unverified.
   - native-module reviews.
 
   History: `DEVELOPMENT_PLAN.md`, `QUALITY_CHECKLIST.md`.
+
+### Night of 2026-12-05/06 (see `docs/plans/2026-12-05-night.md`)
+- **E2E failures are not only flakiness.** One Android run logged a native crash (SIGSEGV, main
+  thread) right after the app was relaunched. The app's own native code is Kotlin and Swift only, so
+  the crash is in a library or the emulator's GPU stack. CI now prints, for every failed flow:
+  - its last Maestro commands;
+  - its failure screenshot;
+  - Android tombstones;
+  - iOS crash reports.
+  The causes are being established from that output.
+- **Core-journey audit, 8 defects fixed with tests:**
+  - Back during the countdown started the take;
+  - double taps created duplicate scripts and screens;
+  - unsaved captions were lost when the OS closed the app in the background;
+  - Restore sound could never be retried after an interruption, and created a duplicate take;
+  - an empty script could be recorded;
+  - Retake stacked duplicate setup screens;
+  - restore busy state could stay stuck;
+  - Home showed nothing on a read error.
+- **UX from real renders:** the empty Home was simplified, a Hebrew label fixed, and the paywall
+  made readable at large text.
+- **Device testing can start on Android without accounts.** CI builds a signed test APK
+  (`promptly-android-test-apk`). The 25-minute script is `docs/testing/device-smoke-25min-he.md`.
+- **Decisions:** recommendations and working defaults for the six questions in
+  `docs/launch/decisions-2026-12-06.md`. **Competitor scan:** `docs/research/2026-12-competitor-scan.md`.
 
 ## 5. Store readiness
 **App Store (iOS):**
