@@ -478,7 +478,7 @@ export const he: Strings = {
   settings: {
     title: 'הגדרות',
     appearance: 'מראה',
-    system: 'לפי המערכת',
+    system: 'אוטומטי',
     light: 'בהיר',
     dark: 'כהה',
     prompter: 'ברירות מחדל לטלפרומפטר',

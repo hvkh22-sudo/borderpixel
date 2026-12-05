@@ -128,7 +128,11 @@ export default function Home() {
           </Card>
         ) : null}
 
-        {empty ? (
+        {/* With the 3-step card on screen, a second "your first video" block only repeats it: keep the
+            sample as a quiet alternative to writing a script. */}
+        {empty && checklist ? (
+          <Button testID="home-try-sample" label={t('home.trySample')} variant="ghost" icon="play" onPress={trySample} />
+        ) : empty ? (
           <EmptyState
             icon="sparkles-outline"
             title={t('home.emptyTitle')}

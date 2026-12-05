@@ -126,7 +126,7 @@ export default function Paywall() {
         <View style={styles.benefits}>
           {benefits.map((b) => (
             <View key={b} style={styles.benefit}>
-              <Ionicons {...decorative} name="checkmark-circle" size={22} color={colors.primary} />
+              <Ionicons {...decorative} name="checkmark-circle" size={22} color={colors.primary} style={styles.benefitIcon} />
               <Text variant="callout" style={styles.flex}>
                 {b}
               </Text>
@@ -216,7 +216,9 @@ const styles = StyleSheet.create({
   close: { alignItems: 'flex-end', paddingHorizontal: spacing.sm },
   content: { padding: spacing.xl, gap: spacing.lg, ...readable },
   benefits: { gap: spacing.md },
-  benefit: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  // Top-aligned: at large text sizes a benefit wraps and a centered check drifts to the middle.
+  benefit: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
+  benefitIcon: { marginTop: 1 },
   options: { gap: spacing.md },
   option: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, borderWidth: 2 },
   badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.sm },
