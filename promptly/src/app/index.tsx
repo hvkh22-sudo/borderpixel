@@ -32,7 +32,7 @@ export default function Home() {
   const onboardingDone = useSettings((s) => s.onboardingDone);
   const recoveredTakes = useSession((s) => s.recoveredTakes);
   const paceWpm = useDurationWpm();
-  const { data } = useFocusData(async () => {
+  const { data, error: loadError, reload } = useFocusData(async () => {
     const repos = await getRepositories();
     // Only the three shown: not every script body and every take's captions on each focus.
     const [scripts, takes] = await Promise.all([repos.scripts.list({ sort: 'recent', limit: 3 }), repos.recordings.listSummaries({ limit: 3 })]);
@@ -112,6 +112,16 @@ export default function Home() {
             onAction={once(checklistAction)}
             onHide={() => useFirstRun.getState().dismiss('checklistHidden', 'checklist_hidden')}
           />
+        ) : null}
+
+        {loadError && !data ? (
+          // The library could not be read (e.g. storage error): say so instead of an empty Home.
+          <Card>
+            <Text variant="callout" accessibilityLiveRegion="polite">
+              {t('errors.generic')}
+            </Text>
+            <Button testID="home-load-retry" label={t('common.retry')} variant="secondary" onPress={reload} />
+          </Card>
         ) : null}
 
         {recoveredTakes > 0 ? (

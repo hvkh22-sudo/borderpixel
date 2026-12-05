@@ -69,6 +69,17 @@ describe('Home', () => {
     expect(mockPush.mock.calls.filter(([p]) => String(p).startsWith('/prepare/'))).toHaveLength(1);
   });
 
+  it('says so and offers Retry when the library cannot be read (instead of an empty Home)', async () => {
+    const list = jest.spyOn(mockRepos.scripts, 'list').mockRejectedValueOnce(new Error('SQLITE_IOERR'));
+    await mockRepos.scripts.create({ title: 'Launch day', body: 'We are live today.' });
+    const Home = require('../index').default;
+    await renderScreen(<Home />);
+    await fireEvent.press(await screen.findByTestId('home-load-retry'));
+    expect(await screen.findByText('Launch day')).toBeTruthy();
+    expect(screen.queryByTestId('home-load-retry')).toBeNull();
+    list.mockRestore();
+  });
+
   it('lists recent scripts', async () => {
     await mockRepos.scripts.create({ title: 'Launch day', body: 'We are live today.' });
     const Home = require('../index').default;
