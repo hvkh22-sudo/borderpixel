@@ -155,7 +155,15 @@ export function fixOverlaps(cues: Cue[]): Cue[] {
   for (let i = 0; i < sorted.length - 1; i++) {
     const a = sorted[i]!;
     const b = sorted[i + 1]!;
-    if (a.endMs > b.startMs) sorted[i] = { ...a, endMs: Math.max(a.startMs + 1, b.startMs) };
+    if (a.endMs <= b.startMs) continue;
+    if (b.startMs > a.startMs) {
+      sorted[i] = { ...a, endMs: b.startMs };
+    } else {
+      // Same start (a recognizer that stamps several words with one time): keep 1 ms for the first
+      // cue and start the next one right after it, so they still never overlap.
+      sorted[i] = { ...a, endMs: a.startMs + 1 };
+      sorted[i + 1] = { ...b, startMs: a.startMs + 1, endMs: Math.max(b.endMs, a.startMs + 2) };
+    }
   }
   return sorted;
 }

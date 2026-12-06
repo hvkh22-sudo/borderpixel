@@ -1,4 +1,5 @@
 import {
+  fixOverlaps,
   Cue,
   TimedWord,
   activeWordIndex,
@@ -309,5 +310,27 @@ describe('cue length cap', () => {
     expect(canMergeWithNext(cues, 'b')).toBe(true);
     expect(mergeWithNext(cues, 'b')).toHaveLength(2);
     expect(canMergeWithNext(cues, 'c')).toBe(false); // last cue
+  });
+});
+
+describe('fixOverlaps', () => {
+  // Found by the property test (src/__tests__/properties.test.ts): cues that start on the same ms.
+  it('separates cues that start at the same time', () => {
+    const out = fixOverlaps([
+      { id: 'c0', startMs: 3, endMs: 4, text: 'hello' },
+      { id: 'c1', startMs: 3, endMs: 4, text: '!' },
+    ]);
+    expect(out.map((c) => [c.startMs, c.endMs])).toEqual([
+      [3, 4],
+      [4, 5],
+    ]);
+  });
+
+  it('trims an overlapping cue to where the next one starts', () => {
+    const out = fixOverlaps([
+      { id: 'a', startMs: 0, endMs: 900, text: 'a' },
+      { id: 'b', startMs: 600, endMs: 1200, text: 'b' },
+    ]);
+    expect(out[0]!.endMs).toBe(600);
   });
 });
