@@ -21,7 +21,7 @@ and iPad are unverified.
      `docs/testing/device-smoke-25min-he.md`. Triage what it finds before anything else.
   2. Check that the Android launch crash is gone. Cause found on 2026-12-06 from a tombstone:
      GWP-ASan's frame-pointer backtrace walks off the stack Hermes runs on (facebook/hermes
-     issue 1873). Fix: `plugins/withGwpAsanOff.js` (gwpAsanMode="never"), runs 47628468734 and 47636549240 green with no crash lines (two runs; not yet proof).
+     issue 1873). Fix: `plugins/withGwpAsanOff.js` (gwpAsanMode="never"), runs 47628468734, 47636549240 and 47643877560: three consecutive green runs with no crash lines (emulator evidence; phones not tested).
      Remove it once a Hermes with the fix ships. Still unexplained on iOS: a tap that is accepted
      and leads nowhere (flows 01, 02, 10, 12; flow 12's view hierarchy shows Home still on
      screen). Read the CI diagnostics. Do not add retries.
