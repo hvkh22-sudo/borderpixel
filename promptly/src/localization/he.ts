@@ -436,6 +436,8 @@ export const he: Strings = {
     perYear: '{price} לשנה',
     once: '{price} חד-פעמי',
     annualSave: 'הכי משתלם',
+    annualSavePercent: 'חיסכון של {n}%',
+    annualPerMonth: 'רק {price} לחודש, בתשלום שנתי',
     lifetimeNoteNoAi: 'כל תכונות ה-Pro. תשלום אחד, בלי חידוש.',
     lifetimeNote: 'כל תכונות ה-Pro שפועלות במכשיר, לתמיד, ועוד {n} קרדיטים חד-פעמיים ל-AI. מכסות AI חודשיות כלולות במינויים.',
     benefitLifetimeAi: 'כולל {n} קרדיטים חד-פעמיים ל-AI לתסריטים',

@@ -9,7 +9,7 @@ import { decorative } from '../components/a11y';
 import { Button } from '../components/Button';
 import { IconButton } from '../components/IconButton';
 import { Text } from '../components/Text';
-import { LIMITS, deriveAccess, paywallPlan } from '../features/monetization/entitlements';
+import { LIMITS, annualSavingsPercent, deriveAccess, paywallPlan } from '../features/monetization/entitlements';
 import { useAnnounce } from '../hooks/useAnnounce';
 import { t, type TKey } from '../localization/i18n';
 import { aiAvailable } from '../services/ai';
@@ -54,10 +54,21 @@ export default function Paywall() {
     void fetchOffering();
   }, [trigger]);
 
-  const options: { key: PlanKey; pkg: PurchasesPackage | null; label: string; price: string; badge?: string }[] = [];
+  const options: { key: PlanKey; pkg: PurchasesPackage | null; label: string; price: string; detail?: string; badge?: string }[] = [];
   if (packages && plan.showSubscriptions) {
-    if (packages.annual)
-      options.push({ key: 'annual', pkg: packages.annual, label: t('paywall.annual'), price: t('paywall.perYear', { price: packages.annual.product.priceString }), badge: t('paywall.annualSave') });
+    if (packages.annual) {
+      // Both figures come from the store's own prices, never from numbers in the app.
+      const save = annualSavingsPercent(packages.monthly?.product.price, packages.annual.product.price);
+      const perMonth = packages.annual.product.pricePerMonthString;
+      options.push({
+        key: 'annual',
+        pkg: packages.annual,
+        label: t('paywall.annual'),
+        price: t('paywall.perYear', { price: packages.annual.product.priceString }),
+        detail: perMonth ? t('paywall.annualPerMonth', { price: perMonth }) : undefined,
+        badge: save != null ? t('paywall.annualSavePercent', { n: save }) : t('paywall.annualSave'),
+      });
+    }
     if (packages.monthly) options.push({ key: 'monthly', pkg: packages.monthly, label: t('paywall.monthly'), price: t('paywall.perMonth', { price: packages.monthly.product.priceString }) });
   }
   if (packages?.lifetime && plan.showLifetime)
@@ -78,8 +89,10 @@ export default function Paywall() {
     if (!pkg) return;
     setBusy(true);
     setMessage(null);
+    track({ name: 'purchase_started', product: selected });
     const res = await purchase(pkg);
     setBusy(false);
+    if (res.status !== 'purchased') track({ name: 'purchase_failed', product: selected, reason: res.status });
     if (res.status === 'purchased') {
       useAccess.getState().setAccess(deriveAccess(res.info));
       track({ name: 'purchase_completed', product: selected });
@@ -159,7 +172,7 @@ export default function Paywall() {
                 key={o.key}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: sel }}
-                accessibilityLabel={[o.label, o.price, o.badge].filter(Boolean).join(', ')}
+                accessibilityLabel={[o.label, o.price, o.detail, o.badge].filter(Boolean).join(', ')}
                 onPress={() => setSelected(o.key)}
                 style={[styles.option, { borderColor: sel ? colors.primary : colors.border, backgroundColor: colors.surface }]}
               >
@@ -169,6 +182,11 @@ export default function Paywall() {
                   <Text variant="callout" muted>
                     {o.price}
                   </Text>
+                  {o.detail ? (
+                    <Text variant="caption" muted>
+                      {o.detail}
+                    </Text>
+                  ) : null}
                 </View>
                 {o.badge ? (
                   <View style={[styles.badge, { backgroundColor: colors.primary }]}>

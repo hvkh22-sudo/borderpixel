@@ -233,6 +233,42 @@ describe('Paywall', () => {
   });
 });
 
+describe('Paywall plan values (from store prices only)', () => {
+  const monthly = { identifier: 'm', product: { priceString: '$4.99', price: 4.99, pricePerMonthString: '$4.99' } };
+  const annual = { identifier: 'a', product: { priceString: '$29.99', price: 29.99, pricePerMonthString: '$2.49' } };
+
+  it('shows the yearly saving and the monthly equivalent, but legal text keeps the billed price', async () => {
+    mockFetchPackages.mockResolvedValue({ monthly, annual, lifetime: null });
+    const Paywall = require('../paywall').default;
+    await renderScreen(<Paywall />);
+    // 29.99 vs 12 x 4.99 = 59.88: 49.9% saved, shown rounded down.
+    expect(await screen.findByLabelText('Yearly, $29.99/year, Just $2.49/month, billed yearly, Save 49%')).toBeTruthy();
+    expect(screen.getByTestId('paywall-legal')).toHaveTextContent(/^\$29\.99\/year, charged to your/);
+  });
+
+  it('falls back to "Best value" when there is no monthly price to compare', async () => {
+    mockFetchPackages.mockResolvedValue({ monthly: null, annual: { ...annual, product: { ...annual.product, pricePerMonthString: null } }, lifetime: null });
+    const Paywall = require('../paywall').default;
+    await renderScreen(<Paywall />);
+    expect(await screen.findByLabelText('Yearly, $29.99/year, Best value')).toBeTruthy();
+  });
+
+  it('records the purchase funnel without any personal data', async () => {
+    const events: unknown[] = [];
+    const { setAnalyticsSink } = require('../../services/analytics');
+    setAnalyticsSink((e: { name: string }) => events.push(e));
+    mockFetchPackages.mockResolvedValue({ monthly, annual, lifetime: null });
+    mockPurchase.mockResolvedValue({ status: 'cancelled' });
+    const Paywall = require('../paywall').default;
+    await renderScreen(<Paywall />);
+    await screen.findByLabelText(/^Yearly/);
+    await fireEvent.press(screen.getByTestId('paywall-subscribe'));
+    await waitFor(() => expect(events).toContainEqual(expect.objectContaining({ name: 'purchase_failed', product: 'annual', reason: 'cancelled' })));
+    expect(events).toContainEqual(expect.objectContaining({ name: 'purchase_started', product: 'annual' }));
+    setAnalyticsSink(() => {});
+  });
+});
+
 describe('Builds without the AI service (App Review: nothing that says "not available")', () => {
   it('the paywall does not advertise AI requests', async () => {
     mockFetchPackages.mockResolvedValue({ monthly: { identifier: 'm', product: { priceString: '$4.99' } }, annual: null, lifetime: null });

@@ -108,3 +108,19 @@ describe('paywallPlan', () => {
     expect(monthlyAiAllowance(deriveAccess(info({ pro: {} })))).toBe(LIMITS.proAiRequestsPerMonth);
   });
 });
+
+describe('annualSavingsPercent', () => {
+  const { annualSavingsPercent } = require('../entitlements') as typeof import('../entitlements');
+  it('rounds the saving down so it is never overstated', () => {
+    expect(annualSavingsPercent(4.99, 29.99)).toBe(49);
+    expect(annualSavingsPercent(10, 60)).toBe(50);
+  });
+  it('says nothing when a price is missing, invalid or the saving is tiny or negative', () => {
+    expect(annualSavingsPercent(null, 29.99)).toBeNull();
+    expect(annualSavingsPercent(4.99, undefined)).toBeNull();
+    expect(annualSavingsPercent(0, 10)).toBeNull();
+    expect(annualSavingsPercent(5, 58)).toBeNull(); // 3%
+    expect(annualSavingsPercent(5, 70)).toBeNull(); // costs more
+    expect(annualSavingsPercent(Number.NaN, 10)).toBeNull();
+  });
+});

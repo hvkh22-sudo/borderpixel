@@ -36,6 +36,8 @@ export type AnalyticsEvent =
   | { name: 'ai_request'; tool: StudioTool; ok: boolean }
   | { name: 'ai_output_reported'; tool: StudioTool }
   | { name: 'paywall_viewed'; trigger: 'voiceFollow' | 'captionStyle' | 'captionWordHighlight' | 'general' }
+  | { name: 'purchase_started'; product: 'monthly' | 'annual' | 'lifetime' }
+  | { name: 'purchase_failed'; product: 'monthly' | 'annual' | 'lifetime'; reason: 'cancelled' | 'pending' | 'error' }
   | { name: 'purchase_completed'; product: 'monthly' | 'annual' | 'lifetime' | 'credits' }
   | { name: 'purchase_restored'; found: boolean };
 

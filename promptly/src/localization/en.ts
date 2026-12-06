@@ -419,6 +419,8 @@ export const en = {
     perYear: '{price}/year',
     once: '{price} once',
     annualSave: 'Best value',
+    annualSavePercent: 'Save {n}%',
+    annualPerMonth: 'Just {price}/month, billed yearly',
     lifetimeNoteNoAi: 'All Pro features. One payment, no renewal.',
     lifetimeNote: 'All on-device Pro features forever + {n} one-time AI credits. Monthly AI allowances are part of subscriptions.',
     benefitLifetimeAi: '{n} AI script credits included (one-time)',

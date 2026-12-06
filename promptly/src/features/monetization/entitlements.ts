@@ -150,6 +150,17 @@ export function paywallPlan(access: AccessState): PaywallPlan {
   return { showSubscriptions: true, showLifetime: true, noticeKey: null };
 }
 
+/**
+ * Whole-percent saving of the yearly plan over twelve monthly payments, from the store's own regular
+ * prices (same storefront, so the same currency). Rounded down so the claim is never overstated;
+ * null when either price is missing or the saving is too small to mention.
+ */
+export function annualSavingsPercent(monthlyPrice: number | null | undefined, annualPrice: number | null | undefined): number | null {
+  if (!monthlyPrice || !annualPrice || !(monthlyPrice > 0) || !(annualPrice > 0)) return null;
+  const pct = Math.floor((1 - annualPrice / (monthlyPrice * 12)) * 100 + 1e-9);
+  return pct >= 5 && pct < 100 ? pct : null;
+}
+
 /** Monthly AI allowance for the client UI; the server is the source of truth. */
 export function monthlyAiAllowance(access: AccessState): number {
   if (access.source === 'subscription') return LIMITS.proAiRequestsPerMonth;
