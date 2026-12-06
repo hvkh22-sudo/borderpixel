@@ -1,4 +1,21 @@
-# Dependency audit (updated 2026-11-01)
+# Dependency audit (updated 2026-12-07)
+
+## 2026-12-07
+- **server/**: `npm audit` found 4 (3 high, 1 moderate), all in `wrangler` and its local simulator
+  (`miniflare`, `undici`, `ws`): development and deploy tooling, not code that runs in the Worker.
+  Fixed with `npm audit fix` (no major upgrades, lockfile only): 0 left. Server typecheck and 73
+  tests pass.
+- **app** (`npm audit --omit=dev`): 10 (1 critical, 4 high, 5 moderate), all in build tooling that
+  runs on the developer machine or CI, none in the app bundle: `cross-spawn` (critical, Windows
+  only), `@expo/cli`/`zod`, `node-forge`, `ws`, `terser`, `glob`, `minimatch`, `@expo/fingerprint`.
+  `npm audit fix` (no --force) would clear 7 of them (3 moderate left), but it does so by moving
+  Expo to 58.0.26 and native modules to newer patches (`expo-modules-core` 58.0.23 → 58.1.0,
+  `expo-file-system`, `expo-constants`, …). That changes code that runs on the phone, so it was
+  **not applied** during stabilization and before the first device test. Recommended: take the
+  Expo SDK 58 patch update as its own change after the first device test, with a full CI run and
+  a repeat of the device smoke test.
+
+## 2026-11-01
 
 `npm audit --omit=dev`:
 
