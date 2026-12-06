@@ -17,6 +17,12 @@ for MODE in immediate delayed back; do
   lost=$(find . -path '*probe*' -name "lost-$MODE-*.png" | wc -l | tr -d ' ')
   lost2=$(find . -path '*probe*' -name "lost2-$MODE-*.png" | wc -l | tr -d ' ')
   echo "probe $MODE: exit $code, lost first taps $lost/$PROBE, lost second taps $lost2, $(( $(date +%s) - start )) s"
+  # Proof the probe ran as intended (artifacts are not readable from every environment): taps made,
+  # Settings seen opening, and waits that ran out (WARNED) in Maestro's own step log.
+  taps=$(grep -c 'Tap on id: home-settings\.\.\. COMPLETED' "e2e-stress/probe-$MODE.log")
+  opened=$(grep -c 'Assert that.*appearance-system is visible\.\.\. COMPLETED' "e2e-stress/probe-$MODE.log")
+  warned=$(grep -c 'Assert that.*appearance-system is visible\.\.\. WARNED' "e2e-stress/probe-$MODE.log")
+  echo "  steps: $taps taps on Settings, $opened times Settings seen open, $warned waits for Settings ran out"
   [ "$code" != 0 ] && tail -n 25 "e2e-stress/probe-$MODE.log"
 done
 echo "=== part 2: core suite x $SUITE"
