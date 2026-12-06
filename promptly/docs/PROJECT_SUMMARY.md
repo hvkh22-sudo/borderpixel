@@ -12,12 +12,16 @@ and iPad are unverified.
 **Resume point (2026-12-06 morning).**
 - **Last work:** a night of stabilization; see `docs/plans/2026-12-05-night.md`. The Hebrew report
   for the founder is `docs/launch/report-2026-12-06-he.md`.
-- **CI record:** the consecutive-green tally is in the night plan.
+- **CI record:** 3 consecutive full green `promptly-ci` runs on the same code (6560702 once,
+  e8f059b twice; e8f059b adds docs only). The final code commit a8a9828 adds a test-only fix (the
+  Android Countdown scroll had a 10 s limit for a step that takes 8-9 s) and diagnostics output, and
+  has its own run (47614412110). Tally: `docs/plans/2026-12-05-night.md`.
 - **Next, in order:**
   1. The founder's first device test, on Android with the CI APK, following
      `docs/testing/device-smoke-25min-he.md`. Triage what it finds before anything else.
-  2. If the Android SIGSEGV or the iOS 01/02 timeouts come back, read the diagnostics CI now
-     prints. Do not add retries.
+  2. If the Android SIGSEGV or the iOS 01/02/10 timeouts come back, read the diagnostics CI now
+     prints (failed steps with durations, view hierarchy, screenshot, crash reports). Do not add
+     retries.
   3. Apple account setup (founder), then TestFlight.
   4. The founder's decisions: name, prices, iPad, AI timing (`docs/launch/decisions-2026-12-06.md`).
 

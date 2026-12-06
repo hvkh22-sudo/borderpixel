@@ -29,7 +29,7 @@ Legend: ✅ verified · 🟡 implemented, not verified on device · ⬜ not star
 | Security review (app + server) | ✅ (code) | sandbox purchases, timeout refunds, tag filter, deep-link param, workflow permissions, bounded cache pruning |
 | Accessibility audit (roles + names) | ✅ (render tests) | all main screens incl. record (ready / countdown / recording) and not-found states. VoiceOver / TalkBack not run |
 | Copy | ✅ | independent Hebrew and English reviews applied; singular forms |
-| E2E on emulator / simulator | 🟡 | Android: flows 01, 02, 06, 09, 10, 12, 13, 14 green (2026-11-30). iOS: 14 failed and blocked later flows; fix pushed, see the latest report |
+| E2E on emulator / simulator | 🟡 | 2026-12-06: 3 consecutive full green CI runs on the same code (Android 9 core flows, iOS 8 core flows; runs 47602047416, 47607705446, 47614118279; tally in `docs/plans/2026-12-05-night.md`). Excluded, documented: flow 14 on iOS (`ios-flaky`, system "Open in app?" dialog; still gating on Android); Android camera flows 03-05 are non-gating with one logged retry. Fixed tonight: iOS `pod install` clone failures (infra), Android Countdown scroll limit (test). Unexplained, not recurred since diagnostics: one Android SIGSEGV on relaunch, single iOS timeouts in 01/02/10. Emulator/simulator only, not a device |
 | App Store screenshots (iPhone 6.9" EN/HE, iPad 13" EN) | 🟡 | generated in CI; iPad run timed out once (timeout raised) |
 | Play listing text, feature graphic, phone screenshots | 🟡 | text + graphic done; screenshots from the emulator, 2:1 crop pending first CI run |
 | TestFlight / Play internal workflows | ⬜ | written, never run (need founder secrets) |
