@@ -15,13 +15,16 @@ and iPad are unverified.
 - **CI record:** 3 consecutive full green `promptly-ci` runs on the same code (6560702 once,
   e8f059b twice; e8f059b adds docs only). The final code commit a8a9828 adds a test-only fix (the
   Android Countdown scroll had a 10 s limit for a step that takes 8-9 s) and diagnostics output, and
-  has its own run (47614412110). Tally: `docs/plans/2026-12-05-night.md`.
+  has its own run (47614412110, red: it caught the Android crash with a tombstone and an iOS tap that led nowhere). Tally: `docs/plans/2026-12-05-night.md`.
 - **Next, in order:**
   1. The founder's first device test, on Android with the CI APK, following
      `docs/testing/device-smoke-25min-he.md`. Triage what it finds before anything else.
-  2. If the Android SIGSEGV or the iOS 01/02/10 timeouts come back, read the diagnostics CI now
-     prints (failed steps with durations, view hierarchy, screenshot, crash reports). Do not add
-     retries.
+  2. Check that the Android launch crash is gone. Cause found on 2026-12-06 from a tombstone:
+     GWP-ASan's frame-pointer backtrace walks off the stack Hermes runs on (facebook/hermes
+     issue 1873). Fix: `plugins/withGwpAsanOff.js` (gwpAsanMode="never"), first run 47628468734.
+     Remove it once a Hermes with the fix ships. Still unexplained on iOS: a tap that is accepted
+     and leads nowhere (flows 01, 02, 10, 12; flow 12's view hierarchy shows Home still on
+     screen). Read the CI diagnostics. Do not add retries.
   3. Apple account setup (founder), then TestFlight.
   4. The founder's decisions: name, prices, iPad, AI timing (`docs/launch/decisions-2026-12-06.md`).
 
