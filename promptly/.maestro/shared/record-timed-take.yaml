@@ -12,11 +12,15 @@ appId: app.promptly.placeholder
     id: mode-timed
 # 3 s is the default. On the emulator the selected segment's id is sometimes missing from the
 # hierarchy even while it is on screen, so the scroll targets the "Countdown" label and the tap is best-effort.
+# Timeout: the label sits below the whole Display section, so this scroll is long. Measured on the
+# Android CI emulator it takes 7.9-9.0 s when it succeeds (runs 47602047416 and 47607705446), so the
+# earlier 10 s limit left about 1 s of margin; in run 47607705446 it ran out twice (flows 04 and 05,
+# first attempt) and the retry passed. 30 s is about 3x the measured time for this one step only.
 - scrollUntilVisible:
     element:
       text: "Countdown"
     direction: DOWN
-    timeout: 10000
+    timeout: 30000
 - tapOn:
     id: countdown-3
     optional: true
