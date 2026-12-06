@@ -35,6 +35,67 @@ describe('migrations', () => {
   });
 });
 
+describe('upgrades from every shipped schema version', () => {
+  // A user can update from any earlier release: data written under each old schema must survive.
+  async function atVersion(v: number) {
+    const db = createTestDb();
+    for (const [i, sql] of MIGRATIONS.slice(0, v).entries()) {
+      await db.execAsync(sql);
+      await db.execAsync(`PRAGMA user_version = ${i + 1}`);
+    }
+    return db;
+  }
+
+  for (let v = 1; v < MIGRATIONS.length; v++) {
+    it(`keeps scripts, takes with captions and settings from version ${v}`, async () => {
+      const db = await atVersion(v);
+      const cues = JSON.stringify([{ id: 'c1', startMs: 0, endMs: 900, text: 'שלום world' }]);
+      await db.runAsync('INSERT INTO scripts (id, title, body, favorite, created_at, updated_at) VALUES (?, ?, ?, 1, 1, 2)', ['s1', 'Old', 'body ✓']);
+      await db.runAsync(
+        `INSERT INTO recordings (id, script_id, file_name, duration_ms, width, height, created_at, captions_json, caption_style, saved_to_library, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ['r1', 's1', 'take_1.mp4', 12_000, 1080, 1920, 3, cues, null, 1, 'recovered'],
+      );
+      await db.runAsync('INSERT INTO kv (key, value) VALUES (?, ?)', ['settings.v1', JSON.stringify({ onboardingDone: true })]);
+
+      expect(await migrate(db)).toBe(MIGRATIONS.length);
+
+      const deps = { db, now: () => 5, newId: () => 'x' };
+      expect(await new ScriptRepository(deps).get('s1')).toMatchObject({ title: 'Old', body: 'body ✓', favorite: true, folderId: null });
+      expect(await new RecordingRepository(deps).get('r1')).toMatchObject({
+        fileName: 'take_1.mp4',
+        durationMs: 12_000,
+        cues: [{ id: 'c1', startMs: 0, endMs: 900, text: 'שלום world' }],
+        captionPosition: 'lower',
+        savedToLibrary: true,
+        status: 'recovered',
+        audioMissing: false,
+      });
+      expect(await new KeyValueStore(db).get('settings.v1', {})).toEqual({ onboardingDone: true });
+    });
+  }
+
+  it('rolls a failed upgrade step back and retries it on the next launch', async () => {
+    const db = await atVersion(1);
+    await db.runAsync('INSERT INTO scripts (id, title, body, favorite, created_at, updated_at) VALUES (?, ?, ?, 0, 1, 1)', ['s1', 'Kept', 'b']);
+    let failOnce = true;
+    const flaky = {
+      ...db,
+      execAsync: async (sql: string) => {
+        if (failOnce && sql === MIGRATIONS[2]) {
+          failOnce = false;
+          throw new Error('disk full');
+        }
+        return db.execAsync(sql);
+      },
+    };
+    await expect(migrate(flaky)).rejects.toThrow('disk full');
+    expect((await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', []))?.user_version).toBe(2);
+    expect(await migrate(flaky)).toBe(MIGRATIONS.length);
+    expect(await new ScriptRepository({ db, now: () => 5, newId: () => 'x' }).get('s1')).toMatchObject({ title: 'Kept' });
+  });
+});
+
 describe('ScriptRepository', () => {
   it('creates, updates, searches and sorts', async () => {
     const { scripts } = await setup();
