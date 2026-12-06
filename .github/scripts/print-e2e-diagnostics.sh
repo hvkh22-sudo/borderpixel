@@ -36,7 +36,10 @@ for c in cmds:
     detail = json.dumps(cmd.get(name, {}), ensure_ascii=False)[:160] if isinstance(cmd, dict) and cmd else ""
     err = meta.get("error")
     err = err.get("message", "") if isinstance(err, dict) else (str(err) if err else "")
-    rows.append(f"{status:10} {name} {detail} {err}".rstrip())
+    # Step duration (ms), when Maestro records one: shows whether a wait ran out at its limit.
+    dur = meta.get("duration")
+    dur = f"{dur / 1000:5.1f}s" if isinstance(dur, (int, float)) else "     -"
+    rows.append(f"{status:10} {dur} {name} {detail} {err}".rstrip())
 for r in rows[-25:]:
     print(r)
 PY
