@@ -161,7 +161,8 @@
           "resizeMode": "contain",
           "backgroundColor": "#6D5EF5"
         }
-      ]
+      ],
+      "./plugins/withGwpAsanOff"
     ],
     "experiments": {
       "typedRoutes": false
