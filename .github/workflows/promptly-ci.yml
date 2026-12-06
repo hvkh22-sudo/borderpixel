@@ -186,6 +186,16 @@ jobs:
                  grep -n 'Build ExpoModulesJSI' -A40 build.log | grep -v '^[0-9]*-    export' | head -120;
                  tail -n 40 build.log; exit 1; }
           tail -n 20 build.log
+      # The built simulator app, for the manual iOS stress workflow (promptly-ios-stress), so it can
+      # repeat flows without rebuilding.
+      - name: Keep the simulator app
+        working-directory: promptly/ios
+        run: ditto -c -k --keepParent build/Build/Products/Release-iphonesimulator/Promptly.app Promptly-sim.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: promptly-ios-sim-app
+          path: promptly/ios/Promptly-sim.zip
+          retention-days: 7
       # Simulator ≠ iPhone: no camera and simulated audio, so camera flows are skipped here.
       - name: Run flows on iOS Simulator
         run: |

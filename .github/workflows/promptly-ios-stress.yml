@@ -1,0 +1,70 @@
+# Manual stress run on the iOS Simulator: measures how often a tap is accepted but leads nowhere
+# (the unexplained single iOS failures in flows 01, 02, 10, 12) and repeats the gating core suite.
+# Reuses the simulator app of an earlier promptly-ci run (no build). Not part of the regular CI.
+name: promptly-ios-stress
+
+on:
+  # Also runs when this file or its script changes, on the newest promptly-ios-sim-app artifact.
+  push:
+    branches: [claude/youthful-volta-vdsr0x]
+    paths: ['.github/workflows/promptly-ios-stress.yml', '.github/scripts/ios-stress.sh', 'promptly/.maestro/diag/**']
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: promptly-ci run id whose promptly-ios-sim-app to test (default the newest)
+        required: false
+      probe_rounds:
+        description: Tap-probe rounds per mode (immediate, delayed, back)
+        default: '20'
+      suite_rounds:
+        description: How many times to repeat the core suite
+        default: '3'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  ios-stress:
+    runs-on: macos-26
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pick the app to test
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          RUN="${{ inputs.run_id }}"
+          [ -n "$RUN" ] || RUN=$(gh api "repos/${{ github.repository }}/actions/artifacts?name=promptly-ios-sim-app&per_page=1" --jq '.artifacts[0].workflow_run.id // empty')
+          if [ -z "$RUN" ]; then echo "No promptly-ios-sim-app artifact yet (a promptly-ci run makes one): nothing to test."; else echo "testing the app from promptly-ci run $RUN"; fi
+          echo "run=$RUN" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        if: steps.pick.outputs.run != ''
+        with:
+          name: promptly-ios-sim-app
+          path: app
+          run-id: ${{ steps.pick.outputs.run }}
+          github-token: ${{ github.token }}
+      - name: Stress on iOS Simulator
+        if: steps.pick.outputs.run != ''
+        env:
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: '240000'
+        run: |
+          curl -fsSL https://get.maestro.mobile.dev | bash
+          export PATH="$HOME/.maestro/bin:$PATH"
+          XC=$(ls -d /Applications/Xcode_*.app | sort -V | tail -n 1); sudo xcode-select -s "$XC"
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print(next(x['udid'] for k,v in sorted(d.items(),reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
+          xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
+          (cd app && ditto -x -k Promptly-sim.zip .)
+          xcrun simctl install "$UDID" app/Promptly.app
+          xcrun simctl launch "$UDID" app.promptly.placeholder ; sleep 20
+          bash .github/scripts/ios-stress.sh "$UDID" "${{ inputs.probe_rounds || '20' }}" "${{ inputs.suite_rounds || '3' }}"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.pick.outputs.run != ''
+        with:
+          name: promptly-ios-stress
+          path: |
+            promptly/e2e-stress
+            promptly/probe
+          retention-days: 7

@@ -1,0 +1,77 @@
+# Diagnostic flow, not part of CI gating (only top-level flows run in a suite; see config.yaml).
+# Measures how often a tap on Home's Settings button is accepted by the driver but Settings does
+# not open, the shape of the unexplained single iOS failures in flows 01, 02, 10 and 12.
+# Each round relaunches the app (or, in MODE=back, comes back from Settings) and taps once.
+# A lost tap leaves a screenshot probe/lost-<MODE>-<round>.png; if the second tap is lost too it
+# also leaves probe/lost2-<MODE>-<round>.png. The caller counts the files.
+# Env: MODE = immediate (tap as soon as Home is visible, as flow 12 does)
+#             delayed   (wait 3 s on Home first)
+#             back      (tap right after returning from Settings, mid-transition)
+#      ROUNDS = number of rounds.
+appId: app.promptly.placeholder
+---
+- runFlow: ../shared/launch.yaml
+- runFlow: ../shared/skip-onboarding.yaml
+- evalScript: ${output.n = 0}
+- repeat:
+    times: ${ROUNDS}
+    commands:
+      - evalScript: ${output.n = output.n + 1}
+      - runFlow:
+          when:
+            true: ${MODE !== 'back'}
+          commands:
+            - launchApp:
+                permissions:
+                  all: allow
+            - extendedWaitUntil:
+                visible:
+                  id: home-create
+                timeout: 30000
+      - runFlow:
+          when:
+            true: ${MODE === 'delayed'}
+          commands:
+            - extendedWaitUntil:
+                visible:
+                  id: maestro-wait-never-present
+                timeout: 3000
+                optional: true
+      - tapOn:
+          id: home-settings
+      - extendedWaitUntil:
+          visible:
+            id: appearance-system
+          timeout: 5000
+          optional: true
+      - runFlow:
+          when:
+            notVisible:
+              id: appearance-system
+          commands:
+            - takeScreenshot: probe/lost-${MODE}-${output.n}
+            - tapOn:
+                id: home-settings
+                optional: true
+            - extendedWaitUntil:
+                visible:
+                  id: appearance-system
+                timeout: 5000
+                optional: true
+            - runFlow:
+                when:
+                  notVisible:
+                    id: appearance-system
+                commands:
+                  - takeScreenshot: probe/lost2-${MODE}-${output.n}
+      # Back to Home for the next round (in MODE=back the next tap follows this immediately).
+      - runFlow:
+          when:
+            visible:
+              id: appearance-system
+          commands:
+            - runFlow: ../shared/go-back.yaml
+      - extendedWaitUntil:
+          visible:
+            id: home-settings
+          timeout: 10000
