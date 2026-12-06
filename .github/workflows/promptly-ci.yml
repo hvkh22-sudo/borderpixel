@@ -162,7 +162,16 @@ jobs:
       - run: npx expo prebuild --platform ios --no-install --clean
       - name: Pod install
         working-directory: promptly/ios
-        run: pod install
+        # CocoaPods fetches some pods (RevenueCat's PurchasesHybridCommon) with an anonymous git clone
+        # from github.com. From 01:20 UTC on 2026-12-06 GitHub answered those clones with an auth
+        # prompt ("could not read Username") on two runs in a row, while the same tag was readable
+        # elsewhere. Clone with the job's read-only token instead of anonymously. The token is
+        # masked in logs and the runner is discarded after the job.
+        env:
+          GH_READ_TOKEN: ${{ github.token }}
+        run: |
+          git config --global url."https://x-access-token:${GH_READ_TOKEN}@github.com/".insteadOf "https://github.com/"
+          pod install
       - name: Resolve Swift packages
         working-directory: promptly/ios
         run: xcodebuild -resolvePackageDependencies -workspace Promptly.xcworkspace -scheme Promptly 2>&1 | tail -n 60
