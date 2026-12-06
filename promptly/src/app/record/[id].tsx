@@ -4,7 +4,7 @@
  * capture pipeline, so the overlay is not part of the file. This must be
  * verified on each platform (test REC-02 in docs/testing/test-plan.md).
  */
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useKeepAwake } from 'expo-keep-awake';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';

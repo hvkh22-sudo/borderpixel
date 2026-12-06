@@ -6,6 +6,15 @@ const globals = require('globals');
 module.exports = defineConfig([
   expoConfig,
   {
+    // The package root bundles every icon family and its font (~4 MB); import one family by path.
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { paths: [{ name: '@expo/vector-icons', message: "Import one family, e.g. '@expo/vector-icons/Ionicons'." }] },
+      ],
+    },
+  },
+  {
     // Screen tests load modules after jest.mock() calls.
     files: ['**/__tests__/**'],
     rules: { '@typescript-eslint/no-require-imports': 'off' },

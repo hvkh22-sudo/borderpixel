@@ -20,12 +20,14 @@ jest.mock('react-native-purchases', () => ({
   default: { configure: jest.fn(), PURCHASES_ERROR_CODE: {} },
   LOG_LEVEL: { WARN: 'WARN' },
 }));
-jest.mock('@expo/vector-icons', () => {
+// Screens import the Ionicons family alone (@expo/vector-icons/Ionicons): the package root pulls every
+// icon family and its font into the app.
+jest.mock('@expo/vector-icons/Ionicons', () => {
   const React = jest.requireActual('react');
   const { Text } = jest.requireActual('react-native');
   const Ionicons = ({ name }: { name: string }) => React.createElement(Text, null, `icon:${name}`);
   Ionicons.glyphMap = {};
-  return { Ionicons };
+  return { __esModule: true, default: Ionicons };
 });
 // Gesture Handler binds to the Reanimated UI runtime on import; there is no UI runtime under Jest.
 jest.mock('react-native-worklets', () => ({
