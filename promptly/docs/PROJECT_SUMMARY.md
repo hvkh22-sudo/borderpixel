@@ -1,4 +1,4 @@
-# Promptly — project summary for a second opinion (2026-12-05, updated 2026-12-06)
+# Promptly — project summary for a second opinion (2026-12-05, updated 2026-12-07)
 
 Written for an outside reviewer (e.g. another coding agent) who has not seen the history. Everything
 here can be checked in the repository `hvkh22-sudo/borderpixel`, branch `claude/youthful-volta-vdsr0x`
@@ -9,24 +9,29 @@ tests, render tests, CI builds, and Maestro flows on the Android emulator and th
 (which has no camera). Camera, microphone, Voice Follow, captions on real speech, export, purchases
 and iPad are unverified.
 
-**Resume point (2026-12-06 morning).**
-- **Last work:** a night of stabilization; see `docs/plans/2026-12-05-night.md`. The Hebrew report
-  for the founder is `docs/launch/report-2026-12-06-he.md`.
-- **CI record:** 3 consecutive full green `promptly-ci` runs on the same code (6560702 once,
-  e8f059b twice; e8f059b adds docs only). The final code commit a8a9828 adds a test-only fix (the
-  Android Countdown scroll had a 10 s limit for a step that takes 8-9 s) and diagnostics output, and
-  has its own run (47614412110, red: it caught the Android crash with a tombstone and an iOS tap that led nowhere). Tally: `docs/plans/2026-12-05-night.md`.
+**Resume point (2026-12-07 morning).**
+- **Last work:** second night (founder-approved list); plan and tally in
+  `docs/plans/2026-12-06-night.md`, Hebrew report `docs/launch/report-2026-12-07-he.md`.
+  Added: 45 tests (start-up, purchases, schema upgrades, fast-check properties); fixed same-start
+  caption overlap (`fixOverlaps`); paywall annual saving + monthly equivalent from store prices;
+  purchase funnel events (no analytics provider connected); Ionicons-only import (fonts 4.1 MB →
+  504 KB); server audit fix; rename checklist; ranked revenue levers
+  (`docs/business/revenue-levers-2026-12-07.md`).
+- **CI record:** Android crash fix (`plugins/withGwpAsanOff.js`, GWP-ASan backtrace walk on the
+  Hermes stack, facebook/hermes issue 1873) has 4 consecutive green full runs (47628468734,
+  47636549240, 47643877560, 47705285190), no crash lines; emulator only, phones not tested.
+  The run on all of the night's code is 47707195044 (see the tally).
+- **iOS "tap accepted, nothing happens"** (flows 01/02/10/12): not reproduced by the tap probe
+  (`.maestro/diag/ios-tap-probe.yaml`, workflow `promptly-ios-stress`, not gating): 0 lost in 60 in
+  run 47709848219. Cause unknown; leading hypothesis is Maestro tapping before the UI is ready
+  (unproven). Do not add retries.
 - **Next, in order:**
   1. The founder's first device test, on Android with the CI APK, following
-     `docs/testing/device-smoke-25min-he.md`. Triage what it finds before anything else.
-  2. Check that the Android launch crash is gone. Cause found on 2026-12-06 from a tombstone:
-     GWP-ASan's frame-pointer backtrace walks off the stack Hermes runs on (facebook/hermes
-     issue 1873). Fix: `plugins/withGwpAsanOff.js` (gwpAsanMode="never"), runs 47628468734, 47636549240 and 47643877560: three consecutive green runs with no crash lines (emulator evidence; phones not tested).
-     Remove it once a Hermes with the fix ships. Still unexplained on iOS: a tap that is accepted
-     and leads nowhere (flows 01, 02, 10, 12; flow 12's view hierarchy shows Home still on
-     screen). Read the CI diagnostics. Do not add retries.
-  3. Apple account setup (founder), then TestFlight.
-  4. The founder's decisions: name, prices, iPad, AI timing (`docs/launch/decisions-2026-12-06.md`).
+     `docs/testing/device-smoke-25min-he.md` (now also checks the Home icons). Triage first.
+  2. Apple account setup (founder), then TestFlight.
+  3. Founder decisions: name, prices + yearly trial, analytics provider, support email (the default
+     is a personal address), public vs private repo, iPad, AI timing.
+  4. After the first device test: Expo 58 patch update (`docs/security/dependency-audit.md`).
 
 ---
 
