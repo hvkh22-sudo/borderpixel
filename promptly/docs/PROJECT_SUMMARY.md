@@ -22,8 +22,8 @@ and iPad are unverified.
   47636549240, 47643877560, 47705285190, 47707195044 — the last on all of the second night's
   code), no crash lines; emulator only, phones not tested.
 - **iOS "tap accepted, nothing happens"** (flows 01/02/10/12): not reproduced by the tap probe
-  (`.maestro/diag/ios-tap-probe.yaml`, workflow `promptly-ios-stress`, not gating): 0 lost in 60 in
-  run 47709848219. Cause unknown; leading hypothesis is Maestro tapping before the UI is ready
+  (`.maestro/diag/ios-tap-probe.yaml`, workflow `promptly-ios-stress`, not gating): 0 lost in 120 over runs
+  47709848219 and 47716818243 (6 core suites, 48/48). Cause unknown; leading hypothesis is Maestro tapping before the UI is ready
   (unproven). Do not add retries.
 - **Next, in order:**
   1. The founder's first device test, on Android with the CI APK, following
