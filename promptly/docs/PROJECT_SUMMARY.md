@@ -18,9 +18,9 @@ and iPad are unverified.
   504 KB); server audit fix; rename checklist; ranked revenue levers
   (`docs/business/revenue-levers-2026-12-07.md`).
 - **CI record:** Android crash fix (`plugins/withGwpAsanOff.js`, GWP-ASan backtrace walk on the
-  Hermes stack, facebook/hermes issue 1873) has 4 consecutive green full runs (47628468734,
-  47636549240, 47643877560, 47705285190), no crash lines; emulator only, phones not tested.
-  The run on all of the night's code is 47707195044 (see the tally).
+  Hermes stack, facebook/hermes issue 1873) has 5 consecutive green full runs (47628468734,
+  47636549240, 47643877560, 47705285190, 47707195044 — the last on all of the second night's
+  code), no crash lines; emulator only, phones not tested.
 - **iOS "tap accepted, nothing happens"** (flows 01/02/10/12): not reproduced by the tap probe
   (`.maestro/diag/ios-tap-probe.yaml`, workflow `promptly-ios-stress`, not gating): 0 lost in 60 in
   run 47709848219. Cause unknown; leading hypothesis is Maestro tapping before the UI is ready
