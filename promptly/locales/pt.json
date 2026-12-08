@@ -1,0 +1,10 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Promptly",
+    "NSCameraUsageDescription": "O Promptly usa a câmera para gravar seus vídeos. As gravações ficam no seu dispositivo.",
+    "NSMicrophoneUsageDescription": "O Promptly grava sua voz junto com o vídeo e pode acompanhar sua fala para rolar o roteiro.",
+    "NSSpeechRecognitionUsageDescription": "A Rolagem por voz e as legendas automáticas usam reconhecimento de fala. O Promptly pede processamento no dispositivo sempre que possível.",
+    "NSPhotoLibraryAddUsageDescription": "O Promptly salva os vídeos que você exporta na sua fototeca.",
+    "NSPhotoLibraryUsageDescription": "O Promptly salva os vídeos que você exporta na sua fototeca."
+  }
+}

@@ -26,11 +26,18 @@ describe('syncLayoutDirection', () => {
   });
 
   it('disables mirroring when the UI falls back to English on an RTL device', () => {
-    setLanguage('ar');
+    setLanguage('fa'); // Persian: right-to-left, but no Persian UI yet
     const m = manager(true);
     expect(syncLayoutDirection(m)).toBe(true);
     expect(m.allowRTL).toHaveBeenCalledWith(false);
     expect(m.forceRTL).toHaveBeenCalledWith(false);
+  });
+
+  it('mirrors for the Arabic UI', () => {
+    setLanguage('ar-EG');
+    const m = manager(false);
+    expect(syncLayoutDirection(m)).toBe(true);
+    expect(m.forceRTL).toHaveBeenCalledWith(true);
   });
 });
 

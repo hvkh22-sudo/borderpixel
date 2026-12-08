@@ -1,0 +1,10 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Promptly",
+    "NSCameraUsageDescription": "Promptly nutzt die Kamera, um deine Videos aufzunehmen. Aufnahmen bleiben auf deinem Gerät.",
+    "NSMicrophoneUsageDescription": "Promptly nimmt deine Stimme mit dem Video auf und kann deiner Sprache folgen, um das Skript zu scrollen.",
+    "NSSpeechRecognitionUsageDescription": "Stimm-Tracking und automatische Untertitel nutzen die Spracherkennung. Promptly verarbeitet sie nach Möglichkeit auf dem Gerät.",
+    "NSPhotoLibraryAddUsageDescription": "Promptly speichert deine exportierten Videos in deiner Fotomediathek.",
+    "NSPhotoLibraryUsageDescription": "Promptly speichert deine exportierten Videos in deiner Fotomediathek."
+  }
+}

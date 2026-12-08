@@ -1,0 +1,10 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Promptly",
+    "NSCameraUsageDescription": "Promptly utilise l’appareil photo pour filmer vos vidéos. Les enregistrements restent sur votre appareil.",
+    "NSMicrophoneUsageDescription": "Promptly enregistre votre voix avec la vidéo et peut suivre votre parole pour faire défiler le script.",
+    "NSSpeechRecognitionUsageDescription": "Le Suivi vocal et les sous-titres automatiques utilisent la reconnaissance vocale. Promptly demande un traitement sur l’appareil lorsque c’est possible.",
+    "NSPhotoLibraryAddUsageDescription": "Promptly enregistre les vidéos que vous exportez dans votre photothèque.",
+    "NSPhotoLibraryUsageDescription": "Promptly enregistre les vidéos que vous exportez dans votre photothèque."
+  }
+}

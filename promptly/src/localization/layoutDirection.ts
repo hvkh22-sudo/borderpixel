@@ -2,8 +2,8 @@
  * Keeps React Native's layout direction in step with the UI language.
  *
  * expo-localization (config plugin `supportsRTL: true`) allows RTL natively
- * before React loads, so a Hebrew device normally starts mirrored already.
- * This covers the remaining mismatches — e.g. an Arabic device (no Arabic UI
+ * before React loads, so a Hebrew or Arabic device normally starts mirrored already.
+ * This covers the remaining mismatches — e.g. a Persian device (no Persian UI
  * yet, so English text) that would otherwise get a mirrored English layout,
  * or a device that switched language since the last launch.
  * I18nManager changes only apply after the app restarts; we do not force a

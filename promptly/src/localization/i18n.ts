@@ -1,29 +1,37 @@
 /**
- * Minimal, dependency-free i18n. English ships at launch; further languages
- * are added as `Strings`-typed dictionaries once translated and reviewed
- * (Hebrew: implemented, pending native-speaker review on device).
+ * Minimal, dependency-free i18n. Each language is a `Strings`-typed dictionary.
+ * Hebrew: implemented, pending native-speaker review on device. Spanish, Brazilian
+ * Portuguese, French, German and Arabic: machine-translated drafts, pending native review.
  * UI language support is separate from speech/caption/AI language support.
  */
-import { en, type Strings } from './en';
-import { he } from './he';
+import { ar } from "./ar";
+import { de } from "./de";
+import { en, type Strings } from "./en";
+import { es } from "./es";
+import { fr } from "./fr";
+import { he } from "./he";
+import { pt } from "./pt";
 
 type Dict = Strings;
 
-const dictionaries: Record<string, Dict> = { en, he };
+const dictionaries: Record<string, Dict> = { en, he, es, pt, fr, de, ar };
+
+/** UI languages the app ships (ISO 639-1). Portuguese is written for Brazil (pt-BR). */
+export const UI_LANGUAGES = Object.keys(dictionaries);
 
 /** Languages written right-to-left; layout mirrors when one is active. */
-export const RTL_LANGUAGES = new Set(['he', 'ar', 'fa', 'ur']);
+export const RTL_LANGUAGES = new Set(["he", "ar", "fa", "ur"]);
 
 let active: Dict = en;
-let activeLanguage = 'en';
+let activeLanguage = "en";
 
 /** Legacy ISO 639 codes some Android/Java versions still report. */
-const LEGACY_CODES: Record<string, string> = { iw: 'he', ji: 'yi', in: 'id' };
+const LEGACY_CODES: Record<string, string> = { iw: "he", ji: "yi", in: "id" };
 
 export function setLanguage(languageCode: string): void {
   const raw = languageCode.split(/[-_]/)[0]!.toLowerCase();
   const code = LEGACY_CODES[raw] ?? raw;
-  activeLanguage = dictionaries[code] ? code : 'en';
+  activeLanguage = dictionaries[code] ? code : "en";
   active = dictionaries[activeLanguage]!;
 }
 
@@ -35,31 +43,49 @@ export function isRtl(): boolean {
   return RTL_LANGUAGES.has(activeLanguage);
 }
 
-type Join<K, P> = K extends string ? (P extends string ? `${K}.${P}` : never) : never;
-type Leaves<T> = T extends string ? never : { [K in keyof T]: T[K] extends string ? K : Join<K, Leaves<T[K]>> }[keyof T];
+type Join<K, P> = K extends string
+  ? P extends string
+    ? `${K}.${P}`
+    : never
+  : never;
+type Leaves<T> = T extends string
+  ? never
+  : {
+      [K in keyof T]: T[K] extends string ? K : Join<K, Leaves<T[K]>>;
+    }[keyof T];
 
 export type TKey = Leaves<typeof en>;
 
 function lookup(dict: unknown, key: string): unknown {
-  return key.split('.').reduce<unknown>((node, part) => (node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined), dict);
+  return key
+    .split(".")
+    .reduce<unknown>(
+      (node, part) =>
+        node && typeof node === "object"
+          ? (node as Record<string, unknown>)[part]
+          : undefined,
+      dict,
+    );
 }
 
 /**
  * A string may carry a singular form before `||`: "{n} word||{n} words". The first form is used
  * when the numeric `n` parameter is exactly 1, the last otherwise. Strings without `||` are unchanged.
  */
-const PLURAL_SEPARATOR = '||';
+const PLURAL_SEPARATOR = "||";
 
 export function t(key: TKey, params?: Record<string, string | number>): string {
   const found = lookup(active, key) ?? lookup(en, key);
-  if (typeof found !== 'string') return key;
+  if (typeof found !== "string") return key;
   let raw = found;
   if (raw.includes(PLURAL_SEPARATOR)) {
     const forms = raw.split(PLURAL_SEPARATOR);
     raw = (params?.n === 1 ? forms[0] : forms[forms.length - 1]) ?? raw;
   }
   if (!params) return raw;
-  return raw.replace(/\{(\w+)\}/g, (_, name: string) => (params[name] != null ? String(params[name]) : `{${name}}`));
+  return raw.replace(/\{(\w+)\}/g, (_, name: string) =>
+    params[name] != null ? String(params[name]) : `{${name}}`,
+  );
 }
 
 /** Access non-string resources (e.g. FAQ arrays). */
@@ -69,11 +95,11 @@ export function strings(): Dict {
 
 export function formatDuration(totalSec: number): string {
   const s = Math.max(0, Math.round(totalSec));
-  if (s < 60) return t('common.seconds', { n: s });
-  return t('common.minutesSeconds', { m: Math.floor(s / 60), s: s % 60 });
+  if (s < 60) return t("common.seconds", { n: s });
+  return t("common.minutesSeconds", { m: Math.floor(s / 60), s: s % 60 });
 }
 
 export function formatClock(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }

@@ -148,7 +148,12 @@
           "supportedLocales": {
             "ios": [
               "en",
-              "he"
+              "he",
+              "es",
+              "pt",
+              "fr",
+              "de",
+              "ar"
             ]
           }
         }
@@ -169,7 +174,12 @@
     },
     "locales": {
       "en": "./locales/en.json",
-      "he": "./locales/he.json"
+      "he": "./locales/he.json",
+      "es": "./locales/es.json",
+      "pt": "./locales/pt.json",
+      "fr": "./locales/fr.json",
+      "de": "./locales/de.json",
+      "ar": "./locales/ar.json"
     }
   }
 }
