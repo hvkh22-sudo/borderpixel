@@ -85,6 +85,12 @@ export const en = {
     ai: 'Write with AI',
     aiHint: 'Turn an idea into a script',
     clipboardEmpty: 'Your clipboard is empty.',
+    file: 'Import a text file',
+    fileHint: 'A .txt or .md file from Files or Drive',
+    fileEmpty: 'That file has no text.',
+    fileTooLarge: 'That file is too large for a script (200 KB at most).',
+    fileNotText: 'That file isn’t plain text. Save it as .txt (UTF-8) and try again.',
+    fileFailed: 'Couldn’t open that file. Try again.',
   },
   library: {
     title: 'Scripts',

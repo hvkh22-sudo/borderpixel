@@ -103,6 +103,12 @@ export const he: Strings = {
     ai: 'כתיבה עם AI',
     aiHint: 'מרעיון לתסריט',
     clipboardEmpty: 'לוח ההעתקה ריק.',
+    file: 'ייבוא מקובץ טקסט',
+    fileHint: 'קובץ ‎.txt או ‎.md מ-Files או מ-Drive',
+    fileEmpty: 'אין טקסט בקובץ הזה.',
+    fileTooLarge: 'הקובץ גדול מדי לתסריט (עד 200KB).',
+    fileNotText: 'זה לא קובץ טקסט רגיל. שמרו אותו כ-‎.txt (UTF-8) ונסו שוב.',
+    fileFailed: 'לא הצלחנו לפתוח את הקובץ. נסו שוב.',
   },
   library: {
     title: 'תסריטים',

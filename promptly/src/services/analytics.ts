@@ -24,7 +24,7 @@ export type AnalyticsEvent =
   | { name: 'app_open' }
   | { name: 'onboarding_completed' }
   | { name: 'first_run_step'; step: FirstRunStep }
-  | { name: 'script_created'; source: 'blank' | 'paste' | 'ai' | 'sample' }
+  | { name: 'script_created'; source: 'blank' | 'paste' | 'file' | 'ai' | 'sample' }
   | { name: 'recording_started'; mode: 'manual' | 'timed' | 'voice' }
   | { name: 'recording_completed'; mode: 'manual' | 'timed' | 'voice'; durationSec: number }
   | { name: 'recording_failed'; code: RecordingErrorCode | 'recorder_error' }

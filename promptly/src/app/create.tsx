@@ -16,6 +16,7 @@ import { useFirstRun } from '../state/firstRun';
 import { useTheme } from '../theme/ThemeProvider';
 import { radius, spacing } from '../theme/tokens';
 import { aiAvailable } from '../services/ai';
+import { pickScriptFile } from '../services/scriptFileImport';
 
 export default function Create() {
   const { colors } = useTheme();
@@ -23,9 +24,9 @@ export default function Create() {
   // A double tap must not create two scripts.
   const once = useSingleFlight();
 
-  const createAndOpen = async (body: string, source: 'blank' | 'paste') => {
+  const createAndOpen = async (body: string, source: 'blank' | 'paste' | 'file', title?: string | null) => {
     const repos = await getRepositories();
-    const s = await repos.scripts.create({ title: deriveTitle(body, t('common.untitled')), body });
+    const s = await repos.scripts.create({ title: title || deriveTitle(body, t('common.untitled')), body });
     track({ name: 'script_created', source });
     useFirstRun.getState().complete('firstScriptCreated');
     router.replace(`/scripts/${s.id}`);
@@ -40,8 +41,26 @@ export default function Create() {
     await createAndOpen(text, 'paste');
   };
 
+  const importFile = async () => {
+    setMessage(null);
+    let result;
+    try {
+      result = await pickScriptFile();
+    } catch {
+      setMessage(t('create.fileFailed'));
+      return;
+    }
+    if (!result) return;
+    if (!result.ok) {
+      setMessage(t(result.error === 'empty' ? 'create.fileEmpty' : result.error === 'tooLarge' ? 'create.fileTooLarge' : 'create.fileNotText'));
+      return;
+    }
+    await createAndOpen(result.body, 'file', result.title);
+  };
+
   const options = [
     { testID: 'create-paste', icon: 'clipboard-outline', title: t('create.paste'), hint: t('create.pasteHint'), onPress: once(paste) },
+    { testID: 'create-file', icon: 'document-text-outline', title: t('create.file'), hint: t('create.fileHint'), onPress: once(importFile) },
     { testID: 'create-blank', icon: 'create-outline', title: t('create.blank'), hint: '', onPress: once(() => createAndOpen('', 'blank')) },
     // Offered only in builds with the AI service (App Review: no features that say "not available").
     ...(aiAvailable()

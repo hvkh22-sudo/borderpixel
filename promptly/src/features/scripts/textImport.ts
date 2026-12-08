@@ -1,0 +1,126 @@
+/**
+ * Script import from a plain-text file (.txt, .md): bytes in, script text out. Pure.
+ *
+ * Decoding: UTF-8 (BOM optional) and UTF-16 with a BOM. Anything that is not valid UTF-8 is
+ * rejected instead of guessed (a legacy code page, a .docx or a PDF would otherwise turn into
+ * mojibake that the user then has to read aloud). Markdown is reduced to the words: heading
+ * marks, emphasis marks, list bullets and link targets are dropped, line breaks are kept.
+ */
+
+/** Teleprompter scripts are short; a larger file is almost certainly the wrong file. */
+export const MAX_IMPORT_BYTES = 200_000;
+
+export type TextImportError = 'empty' | 'tooLarge' | 'notText';
+
+export type TextImportResult = { ok: true; title: string | null; body: string } | { ok: false; error: TextImportError };
+
+export function decodeText(bytes: Uint8Array): string | null {
+  if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) return decodeUtf16(bytes.subarray(2), true);
+  if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) return decodeUtf16(bytes.subarray(2), false);
+  const start = bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? 3 : 0;
+  return decodeUtf8(bytes.subarray(start));
+}
+
+function decodeUtf16(bytes: Uint8Array, littleEndian: boolean): string | null {
+  if (bytes.length % 2 !== 0) return null;
+  const units: number[] = [];
+  for (let i = 0; i < bytes.length; i += 2) units.push(littleEndian ? bytes[i]! | (bytes[i + 1]! << 8) : (bytes[i]! << 8) | bytes[i + 1]!);
+  let out = '';
+  // Chunked: String.fromCharCode with a huge argument list can overflow the stack.
+  for (let i = 0; i < units.length; i += 4096) out += String.fromCharCode(...units.slice(i, i + 4096));
+  return out;
+}
+
+/** Strict UTF-8 (no overlongs, no surrogates, nothing above U+10FFFF). Null when invalid. */
+function decodeUtf8(bytes: Uint8Array): string | null {
+  const points: number[] = [];
+  let out = '';
+  const flush = () => {
+    out += String.fromCodePoint(...points);
+    points.length = 0;
+  };
+  for (let i = 0; i < bytes.length; ) {
+    const b = bytes[i]!;
+    let cp: number;
+    let need: number;
+    if (b < 0x80) {
+      cp = b;
+      need = 0;
+    } else if (b >= 0xc2 && b < 0xe0) {
+      cp = b & 0x1f;
+      need = 1;
+    } else if (b >= 0xe0 && b < 0xf0) {
+      cp = b & 0x0f;
+      need = 2;
+    } else if (b >= 0xf0 && b < 0xf5) {
+      cp = b & 0x07;
+      need = 3;
+    } else return null;
+    for (let k = 1; k <= need; k++) {
+      const c = bytes[i + k];
+      if (c === undefined || (c & 0xc0) !== 0x80) return null;
+      cp = (cp << 6) | (c & 0x3f);
+    }
+    if ((need === 2 && cp < 0x800) || (need === 3 && (cp < 0x10000 || cp > 0x10ffff)) || (cp >= 0xd800 && cp <= 0xdfff)) return null;
+    points.push(cp);
+    if (points.length >= 4096) flush();
+    i += need + 1;
+  }
+  flush();
+  return out;
+}
+
+/** Markdown to spoken text: keeps the words and the line structure. */
+export function stripMarkdown(text: string): string {
+  return text
+    .split('\n')
+    .map((line) =>
+      line
+        .replace(/^\s{0,3}#{1,6}\s+/, '') // headings
+        .replace(/^\s{0,3}>\s?/, '') // block quotes
+        .replace(/^\s*(?:[-*+]|\d+[.)])\s+/, '') // list bullets
+        .replace(/^\s*(?:[-*_]\s*){3,}$/, '') // horizontal rules
+        .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1') // images → alt text
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1') // links → text
+        .replace(/(\*\*|__)(.+?)\1/g, '$2') // bold
+        .replace(/(^|[^\w*])[*_]([^*_\n]+)[*_](?=[^\w*]|$)/g, '$1$2') // italic
+        .replace(/`([^`]+)`/g, '$1'), // inline code
+    )
+    .join('\n');
+}
+
+/** Line endings, control characters and runs of blank lines tidied; words untouched. */
+export function normalizeScriptText(text: string): string {
+  return (
+    text
+      .replace(/\r\n?/g, '\n')
+      .replace(/\u2028|\u2029/g, '\n')
+      // Control characters other than tab and newline (a stray NUL or form feed from an export).
+      .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '')
+      .replace(/\t/g, ' ')
+      .replace(/[  ]+$/gm, '')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim()
+  );
+}
+
+/** File name without folders and extension, for the script title. Null when nothing is left. */
+export function titleFromFileName(name: string | null | undefined): string | null {
+  if (!name) return null;
+  const base = name.split(/[\\/]/).pop() ?? '';
+  const title = base
+    .replace(/\.(txt|md|markdown|text)$/i, '')
+    .replace(/[_]+/g, ' ')
+    .trim();
+  return title || null;
+}
+
+export function importTextFile(bytes: Uint8Array, fileName?: string | null): TextImportResult {
+  if (bytes.length > MAX_IMPORT_BYTES) return { ok: false, error: 'tooLarge' };
+  const decoded = decodeText(bytes);
+  if (decoded == null || decoded.includes('\u0000')) return { ok: false, error: 'notText' };
+  const markdown = /\.(md|markdown)$/i.test(fileName ?? '');
+  const body = normalizeScriptText(markdown ? stripMarkdown(decoded.replace(/\r\n?/g, '\n')) : decoded);
+  if (!body) return { ok: false, error: 'empty' };
+  return { ok: true, title: titleFromFileName(fileName), body };
+}
