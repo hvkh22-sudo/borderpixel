@@ -7,7 +7,9 @@
  */
 import { getLocales } from 'expo-localization';
 import { useEffect, useState } from 'react';
-import { AppState } from 'react-native';
+import Constants from 'expo-constants';
+import { randomUUID } from 'expo-crypto';
+import { AppState, Platform } from 'react-native';
 
 import { deriveAccess, FREE_ACCESS } from '../features/monetization/entitlements';
 import { loadFirstRun } from '../features/onboarding/firstRun';
@@ -15,7 +17,8 @@ import { canonicalSpeechLocale } from '../features/settings/speechLocales';
 import { recoverOrphanRecordings } from '../features/recording/orphanRecovery';
 import { setLanguage } from '../localization/i18n';
 import { syncLayoutDirection } from '../localization/layoutDirection';
-import { setAnalyticsEnabled, track } from '../services/analytics';
+import { setAnalyticsEnabled, setAnalyticsSink, track } from '../services/analytics';
+import { installAnalyticsTransport } from '../services/analyticsTransport';
 import { getRepositories } from '../services/db';
 import { diagnosticsLog } from '../services/diagnosticsLog';
 import { OVERRIDES_KEY, useDiagnosticsOverrides } from '../services/diagnosticsOverrides';
@@ -43,6 +46,18 @@ export function useBootstrap(): { ready: boolean; recovered: number } {
     let flushSettings = () => {};
     // Analytics follow the setting whatever changes it (hydrate, the toggle, Delete all).
     const unsubscribeAnalytics = useSettings.subscribe((s) => setAnalyticsEnabled(s.analyticsEnabled));
+    // No provider is configured in any build yet (founder decision): this is a no-op by default.
+    const stopAnalyticsTransport = installAnalyticsTransport({
+      cfg: { provider: process.env.EXPO_PUBLIC_ANALYTICS_PROVIDER, url: process.env.EXPO_PUBLIC_ANALYTICS_URL },
+      app: { version: Constants.expoConfig?.version ?? '0', platform: Platform.OS },
+      session: randomUUID(),
+      setSink: setAnalyticsSink,
+      onBackground: (cb) => {
+        const sub = AppState.addEventListener('change', (st) => st === 'background' && cb());
+        return () => sub.remove();
+      },
+      onOptOut: (cb) => useSettings.subscribe((st, prev) => prev.analyticsEnabled && !st.analyticsEnabled && cb()),
+    });
     // A pending settings save must not wait for a timer the OS may never run in the background.
     const appStateSub = AppState.addEventListener('change', (st) => {
       if (st !== 'active') flushSettings();
@@ -157,6 +172,7 @@ export function useBootstrap(): { ready: boolean; recovered: number } {
       unsubscribePurchases();
       unsubscribeSettings();
       unsubscribeAnalytics();
+      stopAnalyticsTransport();
       appStateSub.remove();
     };
   }, []);
