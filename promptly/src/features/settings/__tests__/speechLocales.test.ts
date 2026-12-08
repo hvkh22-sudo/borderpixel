@@ -21,7 +21,15 @@ describe('speechLocaleOptions', () => {
   it('adds the default region to a bare language (iOS reports "he")', () => {
     expect(canonicalSpeechLocale('he')).toBe('he-IL');
     expect(canonicalSpeechLocale('en')).toBe('en-US');
-    expect(canonicalSpeechLocale('fr')).toBe('fr');
+    expect(canonicalSpeechLocale('fr')).toBe('fr-FR');
+    expect(canonicalSpeechLocale('pt')).toBe('pt-BR');
+    expect(canonicalSpeechLocale('xx')).toBe('xx');
     expect(speechLocaleOptions('he', 'he').filter((l) => l.startsWith('he'))).toEqual(['he-IL']);
+  });
+
+  it('lists the UI language\'s speech locale after the current one', () => {
+    expect(speechLocaleOptions('en-US', 'fr').slice(0, 2)).toEqual(['en-US', 'fr-FR']);
+    expect(speechLocaleOptions('en-US', 'ar').slice(0, 2)).toEqual(['en-US', 'ar-SA']);
+    expect(speechLocaleOptions('en-US', 'en').slice(0, 2)).toEqual(['en-US', 'en-GB']);
   });
 });
