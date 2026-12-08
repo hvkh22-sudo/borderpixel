@@ -23,6 +23,7 @@ import { IconButton } from '../../components/IconButton';
 import { Text } from '../../components/Text';
 import { checkFeature } from '../../features/monetization/entitlements';
 import { FirstTakeTip } from '../../features/onboarding/FirstTakeTip';
+import { SafeZoneGuide } from '../../features/recording/SafeZoneGuide';
 import { usesSeparateAudio } from '../../features/platform/audioStrategy';
 import { targetResolution } from '../../features/recording/presets';
 import { isBusy, remainingRecordSeconds } from '../../features/recording/recordingMachine';
@@ -449,6 +450,7 @@ export default function RecordScreen() {
         }}
         onInterruptionEnded={() => setNotice(null)}
       />
+      {cameraSettings.safeZoneGuide && cameraSettings.orientation === 'portrait' && !landscape ? <SafeZoneGuide /> : null}
 
       <SafeAreaView
         style={[styles.overlay, landscape && styles.overlayLandscape]}

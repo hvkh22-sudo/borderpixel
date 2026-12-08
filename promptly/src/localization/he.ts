@@ -260,6 +260,8 @@ export const he: Strings = {
     mirror: 'היפוך מראה',
     highContrast: 'ניגודיות גבוהה',
     readingGuide: 'סרגל קריאה',
+    safeZone: 'אזורים בטוחים',
+    safeZoneHint: 'מסמן איפה TikTok, Reels ו-Shorts מציגים כפתורים וכיתובים (בקירוב). לא מופיע בסרטון.',
     align: 'יישור',
     alignLeft: 'התחלה',
     alignCenter: 'מרכז',

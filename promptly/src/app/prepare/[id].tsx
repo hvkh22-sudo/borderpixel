@@ -329,6 +329,14 @@ export default function Prepare() {
             options={[0, 3, 5, 10].map((n) => ({ value: n as 0 | 3 | 5 | 10, label: n === 0 ? t('common.off') : t('common.seconds', { n }), testID: `countdown-${n}` }))}
           />
         </View>
+        {camera.orientation === 'portrait' ? (
+          <ListRow
+            testID="prepare-safe-zone"
+            title={t('prepare.safeZone')}
+            subtitle={t('prepare.safeZoneHint')}
+            toggle={{ value: camera.safeZoneGuide, onChange: (safeZoneGuide) => setCamera({ safeZoneGuide }) }}
+          />
+        ) : null}
         <ListRow
           title={t('micCheck.row')}
           subtitle={t('micCheck.rowHint')}

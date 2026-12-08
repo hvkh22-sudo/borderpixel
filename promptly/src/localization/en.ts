@@ -242,6 +242,8 @@ export const en = {
     mirror: 'Mirror text',
     highContrast: 'High contrast',
     readingGuide: 'Reading guide',
+    safeZone: 'App safe zones',
+    safeZoneHint: 'Shades where TikTok, Reels and Shorts put their buttons and captions (approximate). Not in the video.',
     align: 'Alignment',
     /** Aligns to the start of the line, following the script's own direction. */
     alignLeft: 'Start',

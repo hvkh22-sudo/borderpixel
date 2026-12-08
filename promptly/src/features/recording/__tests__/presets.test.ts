@@ -25,7 +25,7 @@ describe('recording presets', () => {
   it('youtube: landscape 1080p; keeps fields it does not name', () => {
     const custom = { ...defaults, camera: { ...defaults.camera, position: 'back' as const }, prompter: { ...defaults.prompter, fontSize: 40 } };
     const y = applyPreset(custom, 'youtube');
-    expect(y.camera).toEqual({ position: 'back', orientation: 'landscape', resolution: '1080p', fps: 30 });
+    expect(y.camera).toEqual({ position: 'back', orientation: 'landscape', resolution: '1080p', fps: 30, safeZoneGuide: false });
     expect(y.prompter.fontSize).toBe(40);
   });
 

@@ -840,6 +840,37 @@ describe('Record: Bluetooth remote', () => {
   });
 });
 
+describe('Record: safe-zone guide', () => {
+  afterEach(() => useSettings.getState().setCamera({ safeZoneGuide: false, orientation: 'portrait' }));
+  // The guide is hidden from screen readers (decorative), so queries must include hidden elements.
+  const hidden = { includeHiddenElements: true };
+
+  it('is off by default', async () => {
+    await openRecord();
+    expect(screen.queryByTestId('record-safe-zone', hidden)).toBeNull();
+  });
+
+  it('shades the app UI areas over the preview without blocking controls or the take', async () => {
+    useSettings.getState().setCamera({ safeZoneGuide: true });
+    await openRecord();
+    const guide = screen.getByTestId('record-safe-zone', hidden);
+    expect(guide.props.style).toMatchObject({ pointerEvents: 'none', position: 'absolute' });
+    await act(async () => fireEvent(guide, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 844 } } }));
+    expect(screen.getByTestId('record-safe-zone-top', hidden)).toBeTruthy();
+    expect(screen.getByTestId('record-safe-zone-bottom', hidden)).toBeTruthy();
+    expect(screen.getByTestId('record-safe-zone-right', hidden)).toBeTruthy();
+    await startTake();
+    await stopTakeAndSave();
+    expect(events.map((e) => e.name)).toEqual(['recording_started', 'recording_completed']);
+  });
+
+  it('is not shown for a landscape frame', async () => {
+    useSettings.getState().setCamera({ safeZoneGuide: true, orientation: 'landscape' });
+    await openRecord();
+    expect(screen.queryByTestId('record-safe-zone', hidden)).toBeNull();
+  });
+});
+
 describe('Record: first-take tip', () => {
   afterEach(() => useFirstRun.getState().reset());
 

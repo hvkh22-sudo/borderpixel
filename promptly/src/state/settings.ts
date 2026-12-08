@@ -37,6 +37,8 @@ export interface CameraSettings {
   orientation: 'portrait' | 'landscape';
   resolution: '1080p' | '720p';
   fps: 30 | 60;
+  /** Record screen: shade where short-video apps put their buttons and captions (preview only). */
+  safeZoneGuide: boolean;
 }
 
 export interface SettingsState {
@@ -84,7 +86,7 @@ export const DEFAULT_SETTINGS: SettingsState = {
   aiConsent: false,
   speechLocale: 'en-US',
   prompter: DEFAULT_PROMPTER,
-  camera: { position: 'front', orientation: 'portrait', resolution: '1080p', fps: 30 },
+  camera: { position: 'front', orientation: 'portrait', resolution: '1080p', fps: 30, safeZoneGuide: false },
   captionPosition: 'lower',
   captionWordHighlight: false,
   remoteEnabled: true,
