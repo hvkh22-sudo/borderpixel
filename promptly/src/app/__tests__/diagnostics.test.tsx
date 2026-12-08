@@ -160,3 +160,19 @@ describe('Settings hidden entry', () => {
     expect(mockPush).toHaveBeenCalledWith('/settings/diagnostics');
   });
 });
+
+describe('Diagnostics on Android', () => {
+  it('hides the iOS-only audio strategy control', async () => {
+    const { Platform } = require('react-native');
+    const os = Platform.OS;
+    Platform.OS = 'android';
+    try {
+      const Diagnostics = require('../settings/diagnostics').default;
+      await renderScreen(<Diagnostics />);
+      expect(await screen.findByTestId('diagnostics-burnin-default')).toBeTruthy();
+      expect(screen.queryByTestId('diagnostics-vf-separate')).toBeNull();
+    } finally {
+      Platform.OS = os;
+    }
+  });
+});
