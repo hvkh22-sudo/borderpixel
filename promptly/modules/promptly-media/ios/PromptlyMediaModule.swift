@@ -72,6 +72,15 @@ public final class PromptlyMediaModule: Module {
     }
 
     // Per locale: SFSpeechRecognizer() alone answers for the device language only.
+    // Bluetooth audio on the current route (or offered as an input). Voice Follow may then hear the
+    // speaker through the headset mic; the record screen shows a hint. Read-only: never changes the session.
+    Function("bluetoothAudioConnected") { () -> Bool in
+      let session = AVAudioSession.sharedInstance()
+      let bluetooth: [AVAudioSession.Port] = [.bluetoothHFP, .bluetoothA2DP, .bluetoothLE]
+      let ports = session.currentRoute.inputs + session.currentRoute.outputs + (session.availableInputs ?? [])
+      return ports.contains { bluetooth.contains($0.portType) }
+    }
+
     Function("supportsOnDeviceSpeech") { (locale: String) -> Bool in
       guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: locale)) else { return false }
       return recognizer.supportsOnDeviceRecognition

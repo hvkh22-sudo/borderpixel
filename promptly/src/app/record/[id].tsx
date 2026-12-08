@@ -68,6 +68,7 @@ export default function RecordScreen() {
   const [wpm, setWpm] = useState(prompter.wpm);
   const [notice, setNotice] = useState<string | null>(null);
   const [appActive, setAppActive] = useState(AppState.currentState !== 'background');
+  const [bluetoothHintDismissed, setBluetoothHintDismissed] = useState(false);
   const { width: winW, height: winH } = useWindowDimensions();
   const landscape = winW > winH;
 
@@ -249,6 +250,10 @@ export default function RecordScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.status, countdown]);
 
+  // Voice Follow with Bluetooth audio connected: the recognizer may hear the headset mic (lag, missed
+  // words). Checked on open and when the app comes back (headphones are often paired meanwhile).
+  const bluetoothAudio = useMemo(() => voice && appActive && PromptlyMedia.bluetoothAudioConnected() === true, [voice, appActive]);
+
   // Leaving the app stops the take cleanly so the file is finalized (and cancels a countdown).
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => {
@@ -285,6 +290,8 @@ export default function RecordScreen() {
   useAnnounce(state.status === 'countdown' && countdown > 0 ? String(countdown) : null);
   useAnnounce(vfMessage);
   useAnnounce(noticeMessage);
+  const showBluetoothHint = voice && bluetoothAudio && !bluetoothHintDismissed && state.status === 'ready' && !noticeMessage;
+  useAnnounce(showBluetoothHint ? t('record.bluetoothHint') : null);
 
   const onRecordPress = () => {
     if (state.status === 'recording' || state.status === 'starting') return void stopRecording();
@@ -505,6 +512,15 @@ export default function RecordScreen() {
             ) : null}
             {script != null ? <FirstTakeTip /> : null}
           </View>
+
+          {showBluetoothHint ? (
+            <View testID="record-bluetooth-hint" style={styles.notice}>
+              <Text variant="callout" color="#fff" center>
+                {t('record.bluetoothHint')}
+              </Text>
+              <Button testID="record-bluetooth-hint-dismiss" label={t('common.gotIt')} variant="secondary" onPress={() => setBluetoothHintDismissed(true)} />
+            </View>
+          ) : null}
 
           {noticeMessage ? (
             <View testID="record-notice" style={styles.notice}>

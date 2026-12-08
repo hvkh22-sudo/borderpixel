@@ -95,6 +95,11 @@ export interface PromptlyMediaNativeModule {
    * `requiresOnDeviceRecognition` only when the recognizer supports it). Absent on Android.
    */
   supportsOnDeviceSpeech?(locale: string): boolean;
+  /**
+   * A Bluetooth audio device is on the route (iOS: current route inputs/outputs or an available input;
+   * Android: any connected Bluetooth audio device). Read-only. Absent in builds older than this API.
+   */
+  bluetoothAudioConnected?(): boolean;
   addListener(event: 'onProgress', cb: (e: ProgressEvent) => void): { remove(): void };
   addListener(event: 'onRemoteKey', cb: (e: RemoteKeyNativeEvent) => void): { remove(): void };
 }

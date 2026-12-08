@@ -79,6 +79,17 @@ export const PromptlyMedia = {
 
   getVideoInfo: (uri: string): Promise<VideoInfo> => mod().getVideoInfo(uri),
 
+  /** A Bluetooth audio device is connected. Null when the build cannot tell (Expo Go, old build) or the check failed. */
+  bluetoothAudioConnected(): boolean | null {
+    const m = native;
+    if (!m || typeof m.bluetoothAudioConnected !== 'function') return null;
+    try {
+      return m.bluetoothAudioConnected();
+    } catch {
+      return null;
+    }
+  },
+
   /** iOS: on-device recognition exists for this locale. Null when the build cannot tell (Android, old build). */
   supportsOnDeviceSpeech(locale: string): boolean | null {
     const m = native;

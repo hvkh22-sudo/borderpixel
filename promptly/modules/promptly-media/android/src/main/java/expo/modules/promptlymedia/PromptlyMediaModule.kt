@@ -3,12 +3,15 @@ package expo.modules.promptlymedia
 // NOTE: Written against Media3 1.11.x and Expo Modules (classic DSL).
 // Not yet compiled in CI — see QUALITY_CHECKLIST.md "Native module verification".
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
@@ -124,6 +127,19 @@ class PromptlyMediaModule : Module() {
         }
         exports.clear()
       }
+    }
+
+    // A Bluetooth audio device is connected (headset, earbuds, speaker). Voice Follow may then hear the
+    // speaker through its mic; the record screen shows a hint. Read-only, no permission needed.
+    Function("bluetoothAudioConnected") {
+      val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+      val bluetooth = setOf(
+        AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+        AudioDeviceInfo.TYPE_BLE_HEADSET,
+        AudioDeviceInfo.TYPE_BLE_SPEAKER,
+      )
+      audio.getDevices(AudioManager.GET_DEVICES_ALL).any { it.type in bluetooth }
     }
 
     AsyncFunction("getVideoInfo") { uri: String ->

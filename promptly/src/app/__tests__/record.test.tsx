@@ -87,6 +87,7 @@ const mockSpeech = {
 const mockMedia = {
   keyListeners: new Set<(e: { key: string; repeat: boolean }) => void>(),
   setRemoteKeysEnabled: jest.fn(),
+  bluetooth: false,
   muxAudio: jest.fn(async (_job: string, _video: string, _segments: { uri: string; offsetMs: number }[], output: string) => {
     mockFs.set(output, 6000);
     return output;
@@ -259,6 +260,7 @@ jest.mock('expo', () => {
       name === 'PromptlyMedia'
         ? {
             setRemoteKeysEnabled: (on: boolean) => mockMedia.setRemoteKeysEnabled(on),
+            bluetoothAudioConnected: () => mockMedia.bluetooth,
             muxAudio: (...a: Parameters<typeof mockMedia.muxAudio>) => mockMedia.muxAudio(...a),
             cancel: () => {},
             addListener: (event: string, cb: (e: { key: string; repeat: boolean }) => void) => {
@@ -591,6 +593,46 @@ describe('Record: Voice Follow (iOS)', () => {
     const after = SCRIPT.slice(target).split(/\s+/).slice(0, 5).join(' ');
     await act(async () => mockSpeech.emit('result', { isFinal: false, results: [{ transcript: after }] }));
     await waitFor(() => expect(mockPrompter.props!.followCharOffset).toBeGreaterThan(target + 10));
+  });
+
+  describe('Bluetooth audio hint', () => {
+    afterEach(() => {
+      mockMedia.bluetooth = false;
+    });
+
+    it('shows a dismissible hint before a Voice Follow take when Bluetooth audio is connected', async () => {
+      mockMedia.bluetooth = true;
+      await openRecord('voice');
+      expect(await screen.findByText(/Bluetooth headphones are connected/)).toBeTruthy();
+      await press('record-bluetooth-hint-dismiss');
+      expect(screen.queryByTestId('record-bluetooth-hint')).toBeNull();
+      // The take itself is unchanged.
+      await startTake();
+      await waitFor(() => expect(mockSpeech.start).toHaveBeenCalledTimes(1));
+    });
+
+    it('hides the hint once the take starts', async () => {
+      mockMedia.bluetooth = true;
+      await openRecord('voice');
+      expect(screen.getByTestId('record-bluetooth-hint')).toBeTruthy();
+      await startTake();
+      expect(screen.queryByTestId('record-bluetooth-hint')).toBeNull();
+    });
+
+    it('rechecks when the app comes back', async () => {
+      await openRecord('voice');
+      expect(screen.queryByTestId('record-bluetooth-hint')).toBeNull();
+      mockMedia.bluetooth = true;
+      await act(async () => appStateHandler?.('background'));
+      await act(async () => appStateHandler?.('active'));
+      expect(await screen.findByTestId('record-bluetooth-hint')).toBeTruthy();
+    });
+
+    it('is not shown outside Voice Follow', async () => {
+      mockMedia.bluetooth = true;
+      await openRecord('timed');
+      expect(screen.queryByTestId('record-bluetooth-hint')).toBeNull();
+    });
   });
 
   it('does not count trial takes for Pro users', async () => {
