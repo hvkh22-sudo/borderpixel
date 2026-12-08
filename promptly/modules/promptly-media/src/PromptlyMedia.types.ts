@@ -33,10 +33,12 @@ export interface NativeCaptionStyle {
 }
 
 export interface VideoInfo {
+  /** Display width: the container rotation is already applied (a rotated portrait video reports its portrait size). */
   width: number;
+  /** Display height, rotation applied (see width). */
   height: number;
   durationMs: number;
-  /** Display rotation in degrees applied by the container metadata. */
+  /** Rotation flag in the container metadata, in degrees (informational; width/height already include it). */
   rotation: number;
   hasAudio: boolean;
 }

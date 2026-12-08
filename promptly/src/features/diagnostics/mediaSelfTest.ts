@@ -44,15 +44,19 @@ export interface SelfTestCheck {
   detail: string;
 }
 
-/** Display size: a 90/270 rotation swaps width and height. */
-export function displaySize(info: Pick<VideoInfo, 'width' | 'height' | 'rotation'>): { width: number; height: number } {
-  const turned = Math.abs(info.rotation % 180) === 90;
-  return turned ? { width: info.height, height: info.width } : { width: info.width, height: info.height };
+/**
+ * Size as shown to the viewer. Both native modules already report width and height with the
+ * container rotation applied (Android swaps them for 90/270, iOS applies the track transform), so
+ * they are used as is. Swapping again here once made a correct Android burn-in look landscape:
+ * Media3 may encode a portrait video as landscape plus a 90° rotation flag.
+ */
+export function displaySize(info: Pick<VideoInfo, 'width' | 'height'>): { width: number; height: number } {
+  return { width: info.width, height: info.height };
 }
 
 const sizeText = (i: VideoInfo) => {
   const d = displaySize(i);
-  return `${d.width}×${d.height}`;
+  return `${d.width}×${d.height}${i.rotation ? ` (rotation ${i.rotation}°)` : ''}`;
 };
 
 export function checkInput(info: VideoInfo): SelfTestCheck {

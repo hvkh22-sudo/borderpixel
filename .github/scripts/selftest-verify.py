@@ -5,6 +5,7 @@ Usage: selftest-verify.py <dir with clip.mp4, burnin.mp4, mux.mp4>
 
 Uses ffprobe/ffmpeg only (no Python packages), so it runs on the stock CI runners. Checks what the
 app cannot check on itself:
+  - the outputs are shown portrait (rotation flag applied), like the clip;
   - captions are drawn: at 1.0 s the burned-in frame differs from the source in the caption band
     (lower position, centred at 70 % of the height) and not elsewhere;
   - audio timing on iOS (the app's own timing checks need Android's audio extractor): the burn-in
@@ -37,6 +38,15 @@ def gray_frame(path, at_s):
     raw = run(["ffmpeg", "-v", "error", "-ss", str(at_s), "-i", path, "-frames:v", "1",
                "-vf", f"scale={W}:{H}", "-f", "rawvideo", "-pix_fmt", "gray", "-"])
     return raw[: W * H]
+
+
+def shown_size(path):
+    """Width and height of a decoded frame. ffmpeg applies the rotation flag when decoding, so
+    this is the size a player shows (unlike the stream's stored width/height)."""
+    pgm = run(["ffmpeg", "-v", "error", "-i", path, "-frames:v", "1", "-f", "image2pipe",
+               "-vcodec", "pgm", "-pix_fmt", "gray", "-"])
+    w, h = pgm.split(maxsplit=3)[1:3]
+    return int(w), int(h)
 
 
 def band_diff(a, b, y0, y1):
@@ -93,6 +103,10 @@ def main():
             for s in info["streams"]
         )
         print(f"info {name}: {streams}")
+
+    for name, path in (("burnin", burn), ("mux", mux)):
+        w, h = shown_size(path)
+        check(f"{name}ShownSize", (w, h) == (W, H), f"shown as {w}x{h}, expected {W}x{H} (portrait)")
 
     src, out = gray_frame(clip, 1.0), gray_frame(burn, 1.0)
     caption = band_diff(src, out, CAPTION_Y - 0.04, CAPTION_Y + 0.04)

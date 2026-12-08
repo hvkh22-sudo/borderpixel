@@ -26,17 +26,20 @@ function tone(totalMs: number, fromMs: number, toMs: number, sampleRate = 16000)
 }
 
 describe('media self-test checks', () => {
-  it('reads display size through rotation', () => {
-    expect(displaySize({ width: 640, height: 360, rotation: 90 })).toEqual({ width: 360, height: 640 });
-    expect(displaySize({ width: 640, height: 360, rotation: -270 })).toEqual({ width: 360, height: 640 });
-    expect(displaySize({ width: 360, height: 640, rotation: 180 })).toEqual({ width: 360, height: 640 });
+  it('uses the reported size as the display size (native already applied rotation)', () => {
+    // A portrait burn-in that Media3 stored as landscape + 90° is reported 360×640 by the module.
+    expect(displaySize({ width: 360, height: 640 })).toEqual({ width: 360, height: 640 });
+    const rotatedOutput = { ...clip, rotation: 90 };
+    const [size] = checkBurnIn(clip, rotatedOutput);
+    expect(size).toMatchObject({ id: 'burnInSize', ok: true, detail: '360×640 → 360×640 (rotation 90°)' });
   });
 
   it('accepts the fixture and rejects a wrong one', () => {
     expect(checkInput(clip).ok).toBe(true);
     expect(checkInput({ ...clip, hasAudio: false }).ok).toBe(false);
     expect(checkInput({ ...clip, durationMs: 1000 }).ok).toBe(false);
-    expect(checkInput({ ...clip, width: 640, height: 360, rotation: 90 }).ok).toBe(true);
+    expect(checkInput({ ...clip, rotation: 90 }).ok).toBe(true);
+    expect(checkInput({ ...clip, width: 640, height: 360 }).ok).toBe(false);
   });
 
   it('burn-in must keep size, length and audio', () => {
