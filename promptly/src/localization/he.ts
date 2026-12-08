@@ -109,6 +109,13 @@ export const he: Strings = {
     fileTooLarge: 'הקובץ גדול מדי לתסריט (עד 200KB).',
     fileNotText: 'זה לא קובץ טקסט רגיל. שמרו אותו כ-‎.txt (UTF-8) ונסו שוב.',
     fileFailed: 'לא הצלחנו לפתוח את הקובץ. נסו שוב.',
+    template: 'התחלה מתבנית',
+    templateHint: 'מבנה מוכח עם חללים למילוי',
+  },
+  templates: {
+    title: 'תבניות',
+    intro: 'בחרו מבנה, ואז החליפו את ה[חללים] במילים שלכם.',
+    length: '~{n} שנ׳',
   },
   library: {
     title: 'תסריטים',
@@ -150,6 +157,8 @@ export const he: Strings = {
     titlePlaceholder: 'שם התסריט',
     bodyPlaceholder: 'הדביקו או הקלידו את התסריט…',
     stats: '{words} מילים · כ-{duration}',
+    blanksOne: '[חלל] אחד למילוי',
+    blanksMany: '{n} [חללים] למילוי',
     saved: 'נשמר',
     saving: 'שומרים…',
     record: 'הקלטה',

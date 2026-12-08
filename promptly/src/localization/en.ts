@@ -91,6 +91,13 @@ export const en = {
     fileTooLarge: 'That file is too large for a script (200 KB at most).',
     fileNotText: 'That file isn’t plain text. Save it as .txt (UTF-8) and try again.',
     fileFailed: 'Couldn’t open that file. Try again.',
+    template: 'Start from a template',
+    templateHint: 'A proven structure with blanks to fill in',
+  },
+  templates: {
+    title: 'Templates',
+    intro: 'Pick a structure, then replace the [blanks] with your own words.',
+    length: '~{n}s',
   },
   library: {
     title: 'Scripts',
@@ -132,6 +139,8 @@ export const en = {
     titlePlaceholder: 'Title',
     bodyPlaceholder: 'Paste or type your script…',
     stats: '{words} words · ~{duration}',
+    blanksOne: '1 [blank] to fill in',
+    blanksMany: '{n} [blanks] to fill in',
     saved: 'Saved',
     saving: 'Saving…',
     record: 'Record',

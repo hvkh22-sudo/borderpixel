@@ -122,6 +122,21 @@ describe('Editor auto title', () => {
   });
 });
 
+describe('Editor template blanks', () => {
+  it('counts the [blanks] left and drops the note once they are filled', async () => {
+    const s = await mockRepos.scripts.create({ title: 'Quick tip', body: 'Stop [the mistake]. Do [this] instead.' });
+    mockParams.id = s.id;
+    const Editor = require('../scripts/[id]').default;
+    await renderScreen(<Editor />);
+    const body = await screen.findByDisplayValue('Stop [the mistake]. Do [this] instead.');
+    expect(screen.getByTestId('editor-stats')).toHaveTextContent(/2 \[blanks\] to fill in/);
+    await fireEvent.changeText(body, 'Stop guessing. Do [this] instead.');
+    expect(screen.getByTestId('editor-stats')).toHaveTextContent(/1 \[blank\] to fill in/);
+    await fireEvent.changeText(body, 'Stop guessing. Do this instead.');
+    expect(screen.getByTestId('editor-stats')).not.toHaveTextContent(/to fill in/);
+  });
+});
+
 describe('Delete all my data', () => {
   const confirmDelete = async () => {
     const Privacy = require('../settings/privacy').default;

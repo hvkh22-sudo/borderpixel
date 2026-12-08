@@ -11,6 +11,7 @@ import { Screen } from '../../components/Screen';
 import { Sheet, SheetActions } from '../../components/Sheet';
 import { Text } from '../../components/Text';
 import { createHistory, currentText, pushVersion, redo, undo, type VersionHistory } from '../../features/ai-script-studio/studio';
+import { unfilledBlanks } from '../../features/scripts/templates';
 import { countWords, estimateSpeakingSeconds } from '../../features/voice-follow/text';
 import { useSingleFlight } from '../../hooks/useSingleFlight';
 import { formatDuration, t } from '../../localization/i18n';
@@ -205,6 +206,7 @@ export default function Editor() {
   }
 
   const words = countWords(body);
+  const blanks = unfilledBlanks(body).length;
   const folderLabel = folders.find((f) => f.id === folderId)?.name ?? t('folders.noFolder');
   // Make sure an in-progress edit is part of history before undoing.
   const pendingSnapshot = () => (currentText(history) !== body ? pushVersion(history, body, 'manual', Date.now()) : history);
@@ -276,7 +278,8 @@ export default function Editor() {
       ) : null}
       {/* Not a live region: it changes on every keystroke and would interrupt dictation/typing feedback. */}
       <Text testID="editor-stats" variant="caption" muted>
-        {t('editor.stats', { words, duration: formatDuration(estimateSpeakingSeconds(body, wpm)) })} · {saveState === 'saved' ? t('editor.saved') : t('editor.saving')}
+        {t('editor.stats', { words, duration: formatDuration(estimateSpeakingSeconds(body, wpm)) })}
+        {blanks > 0 ? ` · ${blanks === 1 ? t('editor.blanksOne') : t('editor.blanksMany', { n: blanks })}` : ''} · {saveState === 'saved' ? t('editor.saved') : t('editor.saving')}
       </Text>
       <TextInput
         maxFontSizeMultiplier={MAX_FONT_SCALE}

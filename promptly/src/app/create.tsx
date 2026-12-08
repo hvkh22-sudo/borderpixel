@@ -61,6 +61,7 @@ export default function Create() {
   const options = [
     { testID: 'create-paste', icon: 'clipboard-outline', title: t('create.paste'), hint: t('create.pasteHint'), onPress: once(paste) },
     { testID: 'create-file', icon: 'document-text-outline', title: t('create.file'), hint: t('create.fileHint'), onPress: once(importFile) },
+    { testID: 'create-template', icon: 'albums-outline', title: t('create.template'), hint: t('create.templateHint'), onPress: once(() => router.replace('/templates')) },
     { testID: 'create-blank', icon: 'create-outline', title: t('create.blank'), hint: '', onPress: once(() => createAndOpen('', 'blank')) },
     // Offered only in builds with the AI service (App Review: no features that say "not available").
     ...(aiAvailable()
