@@ -72,6 +72,7 @@ export const en = {
     setupTimed: 'Your first take uses Timed scrolling, the simplest way to start.',
     setupVoiceTrial: 'Prefer hands-free? Try Voice Follow free for a few takes.',
     recordTip: 'Look at the lens, read the highlighted line',
+    recordTipJump: 'Tap any line to start from there',
     takeTipCaptions: 'Next: tap Add captions so people can follow with the sound off, then tap Export.',
     takeTipExport: 'Looks good? Tap Export to save or share it.',
   },

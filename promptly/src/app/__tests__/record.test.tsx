@@ -573,6 +573,26 @@ describe('Record: Voice Follow (iOS)', () => {
     expect(JSON.stringify(events)).not.toMatch(/welcome|channel|cameras/);
   });
 
+  it('starts the take from a line tapped before recording', async () => {
+    await openRecord('voice');
+    const target = SCRIPT.indexOf('cameras');
+    await act(async () => mockPrompter.props!.onTapChar(target));
+    expect(mockPrompter.handle.jumpToChar).toHaveBeenCalledWith(target);
+    await waitFor(() => expect(mockPrompter.props!.followCharOffset).toBeLessThanOrEqual(target));
+    const before = mockPrompter.props!.followCharOffset!;
+    expect(before).toBeGreaterThan(SCRIPT.lastIndexOf(' ', target - 2));
+
+    await startTake();
+    await waitFor(() => expect(mockSpeech.start).toHaveBeenCalledTimes(1));
+    // Starting the take keeps the chosen position; the prompter is not sent back to the top.
+    expect(mockPrompter.handle.restart).not.toHaveBeenCalled();
+    expect(mockPrompter.props!.followCharOffset).toBe(before);
+    // Reading on from the tapped line follows from there, not from the script's first words.
+    const after = SCRIPT.slice(target).split(/\s+/).slice(0, 5).join(' ');
+    await act(async () => mockSpeech.emit('result', { isFinal: false, results: [{ transcript: after }] }));
+    await waitFor(() => expect(mockPrompter.props!.followCharOffset).toBeGreaterThan(target + 10));
+  });
+
   it('does not count trial takes for Pro users', async () => {
     useAccess.setState({ access: { ...FREE_ACCESS, isPro: true, source: 'subscription' } });
     await openRecord('voice');
@@ -781,15 +801,15 @@ describe('Record: Bluetooth remote', () => {
 describe('Record: first-take tip', () => {
   afterEach(() => useFirstRun.getState().reset());
 
-  it('shows a 3 s non-blocking hint on the first take without changing the take', async () => {
+  it('shows a 4 s non-blocking hint on the first take without changing the take', async () => {
     useFirstRun.getState().hydrate(INITIAL_FIRST_RUN);
     await openRecord();
     const tip = screen.getByTestId('record-first-take-tip');
     expect(tip.props.style).toMatchObject({ pointerEvents: 'none', position: 'absolute' });
-    expect(screen.getByText('Look at the lens, read the highlighted line')).toBeTruthy();
+    expect(screen.getByText('Look at the lens, read the highlighted line\nTap any line to start from there')).toBeTruthy();
     // Controls stay usable while the hint is up.
     await startTake();
-    await advance(3000);
+    await advance(4000);
     expect(screen.queryByTestId('record-first-take-tip')).toBeNull();
     await stopTakeAndSave();
     expect(events.map((e) => e.name)).toEqual(['recording_started', 'recording_completed']);

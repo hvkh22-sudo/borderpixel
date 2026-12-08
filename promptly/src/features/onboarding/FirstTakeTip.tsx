@@ -8,10 +8,11 @@ import { useFirstRun } from '../../state/firstRun';
 import { palette, radius, spacing } from '../../theme/tokens';
 import { shouldShowRecordTip } from './firstRun';
 
-export const FIRST_TAKE_TIP_MS = 3000;
+export const FIRST_TAKE_TIP_MS = 4000;
 
 /**
- * Record screen, first take only: a 3 s hint over the prompter area. UI only, like the
+ * Record screen, first take only: a 4 s hint over the prompter area (where to look, and that a
+ * tapped line is where the take starts). UI only, like the
  * teleprompter itself: it is a React Native view above the camera preview, so it is never in
  * the recorded file. It ignores touches (`pointerEvents="none"`) and sits inside the prompter
  * box, so it never covers a control.
@@ -25,7 +26,7 @@ export function FirstTakeTip() {
     const tmo = setTimeout(() => setVisible(false), FIRST_TAKE_TIP_MS);
     return () => clearTimeout(tmo);
   }, [visible]);
-  const message = visible ? t('firstRun.recordTip') : null;
+  const message = visible ? `${t('firstRun.recordTip')}\n${t('firstRun.recordTipJump')}` : null;
   useAnnounce(message);
   if (!message) return null;
   return (
