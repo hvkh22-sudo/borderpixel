@@ -22,8 +22,8 @@ permissions:
   actions: read
 
 env:
-  # APK under test: promptly-ci run 56 (head of the night's fixes).
-  STRESS_RUN_ID: '41000951156'
+  # APK under test: promptly-ci run 48179405554 (2026-12-08, media self-test build).
+  STRESS_RUN_ID: '48179405554'
 
 jobs:
   android-camera-stress:
