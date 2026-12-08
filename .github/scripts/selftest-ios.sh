@@ -1,0 +1,21 @@
+#!/bin/sh
+# Media self-test on the iOS Simulator (non-gating while new). Run from promptly/ with the app
+# installed. Usage: selftest-ios.sh <udid>. Runs Maestro flow 16, prints the app's own report, then
+# copies the outputs out of the app's data container and checks them on the host (captions drawn,
+# audio timing: the app checks timing itself only on Android). Always exits 0.
+UDID="$1"
+echo "--- media self-test (flow 16, non-gating)"
+maestro --device "$UDID" test .maestro/16-media-selftest.yaml --test-output-dir e2e-ios/out-selftest
+echo "self-test flow exit: $?"
+mkdir -p e2e-ios/selftest
+[ -f screenshots/16-selftest.png ] && cp screenshots/16-selftest.png e2e-ios/selftest/screenshot-16-selftest.png
+C=$(xcrun simctl get_app_container "$UDID" app.promptly.placeholder data 2>/dev/null)
+D="$C/Library/Caches/selftest"
+echo "--- app report ($D/report.txt)"
+cat "$D/report.txt" 2>/dev/null || echo "(no report file)"
+echo
+for f in clip.mp4 burnin.mp4 mux.mp4; do cp "$D/$f" "e2e-ios/selftest/$f" 2>/dev/null || echo "(could not copy $f)"; done
+echo "--- host check of the outputs"
+command -v ffmpeg >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install --quiet ffmpeg >/dev/null 2>&1 || true
+if command -v ffmpeg >/dev/null; then python3 ../.github/scripts/selftest-verify.py e2e-ios/selftest; else echo "ffmpeg not available: host check skipped"; fi
+exit 0

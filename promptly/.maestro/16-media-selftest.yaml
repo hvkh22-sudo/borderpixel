@@ -1,0 +1,36 @@
+# Media self-test: opens Diagnostics (5 taps on the version) and runs the native burn-in and audio
+# merge on the bundled 2 s clip (src/services/mediaSelfTest.ts). Waits for the pass or fail line;
+# the CI script that calls this flow prints the per-check report and checks the output files.
+# Tagged `selftest` and excluded from the core run (config.yaml) while it is new: CI runs it as a
+# separate, non-gating step (.github/scripts/selftest-*.sh) until it has a record of passing.
+appId: app.promptly.placeholder
+tags:
+  - selftest
+---
+- runFlow: shared/launch.yaml
+- runFlow: shared/skip-onboarding.yaml
+- tapOn:
+    id: home-settings
+- scrollUntilVisible:
+    element:
+      id: settings-version
+    direction: DOWN
+# The unlock needs 5 taps, each within 1.5 s of the previous one: one command, no settle wait between.
+- tapOn:
+    id: settings-version
+    repeat: 5
+    delay: 150
+- extendedWaitUntil:
+    visible:
+      id: selftest-run
+    timeout: 10000
+- tapOn:
+    id: selftest-run
+# Burn-in and merge of a 2 s clip take a few seconds on a phone; the emulator's software encoder is slower.
+- extendedWaitUntil:
+    visible:
+      id: "selftest-(pass|fail)"
+    timeout: 180000
+- takeScreenshot: screenshots/16-selftest
+- assertVisible:
+    id: selftest-pass

@@ -16,6 +16,7 @@ import { Screen } from '../../components/Screen';
 import { Section } from '../../components/Section';
 import { Segmented } from '../../components/Segmented';
 import { Text } from '../../components/Text';
+import { summarize } from '../../features/diagnostics/mediaSelfTest';
 import { formatDiagnosticsReport, type DiagnosticsData } from '../../features/diagnostics/report';
 import { diagnosticsUnlocked } from '../../features/diagnostics/tapUnlock';
 import type { IosVoiceFollowAudio } from '../../features/platform/audioStrategy';
@@ -24,12 +25,14 @@ import { useAnnounce } from '../../hooks/useAnnounce';
 import { t, type TKey } from '../../localization/i18n';
 import { config } from '../../services/config';
 import { collectDiagnostics } from '../../services/diagnostics';
+import { runMediaSelfTest, type SelfTestResult } from '../../services/mediaSelfTest';
 import { diagnosticsLog } from '../../services/diagnosticsLog';
 import { useDiagnosticsOverrides, type FlagOverride } from '../../services/diagnosticsOverrides';
 import { useSettings } from '../../state/settings';
 import { spacing } from '../../theme/tokens';
 
 type StrategyChoice = 'default' | IosVoiceFollowAudio;
+type SelfTestStep = 'prepare' | 'burnIn' | 'mux' | 'audio';
 
 const yn = (b: boolean) => (b ? t('diagnostics.yes') : t('diagnostics.no'));
 const supportText = (s: Support) => (s.ok ? t('diagnostics.supported') : t(`support.${s.reason}`));
@@ -59,6 +62,11 @@ function DiagnosticsScreen() {
   useAnnounce(notice);
 
   const [revision, setRevision] = useState(0);
+  const [selfTest, setSelfTest] = useState<{ running: boolean; step: SelfTestStep | null; result: SelfTestResult | null }>({
+    running: false,
+    step: null,
+    result: null,
+  });
   const refresh = useCallback(() => setRevision((r) => r + 1), []);
 
   // Re-read after every override change so decisions on screen match what the next take uses.
@@ -80,14 +88,30 @@ function DiagnosticsScreen() {
     try {
       const fresh = await collectDiagnostics(speechLocale);
       setData(fresh);
-      await Clipboard.setStringAsync(formatDiagnosticsReport(fresh));
+      const report = formatDiagnosticsReport(fresh);
+      // The self-test result (numbers only, no user content) rides along when it was run.
+      await Clipboard.setStringAsync(selfTest.result ? `${report}\n\n${selfTest.result.text}` : report);
       setNotice(t('diagnostics.copied'));
     } catch {
       setNotice(t('diagnostics.copyFailed'));
     }
   };
 
+  const runSelfTest = async () => {
+    setSelfTest({ running: true, step: 'prepare', result: null });
+    try {
+      const result = await runMediaSelfTest((step) => setSelfTest((st) => ({ ...st, step })));
+      setSelfTest({ running: false, step: null, result });
+      // Copy uses the same text, so a tester can paste it with the rest of the report.
+      setNotice(summarize(result.checks).ok ? t('diagnostics.selfTest.passed') : t('diagnostics.selfTest.failed'));
+    } catch (e) {
+      setSelfTest({ running: false, step: null, result: { checks: [], text: String(e) } });
+      setNotice(t('diagnostics.selfTest.failed'));
+    }
+  };
+
   const strategy: StrategyChoice = iosVfAudio ?? 'default';
+  const selfSummary = selfTest.result ? summarize(selfTest.result.checks) : null;
 
   return (
     <Screen>
@@ -100,6 +124,35 @@ function DiagnosticsScreen() {
           {notice}
         </Text>
       ) : null}
+
+      <Section title={t('diagnostics.selfTest.title')}>
+        <Text variant="caption" muted>
+          {t('diagnostics.selfTest.intro')}
+        </Text>
+        <Button
+          testID="selftest-run"
+          label={selfTest.running ? t(`diagnostics.selfTest.step.${selfTest.step ?? 'prepare'}`) : t('diagnostics.selfTest.run')}
+          icon="flask-outline"
+          variant="secondary"
+          disabled={selfTest.running}
+          onPress={() => void runSelfTest()}
+        />
+        {selfTest.result && selfSummary ? (
+          <View>
+            {/* Separate IDs for pass and fail so E2E can wait for either without reading translated text. */}
+            <Text testID={selfSummary.ok ? 'selftest-pass' : 'selftest-fail'} variant="callout" accessibilityLiveRegion="polite">
+              {selfSummary.ok
+                ? t('diagnostics.selfTest.summaryOk', { n: selfSummary.passed })
+                : t('diagnostics.selfTest.summaryFail', { n: selfSummary.failed, total: selfSummary.passed + selfSummary.failed })}
+            </Text>
+            {selfTest.result.checks.map((c) => (
+              <Text key={c.id} testID={`selftest-${c.id}`} variant="caption" muted={c.ok}>
+                {`${c.ok ? '✓' : '✗'} ${t(`diagnostics.selfTest.check.${c.id}`)}: ${c.detail}`}
+              </Text>
+            ))}
+          </View>
+        ) : null}
+      </Section>
 
       <Section title={t('diagnostics.testing')}>
         <Text variant="callout">{t('diagnostics.iosVfAudio')}</Text>

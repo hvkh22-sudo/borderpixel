@@ -11,6 +11,8 @@ excludeTags:
   - hebrew
   - tour
   - store
+  # New media self-test (16): run on its own by CI, non-gating until it has a passing record.
+  - selftest
 
 executionOrder:
   continueOnFailure: true

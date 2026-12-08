@@ -29,7 +29,10 @@ jest.mock('expo-speech-recognition', () => ({
 jest.mock('../../services/nativeMedia', () => ({
   PromptlyMedia: { isAvailable: () => true, remoteKeysAvailable: () => false },
 }));
+const mockSelfTest = jest.fn();
+jest.mock('../../services/mediaSelfTest', () => ({ runMediaSelfTest: (...a: unknown[]) => mockSelfTest(...a) }));
 beforeEach(async () => {
+  mockSelfTest.mockReset();
   mockRepos = await createRepos();
   mockPush.mockReset();
   mockCopy.mockClear();
@@ -105,6 +108,36 @@ describe('Diagnostics screen', () => {
       Platform.OS = os;
       spy.mockRestore();
     }
+  });
+
+  it('runs the media self-test and shows each check', async () => {
+    mockSelfTest.mockImplementation(async (onStep: (s: string) => void) => {
+      onStep('burnIn');
+      return {
+        checks: [
+          { id: 'input', ok: true, detail: '360×640, 2000 ms, audio yes' },
+          { id: 'burnInAudio', ok: false, detail: 'no audio track' },
+        ],
+        text: 'media self-test (android): FAIL 1\nPASS input: 360×640\nFAIL burnInAudio: no audio track',
+      };
+    });
+    await open();
+    await fireEvent.press(screen.getByTestId('selftest-run'));
+    expect(await screen.findByTestId('selftest-fail')).toBeTruthy();
+    expect(screen.getByText('Failed: 1 of 2 checks')).toBeTruthy();
+    expect(screen.getByText('✗ Burn-in keeps the sound: no audio track')).toBeTruthy();
+    expect(screen.getByText('Media self-test found a problem. Copy the report and send it.')).toBeTruthy();
+    // The copied report carries the self-test result.
+    await fireEvent.press(screen.getByTestId('diagnostics-copy'));
+    expect(mockCopy.mock.calls[0]![0]).toContain('FAIL burnInAudio: no audio track');
+  });
+
+  it('shows a pass line when every check passes', async () => {
+    mockSelfTest.mockResolvedValue({ checks: [{ id: 'input', ok: true, detail: 'ok' }], text: 'media self-test (ios): PASS' });
+    await open();
+    await fireEvent.press(screen.getByTestId('selftest-run'));
+    expect(await screen.findByTestId('selftest-pass')).toBeTruthy();
+    expect(screen.getByText('Passed: all 1 checks')).toBeTruthy();
   });
 
   it('clears the error list', async () => {
