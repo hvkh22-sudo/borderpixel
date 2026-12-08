@@ -1,0 +1,28 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "jest",
+  "jest": {
+    "projectType": "custom",
+    "enableFindRelatedTests": true
+  },
+  "mutate": [
+    "src/features/recording/recordingMachine.ts",
+    "src/features/teleprompter/marks.ts",
+    "src/features/scripts/fit.ts",
+    "src/features/scripts/textImport.ts",
+    "src/features/monetization/reviewPrompt.ts",
+    "src/features/voice-follow/aligner.ts"
+  ],
+  "coverageAnalysis": "off",
+  "reporters": [
+    "clear-text",
+    "json"
+  ],
+  "jsonReporter": {
+    "fileName": "reports/mutation/mutation.json"
+  },
+  "tempDirName": ".stryker-tmp",
+  "concurrency": 4,
+  "timeoutMS": 20000,
+  "_comment": "Mutation testing (night 2026-12-08, item 21). Stryker is not a dependency: run with `npm install --no-save @stryker-mutator/core@10.1.1 @stryker-mutator/jest-runner@10.1.1 && npx stryker run`. coverageAnalysis is off because the jest-expo environment lacks the Stryker mixin."
+}
