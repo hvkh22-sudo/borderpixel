@@ -1,0 +1,75 @@
+# Templates and reading marks: create a script from a template, see the blank counter and the fit
+# meter, insert a pause mark from the editor header, then delete the script.
+# English UI only (the blank counter is matched by text).
+appId: app.promptly.placeholder
+tags:
+  # Non-gating while new: runs in its own CI step until it has passed on both platforms.
+  - new
+---
+- runFlow: shared/launch.yaml
+- runFlow: shared/skip-onboarding.yaml
+
+# --- Template picker ---
+- runFlow: shared/open-create.yaml
+- tapOn:
+    id: create-template
+- extendedWaitUntil:
+    visible:
+      id: template-quickTip
+    timeout: 10000
+- takeScreenshot: screenshots/17-1-templates
+- tapOn:
+    id: template-quickTip
+
+# --- Editor: blanks and fit meter ---
+- extendedWaitUntil:
+    visible:
+      id: editor-body
+    timeout: 10000
+- assertVisible:
+    text: ".*4 .blanks. to fill in.*"
+- assertVisible:
+    id: editor-fit
+- takeScreenshot: screenshots/17-2-editor-blanks
+
+# --- Pause mark from the header button ---
+- tapOn:
+    id: editor-body
+- tapOn:
+    id: editor-pause
+- hideKeyboard:
+    optional: true
+- assertVisible:
+    text: ".*//.*"
+- takeScreenshot: screenshots/17-3-pause-mark
+# Autosave runs 0.6 s after the last change.
+- extendedWaitUntil:
+    visible:
+      id: maestro-wait-never-present
+    timeout: 1500
+    optional: true
+- runFlow: shared/go-back.yaml
+
+# --- Clean up: delete the script ---
+- extendedWaitUntil:
+    visible:
+      id: home-see-all-scripts
+    timeout: 10000
+- tapOn:
+    id: home-see-all-scripts
+- tapOn:
+    id: library-search
+- inputText: "Quick tip"
+- hideKeyboard:
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: library-script-item
+    timeout: 5000
+# Long-press opens the script actions (the "…" button is nested and not reachable on iOS).
+- longPressOn:
+    id: library-script-item
+- tapOn:
+    id: script-action-delete
+- tapOn:
+    id: library-undo-dismiss

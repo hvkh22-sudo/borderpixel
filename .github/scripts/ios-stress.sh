@@ -28,7 +28,7 @@ done
 echo "=== part 2: core suite x $SUITE"
 i=1
 while [ "$i" -le "$SUITE" ]; do
-  maestro --device "$UDID" test .maestro/ --exclude-tags camera,hebrew,tour,store,ios-flaky,selftest \
+  maestro --device "$UDID" test .maestro/ --exclude-tags camera,hebrew,tour,store,ios-flaky,selftest,new \
     --test-output-dir "e2e-stress/suite-$i" --debug-output "e2e-stress/suite-debug-$i" > "e2e-stress/suite-$i.log" 2>&1
   echo "suite round $i: exit $?"
   grep -E '^\[(Passed|Failed)\]|Flows (Passed|Failed)' "e2e-stress/suite-$i.log" | sed 's/^/  /'
