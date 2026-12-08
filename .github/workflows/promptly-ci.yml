@@ -273,6 +273,22 @@ jobs:
           echo "--- iOS crash reports for Promptly (simulator)"
           for f in $(ls -t ~/Library/Logs/DiagnosticReports/Promptly* 2>/dev/null | head -n 3); do echo "=== $f"; head -c 6000 "$f"; echo; done
           xcrun simctl spawn "$UDID" log show --start "$LOG_START" --predicate 'process == "Promptly"' --style compact 2>/dev/null | grep -i -E 'error|fault|exception|crash' | tail -n 80 || true
+          # iPad layout (non-gating): the tour on an iPad simulator, screenshots only.
+          echo "--- iPad tour (08, non-gating)"
+          IPAD=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print(next((x['udid'] for k,v in sorted(d.items(),reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPad')),''))")
+          if [ -n "$IPAD" ]; then
+            xcrun simctl shutdown "$UDID" || true
+            xcrun simctl boot "$IPAD" && xcrun simctl bootstatus "$IPAD" -b >/dev/null
+            xcrun simctl install "$IPAD" ios/build/Build/Products/Release-iphonesimulator/Promptly.app
+            xcrun simctl launch "$IPAD" app.promptly.placeholder ; sleep 20
+            mkdir -p e2e-ios/ipad
+            maestro --device "$IPAD" test -e SHOT=ipad .maestro/08-tour.yaml --test-output-dir e2e-ios/out-ipad && echo "iPad tour: PASS" || { echo "iPad tour: FAIL (non-gating)"; xcrun simctl io "$IPAD" screenshot e2e-ios/ipad/screenshot-ipad-failure.png || true; }
+            find e2e-ios/out-ipad screenshots -name '08-ipad-*.png' 2>/dev/null | while read -r f; do cp "$f" "e2e-ios/ipad/screenshot-$(basename "$f")"; done
+            xcrun simctl shutdown "$IPAD" || true
+            sh ../.github/scripts/print-failure-shots.sh e2e-ios/ipad
+          else
+            echo "no iPad simulator on this runner: iPad tour skipped"
+          fi
           exit $CODE
       - uses: actions/upload-artifact@v4
         if: always()
