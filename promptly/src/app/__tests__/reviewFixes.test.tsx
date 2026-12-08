@@ -138,6 +138,25 @@ describe('Editor template blanks', () => {
   });
 });
 
+describe('Editor fit meter', () => {
+  it('shows which short-video lengths the script fits at the speaking pace', async () => {
+    useSettings.getState().setPrompter({ wpm: 150 });
+    // 50 words at 150 wpm = 20 s: over 15, fits 30/60/90.
+    const s = await mockRepos.scripts.create({ title: 'T', body: Array.from({ length: 50 }, () => 'word').join(' ') });
+    mockParams.id = s.id;
+    const Editor = require('../scripts/[id]').default;
+    await renderScreen(<Editor />);
+    expect(await screen.findByLabelText('Fits a 30-second video, 10 s to spare')).toBeTruthy();
+    expect(screen.getByTestId('editor-fit-15-over')).toBeTruthy();
+    expect(screen.getByTestId('editor-fit-30-fits')).toBeTruthy();
+    // 74 words = 29.6 s: tight for 30.
+    await fireEvent.changeText(screen.getByTestId('editor-body'), Array.from({ length: 74 }, () => 'word').join(' '));
+    expect(screen.getByTestId('editor-fit-30-tight')).toBeTruthy();
+    await fireEvent.changeText(screen.getByTestId('editor-body'), '');
+    expect(screen.queryByTestId('editor-fit')).toBeNull();
+  });
+});
+
 describe('Editor pause mark', () => {
   it('inserts // at the cursor, and Undo takes it back', async () => {
     const s = await mockRepos.scripts.create({ title: 'T', body: 'Hello world' });

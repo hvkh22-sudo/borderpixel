@@ -11,6 +11,7 @@ import { Screen } from '../../components/Screen';
 import { Sheet, SheetActions } from '../../components/Sheet';
 import { Text } from '../../components/Text';
 import { createHistory, currentText, pushVersion, redo, undo, type VersionHistory } from '../../features/ai-script-studio/studio';
+import { FitMeter } from '../../features/scripts/FitMeter';
 import { unfilledBlanks } from '../../features/scripts/templates';
 import { insertPause } from '../../features/teleprompter/marks';
 import { countWords, estimateSpeakingSeconds } from '../../features/voice-follow/text';
@@ -218,6 +219,7 @@ export default function Editor() {
 
   const words = countWords(body);
   const blanks = unfilledBlanks(body).length;
+  const spokenSec = estimateSpeakingSeconds(body, wpm);
   const folderLabel = folders.find((f) => f.id === folderId)?.name ?? t('folders.noFolder');
   // Make sure an in-progress edit is part of history before undoing.
   const pendingSnapshot = () => (currentText(history) !== body ? pushVersion(history, body, 'manual', Date.now()) : history);
@@ -290,9 +292,10 @@ export default function Editor() {
       ) : null}
       {/* Not a live region: it changes on every keystroke and would interrupt dictation/typing feedback. */}
       <Text testID="editor-stats" variant="caption" muted>
-        {t('editor.stats', { words, duration: formatDuration(estimateSpeakingSeconds(body, wpm)) })}
+        {t('editor.stats', { words, duration: formatDuration(spokenSec) })}
         {blanks > 0 ? ` · ${blanks === 1 ? t('editor.blanksOne') : t('editor.blanksMany', { n: blanks })}` : ''} · {saveState === 'saved' ? t('editor.saved') : t('editor.saving')}
       </Text>
+      {words > 0 ? <FitMeter seconds={spokenSec} /> : null}
       <TextInput
         maxFontSizeMultiplier={MAX_FONT_SCALE}
         testID="editor-body"

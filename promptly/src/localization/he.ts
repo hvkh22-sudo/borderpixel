@@ -159,6 +159,8 @@ export const he: Strings = {
     stats: '{words} מילים · כ-{duration}',
     blanksOne: '[חלל] אחד למילוי',
     blanksMany: '{n} [חללים] למילוי',
+    fitSummary: 'מתאים לסרטון של {target} שניות, נשארות {spare} שנ׳',
+    fitOver: 'ארוך מ-90 שניות ב-{over} שנ׳',
     saved: 'נשמר',
     saving: 'שומרים…',
     record: 'הקלטה',
