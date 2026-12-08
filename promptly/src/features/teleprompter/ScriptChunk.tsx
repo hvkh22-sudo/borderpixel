@@ -9,6 +9,9 @@ import { memo } from 'react';
 import type { ScriptChunk as Chunk } from './scrollModel';
 import { StyleSheet, Text, type LayoutChangeEvent, type TextLayoutEvent, type TextStyle } from 'react-native';
 
+import { palette } from '../../theme/tokens';
+import { hasMarks, styledPieces, type MarkKind } from './marks';
+
 export interface ScriptChunkProps {
   index: number;
   text: string;
@@ -29,8 +32,19 @@ export function ScriptChunkBody({ index, text, spoken, style, onChunkLayout, onC
       onLayout={(e: LayoutChangeEvent) => onChunkLayout(index, e.nativeEvent.layout.y)}
       onTextLayout={(e: TextLayoutEvent) => onChunkTextLayout(index, e)}
     >
-      {spoken > 0 ? <Text style={styles.spoken}>{content.slice(0, spoken)}</Text> : null}
-      {content.slice(spoken)}
+      {hasMarks(content) ? (
+        // Reading marks (marks.ts): styled in place, every character kept so offsets and layout do not move.
+        styledPieces(content, spoken).map((p, i) => (
+          <Text key={i} style={[MARK_STYLES[p.kind], p.spoken && styles.spoken]}>
+            {p.text}
+          </Text>
+        ))
+      ) : (
+        <>
+          {spoken > 0 ? <Text style={styles.spoken}>{content.slice(0, spoken)}</Text> : null}
+          {content.slice(spoken)}
+        </>
+      )}
     </Text>
   );
 }
@@ -85,4 +99,15 @@ export function blockSpokenEnd(chunks: Chunk[], first: number, spokenEnd: number
 
 const styles = StyleSheet.create({
   spoken: { opacity: 0.4 },
+  // Underline as well as colour, so emphasis survives high-contrast (yellow) text and colour blindness.
+  emphasis: { fontWeight: '800', color: palette.violet300, textDecorationLine: 'underline' },
+  pause: { fontWeight: '800', color: palette.violet300 },
+  markup: { opacity: 0.35 },
 });
+
+const MARK_STYLES: Record<MarkKind, TextStyle | undefined> = {
+  text: undefined,
+  emphasis: styles.emphasis,
+  pause: styles.pause,
+  markup: styles.markup,
+};

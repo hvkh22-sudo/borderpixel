@@ -12,6 +12,7 @@ import { Sheet, SheetActions } from '../../components/Sheet';
 import { Text } from '../../components/Text';
 import { createHistory, currentText, pushVersion, redo, undo, type VersionHistory } from '../../features/ai-script-studio/studio';
 import { unfilledBlanks } from '../../features/scripts/templates';
+import { insertPause } from '../../features/teleprompter/marks';
 import { countWords, estimateSpeakingSeconds } from '../../features/voice-follow/text';
 import { useSingleFlight } from '../../hooks/useSingleFlight';
 import { formatDuration, t } from '../../localization/i18n';
@@ -144,6 +145,8 @@ export default function Editor() {
     saveTimer.current = setTimeout(() => void flush(), AUTOSAVE_MS);
   };
 
+  /** Last cursor/selection in the body, for inserting a pause mark there. */
+  const selection = useRef<{ start: number; end: number } | null>(null);
   const onBody = (text: string) => {
     setBody(text);
     const nextTitle = autoTitle.current ? deriveTitle(text, t('common.untitled')) : title;
@@ -167,6 +170,14 @@ export default function Editor() {
     const next = body ? `${body}\n\n${clip}` : clip;
     setHistory((h) => pushVersion(pushVersion(h, body, 'manual', Date.now()), next, 'manual', Date.now()));
     onBody(next);
+  };
+
+  const insertPauseMark = () => {
+    const { start, end } = selection.current ?? { start: body.length, end: body.length };
+    const next = insertPause(body, start, end);
+    setHistory((h) => pushVersion(pushVersion(h, body, 'manual', Date.now()), next.text, 'manual', Date.now()));
+    selection.current = { start: next.cursor, end: next.cursor };
+    onBody(next.text);
   };
 
   const openFolderPicker = async () => {
@@ -237,6 +248,7 @@ export default function Editor() {
             <View style={styles.headerActions}>
               <IconButton testID="editor-undo" icon="arrow-undo" iconStyle={flipInRtl()} label={t('common.undo')} disabled={history.current === 0 && currentText(history) === body} onPress={() => applyHistory(undo(pendingSnapshot()))} />
               <IconButton testID="editor-redo" icon="arrow-redo" iconStyle={flipInRtl()} label={t('common.redo')} disabled={history.current >= history.versions.length - 1} onPress={() => applyHistory(redo(history))} />
+              <IconButton testID="editor-pause" icon="pause-outline" label={t('editor.insertPause')} onPress={insertPauseMark} />
               <IconButton testID="editor-paste" icon="clipboard-outline" label={t('editor.pasteAppend')} onPress={pasteAppend} />
             </View>
           ),
@@ -286,6 +298,7 @@ export default function Editor() {
         testID="editor-body"
         value={body}
         onChangeText={onBody}
+        onSelectionChange={(e) => (selection.current = e.nativeEvent.selection)}
         multiline
         autoFocus={loaded && body.length === 0}
         placeholder={t('editor.bodyPlaceholder')}

@@ -1,0 +1,92 @@
+/**
+ * Reading marks in a script: `//` = pause here, `*words*` = say these with emphasis. Pure.
+ *
+ * Marks are display-only. Every character stays in the rendered text (the marks themselves are
+ * dimmed), so character offsets, line layout, tap-to-jump and Voice Follow positions are the
+ * same as without marks. The tokenizer never sees them as words (it matches letters and digits
+ * only), so Voice Follow, word counts and caption correction are unaffected.
+ */
+
+export type MarkKind = 'text' | 'pause' | 'emphasis' | 'markup';
+
+export interface MarkSpan {
+  start: number;
+  end: number;
+  kind: MarkKind;
+}
+
+/** `//` not part of a URL (`https://`) or a longer run of slashes. */
+const PAUSE_RE = /(?<![:/])\/\/(?!\/)/g;
+/** `*words*` on one line: no space just inside the asterisks, no `**` (left alone). */
+const EMPHASIS_RE = /(?<![*\p{L}\p{N}])\*(?![\s*])([^*\n]{1,120}?)(?<![\s*])\*(?![*\p{L}\p{N}])/gu;
+
+export function hasMarks(text: string): boolean {
+  // search() ignores lastIndex, so the shared global regexes keep no state between calls.
+  return text.search(PAUSE_RE) >= 0 || text.search(EMPHASIS_RE) >= 0;
+}
+
+/** Spans covering `text` exactly, in order. Plain text when there are no marks. */
+export function markSpans(text: string): MarkSpan[] {
+  const marks: MarkSpan[] = [];
+  for (const m of text.matchAll(EMPHASIS_RE)) {
+    const s = m.index;
+    const e = s + m[0].length;
+    marks.push({ start: s, end: s + 1, kind: 'markup' }, { start: s + 1, end: e - 1, kind: 'emphasis' }, { start: e - 1, end: e, kind: 'markup' });
+  }
+  for (const m of text.matchAll(PAUSE_RE)) {
+    const s = m.index;
+    // Inside an emphasis span a `//` is just text.
+    if (marks.some((k) => s < k.end && s + 2 > k.start)) continue;
+    marks.push({ start: s, end: s + 2, kind: 'pause' });
+  }
+  marks.sort((a, b) => a.start - b.start);
+  const out: MarkSpan[] = [];
+  let at = 0;
+  for (const k of marks) {
+    if (k.start > at) out.push({ start: at, end: k.start, kind: 'text' });
+    out.push(k);
+    at = k.end;
+  }
+  if (at < text.length || out.length === 0) out.push({ start: at, end: text.length, kind: 'text' });
+  return out;
+}
+
+/** Pauses in a script, for duration estimates (each one is a beat, not a word). */
+export function countPauses(text: string): number {
+  return [...text.matchAll(PAUSE_RE)].length;
+}
+
+export interface StyledPiece {
+  text: string;
+  kind: MarkKind;
+  spoken: boolean;
+}
+
+/** Spans split at the spoken boundary, ready to render. */
+export function styledPieces(text: string, spoken: number): StyledPiece[] {
+  const out: StyledPiece[] = [];
+  for (const s of markSpans(text)) {
+    if (spoken > s.start && spoken < s.end) {
+      out.push({ text: text.slice(s.start, spoken), kind: s.kind, spoken: true });
+      out.push({ text: text.slice(spoken, s.end), kind: s.kind, spoken: false });
+    } else if (s.end > s.start || out.length === 0) {
+      out.push({ text: text.slice(s.start, s.end), kind: s.kind, spoken: spoken >= s.end && s.end > s.start });
+    }
+  }
+  return out;
+}
+
+/**
+ * Inserts a `//` pause at the cursor (replacing a selection), spaced as a word of its own.
+ * Returns the new text and the cursor position after the mark.
+ */
+export function insertPause(text: string, start: number, end = start): { text: string; cursor: number } {
+  const a = Math.max(0, Math.min(start, end, text.length));
+  const b = Math.min(text.length, Math.max(start, end));
+  const before = text.slice(0, a);
+  const after = text.slice(b);
+  const lead = before === '' || /\s$/.test(before) ? '' : ' ';
+  const trail = after === '' || /^\s/.test(after) ? '' : ' ';
+  const mark = `${lead}//${trail}`;
+  return { text: before + mark + after, cursor: a + mark.length };
+}

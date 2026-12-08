@@ -36,7 +36,8 @@ jest.mock('expo-router', () => {
       mockFocus.cbs.add(cb);
       React.useEffect(cb, [cb]);
     },
-    Stack: { Screen: () => null },
+    // Header actions render inline so tests can press them.
+    Stack: { Screen: ({ options }: { options?: { headerRight?: () => unknown } }) => options?.headerRight?.() ?? null },
   };
 });
 
@@ -134,6 +135,22 @@ describe('Editor template blanks', () => {
     expect(screen.getByTestId('editor-stats')).toHaveTextContent(/1 \[blank\] to fill in/);
     await fireEvent.changeText(body, 'Stop guessing. Do this instead.');
     expect(screen.getByTestId('editor-stats')).not.toHaveTextContent(/to fill in/);
+  });
+});
+
+describe('Editor pause mark', () => {
+  it('inserts // at the cursor, and Undo takes it back', async () => {
+    const s = await mockRepos.scripts.create({ title: 'T', body: 'Hello world' });
+    mockParams.id = s.id;
+    const Editor = require('../scripts/[id]').default;
+    await renderScreen(<Editor />);
+    const body = await screen.findByDisplayValue('Hello world');
+    await fireEvent(body, 'selectionChange', { nativeEvent: { selection: { start: 5, end: 5 } } });
+    await fireEvent.press(screen.getByTestId('editor-pause'));
+    expect(screen.getByTestId('editor-body').props.value).toBe('Hello // world');
+    await waitFor(async () => expect((await mockRepos.scripts.get(s.id))?.body).toBe('Hello // world'), { timeout: 2000 });
+    await fireEvent.press(screen.getByTestId('editor-undo'));
+    expect(screen.getByTestId('editor-body').props.value).toBe('Hello world');
   });
 });
 

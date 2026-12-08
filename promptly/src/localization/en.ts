@@ -146,6 +146,7 @@ export const en = {
     record: 'Record',
     aiImprove: 'AI',
     pasteAppend: 'Paste',
+    insertPause: 'Insert a pause mark (//)',
     emptyRecord: 'Add some text to your script first.',
     renameTitle: 'Rename script',
   },
@@ -537,6 +538,7 @@ export const en = {
     faq: [
       { q: 'Is the script visible in my video?', a: 'No. The script is drawn on your screen only. The camera records the scene without it.' },
       { q: 'Voice Follow lost my place', a: 'Tap the line you are reading to jump there. Speaking a few words from the script also helps it find you again.' },
+      { q: 'Can I mark pauses and emphasis?', a: 'Yes. Type // where you want to pause (or tap the pause button in the editor), and put *stars* around words to stress. The prompter highlights them; they never appear in captions or in the video.' },
       { q: 'Where are my recordings?', a: 'In Takes, inside Promptly. Use Export to save them to Photos or share them.' },
       { q: 'How do I cancel my subscription?', a: 'Open Settings › Subscription › Manage subscription. You can also cancel in your store account settings.' },
     ],
