@@ -13,6 +13,7 @@ import { activeWordIndex, cueAt } from '../../features/captions/captions';
 import { checkFeature } from '../../features/monetization/entitlements';
 import { canRestoreAudio, restoreTakeAudio } from '../../features/recording/finalizeTake';
 import { takeTip } from '../../features/onboarding/firstRun';
+import { TakeReview } from '../../features/recording/TakeReview';
 import { useFocusData } from '../../hooks/useAsyncData';
 import { useSingleFlight } from '../../hooks/useSingleFlight';
 import { announce } from '../../hooks/useAnnounce';
@@ -195,6 +196,7 @@ export default function Take() {
       <Text muted center>
         {t('preview.duration', { d: formatClock(rec.durationMs) })} · {new Date(rec.createdAt).toLocaleString()}
       </Text>
+      <TakeReview key={rec.id} id={rec.id} isBest={rec.isBest} note={rec.note} onChanged={reload} />
       <View style={styles.row}>
         {rec.scriptId && data?.hasScript ? (
           <Button testID="take-retake" label={t('preview.retake')} icon="refresh" variant="ghost" onPress={once(() => router.dismissTo(`/prepare/${rec.scriptId}`))} />

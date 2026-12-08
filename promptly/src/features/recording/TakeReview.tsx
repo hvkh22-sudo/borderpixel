@@ -1,0 +1,88 @@
+import { useEffect, useRef, useState } from 'react';
+import { StyleSheet, TextInput, View } from 'react-native';
+
+import { Button } from '../../components/Button';
+import { t } from '../../localization/i18n';
+import { contentDirectionStyle } from '../../localization/layoutDirection';
+import { getRepositories } from '../../services/db';
+import { logDiagnostic } from '../../services/diagnosticsLog';
+import { TAKE_NOTE_MAX, normalizeTakeNote } from '../../storage/repositories';
+import { useTheme } from '../../theme/ThemeProvider';
+import { MAX_FONT_SCALE, radius, spacing } from '../../theme/tokens';
+
+interface Props {
+  id: string;
+  isBest: boolean;
+  note: string | null;
+  /** Called after the best mark changed, so the screen reloads the take. */
+  onChanged(): void;
+}
+
+/**
+ * Take screen: mark the best take and keep a short private note. The note saves when editing
+ * ends and when the screen goes away, so a quick back swipe does not lose it.
+ */
+export function TakeReview({ id, isBest, note, onChanged }: Props) {
+  const { colors } = useTheme();
+  const [text, setText] = useState(note ?? '');
+  const saved = useRef(normalizeTakeNote(note ?? ''));
+  const latest = useRef(text);
+  latest.current = text;
+
+  const saveNote = async () => {
+    const next = normalizeTakeNote(latest.current);
+    if (next === saved.current) return;
+    saved.current = next;
+    try {
+      await (await getRepositories()).recordings.setNote(id, latest.current);
+    } catch (e) {
+      saved.current = null; // retry on the next save
+      logDiagnostic('storage', 'take_note_failed', e);
+    }
+  };
+  const saveRef = useRef(saveNote);
+  saveRef.current = saveNote;
+  useEffect(() => () => void saveRef.current(), []);
+
+  const toggleBest = async () => {
+    try {
+      await (await getRepositories()).recordings.setBest(id, !isBest);
+    } catch (e) {
+      logDiagnostic('storage', 'take_best_failed', e);
+    }
+    onChanged();
+  };
+
+  return (
+    <View style={styles.wrap}>
+      <Button
+        testID="take-best"
+        label={isBest ? t('preview.bestOn') : t('preview.bestOff')}
+        icon={isBest ? 'star' : 'star-outline'}
+        variant="secondary"
+        selected={isBest}
+        accessibilityHint={t('preview.bestHint')}
+        onPress={() => void toggleBest()}
+      />
+      <TextInput
+        testID="take-note"
+        maxFontSizeMultiplier={MAX_FONT_SCALE}
+        value={text}
+        onChangeText={setText}
+        onEndEditing={() => void saveNote()}
+        onBlur={() => void saveNote()}
+        placeholder={t('preview.notePlaceholder')}
+        placeholderTextColor={colors.textMuted}
+        accessibilityLabel={t('preview.noteLabel')}
+        maxLength={TAKE_NOTE_MAX}
+        multiline
+        style={[styles.input, { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border }, contentDirectionStyle(text)]}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { gap: spacing.sm },
+  input: { minHeight: 48, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, fontSize: 16 },
+});

@@ -54,6 +54,9 @@ export const MIGRATIONS: string[] = [
    CREATE INDEX IF NOT EXISTS idx_scripts_folder ON scripts(folder_id);`,
   // Separately captured audio (Voice Follow) could not be merged: the take is video only.
   `ALTER TABLE recordings ADD COLUMN audio_missing INTEGER NOT NULL DEFAULT 0;`,
+  // Take review: one "best take" per script and a short private note per take.
+  `ALTER TABLE recordings ADD COLUMN is_best INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE recordings ADD COLUMN note TEXT;`,
 ];
 
 export async function migrate(db: SqlExecutor): Promise<number> {

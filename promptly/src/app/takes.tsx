@@ -25,7 +25,7 @@ const TakeRow = memo(function TakeRow({ item, colors }: { item: RecordingSummary
     <Pressable
       testID="takes-item"
       accessibilityRole="button"
-      accessibilityLabel={[when, formatClock(item.durationMs), item.hasCues ? t('takes.captioned') : null].filter(Boolean).join(', ')}
+      accessibilityLabel={[item.isBest ? t('preview.bestOn') : null, when, formatClock(item.durationMs), item.hasCues ? t('takes.captioned') : null, item.note].filter(Boolean).join(', ')}
       onPress={() => openTake(item.id)}
       style={({ pressed }) => [styles.row, { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.85 : 1 }]}
     >
@@ -38,7 +38,13 @@ const TakeRow = memo(function TakeRow({ item, colors }: { item: RecordingSummary
           {formatClock(item.durationMs)}
           {item.hasCues ? ` · ${t('takes.captioned')}` : ''}
         </Text>
+        {item.note ? (
+          <Text testID="takes-item-note" variant="caption" muted numberOfLines={1}>
+            {item.note}
+          </Text>
+        ) : null}
       </View>
+      {item.isBest ? <Ionicons {...decorative} testID="takes-item-best" name="star" size={18} color={colors.primary} /> : null}
       <Ionicons {...decorative} name="chevron-forward" size={18} color={colors.textMuted} style={flipInRtl()} />
     </Pressable>
   );

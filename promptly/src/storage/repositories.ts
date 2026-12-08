@@ -372,6 +372,10 @@ export interface Recording {
   status: RecordingStatusRow;
   /** Saved without sound: the separately captured audio could not be merged (kept beside the file). */
   audioMissing: boolean;
+  /** Marked as the best take of its script (at most one per script). */
+  isBest: boolean;
+  /** The creator's own note on the take ("good energy, flubbed line 3"). Never sent anywhere. */
+  note: string | null;
 }
 
 /** A take for lists (Home, Takes): everything but the caption text, which can be large per take. */
@@ -391,6 +395,8 @@ interface RecordingRow {
   saved_to_library: number;
   status: string;
   audio_missing?: number;
+  is_best?: number;
+  note?: string | null;
 }
 
 function parseCues(json: string | null): Cue[] | null {
@@ -417,13 +423,23 @@ const toRecording = (r: RecordingRow): Recording => ({
   savedToLibrary: r.saved_to_library === 1,
   status: r.status === 'recovered' ? 'recovered' : 'ready',
   audioMissing: r.audio_missing === 1,
+  isBest: r.is_best === 1,
+  note: r.note ?? null,
 });
+
+/** Longest take note kept (a sentence or two; the field is not a document). */
+export const TAKE_NOTE_MAX = 280;
+
+export function normalizeTakeNote(note: string): string | null {
+  const v = note.replace(/\s+/g, ' ').trim().slice(0, TAKE_NOTE_MAX).trim();
+  return v || null;
+}
 
 export class RecordingRepository {
   constructor(private readonly deps: Deps) {}
 
   async add(
-    input: Omit<Recording, 'id' | 'createdAt' | 'cues' | 'captionStyle' | 'captionPosition' | 'savedToLibrary' | 'audioMissing'> & { id?: string; audioMissing?: boolean },
+    input: Omit<Recording, 'id' | 'createdAt' | 'cues' | 'captionStyle' | 'captionPosition' | 'savedToLibrary' | 'audioMissing' | 'isBest' | 'note'> & { id?: string; audioMissing?: boolean },
   ): Promise<Recording> {
     const rec: Recording = {
       ...input,
@@ -434,6 +450,8 @@ export class RecordingRepository {
       captionStyle: null,
       captionPosition: 'lower',
       savedToLibrary: false,
+      isBest: false,
+      note: null,
     };
     await this.deps.db.runAsync(
       `INSERT INTO recordings (id, script_id, file_name, duration_ms, width, height, created_at, status, audio_missing)
@@ -455,7 +473,7 @@ export class RecordingRepository {
   async listSummaries(opts: { limit?: number } = {}): Promise<RecordingSummary[]> {
     const limit = opts.limit != null ? ` LIMIT ${Math.max(0, Math.floor(opts.limit))}` : '';
     const rows = await this.deps.db.getAllAsync<Omit<RecordingRow, 'captions_json'> & { has_cues: number }>(
-      `SELECT id, script_id, file_name, duration_ms, width, height, created_at, caption_style, caption_position, saved_to_library, status, audio_missing,
+      `SELECT id, script_id, file_name, duration_ms, width, height, created_at, caption_style, caption_position, saved_to_library, status, audio_missing, is_best, note,
          (captions_json IS NOT NULL AND captions_json NOT IN ('', '[]')) AS has_cues
        FROM recordings ORDER BY created_at DESC${limit}`,
       [],
@@ -494,6 +512,27 @@ export class RecordingRepository {
   /** The take now lives in `fileName` with its sound merged (Restore sound). */
   async replaceWithMerged(id: string, fileName: string): Promise<void> {
     await this.deps.db.runAsync('UPDATE recordings SET file_name = ?, audio_missing = 0 WHERE id = ?', [fileName, id]);
+  }
+
+  /**
+   * Marks (or unmarks) the best take. Marking one clears the mark on the script's other takes;
+   * a take without a script is only compared with itself.
+   */
+  async setBest(id: string, best: boolean): Promise<void> {
+    if (best) {
+      await this.deps.db.runAsync(
+        'UPDATE recordings SET is_best = 0 WHERE is_best = 1 AND id != ? AND script_id IS NOT NULL AND script_id = (SELECT script_id FROM recordings WHERE id = ?)',
+        [id, id],
+      );
+    }
+    await this.deps.db.runAsync('UPDATE recordings SET is_best = ? WHERE id = ?', [best ? 1 : 0, id]);
+  }
+
+  /** Saves the note (whitespace collapsed, capped at TAKE_NOTE_MAX); empty clears it. */
+  async setNote(id: string, note: string): Promise<string | null> {
+    const v = normalizeTakeNote(note);
+    await this.deps.db.runAsync('UPDATE recordings SET note = ? WHERE id = ?', [v, id]);
+    return v;
   }
 
   async markSavedToLibrary(id: string): Promise<void> {

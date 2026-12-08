@@ -315,3 +315,39 @@ describe('RecordingRepository list summaries', () => {
     expect(summaries).toBeLessThan(full / 3);
   });
 });
+
+describe('RecordingRepository best take and note', () => {
+  const take = (recordings: RecordingRepository, scriptId: string | null, fileName: string) =>
+    recordings.add({ scriptId, fileName, durationMs: 1000, width: null, height: null, status: 'ready' });
+
+  it('keeps one best take per script and leaves other scripts alone', async () => {
+    const { recordings } = await setup();
+    const a1 = await take(recordings, 's1', 'a1.mp4');
+    const a2 = await take(recordings, 's1', 'a2.mp4');
+    const b1 = await take(recordings, 's2', 'b1.mp4');
+    const loose = await take(recordings, null, 'n1.mp4');
+    expect(a1).toMatchObject({ isBest: false, note: null });
+
+    await recordings.setBest(a1.id, true);
+    await recordings.setBest(b1.id, true);
+    await recordings.setBest(loose.id, true);
+    await recordings.setBest(a2.id, true);
+    const best = Object.fromEntries((await recordings.listSummaries()).map((r) => [r.fileName, r.isBest]));
+    expect(best).toEqual({ 'a1.mp4': false, 'a2.mp4': true, 'b1.mp4': true, 'n1.mp4': true });
+
+    await recordings.setBest(a2.id, false);
+    expect((await recordings.get(a2.id))?.isBest).toBe(false);
+    expect((await recordings.get(b1.id))?.isBest).toBe(true);
+  });
+
+  it('saves a trimmed, capped note and clears it when empty', async () => {
+    const { recordings } = await setup();
+    const r = await take(recordings, 's1', 'a.mp4');
+    expect(await recordings.setNote(r.id, '  good energy,\n flubbed line 3  ')).toBe('good energy, flubbed line 3');
+    expect((await recordings.get(r.id))?.note).toBe('good energy, flubbed line 3');
+    expect((await recordings.listSummaries())[0]?.note).toBe('good energy, flubbed line 3');
+    expect((await recordings.setNote(r.id, 'x'.repeat(400)))?.length).toBe(280);
+    expect(await recordings.setNote(r.id, '   ')).toBeNull();
+    expect((await recordings.get(r.id))?.note).toBeNull();
+  });
+});

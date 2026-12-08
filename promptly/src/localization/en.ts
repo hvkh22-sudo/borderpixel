@@ -347,6 +347,11 @@ export const en = {
   },
   preview: {
     title: 'Your take',
+    bestOff: 'Mark as best take',
+    bestOn: 'Best take',
+    bestHint: 'One best take per script. Marking this one unmarks the others.',
+    notePlaceholder: 'Note for yourself (e.g. good energy, redo line 3)',
+    noteLabel: 'Note on this take',
     retake: 'Retake',
     captions: 'Captions',
     addCaptions: 'Add captions',

@@ -1,0 +1,61 @@
+/**
+ * @jest-environment node
+ */
+/* Take review: best take (one per script) and a private note, shown in the Takes list. */
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+
+import { TakeReview } from '../../features/recording/TakeReview';
+import { createRepos, renderScreen } from './testUtils';
+
+let mockRepos: Awaited<ReturnType<typeof createRepos>>;
+jest.mock('../../services/db', () => ({ getRepositories: () => Promise.resolve(mockRepos) }));
+jest.mock('expo-router', () => {
+  const React = jest.requireActual('react');
+  return { router: { push: jest.fn() }, useFocusEffect: (cb: () => void) => React.useEffect(cb, [cb]) };
+});
+
+const take = (scriptId: string | null, fileName: string) => mockRepos.recordings.add({ scriptId, fileName, durationMs: 4000, width: null, height: null, status: 'ready' });
+
+beforeEach(async () => {
+  mockRepos = await createRepos();
+});
+
+it('marks the best take and unmarks the script’s previous best', async () => {
+  const a = await take('s1', 'a.mp4');
+  const b = await take('s1', 'b.mp4');
+  await mockRepos.recordings.setBest(a.id, true);
+  const onChanged = jest.fn();
+  await renderScreen(<TakeReview id={b.id} isBest={false} note={null} onChanged={onChanged} />);
+  expect(screen.getByText('Mark as best take')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('take-best'));
+  await waitFor(() => expect(onChanged).toHaveBeenCalled());
+  expect((await mockRepos.recordings.get(b.id))?.isBest).toBe(true);
+  expect((await mockRepos.recordings.get(a.id))?.isBest).toBe(false);
+});
+
+it('saves the note when editing ends and when the screen goes away', async () => {
+  const a = await take('s1', 'a.mp4');
+  const view = await renderScreen(<TakeReview id={a.id} isBest={false} note={null} onChanged={() => {}} />);
+  const input = screen.getByTestId('take-note');
+  await fireEvent.changeText(input, '  good energy  ');
+  await fireEvent(input, 'endEditing');
+  await waitFor(async () => expect((await mockRepos.recordings.get(a.id))?.note).toBe('good energy'));
+  // Typed, then left without ending the edit (back swipe): still saved.
+  await fireEvent.changeText(input, 'good energy, redo line 3');
+  view.unmount();
+  await waitFor(async () => expect((await mockRepos.recordings.get(a.id))?.note).toBe('good energy, redo line 3'));
+});
+
+it('shows the best mark and the note in the Takes list', async () => {
+  const a = await take('s1', 'a.mp4');
+  await take('s1', 'b.mp4');
+  await mockRepos.recordings.setBest(a.id, true);
+  await mockRepos.recordings.setNote(a.id, 'the keeper');
+  const Takes = require('../takes').default;
+  await renderScreen(<Takes />);
+  await waitFor(() => expect(screen.getAllByTestId('takes-item')).toHaveLength(2));
+  expect(screen.getByText('the keeper')).toBeTruthy();
+  // Only the best take carries the mark; the note is part of the row's spoken label.
+  expect(screen.getAllByLabelText(/^Best take, /)).toHaveLength(1);
+  expect(screen.getByLabelText(/^Best take, .*the keeper$/)).toBeTruthy();
+});
