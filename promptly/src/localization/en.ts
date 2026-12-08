@@ -416,6 +416,10 @@ export const en = {
   },
   export: {
     title: 'Export',
+    upgradeTitle: 'Your first video is out',
+    upgradeBody: 'Promptly stays free to record, caption and export with no watermark. Pro adds unlimited Voice Follow and the bold caption styles.',
+    upgradeSee: 'See Pro',
+    upgradeLater: 'Not now',
     withCaptions: 'Burn captions into video',
     withCaptionsUnavailable: 'Captions can’t be added to the video on this device. Export the SRT file instead.',
     saveToPhotos: 'Save to Photos',
@@ -476,6 +480,7 @@ export const en = {
       voiceFollow: 'You’ve used your free Voice Follow takes.',
       captionStyle: 'This caption style is part of Pro.',
       captionWordHighlight: 'Word highlighting is part of Pro.',
+      firstExport: 'Nice work on your first video. Here’s what Pro adds.',
       general: '',
     },
   },

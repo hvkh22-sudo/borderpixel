@@ -44,7 +44,7 @@ Deletion requests: "Copy support ID" was decided against (the ID also authorizes
 | App info and performance (crash logs, diagnostics) | No (v1) | — | — | — | — | No crash SDK. Revisit when an analytics or crash provider is chosen. |
 | Messages, Contacts, Calendar, Health, Files and docs, Web browsing | No | — | — | — | — | — |
 
-**When an analytics provider is added:** declare App activity → App interactions (Analytics), probably Device or other IDs (an SDK install ID), and App info and performance if it reports crashes. The settings toggle defaults to **on** (`src/state/settings.ts:68`). Make it opt-in, or at minimum show a consent prompt where GDPR applies.
+**When an analytics provider is added:** declare App activity → App interactions (Analytics), probably Device or other IDs (an SDK install ID), and App info and performance if it reports crashes. The settings toggle is opt-in: it defaults to **off** (`analyticsEnabled: false` in `src/state/settings.ts`), and no provider is enabled. See `docs/business/analytics-providers-2026-12-08.md`.
 
 ## 4. Permissions (Play policy review)
 

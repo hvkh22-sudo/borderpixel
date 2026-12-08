@@ -23,7 +23,7 @@ const MILESTONE_STEP: Record<FirstRunMilestone, FirstRunStep> = {
   firstExport: 'exported',
 };
 
-type Dismissal = 'checklistHidden' | 'setupTipSeen' | 'takeTipDismissed';
+type Dismissal = 'checklistHidden' | 'setupTipSeen' | 'takeTipDismissed' | 'upgradeMomentSeen';
 
 interface FirstRunStore {
   hydrated: boolean;

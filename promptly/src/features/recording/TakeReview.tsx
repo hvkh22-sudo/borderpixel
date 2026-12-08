@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { Button } from '../../components/Button';
@@ -27,22 +27,24 @@ export function TakeReview({ id, isBest, note, onChanged }: Props) {
   const [text, setText] = useState(note ?? '');
   const saved = useRef(normalizeTakeNote(note ?? ''));
   const latest = useRef(text);
-  latest.current = text;
+  const idRef = useRef(id);
+  useEffect(() => {
+    latest.current = text;
+    idRef.current = id;
+  }, [text, id]);
 
-  const saveNote = async () => {
+  const saveNote = useCallback(async () => {
     const next = normalizeTakeNote(latest.current);
     if (next === saved.current) return;
     saved.current = next;
     try {
-      await (await getRepositories()).recordings.setNote(id, latest.current);
+      await (await getRepositories()).recordings.setNote(idRef.current, latest.current);
     } catch (e) {
       saved.current = null; // retry on the next save
       logDiagnostic('storage', 'take_note_failed', e);
     }
-  };
-  const saveRef = useRef(saveNote);
-  saveRef.current = saveNote;
-  useEffect(() => () => void saveRef.current(), []);
+  }, []);
+  useEffect(() => () => void saveNote(), [saveNote]);
 
   const toggleBest = async () => {
     try {

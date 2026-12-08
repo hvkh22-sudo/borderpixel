@@ -7,12 +7,14 @@ import { Linking, StyleSheet, View } from 'react-native';
 
 import { decorative } from '../../components/a11y';
 import { Button } from '../../components/Button';
+import { Card } from '../../components/Card';
 import { ListRow } from '../../components/ListRow';
 import { Screen } from '../../components/Screen';
 import { Text } from '../../components/Text';
 import { burnInPayload } from '../../features/captions/burnIn';
 import { toSrt } from '../../features/captions/captions';
 import { checkFeature } from '../../features/monetization/entitlements';
+import { shouldShowUpgradeMoment } from '../../features/onboarding/firstRun';
 import { useAnnounce } from '../../hooks/useAnnounce';
 import { t } from '../../localization/i18n';
 import { track } from '../../services/analytics';
@@ -44,6 +46,7 @@ export default function ExportScreen() {
   /** One export at a time: a quick double tap must not save two copies to Photos. */
   const runningRef = useRef(false);
   const [running, setRunning] = useState(false);
+  const [upgradeMoment, setUpgradeMoment] = useState(false);
   const burnInAvailable = support.burnIn().ok;
   const access = useAccess((s) => s.access);
   const usage = useAccess((s) => s.usage);
@@ -102,6 +105,16 @@ export default function ExportScreen() {
     return job.promise;
   };
 
+  /** Every successful export: the first-run milestone, and once ever the upgrade note. */
+  const exported = () => {
+    const before = useFirstRun.getState().flags;
+    useFirstRun.getState().complete('firstExport');
+    if (shouldShowUpgradeMoment(before, useAccess.getState().access.isPro)) {
+      setUpgradeMoment(true);
+      useFirstRun.getState().dismiss('upgradeMomentSeen', 'upgrade_moment_shown');
+    }
+  };
+
   const run = async (action: 'photos' | 'share') => {
     if (runningRef.current) return;
     runningRef.current = true;
@@ -137,7 +150,7 @@ export default function ExportScreen() {
         await Sharing.shareAsync(uri, { mimeType: 'video/mp4', UTI: 'public.mpeg-4' });
       }
       track({ name: 'export_completed', captions: burnIn && hasCaptions, kind: 'video' });
-      useFirstRun.getState().complete('firstExport');
+      exported();
     } catch (e) {
       if (cancelledRef.current || isCancelled(e)) {
         setStatus({ kind: 'idle' });
@@ -168,7 +181,7 @@ export default function ExportScreen() {
       await f.write(toSrt(rec.cues));
       await Sharing.shareAsync(f.uri, { mimeType: 'application/x-subrip', UTI: 'public.plain-text' });
       track({ name: 'export_completed', captions: true, kind: 'srt' });
-      useFirstRun.getState().complete('firstExport');
+      exported();
     } catch (e) {
       logDiagnostic('export', 'srt', e);
       setStatus({ kind: 'error', message: t('export.failed') });
@@ -223,6 +236,35 @@ export default function ExportScreen() {
           {status.message}
         </Text>
       ) : null}
+      {upgradeMoment ? (
+        <Card testID="export-upgrade-moment">
+          <Text variant="headline">{t('export.upgradeTitle')}</Text>
+          <Text muted>{t('export.upgradeBody')}</Text>
+          <View style={styles.upgradeButtons}>
+            <Button
+              testID="export-upgrade-dismiss"
+              label={t('export.upgradeLater')}
+              variant="ghost"
+              onPress={() => {
+                setUpgradeMoment(false);
+                track({ name: 'first_run_step', step: 'upgrade_moment_dismissed' });
+              }}
+              style={styles.flex}
+            />
+            <Button
+              testID="export-upgrade-open"
+              label={t('export.upgradeSee')}
+              variant="secondary"
+              onPress={() => {
+                setUpgradeMoment(false);
+                track({ name: 'first_run_step', step: 'upgrade_moment_opened' });
+                router.push('/paywall?trigger=firstExport');
+              }}
+              style={styles.flex}
+            />
+          </View>
+        </Card>
+      ) : null}
       {status.kind === 'error' && photosBlocked ? (
         <Button testID="export-open-settings" label={t('common.openSettings')} variant="secondary" onPress={() => void Linking.openSettings()} />
       ) : null}
@@ -240,6 +282,8 @@ function isCancelled(e: unknown): boolean {
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  upgradeButtons: { flexDirection: 'row', gap: spacing.sm },
   actions: { gap: spacing.md },
   bar: { height: 6, borderRadius: 3, overflow: 'hidden' },
   fill: { height: 6 },

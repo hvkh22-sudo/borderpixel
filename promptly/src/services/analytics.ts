@@ -18,7 +18,10 @@ export type FirstRunStep =
   | 'exported'
   | 'checklist_hidden'
   | 'setup_tip_dismissed'
-  | 'take_tip_dismissed';
+  | 'take_tip_dismissed'
+  | 'upgrade_moment_shown'
+  | 'upgrade_moment_opened'
+  | 'upgrade_moment_dismissed';
 
 export type AnalyticsEvent =
   | { name: 'app_open' }
@@ -35,7 +38,7 @@ export type AnalyticsEvent =
   | { name: 'captions_failed'; code: TranscriptionErrorCode }
   | { name: 'ai_request'; tool: StudioTool; ok: boolean }
   | { name: 'ai_output_reported'; tool: StudioTool }
-  | { name: 'paywall_viewed'; trigger: 'voiceFollow' | 'captionStyle' | 'captionWordHighlight' | 'general' }
+  | { name: 'paywall_viewed'; trigger: 'voiceFollow' | 'captionStyle' | 'captionWordHighlight' | 'firstExport' | 'general' }
   | { name: 'purchase_started'; product: 'monthly' | 'annual' | 'lifetime' }
   | { name: 'purchase_failed'; product: 'monthly' | 'annual' | 'lifetime'; reason: 'cancelled' | 'pending' | 'error' }
   | { name: 'purchase_completed'; product: 'monthly' | 'annual' | 'lifetime' | 'credits' }

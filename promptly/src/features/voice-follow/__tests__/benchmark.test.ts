@@ -11,7 +11,7 @@ const rows = runBenchmark();
 const row = (lang: 'en' | 'he', c: Condition) => rows.find((r) => r.lang === lang && r.condition === c)!;
 
 if (process.env.VF_BENCH_PRINT) {
-  // eslint-disable-next-line no-console
+   
   console.log(formatSummary(rows));
 }
 

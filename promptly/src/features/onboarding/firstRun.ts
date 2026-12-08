@@ -18,6 +18,8 @@ export interface FirstRunFlags {
   setupTipSeen: boolean;
   /** The take-screen "captions, then export" hint was dismissed. */
   takeTipDismissed: boolean;
+  /** The one-time upgrade note after the first export was shown (it never returns). */
+  upgradeMomentSeen: boolean;
 }
 
 export type FirstRunFlag = keyof FirstRunFlags;
@@ -32,6 +34,7 @@ export const INITIAL_FIRST_RUN: FirstRunFlags = {
   checklistHidden: false,
   setupTipSeen: false,
   takeTipDismissed: false,
+  upgradeMomentSeen: false,
 };
 
 export const FIRST_RUN_FLAGS = Object.keys(INITIAL_FIRST_RUN) as FirstRunFlag[];
@@ -120,6 +123,14 @@ export function shouldShowSetupTip(flags: FirstRunFlags): boolean {
 /** Record screen overlay hint: until the first take is recorded. */
 export function shouldShowRecordTip(flags: FirstRunFlags): boolean {
   return !flags.firstTakeRecorded;
+}
+
+/**
+ * One calm upgrade note, once ever: right after the very first export, for users without Pro.
+ * Never a modal and never before the creator has their video (docs/business/revenue-levers-2026-12-07.md).
+ */
+export function shouldShowUpgradeMoment(flagsBeforeExport: FirstRunFlags, isPro: boolean): boolean {
+  return !isPro && !flagsBeforeExport.firstExport && !flagsBeforeExport.upgradeMomentSeen;
 }
 
 export type TakeTip = 'captions' | 'export';

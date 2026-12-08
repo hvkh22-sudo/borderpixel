@@ -22,7 +22,7 @@ import { radius, readable, spacing } from '../theme/tokens';
 
 type PlanKey = 'monthly' | 'annual' | 'lifetime';
 
-const KNOWN_TRIGGERS = ['voiceFollow', 'captionStyle', 'captionWordHighlight'] as const;
+const KNOWN_TRIGGERS = ['voiceFollow', 'captionStyle', 'captionWordHighlight', 'firstExport'] as const;
 const isKnownTrigger = (v: string | undefined): v is (typeof KNOWN_TRIGGERS)[number] => (KNOWN_TRIGGERS as readonly (string | undefined)[]).includes(v);
 
 export default function Paywall() {

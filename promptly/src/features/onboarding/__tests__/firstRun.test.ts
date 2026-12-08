@@ -101,3 +101,13 @@ describe('firstRun view decisions', () => {
     expect(takeTip(completeMilestone(took, 'firstExport'), true)).toBeNull();
   });
 });
+
+describe('shouldShowUpgradeMoment', () => {
+  const { shouldShowUpgradeMoment, INITIAL_FIRST_RUN: base } = require('../firstRun');
+  it('shows once, on the first export, to free users only', () => {
+    expect(shouldShowUpgradeMoment(base, false)).toBe(true);
+    expect(shouldShowUpgradeMoment(base, true)).toBe(false);
+    expect(shouldShowUpgradeMoment({ ...base, firstExport: true }, false)).toBe(false);
+    expect(shouldShowUpgradeMoment({ ...base, upgradeMomentSeen: true }, false)).toBe(false);
+  });
+});

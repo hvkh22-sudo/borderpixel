@@ -173,3 +173,54 @@ describe('Export', () => {
     expect(screen.queryByTestId('export-progress')).toBeNull();
   });
 });
+
+describe('Export: upgrade moment after the first export', () => {
+  const { useFirstRun } = require('../../state/firstRun');
+  const { useAccess } = require('../../state/access');
+  const { INITIAL_FIRST_RUN } = require('../../features/onboarding/firstRun');
+  const { FREE_ACCESS } = require('../../features/monetization/entitlements');
+  const { setAnalyticsEnabled, setAnalyticsSink } = require('../../services/analytics');
+  let events: { name: string; step?: string }[] = [];
+
+  beforeEach(() => {
+    useFirstRun.getState().hydrate({ ...INITIAL_FIRST_RUN, firstScriptCreated: true, firstTakeRecorded: true });
+    useAccess.setState({ access: FREE_ACCESS });
+    events = [];
+    setAnalyticsSink((e: { name: string }) => events.push(e));
+    setAnalyticsEnabled(true);
+  });
+  afterEach(() => setAnalyticsEnabled(false));
+
+  const exportSrt = async () => {
+    const Export = require('../export/[id]').default;
+    await renderScreen(<Export />);
+    await fireEvent.press(await screen.findByTestId('export-share-srt'));
+  };
+
+  it('shows one calm note after the first export, never again', async () => {
+    await exportSrt();
+    expect(await screen.findByTestId('export-upgrade-moment')).toBeTruthy();
+    expect(useFirstRun.getState().flags).toMatchObject({ firstExport: true, upgradeMomentSeen: true });
+    expect(events.map((e) => e.step).filter(Boolean)).toEqual(['exported', 'upgrade_moment_shown']);
+    await fireEvent.press(screen.getByTestId('export-upgrade-dismiss'));
+    expect(screen.queryByTestId('export-upgrade-moment')).toBeNull();
+    expect(events.at(-1)).toMatchObject({ step: 'upgrade_moment_dismissed' });
+    // A second export: nothing.
+    await fireEvent.press(screen.getByTestId('export-share-srt'));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByTestId('export-upgrade-moment')).toBeNull();
+  });
+
+  it('opens the paywall with its own trigger when asked', async () => {
+    await exportSrt();
+    await fireEvent.press(await screen.findByTestId('export-upgrade-open'));
+    expect(require('expo-router').router.push).toHaveBeenCalledWith('/paywall?trigger=firstExport');
+  });
+
+  it('is not shown to Pro users or after an earlier export', async () => {
+    useAccess.setState({ access: { ...FREE_ACCESS, isPro: true, source: 'subscription' } });
+    await exportSrt();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByTestId('export-upgrade-moment')).toBeNull();
+  });
+});

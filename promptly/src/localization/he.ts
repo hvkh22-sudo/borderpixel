@@ -433,6 +433,10 @@ export const he: Strings = {
   },
   export: {
     title: 'ייצוא',
+    upgradeTitle: 'הסרטון הראשון שלכם בחוץ',
+    upgradeBody: 'ב-Promptly אפשר להקליט, להוסיף כתוביות ולייצא בחינם וללא סימן מים. Pro מוסיף מעקב קולי ללא הגבלה וסגנונות כתוביות בולטים.',
+    upgradeSee: 'מה יש ב-Pro',
+    upgradeLater: 'לא עכשיו',
     withCaptions: 'צריבת כתוביות בסרטון',
     withCaptionsUnavailable: 'אי אפשר להוסיף כתוביות לסרטון במכשיר הזה. אפשר לייצא במקום זאת קובץ SRT.',
     saveToPhotos: 'שמירה בתמונות',
@@ -493,6 +497,7 @@ export const he: Strings = {
       voiceFollow: 'ניצלתם את הטייקים החינמיים עם מעקב קולי.',
       captionStyle: 'סגנון הכתוביות הזה הוא חלק מ-Pro.',
       captionWordHighlight: 'הדגשת מילים היא חלק מ-Pro.',
+      firstExport: 'כל הכבוד על הסרטון הראשון. הנה מה ש-Pro מוסיף.',
       general: '',
     },
   },
