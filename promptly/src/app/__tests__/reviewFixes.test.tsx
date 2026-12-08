@@ -350,3 +350,14 @@ describe('Builds without the AI service (App Review: nothing that says "not avai
   });
 });
 
+
+describe('Editor for a script that no longer exists', () => {
+  it('says so and offers Back (a stale link is not a dead end)', async () => {
+    mockParams.id = 'does-not-exist';
+    const Editor = require('../scripts/[id]').default;
+    await renderScreen(<Editor />);
+    expect(await screen.findByText('This item no longer exists.')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('editor-not-found-back'));
+    expect(require('expo-router').router.back).toHaveBeenCalled();
+  });
+});

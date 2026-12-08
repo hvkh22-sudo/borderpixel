@@ -1,33 +1,41 @@
-import { useEvent } from 'expo';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useVideoPlayer, VideoView } from 'expo-video';
-import { useEffect, useMemo, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { useEvent } from "expo";
+import { router, useLocalSearchParams } from "expo-router";
+import { useVideoPlayer, VideoView } from "expo-video";
+import { useEffect, useMemo, useState } from "react";
+import { Alert, StyleSheet, View } from "react-native";
 
-import { Button } from '../../components/Button';
-import { InlineTip } from '../../components/InlineTip';
-import { Screen } from '../../components/Screen';
-import { Text } from '../../components/Text';
-import { CaptionPreview } from '../../features/captions/CaptionPreview';
-import { activeWordIndex, cueAt } from '../../features/captions/captions';
-import { checkFeature } from '../../features/monetization/entitlements';
-import { canRestoreAudio, restoreTakeAudio } from '../../features/recording/finalizeTake';
-import { takeTip } from '../../features/onboarding/firstRun';
-import { TakeReview } from '../../features/recording/TakeReview';
-import { useFocusData } from '../../hooks/useAsyncData';
-import { useSingleFlight } from '../../hooks/useSingleFlight';
-import { announce } from '../../hooks/useAnnounce';
-import { formatClock, t } from '../../localization/i18n';
-import { getRepositories } from '../../services/db';
-import { logDiagnostic } from '../../services/diagnosticsLog';
-import { deleteRecordingFile, recordingFile } from '../../services/files';
-import { useAccess } from '../../state/access';
-import { useFirstRun } from '../../state/firstRun';
-import { useSettings } from '../../state/settings';
-import { radius, spacing } from '../../theme/tokens';
+import { DelayedLoading } from "../../components/DelayedLoading";
+import { Button } from "../../components/Button";
+import { InlineTip } from "../../components/InlineTip";
+import { Screen } from "../../components/Screen";
+import { Text } from "../../components/Text";
+import { CaptionPreview } from "../../features/captions/CaptionPreview";
+import { activeWordIndex, cueAt } from "../../features/captions/captions";
+import { checkFeature } from "../../features/monetization/entitlements";
+import {
+  canRestoreAudio,
+  restoreTakeAudio,
+} from "../../features/recording/finalizeTake";
+import { takeTip } from "../../features/onboarding/firstRun";
+import { TakeReview } from "../../features/recording/TakeReview";
+import { useFocusData } from "../../hooks/useAsyncData";
+import { useSingleFlight } from "../../hooks/useSingleFlight";
+import { announce } from "../../hooks/useAnnounce";
+import { formatClock, t } from "../../localization/i18n";
+import { getRepositories } from "../../services/db";
+import { logDiagnostic } from "../../services/diagnosticsLog";
+import { deleteRecordingFile, recordingFile } from "../../services/files";
+import { useAccess } from "../../state/access";
+import { useFirstRun } from "../../state/firstRun";
+import { useSettings } from "../../state/settings";
+import { radius, spacing } from "../../theme/tokens";
 
 export default function Take() {
-  const { id, audioIssue, notice } = useLocalSearchParams<{ id: string; audioIssue?: string; notice?: string }>();
+  const { id, audioIssue, notice } = useLocalSearchParams<{
+    id: string;
+    audioIssue?: string;
+    notice?: string;
+  }>();
   const [restoring, setRestoring] = useState(false);
   const [restored, setRestored] = useState(false);
   // One captions editor / export screen per tap (two stacked caption editors could save over each other).
@@ -36,7 +44,9 @@ export default function Take() {
     const repos = await getRepositories();
     const r = await repos.recordings.get(id);
     // Retake needs the script; a deleted one would open an empty prepare screen.
-    const hasScript = r?.scriptId ? (await repos.scripts.get(r.scriptId)) != null : false;
+    const hasScript = r?.scriptId
+      ? (await repos.scripts.get(r.scriptId)) != null
+      : false;
     return { rec: r, hasScript };
   }, [id]);
   const rec = data?.rec ?? null;
@@ -44,17 +54,27 @@ export default function Take() {
   const file = useMemo(() => (rec ? recordingFile(rec.fileName) : null), [rec]);
   const exists = useMemo(() => file?.exists ?? false, [file]);
   // Reads the take's timing file: once per loaded take, like the file check above.
-  const restorable = useMemo(() => !!rec?.audioMissing && canRestoreAudio(rec.fileName), [rec]);
+  const restorable = useMemo(
+    () => !!rec?.audioMissing && canRestoreAudio(rec.fileName),
+    [rec],
+  );
   const player = useVideoPlayer(exists && file ? file.uri : null, (p) => {
     p.loop = true;
     p.timeUpdateEventInterval = 0.1;
   });
-  const time = useEvent(player, 'timeUpdate', { currentTime: 0, currentLiveTimestamp: null, currentOffsetFromLive: null, bufferedPosition: 0 });
+  const time = useEvent(player, "timeUpdate", {
+    currentTime: 0,
+    currentLiveTimestamp: null,
+    currentOffsetFromLive: null,
+    bufferedPosition: 0,
+  });
   const [frameWidth, setFrameWidth] = useState(300);
   const wordHighlight = useSettings((s) => s.captionWordHighlight);
   const access = useAccess((s) => s.access);
   const usage = useAccess((s) => s.usage);
-  const highlightOn = wordHighlight && checkFeature('captionWordHighlight', access, usage).allowed;
+  const highlightOn =
+    wordHighlight &&
+    checkFeature("captionWordHighlight", access, usage).allowed;
 
   useEffect(() => {
     if (exists) player.play();
@@ -65,24 +85,40 @@ export default function Take() {
   const firstRunFlags = useFirstRun((s) => s.flags);
   const hasRec = !!rec;
   useEffect(() => {
-    if (hasRec && firstRunHydrated) useFirstRun.getState().complete('firstTakeRecorded');
+    if (hasRec && firstRunHydrated)
+      useFirstRun.getState().complete("firstTakeRecorded");
   }, [hasRec, firstRunHydrated]);
-  const tip = firstRunHydrated && rec && exists ? takeTip(firstRunFlags, !!rec.cues?.length) : null;
+  const tip =
+    firstRunHydrated && rec && exists
+      ? takeTip(firstRunFlags, !!rec.cues?.length)
+      : null;
 
   if (!rec) {
     // Loading (nothing yet), or a stale link / failed load: say so instead of a blank screen.
-    if (data === undefined && !error) return <Screen>{null}</Screen>;
+    if (data === undefined && !error)
+      return (
+        <Screen>
+          <DelayedLoading />
+        </Screen>
+      );
     return (
       <Screen>
         <Text center accessibilityLiveRegion="polite">
-          {t('preview.notFound')}
+          {t("preview.notFound")}
         </Text>
-        <Button testID="take-not-found-back" label={t('common.back')} variant="secondary" onPress={() => router.back()} />
+        <Button
+          testID="take-not-found-back"
+          label={t("common.back")}
+          variant="secondary"
+          onPress={() => router.back()}
+        />
       </Screen>
     );
   }
 
-  const activeCue = rec.cues ? cueAt(rec.cues, time.currentTime * 1000) : undefined;
+  const activeCue = rec.cues
+    ? cueAt(rec.cues, time.currentTime * 1000)
+    : undefined;
 
   // The kept audio of a take saved without sound, merged on request (not automatically at launch).
   const restoreSound = async () => {
@@ -94,34 +130,34 @@ export default function Take() {
     try {
       r = await restoreTakeAudio(rec);
     } catch (e) {
-      logDiagnostic('mux', 'restore_audio_threw', e);
-      r = { error: 'failed' };
+      logDiagnostic("mux", "restore_audio_threw", e);
+      r = { error: "failed" };
     } finally {
       setRestoring(false);
     }
-    if ('error' in r) {
-      if (r.error !== 'busy') Alert.alert(t('preview.restoreSoundFailed'));
+    if ("error" in r) {
+      if (r.error !== "busy") Alert.alert(t("preview.restoreSoundFailed"));
       return;
     }
     setRestored(true);
-    announce(t('preview.restoredSound'), 'all');
+    announce(t("preview.restoredSound"), "all");
     reload();
   };
 
   const remove = () =>
-    Alert.alert(t('preview.delete'), t('preview.deleteConfirm'), [
-      { text: t('common.cancel'), style: 'cancel' },
+    Alert.alert(t("preview.delete"), t("preview.deleteConfirm"), [
+      { text: t("common.cancel"), style: "cancel" },
       {
-        text: t('common.delete'),
-        style: 'destructive',
+        text: t("common.delete"),
+        style: "destructive",
         onPress: async () => {
           player.pause();
           try {
             deleteRecordingFile(rec.fileName);
             await (await getRepositories()).recordings.remove(rec.id);
           } catch (e) {
-            logDiagnostic('storage', 'take_delete_failed', e);
-            Alert.alert(t('errors.generic'));
+            logDiagnostic("storage", "take_delete_failed", e);
+            Alert.alert(t("errors.generic"));
             return;
           }
           router.back();
@@ -135,38 +171,74 @@ export default function Take() {
         <View style={styles.footer}>
           <Button
             testID="take-captions"
-            label={rec.cues ? t('preview.editCaptions') : t('preview.addCaptions')}
+            label={
+              rec.cues ? t("preview.editCaptions") : t("preview.addCaptions")
+            }
             icon="text"
             variant="secondary"
-            onPress={once(() => (player.pause(), router.push(`/captions/${rec.id}`)))}
+            onPress={once(
+              () => (player.pause(), router.push(`/captions/${rec.id}`)),
+            )}
             style={styles.flex}
             disabled={!exists || restoring}
           />
-          <Button testID="take-export" label={t('preview.export')} icon="share-outline" onPress={once(() => (player.pause(), router.push(`/export/${rec.id}`)))} style={styles.flex} disabled={!exists || restoring} />
+          <Button
+            testID="take-export"
+            label={t("preview.export")}
+            icon="share-outline"
+            onPress={once(
+              () => (player.pause(), router.push(`/export/${rec.id}`)),
+            )}
+            style={styles.flex}
+            disabled={!exists || restoring}
+          />
         </View>
       }
     >
-      <View testID="take-video" style={styles.video} onLayout={(e) => setFrameWidth(e.nativeEvent.layout.width)}>
+      <View
+        testID="take-video"
+        style={styles.video}
+        onLayout={(e) => setFrameWidth(e.nativeEvent.layout.width)}
+      >
         {exists ? (
           <>
-            <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls />
-            {rec.cues && rec.captionStyle ? <CaptionPreview text={activeCue?.text ?? null} styleId={rec.captionStyle} position={rec.captionPosition} frameWidth={frameWidth} activeWord={highlightOn && activeCue ? activeWordIndex(activeCue, time.currentTime * 1000) : -1} /> : null}
+            <VideoView
+              player={player}
+              style={StyleSheet.absoluteFill}
+              contentFit="contain"
+              nativeControls
+            />
+            {rec.cues && rec.captionStyle ? (
+              <CaptionPreview
+                text={activeCue?.text ?? null}
+                styleId={rec.captionStyle}
+                position={rec.captionPosition}
+                frameWidth={frameWidth}
+                activeWord={
+                  highlightOn && activeCue
+                    ? activeWordIndex(activeCue, time.currentTime * 1000)
+                    : -1
+                }
+              />
+            ) : null}
           </>
         ) : (
           <Text center color="#fff">
-            {t('preview.missingFile')}
+            {t("preview.missingFile")}
           </Text>
         )}
       </View>
       {(audioIssue && !restored) || rec.audioMissing ? (
         <Text variant="callout" muted center accessibilityLiveRegion="polite">
-          {t('record.savedNoAudio')}
+          {t("record.savedNoAudio")}
         </Text>
       ) : null}
       {restorable ? (
         <Button
           testID="take-restore-sound"
-          label={restoring ? t('preview.restoringSound') : t('preview.restoreSound')}
+          label={
+            restoring ? t("preview.restoringSound") : t("preview.restoreSound")
+          }
           icon="volume-high-outline"
           variant="secondary"
           loading={restoring}
@@ -174,34 +246,70 @@ export default function Take() {
           onPress={() => void restoreSound()}
         />
       ) : null}
-      {rec.status === 'recovered' && !notice ? (
+      {rec.status === "recovered" && !notice ? (
         // Registered by recovery after the app closed mid-take: the end of the file may be missing.
         <Text testID="take-recovered-note" variant="callout" muted center>
-          {t('preview.recoveredNote')}
+          {t("preview.recoveredNote")}
         </Text>
       ) : null}
-      {notice === 'interrupted' || notice === 'storage_full' || notice === 'audio_partial' ? (
+      {notice === "interrupted" ||
+      notice === "storage_full" ||
+      notice === "audio_partial" ? (
         <Text variant="callout" muted center accessibilityLiveRegion="polite">
-          {t(notice === 'storage_full' ? 'record.savedStorageFull' : notice === 'audio_partial' ? 'record.savedAudioPartial' : 'record.savedInterrupted')}
+          {t(
+            notice === "storage_full"
+              ? "record.savedStorageFull"
+              : notice === "audio_partial"
+                ? "record.savedAudioPartial"
+                : "record.savedInterrupted",
+          )}
         </Text>
       ) : null}
       {tip ? (
         <InlineTip
           testID="take-tip"
-          icon={tip === 'captions' ? 'text-outline' : 'share-outline'}
-          message={t(tip === 'captions' ? 'firstRun.takeTipCaptions' : 'firstRun.takeTipExport')}
-          onDismiss={() => useFirstRun.getState().dismiss('takeTipDismissed', 'take_tip_dismissed')}
+          icon={tip === "captions" ? "text-outline" : "share-outline"}
+          message={t(
+            tip === "captions"
+              ? "firstRun.takeTipCaptions"
+              : "firstRun.takeTipExport",
+          )}
+          onDismiss={() =>
+            useFirstRun
+              .getState()
+              .dismiss("takeTipDismissed", "take_tip_dismissed")
+          }
         />
       ) : null}
       <Text muted center>
-        {t('preview.duration', { d: formatClock(rec.durationMs) })} · {new Date(rec.createdAt).toLocaleString()}
+        {t("preview.duration", { d: formatClock(rec.durationMs) })} ·{" "}
+        {new Date(rec.createdAt).toLocaleString()}
       </Text>
-      <TakeReview key={rec.id} id={rec.id} isBest={rec.isBest} note={rec.note} onChanged={reload} />
+      <TakeReview
+        key={rec.id}
+        id={rec.id}
+        isBest={rec.isBest}
+        note={rec.note}
+        onChanged={reload}
+      />
       <View style={styles.row}>
         {rec.scriptId && data?.hasScript ? (
-          <Button testID="take-retake" label={t('preview.retake')} icon="refresh" variant="ghost" onPress={once(() => router.dismissTo(`/prepare/${rec.scriptId}`))} />
+          <Button
+            testID="take-retake"
+            label={t("preview.retake")}
+            icon="refresh"
+            variant="ghost"
+            onPress={once(() => router.dismissTo(`/prepare/${rec.scriptId}`))}
+          />
         ) : null}
-        <Button testID="take-delete" label={t('preview.delete')} icon="trash-outline" variant="danger" onPress={remove} disabled={restoring} />
+        <Button
+          testID="take-delete"
+          label={t("preview.delete")}
+          icon="trash-outline"
+          variant="danger"
+          onPress={remove}
+          disabled={restoring}
+        />
       </View>
     </Screen>
   );
@@ -209,7 +317,16 @@ export default function Take() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  video: { aspectRatio: 9 / 16, maxHeight: 520, alignSelf: 'center', width: '100%', backgroundColor: '#000', borderRadius: radius.lg, overflow: 'hidden', justifyContent: 'center' },
-  footer: { flexDirection: 'row', gap: spacing.md },
-  row: { flexDirection: 'row', justifyContent: 'center', gap: spacing.md },
+  video: {
+    aspectRatio: 9 / 16,
+    maxHeight: 520,
+    alignSelf: "center",
+    width: "100%",
+    backgroundColor: "#000",
+    borderRadius: radius.lg,
+    overflow: "hidden",
+    justifyContent: "center",
+  },
+  footer: { flexDirection: "row", gap: spacing.md },
+  row: { flexDirection: "row", justifyContent: "center", gap: spacing.md },
 });

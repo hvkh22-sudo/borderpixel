@@ -1,29 +1,47 @@
-import * as Clipboard from 'expo-clipboard';
-import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, AppState, StyleSheet, TextInput, View } from 'react-native';
+import * as Clipboard from "expo-clipboard";
+import {
+  router,
+  Stack,
+  useFocusEffect,
+  useLocalSearchParams,
+} from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Alert, AppState, StyleSheet, TextInput, View } from "react-native";
 
-import { Button } from '../../components/Button';
-import { Chip, folderChoiceActions } from '../../components/FolderChips';
-import { IconButton } from '../../components/IconButton';
-import { NameForm } from '../../components/NameForm';
-import { Screen } from '../../components/Screen';
-import { Sheet, SheetActions } from '../../components/Sheet';
-import { Text } from '../../components/Text';
-import { createHistory, currentText, pushVersion, redo, undo, type VersionHistory } from '../../features/ai-script-studio/studio';
-import { FitMeter } from '../../features/scripts/FitMeter';
-import { unfilledBlanks } from '../../features/scripts/templates';
-import { insertPause } from '../../features/teleprompter/marks';
-import { countWords, estimateSpeakingSeconds } from '../../features/voice-follow/text';
-import { useSingleFlight } from '../../hooks/useSingleFlight';
-import { formatDuration, t } from '../../localization/i18n';
-import { contentDirectionStyle, flipInRtl } from '../../localization/layoutDirection';
-import { aiAvailable } from '../../services/ai';
-import { getRepositories } from '../../services/db';
-import { deriveTitle, type Folder } from '../../storage/repositories';
-import { useDurationWpm } from '../../state/speakingRate';
-import { useTheme } from '../../theme/ThemeProvider';
-import { MAX_FONT_SCALE, spacing, typography } from '../../theme/tokens';
+import { Button } from "../../components/Button";
+import { Chip, folderChoiceActions } from "../../components/FolderChips";
+import { IconButton } from "../../components/IconButton";
+import { NameForm } from "../../components/NameForm";
+import { Screen } from "../../components/Screen";
+import { Sheet, SheetActions } from "../../components/Sheet";
+import { Text } from "../../components/Text";
+import {
+  createHistory,
+  currentText,
+  pushVersion,
+  redo,
+  undo,
+  type VersionHistory,
+} from "../../features/ai-script-studio/studio";
+import { FitMeter } from "../../features/scripts/FitMeter";
+import { unfilledBlanks } from "../../features/scripts/templates";
+import { insertPause } from "../../features/teleprompter/marks";
+import {
+  countWords,
+  estimateSpeakingSeconds,
+} from "../../features/voice-follow/text";
+import { useSingleFlight } from "../../hooks/useSingleFlight";
+import { formatDuration, t } from "../../localization/i18n";
+import {
+  contentDirectionStyle,
+  flipInRtl,
+} from "../../localization/layoutDirection";
+import { aiAvailable } from "../../services/ai";
+import { getRepositories } from "../../services/db";
+import { deriveTitle, type Folder } from "../../storage/repositories";
+import { useDurationWpm } from "../../state/speakingRate";
+import { useTheme } from "../../theme/ThemeProvider";
+import { MAX_FONT_SCALE, spacing, typography } from "../../theme/tokens";
 
 const AUTOSAVE_MS = 600;
 const UNDO_SNAPSHOT_MS = 1200;
@@ -33,20 +51,22 @@ export default function Editor() {
   const { colors } = useTheme();
   // Personal pace when learned, else the default (not the Timed scroll speed).
   const wpm = useDurationWpm();
-  const [title, setTitle] = useState('');
-  const [body, setBody] = useState('');
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
   const [loaded, setLoaded] = useState(false);
   const [missing, setMissing] = useState(false);
   const aiOn = aiAvailable();
   const [hasVersions, setHasVersions] = useState(false);
-  const [saveState, setSaveState] = useState<'saved' | 'saving'>('saved');
-  const [history, setHistory] = useState<VersionHistory>(() => createHistory('', Date.now()));
+  const [saveState, setSaveState] = useState<"saved" | "saving">("saved");
+  const [history, setHistory] = useState<VersionHistory>(() =>
+    createHistory("", Date.now()),
+  );
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const snapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const latest = useRef({ title: '', body: '', dirty: false });
+  const latest = useRef({ title: "", body: "", dirty: false });
   const [folderId, setFolderId] = useState<string | null>(null);
   const [folders, setFolders] = useState<Folder[]>([]);
-  const [folderSheet, setFolderSheet] = useState<'pick' | 'new' | null>(null);
+  const [folderSheet, setFolderSheet] = useState<"pick" | "new" | null>(null);
 
   // Untitled (or auto-titled) scripts keep taking their title from the first line until the user edits the title.
   const autoTitle = useRef(false);
@@ -68,13 +88,17 @@ export default function Editor() {
         if (!alive) return;
         if (loadedOnce.current) {
           if (!s || latest.current.dirty) return;
-          if (s.body === latest.current.body && s.title === latest.current.title) return;
+          if (
+            s.body === latest.current.body &&
+            s.title === latest.current.title
+          )
+            return;
           if (snapTimer.current) clearTimeout(snapTimer.current);
           latest.current = { title: s.title, body: s.body, dirty: false };
           setTitle(s.title);
           setBody(s.body);
           // The stored text becomes the newest history version, so undo returns to the pre-AI text.
-          setHistory((h) => pushVersion(h, s.body, 'manual', Date.now()));
+          setHistory((h) => pushVersion(h, s.body, "manual", Date.now()));
           return;
         }
         if (!s) {
@@ -85,8 +109,11 @@ export default function Editor() {
         const allFolders = await repos.folders.list();
         if (!alive) return;
         loadedOnce.current = true;
-        const untitled = t('common.untitled');
-        autoTitle.current = s.title === '' || s.title === untitled || s.title === deriveTitle(s.body, untitled);
+        const untitled = t("common.untitled");
+        autoTitle.current =
+          s.title === "" ||
+          s.title === untitled ||
+          s.title === deriveTitle(s.body, untitled);
         setFolders(allFolders);
         setFolderId(s.folderId);
         setTitle(s.title);
@@ -105,15 +132,18 @@ export default function Editor() {
     if (!latest.current.dirty) return;
     const pending = latest.current;
     pending.dirty = false;
-    setSaveState('saving');
+    setSaveState("saving");
     try {
       const repos = await getRepositories();
-      await repos.scripts.update(id, { title: pending.title, body: pending.body });
-      if (!latest.current.dirty) setSaveState('saved');
+      await repos.scripts.update(id, {
+        title: pending.title,
+        body: pending.body,
+      });
+      if (!latest.current.dirty) setSaveState("saved");
     } catch (e) {
       // Not saved: stay dirty so the next change, background or leaving the screen retries.
       if (latest.current === pending) pending.dirty = true;
-      if (__DEV__) console.warn('script save failed', e);
+      if (__DEV__) console.warn("script save failed", e);
     }
   }, [id]);
 
@@ -130,7 +160,10 @@ export default function Editor() {
 
   // Save immediately when the app backgrounds or the screen unmounts.
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (s) => s !== 'active' && void flush());
+    const sub = AppState.addEventListener(
+      "change",
+      (s) => s !== "active" && void flush(),
+    );
     return () => {
       sub.remove();
       if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -141,7 +174,7 @@ export default function Editor() {
 
   const schedule = (nextTitle: string, nextBody: string) => {
     latest.current = { title: nextTitle, body: nextBody, dirty: true };
-    setSaveState('saving');
+    setSaveState("saving");
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => void flush(), AUTOSAVE_MS);
   };
@@ -150,11 +183,16 @@ export default function Editor() {
   const selection = useRef<{ start: number; end: number } | null>(null);
   const onBody = (text: string) => {
     setBody(text);
-    const nextTitle = autoTitle.current ? deriveTitle(text, t('common.untitled')) : title;
+    const nextTitle = autoTitle.current
+      ? deriveTitle(text, t("common.untitled"))
+      : title;
     if (nextTitle !== title) setTitle(nextTitle);
     schedule(nextTitle, text);
     if (snapTimer.current) clearTimeout(snapTimer.current);
-    snapTimer.current = setTimeout(() => setHistory((h) => pushVersion(h, text, 'manual', Date.now())), UNDO_SNAPSHOT_MS);
+    snapTimer.current = setTimeout(
+      () => setHistory((h) => pushVersion(h, text, "manual", Date.now())),
+      UNDO_SNAPSHOT_MS,
+    );
   };
 
   const applyHistory = (h: VersionHistory) => {
@@ -169,21 +207,38 @@ export default function Editor() {
     const clip = await Clipboard.getStringAsync();
     if (!clip) return;
     const next = body ? `${body}\n\n${clip}` : clip;
-    setHistory((h) => pushVersion(pushVersion(h, body, 'manual', Date.now()), next, 'manual', Date.now()));
+    setHistory((h) =>
+      pushVersion(
+        pushVersion(h, body, "manual", Date.now()),
+        next,
+        "manual",
+        Date.now(),
+      ),
+    );
     onBody(next);
   };
 
   const insertPauseMark = () => {
-    const { start, end } = selection.current ?? { start: body.length, end: body.length };
+    const { start, end } = selection.current ?? {
+      start: body.length,
+      end: body.length,
+    };
     const next = insertPause(body, start, end);
-    setHistory((h) => pushVersion(pushVersion(h, body, 'manual', Date.now()), next.text, 'manual', Date.now()));
+    setHistory((h) =>
+      pushVersion(
+        pushVersion(h, body, "manual", Date.now()),
+        next.text,
+        "manual",
+        Date.now(),
+      ),
+    );
     selection.current = { start: next.cursor, end: next.cursor };
     onBody(next.text);
   };
 
   const openFolderPicker = async () => {
     setFolders(await (await getRepositories()).folders.list());
-    setFolderSheet('pick');
+    setFolderSheet("pick");
   };
 
   const moveTo = async (next: string | null) => {
@@ -202,7 +257,7 @@ export default function Editor() {
   const once = useSingleFlight();
   const startRecording = async () => {
     if (!body.trim()) {
-      Alert.alert(t('editor.emptyRecord'));
+      Alert.alert(t("editor.emptyRecord"));
       return;
     }
     await flush();
@@ -212,7 +267,15 @@ export default function Editor() {
   if (missing) {
     return (
       <Screen>
-        <Text center>{t('errors.notFound')}</Text>
+        <Text center accessibilityLiveRegion="polite">
+          {t("errors.notFound")}
+        </Text>
+        <Button
+          testID="editor-not-found-back"
+          label={t("common.back")}
+          variant="secondary"
+          onPress={() => router.back()}
+        />
       </Screen>
     );
   }
@@ -220,9 +283,13 @@ export default function Editor() {
   const words = countWords(body);
   const blanks = unfilledBlanks(body).length;
   const spokenSec = estimateSpeakingSeconds(body, wpm);
-  const folderLabel = folders.find((f) => f.id === folderId)?.name ?? t('folders.noFolder');
+  const folderLabel =
+    folders.find((f) => f.id === folderId)?.name ?? t("folders.noFolder");
   // Make sure an in-progress edit is part of history before undoing.
-  const pendingSnapshot = () => (currentText(history) !== body ? pushVersion(history, body, 'manual', Date.now()) : history);
+  const pendingSnapshot = () =>
+    currentText(history) !== body
+      ? pushVersion(history, body, "manual", Date.now())
+      : history;
 
   return (
     <Screen
@@ -234,13 +301,23 @@ export default function Editor() {
           {aiOn || hasVersions ? (
             <Button
               testID="editor-ai"
-              label={aiOn ? t('editor.aiImprove') : t('studio.history')}
-              icon={aiOn ? 'sparkles-outline' : 'time-outline'}
+              label={aiOn ? t("editor.aiImprove") : t("studio.history")}
+              icon={aiOn ? "sparkles-outline" : "time-outline"}
               variant="secondary"
-              onPress={async () => (await flush(), router.push(`/studio?scriptId=${id}`))}
+              onPress={async () => (
+                await flush(),
+                router.push(`/studio?scriptId=${id}`)
+              )}
             />
           ) : null}
-          <Button testID="editor-record" label={t('editor.record')} icon="videocam" variant="record" onPress={() => once(startRecording)()} style={styles.flex} />
+          <Button
+            testID="editor-record"
+            label={t("editor.record")}
+            icon="videocam"
+            variant="record"
+            onPress={() => once(startRecording)()}
+            style={styles.flex}
+          />
         </View>
       }
     >
@@ -248,10 +325,36 @@ export default function Editor() {
         options={{
           headerRight: () => (
             <View style={styles.headerActions}>
-              <IconButton testID="editor-undo" icon="arrow-undo" iconStyle={flipInRtl()} label={t('common.undo')} disabled={history.current === 0 && currentText(history) === body} onPress={() => applyHistory(undo(pendingSnapshot()))} />
-              <IconButton testID="editor-redo" icon="arrow-redo" iconStyle={flipInRtl()} label={t('common.redo')} disabled={history.current >= history.versions.length - 1} onPress={() => applyHistory(redo(history))} />
-              <IconButton testID="editor-pause" icon="pause-outline" label={t('editor.insertPause')} onPress={insertPauseMark} />
-              <IconButton testID="editor-paste" icon="clipboard-outline" label={t('editor.pasteAppend')} onPress={pasteAppend} />
+              <IconButton
+                testID="editor-undo"
+                icon="arrow-undo"
+                iconStyle={flipInRtl()}
+                label={t("common.undo")}
+                disabled={
+                  history.current === 0 && currentText(history) === body
+                }
+                onPress={() => applyHistory(undo(pendingSnapshot()))}
+              />
+              <IconButton
+                testID="editor-redo"
+                icon="arrow-redo"
+                iconStyle={flipInRtl()}
+                label={t("common.redo")}
+                disabled={history.current >= history.versions.length - 1}
+                onPress={() => applyHistory(redo(history))}
+              />
+              <IconButton
+                testID="editor-pause"
+                icon="pause-outline"
+                label={t("editor.insertPause")}
+                onPress={insertPauseMark}
+              />
+              <IconButton
+                testID="editor-paste"
+                icon="clipboard-outline"
+                label={t("editor.pasteAppend")}
+                onPress={pasteAppend}
+              />
             </View>
           ),
         }}
@@ -262,15 +365,19 @@ export default function Editor() {
         value={title}
         onChangeText={(raw) => {
           // Titles are one line of text but may wrap; a pasted newline becomes a space.
-          const v = raw.replace(/\s*\n\s*/g, ' ');
+          const v = raw.replace(/\s*\n\s*/g, " ");
           autoTitle.current = false;
           setTitle(v);
           schedule(v, body);
         }}
-        placeholder={t('editor.titlePlaceholder')}
+        placeholder={t("editor.titlePlaceholder")}
         placeholderTextColor={colors.textMuted}
-        style={[typography.title, { color: colors.text }, contentDirectionStyle(title)]}
-        accessibilityLabel={t('editor.titlePlaceholder')}
+        style={[
+          typography.title,
+          { color: colors.text },
+          contentDirectionStyle(title),
+        ]}
+        accessibilityLabel={t("editor.titlePlaceholder")}
         editable={loaded}
         // Wrap long titles instead of scrolling them sideways; Return still ends editing.
         multiline
@@ -284,16 +391,19 @@ export default function Editor() {
             testID="editor-folder-chip"
             icon="folder-outline"
             label={folderLabel}
-            accessibilityLabel={t('folders.editorChip', { name: folderLabel })}
-            accessibilityHint={t('folders.editorChipHint')}
+            accessibilityLabel={t("folders.editorChip", { name: folderLabel })}
+            accessibilityHint={t("folders.editorChipHint")}
             onPress={() => void openFolderPicker()}
           />
         </View>
       ) : null}
       {/* Not a live region: it changes on every keystroke and would interrupt dictation/typing feedback. */}
       <Text testID="editor-stats" variant="caption" muted>
-        {t('editor.stats', { words, duration: formatDuration(spokenSec) })}
-        {blanks > 0 ? ` · ${blanks === 1 ? t('editor.blanksOne') : t('editor.blanksMany', { n: blanks })}` : ''} · {saveState === 'saved' ? t('editor.saved') : t('editor.saving')}
+        {t("editor.stats", { words, duration: formatDuration(spokenSec) })}
+        {blanks > 0
+          ? ` · ${blanks === 1 ? t("editor.blanksOne") : t("editor.blanksMany", { n: blanks })}`
+          : ""}{" "}
+        · {saveState === "saved" ? t("editor.saved") : t("editor.saving")}
       </Text>
       {words > 0 ? <FitMeter seconds={spokenSec} /> : null}
       <TextInput
@@ -304,31 +414,45 @@ export default function Editor() {
         onSelectionChange={(e) => (selection.current = e.nativeEvent.selection)}
         multiline
         autoFocus={loaded && body.length === 0}
-        placeholder={t('editor.bodyPlaceholder')}
+        placeholder={t("editor.bodyPlaceholder")}
         placeholderTextColor={colors.textMuted}
-        style={[typography.body, styles.body, { color: colors.text }, contentDirectionStyle(body)]}
+        style={[
+          typography.body,
+          styles.body,
+          { color: colors.text },
+          contentDirectionStyle(body),
+        ]}
         textAlignVertical="top"
-        accessibilityLabel={t('editor.bodyPlaceholder')}
+        accessibilityLabel={t("editor.bodyPlaceholder")}
         editable={loaded}
         scrollEnabled
       />
       <Sheet
         visible={folderSheet !== null}
         onClose={() => setFolderSheet(null)}
-        title={folderSheet === 'new' ? t('folders.newFolder') : t('folders.moveTitle', { title: title || t('common.untitled') })}
+        title={
+          folderSheet === "new"
+            ? t("folders.newFolder")
+            : t("folders.moveTitle", { title: title || t("common.untitled") })
+        }
       >
-        {folderSheet === 'new' ? (
+        {folderSheet === "new" ? (
           <NameForm
-            placeholder={t('folders.namePlaceholder')}
-            submitLabel={t('folders.create')}
-            cancelLabel={t('common.cancel')}
+            placeholder={t("folders.namePlaceholder")}
+            submitLabel={t("folders.create")}
+            cancelLabel={t("common.cancel")}
             onCancel={() => setFolderSheet(null)}
             onSubmit={(name) => void createFolderAndMove(name)}
           />
         ) : (
           <SheetActions
             onCancel={() => setFolderSheet(null)}
-            actions={folderChoiceActions(folders, folderId, (next) => void moveTo(next), () => setFolderSheet('new'))}
+            actions={folderChoiceActions(
+              folders,
+              folderId,
+              (next) => void moveTo(next),
+              () => setFolderSheet("new"),
+            )}
           />
         )}
       </Sheet>
@@ -340,7 +464,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { gap: spacing.sm },
   body: { flex: 1, fontSize: 18, lineHeight: 27 },
-  footerRow: { flexDirection: 'row', gap: spacing.md },
-  headerActions: { flexDirection: 'row' },
-  chipRow: { flexDirection: 'row' },
+  footerRow: { flexDirection: "row", gap: spacing.md },
+  headerActions: { flexDirection: "row" },
+  chipRow: { flexDirection: "row" },
 });

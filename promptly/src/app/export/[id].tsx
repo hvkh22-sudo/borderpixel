@@ -1,37 +1,42 @@
-import { File } from 'expo-file-system';
-import * as MediaLibrary from 'expo-media-library';
-import { router, useLocalSearchParams } from 'expo-router';
-import * as Sharing from 'expo-sharing';
-import { useEffect, useRef, useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { File } from "expo-file-system";
+import * as MediaLibrary from "expo-media-library";
+import { router, useLocalSearchParams } from "expo-router";
+import * as Sharing from "expo-sharing";
+import { useEffect, useRef, useState } from "react";
+import { Linking, StyleSheet, View } from "react-native";
 
-import { decorative } from '../../components/a11y';
-import { Button } from '../../components/Button';
-import { Card } from '../../components/Card';
-import { ListRow } from '../../components/ListRow';
-import { Screen } from '../../components/Screen';
-import { Text } from '../../components/Text';
-import { burnInPayload } from '../../features/captions/burnIn';
-import { toSrt } from '../../features/captions/captions';
-import { checkFeature } from '../../features/monetization/entitlements';
-import { shouldShowUpgradeMoment } from '../../features/onboarding/firstRun';
-import { useAnnounce } from '../../hooks/useAnnounce';
-import { t } from '../../localization/i18n';
-import { track } from '../../services/analytics';
-import { support } from '../../services/deviceSupport';
-import { logDiagnostic } from '../../services/diagnosticsLog';
-import { getRepositories } from '../../services/db';
-import { exportsDir, recordingFile } from '../../services/files';
-import { PromptlyMedia, type Job } from '../../services/nativeMedia';
-import { useAccess } from '../../state/access';
-import { noteExportForReview } from '../../services/storeReview';
-import { useFirstRun } from '../../state/firstRun';
-import { useSettings } from '../../state/settings';
-import type { Recording } from '../../storage/repositories';
-import { useTheme } from '../../theme/ThemeProvider';
-import { spacing } from '../../theme/tokens';
+import { decorative } from "../../components/a11y";
+import { DelayedLoading } from "../../components/DelayedLoading";
+import { Button } from "../../components/Button";
+import { Card } from "../../components/Card";
+import { ListRow } from "../../components/ListRow";
+import { Screen } from "../../components/Screen";
+import { Text } from "../../components/Text";
+import { burnInPayload } from "../../features/captions/burnIn";
+import { toSrt } from "../../features/captions/captions";
+import { checkFeature } from "../../features/monetization/entitlements";
+import { shouldShowUpgradeMoment } from "../../features/onboarding/firstRun";
+import { useAnnounce } from "../../hooks/useAnnounce";
+import { t } from "../../localization/i18n";
+import { track } from "../../services/analytics";
+import { support } from "../../services/deviceSupport";
+import { logDiagnostic } from "../../services/diagnosticsLog";
+import { getRepositories } from "../../services/db";
+import { exportsDir, recordingFile } from "../../services/files";
+import { PromptlyMedia, type Job } from "../../services/nativeMedia";
+import { useAccess } from "../../state/access";
+import { noteExportForReview } from "../../services/storeReview";
+import { useFirstRun } from "../../state/firstRun";
+import { useSettings } from "../../state/settings";
+import type { Recording } from "../../storage/repositories";
+import { useTheme } from "../../theme/ThemeProvider";
+import { spacing } from "../../theme/tokens";
 
-type Status = { kind: 'idle' } | { kind: 'rendering'; progress: number } | { kind: 'done'; message: string } | { kind: 'error'; message: string };
+type Status =
+  | { kind: "idle" }
+  | { kind: "rendering"; progress: number }
+  | { kind: "done"; message: string }
+  | { kind: "error"; message: string };
 
 export default function ExportScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -40,7 +45,7 @@ export default function ExportScreen() {
   const [rec, setRec] = useState<Recording | null | undefined>(undefined);
   const [photosBlocked, setPhotosBlocked] = useState(false);
   const [burnIn, setBurnIn] = useState(false);
-  const [status, setStatus] = useState<Status>({ kind: 'idle' });
+  const [status, setStatus] = useState<Status>({ kind: "idle" });
   const jobRef = useRef<Job<string> | null>(null);
   /** Set when the user cancels a burn-in, whose job then rejects; that is not a failure. */
   const cancelledRef = useRef(false);
@@ -52,7 +57,9 @@ export default function ExportScreen() {
   const access = useAccess((s) => s.access);
   const usage = useAccess((s) => s.usage);
   const wordHighlight = useSettings((s) => s.captionWordHighlight);
-  const highlightOn = wordHighlight && checkFeature('captionWordHighlight', access, usage).allowed;
+  const highlightOn =
+    wordHighlight &&
+    checkFeature("captionWordHighlight", access, usage).allowed;
 
   useEffect(() => {
     void getRepositories()
@@ -62,7 +69,7 @@ export default function ExportScreen() {
         if (x?.cues && burnInAvailable) setBurnIn(true);
       })
       .catch((e: unknown) => {
-        logDiagnostic('storage', 'export_load_failed', e);
+        logDiagnostic("storage", "export_load_failed", e);
         setRec(null);
       });
     return () => jobRef.current?.cancel();
@@ -70,18 +77,34 @@ export default function ExportScreen() {
 
   // Progress is announced in 25 % steps (a live region on the percentage would speak every update);
   // the final status text is a live region on Android and announced on iOS.
-  const milestone = status.kind === 'rendering' ? Math.floor(status.progress * 4) * 25 : null;
-  useAnnounce(milestone === null ? null : t('export.rendering', { p: milestone }), 'all');
-  useAnnounce(status.kind === 'done' || status.kind === 'error' ? status.message : null);
+  const milestone =
+    status.kind === "rendering" ? Math.floor(status.progress * 4) * 25 : null;
+  useAnnounce(
+    milestone === null ? null : t("export.rendering", { p: milestone }),
+    "all",
+  );
+  useAnnounce(
+    status.kind === "done" || status.kind === "error" ? status.message : null,
+  );
 
-  if (rec === undefined) return <Screen>{null}</Screen>;
+  if (rec === undefined)
+    return (
+      <Screen>
+        <DelayedLoading />
+      </Screen>
+    );
   if (rec === null) {
     return (
       <Screen>
         <Text center accessibilityLiveRegion="polite">
-          {t('preview.notFound')}
+          {t("preview.notFound")}
         </Text>
-        <Button testID="export-not-found-back" label={t('common.back')} variant="secondary" onPress={() => router.back()} />
+        <Button
+          testID="export-not-found-back"
+          label={t("common.back")}
+          variant="secondary"
+          onPress={() => router.back()}
+        />
       </Screen>
     );
   }
@@ -91,15 +114,20 @@ export default function ExportScreen() {
   /** Returns the file to export: original, or a captioned copy (original untouched). */
   const prepareVideo = async (): Promise<string> => {
     if (!burnIn || !hasCaptions || !burnInAvailable) return source.uri;
-    const payload = burnInPayload(rec.cues!, rec.captionStyle ?? 'clean', rec.captionPosition, highlightOn);
-    setStatus({ kind: 'rendering', progress: 0 });
+    const payload = burnInPayload(
+      rec.cues!,
+      rec.captionStyle ?? "clean",
+      rec.captionPosition,
+      highlightOn,
+    );
+    setStatus({ kind: "rendering", progress: 0 });
     const job = PromptlyMedia.burnInCaptions(
       source.uri,
       payload.cues,
       payload.style,
       // A late progress event must not bring the progress bar back after Cancel.
       (progress) => {
-        if (!cancelledRef.current) setStatus({ kind: 'rendering', progress });
+        if (!cancelledRef.current) setStatus({ kind: "rendering", progress });
       },
     );
     jobRef.current = job;
@@ -109,16 +137,18 @@ export default function ExportScreen() {
   /** Every successful export: the first-run milestone, and once ever the upgrade note. */
   const exported = () => {
     const before = useFirstRun.getState().flags;
-    useFirstRun.getState().complete('firstExport');
+    useFirstRun.getState().complete("firstExport");
     if (shouldShowUpgradeMoment(before, useAccess.getState().access.isPro)) {
       setUpgradeMoment(true);
-      useFirstRun.getState().dismiss('upgradeMomentSeen', 'upgrade_moment_shown');
+      useFirstRun
+        .getState()
+        .dismiss("upgradeMomentSeen", "upgrade_moment_shown");
       return; // one ask per moment: no rating prompt on top of the upgrade note
     }
     void noteExportForReview();
   };
 
-  const run = async (action: 'photos' | 'share') => {
+  const run = async (action: "photos" | "share") => {
     if (runningRef.current) return;
     runningRef.current = true;
     setRunning(true);
@@ -132,35 +162,48 @@ export default function ExportScreen() {
       uri = await prepareVideo();
       // The burn-in can finish just as Cancel is tapped; the user asked for nothing to be saved.
       if (cancelledRef.current) {
-        setStatus({ kind: 'idle' });
+        setStatus({ kind: "idle" });
         return;
       }
-      if (action === 'photos') {
+      if (action === "photos") {
         const perm = await MediaLibrary.requestPermissionsAsync(true);
         if (!perm.granted) {
           // Denied for good: only the system setting can change it.
           setPhotosBlocked(!perm.canAskAgain);
-          setStatus({ kind: 'error', message: t('export.photosPermission') });
+          setStatus({ kind: "error", message: t("export.photosPermission") });
           return;
         }
         await MediaLibrary.Asset.create(uri);
         // The video is in Photos now: a failed bookkeeping write must not invite a duplicate save.
-        await (await getRepositories()).recordings.markSavedToLibrary(rec.id).catch((e: unknown) => logDiagnostic('export', 'mark_saved', e));
-        setStatus({ kind: 'done', message: t('export.saved') });
+        await (await getRepositories()).recordings
+          .markSavedToLibrary(rec.id)
+          .catch((e: unknown) => logDiagnostic("export", "mark_saved", e));
+        setStatus({ kind: "done", message: t("export.saved") });
       } else {
         keepCopy = true;
-        setStatus({ kind: 'idle' });
-        await Sharing.shareAsync(uri, { mimeType: 'video/mp4', UTI: 'public.mpeg-4' });
+        setStatus({ kind: "idle" });
+        await Sharing.shareAsync(uri, {
+          mimeType: "video/mp4",
+          UTI: "public.mpeg-4",
+        });
       }
-      track({ name: 'export_completed', captions: burnIn && hasCaptions, kind: 'video' });
+      track({
+        name: "export_completed",
+        captions: burnIn && hasCaptions,
+        kind: "video",
+      });
       exported();
     } catch (e) {
       if (cancelledRef.current || isCancelled(e)) {
-        setStatus({ kind: 'idle' });
+        setStatus({ kind: "idle" });
         return;
       }
-      logDiagnostic('export', burnIn && hasCaptions ? `video_burn_in_${action}` : `video_${action}`, e);
-      setStatus({ kind: 'error', message: t('export.failed') });
+      logDiagnostic(
+        "export",
+        burnIn && hasCaptions ? `video_burn_in_${action}` : `video_${action}`,
+        e,
+      );
+      setStatus({ kind: "error", message: t("export.failed") });
     } finally {
       if (uri && uri !== source.uri && !keepCopy) {
         try {
@@ -182,97 +225,160 @@ export default function ExportScreen() {
     try {
       const f = new File(exportsDir(), `captions_${rec.id.slice(0, 8)}.srt`);
       await f.write(toSrt(rec.cues));
-      await Sharing.shareAsync(f.uri, { mimeType: 'application/x-subrip', UTI: 'public.plain-text' });
-      track({ name: 'export_completed', captions: true, kind: 'srt' });
+      await Sharing.shareAsync(f.uri, {
+        mimeType: "application/x-subrip",
+        UTI: "public.plain-text",
+      });
+      track({ name: "export_completed", captions: true, kind: "srt" });
       exported();
     } catch (e) {
-      logDiagnostic('export', 'srt', e);
-      setStatus({ kind: 'error', message: t('export.failed') });
+      logDiagnostic("export", "srt", e);
+      setStatus({ kind: "error", message: t("export.failed") });
     } finally {
       runningRef.current = false;
       setRunning(false);
     }
   };
 
-  const busy = status.kind === 'rendering' || running;
+  const busy = status.kind === "rendering" || running;
 
   return (
     <Screen>
       {hasCaptions ? (
         burnInAvailable ? (
-          <ListRow testID="export-burn-in" title={t('export.withCaptions')} toggle={{ value: burnIn, onChange: setBurnIn }} />
+          <ListRow
+            testID="export-burn-in"
+            title={t("export.withCaptions")}
+            toggle={{ value: burnIn, onChange: setBurnIn }}
+          />
         ) : (
           <Text variant="caption" muted>
-            {t('export.withCaptionsUnavailable')}
+            {t("export.withCaptionsUnavailable")}
           </Text>
         )
       ) : null}
       <View style={styles.actions}>
-        <Button testID="export-save-photos" label={t('export.saveToPhotos')} icon="download-outline" onPress={() => run('photos')} disabled={busy} />
-        <Button testID="export-share-video" label={t('export.shareVideo')} icon="share-outline" variant="secondary" onPress={() => run('share')} disabled={busy} />
-        <Button testID="export-share-srt" label={t('export.shareSrt')} icon="document-text-outline" variant="secondary" onPress={shareSrt} disabled={!hasCaptions || busy} />
+        <Button
+          testID="export-save-photos"
+          label={t("export.saveToPhotos")}
+          icon="download-outline"
+          onPress={() => run("photos")}
+          disabled={busy}
+        />
+        <Button
+          testID="export-share-video"
+          label={t("export.shareVideo")}
+          icon="share-outline"
+          variant="secondary"
+          onPress={() => run("share")}
+          disabled={busy}
+        />
+        <Button
+          testID="export-share-srt"
+          label={t("export.shareSrt")}
+          icon="document-text-outline"
+          variant="secondary"
+          onPress={shareSrt}
+          disabled={!hasCaptions || busy}
+        />
         {!hasCaptions ? (
           <Text variant="caption" muted center>
-            {t('export.noCaptions')}
+            {t("export.noCaptions")}
           </Text>
         ) : null}
       </View>
-      {status.kind === 'rendering' ? (
+      {status.kind === "rendering" ? (
         <View style={styles.actions}>
           <Text center {...decorative}>
-            {t('export.rendering', { p: Math.round(status.progress * 100) })}
+            {t("export.rendering", { p: Math.round(status.progress * 100) })}
           </Text>
           <View
             testID="export-progress"
             accessible
             accessibilityRole="progressbar"
-            accessibilityLabel={t('export.title')}
-            accessibilityValue={{ min: 0, max: 100, now: Math.round(status.progress * 100) }}
+            accessibilityLabel={t("export.title")}
+            accessibilityValue={{
+              min: 0,
+              max: 100,
+              now: Math.round(status.progress * 100),
+            }}
             style={[styles.bar, { backgroundColor: colors.border }]}
           >
-            <View style={[styles.fill, { width: `${Math.round(status.progress * 100)}%`, backgroundColor: colors.primary }]} />
+            <View
+              style={[
+                styles.fill,
+                {
+                  width: `${Math.round(status.progress * 100)}%`,
+                  backgroundColor: colors.primary,
+                },
+              ]}
+            />
           </View>
-          <Button label={t('common.cancel')} variant="ghost" onPress={() => ((cancelledRef.current = true), jobRef.current?.cancel(), setStatus({ kind: 'idle' }))} />
+          <Button
+            label={t("common.cancel")}
+            variant="ghost"
+            onPress={() => (
+              (cancelledRef.current = true),
+              jobRef.current?.cancel(),
+              setStatus({ kind: "idle" })
+            )}
+          />
         </View>
-      ) : status.kind !== 'idle' ? (
-        <Text testID="export-status" center color={status.kind === 'error' ? colors.danger : colors.success} accessibilityLiveRegion="assertive">
+      ) : status.kind !== "idle" ? (
+        <Text
+          testID="export-status"
+          center
+          color={status.kind === "error" ? colors.danger : colors.success}
+          accessibilityLiveRegion="assertive"
+        >
           {status.message}
         </Text>
       ) : null}
       {upgradeMoment ? (
         <Card testID="export-upgrade-moment">
-          <Text variant="headline">{t('export.upgradeTitle')}</Text>
-          <Text muted>{t('export.upgradeBody')}</Text>
+          <Text variant="headline">{t("export.upgradeTitle")}</Text>
+          <Text muted>{t("export.upgradeBody")}</Text>
           <View style={styles.upgradeButtons}>
             <Button
               testID="export-upgrade-dismiss"
-              label={t('export.upgradeLater')}
+              label={t("export.upgradeLater")}
               variant="ghost"
               onPress={() => {
                 setUpgradeMoment(false);
-                track({ name: 'first_run_step', step: 'upgrade_moment_dismissed' });
+                track({
+                  name: "first_run_step",
+                  step: "upgrade_moment_dismissed",
+                });
               }}
               style={styles.flex}
             />
             <Button
               testID="export-upgrade-open"
-              label={t('export.upgradeSee')}
+              label={t("export.upgradeSee")}
               variant="secondary"
               onPress={() => {
                 setUpgradeMoment(false);
-                track({ name: 'first_run_step', step: 'upgrade_moment_opened' });
-                router.push('/paywall?trigger=firstExport');
+                track({
+                  name: "first_run_step",
+                  step: "upgrade_moment_opened",
+                });
+                router.push("/paywall?trigger=firstExport");
               }}
               style={styles.flex}
             />
           </View>
         </Card>
       ) : null}
-      {status.kind === 'error' && photosBlocked ? (
-        <Button testID="export-open-settings" label={t('common.openSettings')} variant="secondary" onPress={() => void Linking.openSettings()} />
+      {status.kind === "error" && photosBlocked ? (
+        <Button
+          testID="export-open-settings"
+          label={t("common.openSettings")}
+          variant="secondary"
+          onPress={() => void Linking.openSettings()}
+        />
       ) : null}
       <Text variant="caption" muted center>
-        {t('export.originalSafe')}
+        {t("export.originalSafe")}
       </Text>
     </Screen>
   );
@@ -281,13 +387,13 @@ export default function ExportScreen() {
 /** promptly-media rejects a cancelled job with code "Cancelled" (Android) / "ERR_CANCELLED" (iOS). */
 function isCancelled(e: unknown): boolean {
   const code = (e as { code?: unknown } | null)?.code;
-  return code === 'Cancelled' || code === 'ERR_CANCELLED';
+  return code === "Cancelled" || code === "ERR_CANCELLED";
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  upgradeButtons: { flexDirection: 'row', gap: spacing.sm },
+  upgradeButtons: { flexDirection: "row", gap: spacing.sm },
   actions: { gap: spacing.md },
-  bar: { height: 6, borderRadius: 3, overflow: 'hidden' },
+  bar: { height: 6, borderRadius: 3, overflow: "hidden" },
   fill: { height: 6 },
 });
