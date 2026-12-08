@@ -225,6 +225,18 @@ jobs:
           # Keep whatever Maestro wrote to its default location for the core flows before the tours add more.
           [ -d ~/.maestro/tests ] && cp -R ~/.maestro/tests e2e-ios/maestro-home || true
           sh ../.github/scripts/selftest-ios.sh "$UDID"
+          # Flow 14 (stale deep links) is tagged ios-flaky: the system 'Open in app?' dialog failed it
+          # 3 runs of 4 on 2026-12-02. Run it here, non-gating and once (no retry), with a screenshot
+          # and the UI tree on failure, to learn why before it gates on iOS again.
+          echo "--- Deep links (14, non-gating on iOS)"
+          mkdir -p e2e-ios/deeplinks
+          if maestro --device "$UDID" test .maestro/14-deep-links.yaml --test-output-dir e2e-ios/out-deeplinks --debug-output e2e-ios/debug-deeplinks; then
+            echo "flow 14 on iOS: PASS"
+          else
+            echo "flow 14 on iOS: FAIL (non-gating)"
+            xcrun simctl io "$UDID" screenshot e2e-ios/deeplinks/screenshot-14-failure.png || true
+            find e2e-ios/debug-deeplinks -name '*.json' -path '*hierarchy*' 2>/dev/null | head -n 1 | xargs -I{} sh -c 'echo "--- UI tree at failure"; head -c 4000 "{}"; echo'
+          fi
           echo "--- Dark mode tour (08)"
           xcrun simctl ui "$UDID" appearance dark
           mkdir -p e2e-ios/dark
