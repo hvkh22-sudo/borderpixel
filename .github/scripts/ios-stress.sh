@@ -41,4 +41,12 @@ done
 echo "=== tally"
 grep -h -o -E '^\[Failed\] [^ ]+' e2e-stress/suite-*.log | sort | uniq -c || true
 echo "(no line above = no core flow failed)"
+# Per-flow table (passed / failed over all rounds) for the run summary.
+TABLE=$(grep -h -o -E '^\[(Passed|Failed)\] [^ ]+' e2e-stress/suite-*.log | awk '
+  { flow=$2; if ($1=="[Passed]") p[flow]++; else f[flow]++; seen[flow]=1 }
+  END { for (k in seen) printf "| %s | %d | %d |\n", k, p[k]+0, f[k]+0 }' | sort)
+echo "$TABLE"
+if [ -n "$GITHUB_STEP_SUMMARY" ]; then
+  { echo "### iOS core suite x $SUITE: per-flow tally"; echo; echo "| Flow | Passed | Failed |"; echo "|---|---|---|"; echo "$TABLE"; } >> "$GITHUB_STEP_SUMMARY"
+fi
 exit 0

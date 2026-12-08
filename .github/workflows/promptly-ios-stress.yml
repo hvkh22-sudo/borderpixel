@@ -1,6 +1,7 @@
 # Manual stress run on the iOS Simulator: measures how often a tap is accepted but leads nowhere
 # (the unexplained single iOS failures in flows 01, 02, 10, 12) and repeats the gating core suite.
-# Reuses the simulator app of an earlier promptly-ci run (no build). Not part of the regular CI.
+# Reuses the simulator app of an earlier promptly-ci run (no build). Not part of the regular CI;
+# also runs nightly and writes a per-flow pass/fail table to the run summary.
 name: promptly-ios-stress
 
 on:
@@ -8,6 +9,10 @@ on:
   push:
     branches: [claude/youthful-volta-vdsr0x]
     paths: ['.github/workflows/promptly-ios-stress.yml', '.github/scripts/ios-stress.sh', 'promptly/.maestro/diag/**']
+  # Nightly per-flow tally on the newest simulator app (free on a public repo). GitHub only runs
+  # schedules from the default branch, so this starts once the workflow is on main.
+  schedule:
+    - cron: '17 1 * * *'
   workflow_dispatch:
     inputs:
       run_id:
