@@ -1,0 +1,5 @@
+{
+  "_note": "Measured 2026-12-08: JS 6.57 MB (Android export), assets 0.48 MB. Budgets leave ~15 % headroom.",
+  "jsBytes": 7900000,
+  "assetBytes": 700000
+}

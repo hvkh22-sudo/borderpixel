@@ -63,3 +63,4 @@ __pycache__/
 
 # Jest coverage reports
 coverage/
+dist-size/
