@@ -1,4 +1,4 @@
-# Promptly — project summary for a second opinion (2026-12-05, updated 2026-12-07)
+# Promptly — project summary for a second opinion (2026-12-05, updated 2026-12-09)
 
 Written for an outside reviewer (e.g. another coding agent) who has not seen the history. Everything
 here can be checked in the repository `hvkh22-sudo/borderpixel`, branch `claude/youthful-volta-vdsr0x`
@@ -79,8 +79,10 @@ and iPad are unverified.
 - **Scripts:**
   - library, editor with autosave, undo/redo, search, favorites, folders and soft delete;
   - version history;
-  - backup export (JSON). Import is implemented, but there is no UI for it: it needs
-    expo-document-picker, which is not installed.
+  - backup export and import (JSON, Settings › Privacy & data);
+  - new script from a .txt/.md file or from 8 templates (EN/HE) with [blanks];
+  - a fit meter (15/30/60/90 s) and a blank counter in the editor;
+  - reading marks: `//` pause and `*word*` emphasis, styled in the prompter.
 - **Teleprompter:**
   - Manual, Timed and Voice Follow modes;
   - display settings (font size, width, reading line, mirror, contrast);
@@ -93,6 +95,8 @@ and iPad are unverified.
   - recovery of takes left behind when the app was killed;
   - mic check before recording;
   - "Restore sound" for takes saved without audio.
+  - Bluetooth headphones hint before a Voice Follow take; optional platform safe-zone guide;
+  - best take + a private note per take; record shortcut on the Home script card.
 - **Captions:**
   - on-device transcription, with long takes handled in chunks on Android;
   - correction against the script's spelling (made scalable on 02.12: a two-hour take takes 1.3 s
@@ -103,6 +107,10 @@ and iPad are unverified.
 - **Monetization:**
   - paywall with plan-specific legal text, restore, and a subscription screen;
   - free tier with Voice Follow trial takes.
+  - one calm upgrade note after the first export (free users), a rare store rating prompt
+    (from the 3rd export), and an analytics transport that stays off until a provider is approved.
+- **Languages:** English and Hebrew; Spanish, Brazilian Portuguese, French, German and Arabic as
+  machine-translated drafts awaiting native review.
 - **First-run guidance**, help/FAQ, privacy screen, "Delete all my data", and a hidden diagnostics
   screen.
 - **Accessibility:**
@@ -149,6 +157,18 @@ and iPad are unverified.
   - native-module reviews.
 
   History: `DEVELOPMENT_PLAN.md`, `QUALITY_CHECKLIST.md`.
+
+### Night of 2026-12-08/09 (see `docs/plans/2026-12-08-night.md`)
+- 40-item night plan approved by the founder; status per item in the plan doc.
+- **Media self-test** (Diagnostics, and CI flow 16) runs the real burn-in and audio merge on a
+  bundled 2 s clip. First Android emulator run: audio timing within 10 ms, old audio removed; one
+  failure was a bug in the check (double rotation swap), fixed, and the host check now decodes a
+  frame to confirm the shown size. Emulator only, not a phone.
+- 826 app tests (Jest), property tests for the recording machine and repository sequences, a
+  Voice Follow benchmark (80 scripts × 11 conditions), a bundle size budget in CI.
+- Proposals awaiting the founder: price scenarios, name candidates (not a trademark check),
+  analytics provider (PostHog EU proposed, nothing enabled), legal text updates for a lawyer,
+  localized store listings, beta kit, launch plan, 30 marketing scripts.
 
 ### Night of 2026-12-05/06 (see `docs/plans/2026-12-05-night.md`)
 - **E2E failures are not only flakiness.** One Android run logged a native crash (SIGSEGV, main
