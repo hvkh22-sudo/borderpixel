@@ -59,6 +59,7 @@ export const he: Strings = {
     greeting: 'אנחנו מוכנים כשאתם מוכנים',
     create: 'סרטון חדש',
     createHint: 'הדביקו תסריט או כתבו חדש',
+    recordScript: 'הקלטה של "{title}"',
     recentScripts: 'תסריטים אחרונים',
     recentTakes: 'טייקים אחרונים',
     seeAll: 'הצגת הכול',

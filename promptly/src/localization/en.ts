@@ -42,6 +42,7 @@ export const en = {
     create: 'Create a video',
     createHint: 'Paste a script or write a new one',
     recentScripts: 'Recent scripts',
+    recordScript: 'Record “{title}”',
     recentTakes: 'Recent takes',
     seeAll: 'See all',
     emptyTitle: 'Your first video starts here',

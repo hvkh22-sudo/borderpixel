@@ -86,6 +86,18 @@ describe('Home', () => {
     await renderScreen(<Home />);
     expect(await screen.findByText('Launch day')).toBeTruthy();
   });
+
+  it('records a recent script in one tap, beside its card (not for an empty script)', async () => {
+    const s = await mockRepos.scripts.create({ title: 'Launch day', body: 'We are live today.' });
+    await mockRepos.scripts.create({ title: 'Empty', body: '  ' });
+    const Home = require('../index').default;
+    await renderScreen(<Home />);
+    await screen.findByText('Launch day');
+    expect(screen.getAllByTestId('home-script-record')).toHaveLength(1);
+    mockPush.mockClear();
+    await fireEvent.press(screen.getByLabelText('Record “Launch day”'));
+    expect(mockPush).toHaveBeenCalledWith(`/prepare/${s.id}`);
+  });
 });
 
 describe('Library', () => {

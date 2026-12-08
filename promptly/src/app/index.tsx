@@ -164,17 +164,31 @@ export default function Home() {
               <Button testID="home-see-all-scripts" label={t('home.seeAll')} variant="ghost" onPress={() => router.push('/scripts')} />
             </View>
             {data.scripts.map((s) => (
-              <Card key={s.id} testID="home-script-item" onPress={() => router.push(`/scripts/${s.id}`)} accessibilityLabel={`${s.title}, ~${formatDuration(estimateSpeakingSeconds(s.body, paceWpm))}`} accessibilityHint={t('a11y.openScriptHint')}>
-                <Text variant="headline" numberOfLines={1}>
-                  {s.title}
-                </Text>
-                <Text muted numberOfLines={2}>
-                  {s.body}
-                </Text>
-                <Text variant="caption" muted>
-                  ~{formatDuration(estimateSpeakingSeconds(s.body, paceWpm))}
-                </Text>
-              </Card>
+              // The record shortcut sits beside the card, not inside it: a button nested in an accessible
+              // card is unreachable for VoiceOver/TalkBack.
+              <View key={s.id} style={styles.scriptRow}>
+                <Card testID="home-script-item" style={styles.flex} onPress={() => router.push(`/scripts/${s.id}`)} accessibilityLabel={`${s.title}, ~${formatDuration(estimateSpeakingSeconds(s.body, paceWpm))}`} accessibilityHint={t('a11y.openScriptHint')}>
+                  <Text variant="headline" numberOfLines={1}>
+                    {s.title}
+                  </Text>
+                  <Text muted numberOfLines={2}>
+                    {s.body}
+                  </Text>
+                  <Text variant="caption" muted>
+                    ~{formatDuration(estimateSpeakingSeconds(s.body, paceWpm))}
+                  </Text>
+                </Card>
+                {s.body.trim() ? (
+                  <IconButton
+                    testID="home-script-record"
+                    icon="videocam"
+                    label={t('home.recordScript', { title: s.title })}
+                    color="#fff"
+                    background={colors.record}
+                    onPress={() => router.push(`/prepare/${s.id}`)}
+                  />
+                ) : null}
+              </View>
             ))}
           </View>
         ) : null}
@@ -220,5 +234,6 @@ const styles = StyleSheet.create({
   section: { gap: spacing.md },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   takeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  scriptRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   thumb: { width: 44, height: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
 });
