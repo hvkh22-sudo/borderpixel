@@ -24,6 +24,7 @@ import { getRepositories } from '../../services/db';
 import { exportsDir, recordingFile } from '../../services/files';
 import { PromptlyMedia, type Job } from '../../services/nativeMedia';
 import { useAccess } from '../../state/access';
+import { noteExportForReview } from '../../services/storeReview';
 import { useFirstRun } from '../../state/firstRun';
 import { useSettings } from '../../state/settings';
 import type { Recording } from '../../storage/repositories';
@@ -112,7 +113,9 @@ export default function ExportScreen() {
     if (shouldShowUpgradeMoment(before, useAccess.getState().access.isPro)) {
       setUpgradeMoment(true);
       useFirstRun.getState().dismiss('upgradeMomentSeen', 'upgrade_moment_shown');
+      return; // one ask per moment: no rating prompt on top of the upgrade note
     }
+    void noteExportForReview();
   };
 
   const run = async (action: 'photos' | 'share') => {

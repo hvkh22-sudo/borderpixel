@@ -42,7 +42,8 @@ export type AnalyticsEvent =
   | { name: 'purchase_started'; product: 'monthly' | 'annual' | 'lifetime' }
   | { name: 'purchase_failed'; product: 'monthly' | 'annual' | 'lifetime'; reason: 'cancelled' | 'pending' | 'error' }
   | { name: 'purchase_completed'; product: 'monthly' | 'annual' | 'lifetime' | 'credits' }
-  | { name: 'purchase_restored'; found: boolean };
+  | { name: 'purchase_restored'; found: boolean }
+  | { name: 'review_prompt_requested' };
 
 type Sink = (e: AnalyticsEvent & { t: number }) => void;
 
