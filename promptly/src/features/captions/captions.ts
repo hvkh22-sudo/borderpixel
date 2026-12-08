@@ -176,7 +176,9 @@ export function fixOverlaps(cues: Cue[]): Cue[] {
  * we never invent dialogue that was not spoken.
  */
 export function correctWithScript(words: TimedWord[], script: string, minSimilarity = 0.6): TimedWord[] {
-  const scriptTokens = tokenize(script);
+  // One script token per written word: recognized words are matched one to one, so a two-word number
+  // ("twenty five") must stay two tokens here (Voice Follow merges it; see tokenize).
+  const scriptTokens = tokenize(script, { mergeNumbers: false });
   if (words.length === 0 || scriptTokens.length === 0) return words;
   const spoken = words.map((w) => normalizeWord(w.text.replace(/[^\p{L}\p{N}'’-]/gu, '')));
   const target = scriptTokens.map((t) => t.norm);

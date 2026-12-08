@@ -62,6 +62,8 @@ export interface AlignmentResult {
 interface Candidate {
   end: number;
   matches: number;
+  /** Matches on script words after the cursor: evidence the speaker actually moved on. */
+  newMatches: number;
   score: number;
   tailLen: number;
 }
@@ -243,6 +245,12 @@ export class ScriptAligner {
     if (delta <= stepLimit) {
       const needed = delta > cfg.jumpThreshold ? cfg.jumpMinMatches : minSmallStepMatches;
       if (c.matches < needed) return this.result('hold', confidence);
+      // A step further than the words just spoken (one missed word allowed) must rest on two new
+      // words: words already behind the cursor are part of the tail and would otherwise let one
+      // coincidental word in off-script talk pull the prompter up to a line ahead. The last word of
+      // the script is exempt: after it no further word can confirm the step.
+      const lastWord = c.end >= this.tokens.length - 1;
+      if (!starting && !lastWord && delta > newWords + 1 && c.newMatches < Math.min(2, c.tailLen)) return this.result('hold', confidence);
       this.cursorIndex = c.end;
       this.pendingJump = null;
       return this.result('advance', confidence);
@@ -332,8 +340,11 @@ export class ScriptAligner {
     const width = n + 1;
     let prevScore = new Float64Array(width);
     let prevMatches = new Int32Array(width);
+    let prevNew = new Int32Array(width);
     let score = new Float64Array(width);
     let matches = new Int32Array(width);
+    let fresh = new Int32Array(width);
+    const cursor = this.cursorIndex;
     let best: Candidate | null = null;
     let bestAdjusted = -Infinity;
 
@@ -341,6 +352,7 @@ export class ScriptAligner {
       const row = sims[i - 1]!;
       score[0] = 0;
       matches[0] = 0;
+      fresh[0] = 0;
       for (let j = 1; j <= n; j++) {
         // Similarities below the threshold are stored as 0 (= no match).
         const id = ids[from + j - 1]!;
@@ -352,18 +364,23 @@ export class ScriptAligner {
         const left = score[j - 1]! + GAP;
         let v = 0;
         let mc = 0;
+        let nc = 0;
         if (diag >= up && diag >= left && diag > 0) {
           v = diag;
           mc = prevMatches[j - 1]! + (isMatch ? 1 : 0);
+          nc = prevNew[j - 1]! + (isMatch && from + j - 1 > cursor ? 1 : 0);
         } else if (up >= left && up > 0) {
           v = up;
           mc = prevMatches[j]!;
+          nc = prevNew[j]!;
         } else if (left > 0) {
           v = left;
           mc = matches[j - 1]!;
+          nc = fresh[j - 1]!;
         }
         score[j] = v;
         matches[j] = mc;
+        fresh[j] = nc;
 
         // Only cells where the current script word matched are valid endings.
         if (!isMatch || v <= 0) continue;
@@ -373,11 +390,12 @@ export class ScriptAligner {
         const adjusted = v - trailingUnmatched * 0.75 - distance * 0.01;
         if (adjusted > bestAdjusted) {
           bestAdjusted = adjusted;
-          best = { end, matches: mc, score: v, tailLen: m };
+          best = { end, matches: mc, newMatches: nc, score: v, tailLen: m };
         }
       }
       [prevScore, score] = [score, prevScore];
       [prevMatches, matches] = [matches, prevMatches];
+      [prevNew, fresh] = [fresh, prevNew];
     }
     return best;
   }

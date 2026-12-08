@@ -93,6 +93,13 @@ describe('correctWithScript', () => {
     expect(fixed.map((w) => w.startMs)).toEqual(recognized.map((w) => w.startMs));
   });
 
+  it('keeps written-out two-word numbers word for word (no merging here)', () => {
+    // Script spelling wins only for words matched one to one: merged into "25", these two words
+    // would stay as recognized ("twenty five") instead of taking the script's capitals.
+    const fixed = correctWithScript(words('it took twenty five minutes'), 'It took Twenty Five minutes.');
+    expect(fixed.map((w) => w.text)).toEqual(['It', 'took', 'Twenty', 'Five', 'minutes.']);
+  });
+
   it('keeps ad-libbed words that are not in the script', () => {
     const recognized = words('okay so write your script before you hit record');
     const fixed = correctWithScript(recognized, script);

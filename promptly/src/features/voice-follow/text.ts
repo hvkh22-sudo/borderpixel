@@ -30,8 +30,25 @@ const UNITS: Record<string, number> = {
 const TENS: Record<string, number> = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
 const SCALES: Record<string, string> = { hundred: '100', thousand: '1000', million: '1000000' };
 
+// Hebrew number words (after niqqud and geresh are stripped), both genders and both spellings.
+// "שני"/"שנים" (also "second", "years") count only inside a compound such as "שנים עשר".
+const HE_UNITS: Record<string, number> = {
+  אחד: 1, אחת: 1, שתיים: 2, שתים: 2, שניים: 2, שתי: 2, שלוש: 3, שלושה: 3, שלש: 3, שלשה: 3, ארבע: 4, ארבעה: 4,
+  חמש: 5, חמישה: 5, חמשה: 5, שש: 6, שישה: 6, ששה: 6, שבע: 7, שבעה: 7, שמונה: 8, תשע: 9, תשעה: 9,
+};
+const HE_COMPOUND_UNITS: Record<string, number> = { ...HE_UNITS, שני: 2, שנים: 2 };
+const HE_TEN: Record<string, number> = { עשר: 10, עשרה: 10 };
+const HE_TENS: Record<string, number> = {
+  עשרים: 20, שלושים: 30, שלשים: 30, ארבעים: 40, חמישים: 50, חמשים: 50, שישים: 60, ששים: 60, שבעים: 70, שמונים: 80, תשעים: 90,
+};
+const HE_SCALES: Record<string, string> = { מאה: '100', אלף: '1000', מיליון: '1000000' };
+
 function numberWord(w: string): string | undefined {
   if (w in UNITS) return String(UNITS[w]);
+  if (w in HE_UNITS) return String(HE_UNITS[w]);
+  if (w in HE_TEN) return '10';
+  if (w in HE_TENS) return String(HE_TENS[w]);
+  if (w in HE_SCALES) return HE_SCALES[w];
   if (w in TENS) return String(TENS[w]);
   if (w in SCALES) return SCALES[w];
   // "twentyfive" (hyphen already removed) → 25
@@ -56,14 +73,51 @@ export function normalizeWord(word: string): string {
   return numberWord(base) ?? base;
 }
 
-export function tokenize(text: string): Token[] {
+/** Word stripped the way normalizeWord does, without turning number words into digits. */
+function bareWord(word: string): string {
+  return word.normalize('NFKD').replace(COMBINING_MARKS_RE, '').toLowerCase().replace(/[’'׳״"]/g, '').replace(/-/g, '');
+}
+
+/**
+ * Value of a two-word number ("twenty five", "עשרים וחמש", "חמש עשרה", "שנים עשר"), else undefined.
+ * Written as one token, so it matches "25" in the script or in the transcript.
+ */
+function compoundNumber(first: string, second: string): number | undefined {
+  const a = bareWord(first);
+  const b = bareWord(second);
+  if (a in TENS && b in UNITS && UNITS[b]! > 0 && UNITS[b]! < 10) return TENS[a]! + UNITS[b]!;
+  if (a in HE_TENS && b.startsWith('ו') && b.slice(1) in HE_COMPOUND_UNITS) return HE_TENS[a]! + HE_COMPOUND_UNITS[b.slice(1)]!;
+  if (a in HE_COMPOUND_UNITS && b in HE_TEN) return 10 + HE_COMPOUND_UNITS[a]!;
+  return undefined;
+}
+
+export interface TokenizeOptions {
+  /** Merge two-word numbers into one token (default true). Word counts for timing turn it off. */
+  mergeNumbers?: boolean;
+}
+
+export function tokenize(text: string, { mergeNumbers = true }: TokenizeOptions = {}): Token[] {
   const tokens: Token[] = [];
+  let pending: { raw: string; start: number } | null = null;
   for (const match of text.matchAll(WORD_RE)) {
     const raw = match[0];
     const start = match.index ?? 0;
+    if (mergeNumbers && pending && /^\s+$/u.test(text.slice(pending.start + pending.raw.length, start))) {
+      const value = compoundNumber(pending.raw, raw);
+      if (value !== undefined) {
+        // Replace the first word's token with one token spanning both words.
+        tokens[tokens.length - 1] = { norm: String(value), index: tokens.length - 1, start: pending.start, end: start + raw.length };
+        pending = null;
+        continue;
+      }
+    }
     const norm = normalizeWord(raw);
-    if (!norm) continue;
+    if (!norm) {
+      pending = null;
+      continue;
+    }
     tokens.push({ norm, index: tokens.length, start, end: start + raw.length });
+    pending = { raw, start };
   }
   return tokens;
 }
@@ -124,7 +178,7 @@ const SOUTHEAST_ASIAN_LETTERS_PER_WORD = 3.5;
  */
 export function countWords(text: string): number {
   let words = 0;
-  for (const token of tokenize(text)) {
+  for (const token of tokenize(text, { mergeNumbers: false })) {
     const raw = text.slice(token.start, token.end);
     const cjk = raw.match(CJK_CHAR_RE)?.length ?? 0;
     const sea = raw.match(SOUTHEAST_ASIAN_LETTER_RE)?.length ?? 0;

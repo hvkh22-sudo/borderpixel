@@ -87,6 +87,26 @@ describe('ScriptAligner', () => {
     expect(results.some((r) => r.kind === 'jump')).toBe(true);
   });
 
+  it('does not step ahead on one coincidental word in off-script talk', () => {
+    // Found by the benchmark (benchmark/harness.ts, "riffs"): words already read sit in the tail,
+    // and used to count as evidence, so one word a few places ahead moved the prompter there.
+    const a = new ScriptAligner(SCRIPT);
+    const read = scriptWords(0, 8); // "Hey everyone, welcome back to the channel. Today"
+    const { hyp } = speak(a, read);
+    expect(a.cursor).toBe(7);
+    // Off-script: "um" and then "show", four words ahead ("Today I want to show").
+    speak(a, ['um', 'show'], hyp);
+    expect(a.cursor).toBe(7);
+  });
+
+  it('still steps over a missed word or two once new words confirm it', () => {
+    const a = new ScriptAligner(SCRIPT);
+    const { hyp } = speak(a, scriptWords(0, 8));
+    // The recognizer missed "I want": the next two words confirm the step.
+    speak(a, scriptWords(10, 12), hyp);
+    expect(a.cursor).toBe(11);
+  });
+
   it('ignores a single coincidental far match', () => {
     const a = new ScriptAligner(SCRIPT);
     speak(a, scriptWords(0, 12));
@@ -253,6 +273,40 @@ describe('number words and digits', () => {
     expect(norms('fifteen twenty-five ninety 1,000 thousand')).toEqual(['15', '25', '90', '1000', '1000']);
     expect(norms('15 25 90 1000')).toEqual(['15', '25', '90', '1000']);
     expect(norms('ג׳ירפה end. Next')).toEqual(['גירפה', 'end', 'next']);
+  });
+
+  it('read Hebrew number words, both genders and spellings', () => {
+    expect(norms('שלושה שלוש חמישה חמשה שבע, עשר עשרים שלושים מאה אלף')).toEqual(['3', '3', '5', '5', '7', '10', '20', '30', '100', '1000']);
+    expect(norms('שבע עשרה')).toEqual(['17']);
+    // "שני" and "שנים" also mean "second" and "years": numbers only inside a compound.
+    expect(norms('יום שני לפני שנים')).toEqual(['יום', 'שני', 'לפני', 'שנים']);
+  });
+
+  it('merge two-word numbers into one token spanning both words', () => {
+    expect(norms('twenty five days')).toEqual(['25', 'days']);
+    expect(norms('עשרים וחמש דקות')).toEqual(['25', 'דקות']);
+    expect(norms('חמש עשרה דקות, שנים עשר חודשים, אחת עשרה')).toEqual(['15', 'דקות', '12', 'חודשים', '11']);
+    expect(norms('עשרים ושלושה')).toEqual(['23']);
+    const text = 'after twenty five days';
+    const t = tokenize(text);
+    expect(t.map((x) => text.slice(x.start, x.end))).toEqual(['after', 'twenty five', 'days']);
+    expect(t.map((x) => x.index)).toEqual([0, 1, 2]);
+  });
+
+  it('do not merge across punctuation or non-numbers', () => {
+    expect(norms('twenty. five')).toEqual(['20', '5']);
+    expect(norms('twenty people')).toEqual(['20', 'people']);
+    expect(norms('עשרים ושמחה')).toEqual(['20', 'ושמחה']);
+    expect(norms('twenty ten')).toEqual(['20', '10']);
+  });
+
+  it('a script that says 25 follows a speaker who says the words', () => {
+    const a = new ScriptAligner('I tried this for 25 days and my videos got better.');
+    speak(a, ['I', 'tried', 'this', 'for', 'twenty', 'five', 'days', 'and']);
+    expect(a.cursor).toBe(6);
+    const he = new ScriptAligner('לקח לי 15 דקות לצלם את זה.');
+    speak(he, ['לקח', 'לי', 'חמש', 'עשרה', 'דקות', 'לצלם']);
+    expect(he.cursor).toBe(4);
   });
 });
 
