@@ -1,0 +1,52 @@
+# Best take and take note survive a restart: record a Timed take, mark it as the best take, write a
+# note, relaunch the app, and find both in the Takes list.
+# Needs a camera (the Android emulator's virtual one is enough), so it runs with the other camera
+# flows on Android only, non-gating.
+appId: app.promptly.placeholder
+tags:
+  - camera
+---
+- runFlow: shared/launch.yaml
+- runFlow: shared/skip-onboarding.yaml
+- runFlow: shared/new-script-to-prepare.yaml
+- runFlow:
+    file: shared/record-timed-take.yaml
+    env:
+      SHOT_PREFIX: "18"
+- scrollUntilVisible:
+    element:
+      id: take-best
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: take-best
+# Selected state is readable on Android, where this flow runs.
+- assertVisible:
+    id: take-best
+    selected: true
+- tapOn:
+    id: take-note
+- inputText: "keeper e2e"
+- hideKeyboard
+- takeScreenshot: screenshots/18-1-best-and-note
+# A restart proves both were stored, not only shown.
+- stopApp
+- runFlow: shared/launch.yaml
+- tapOn:
+    id: home-takes
+- extendedWaitUntil:
+    visible:
+      id: takes-item
+    timeout: 10000
+# The note is our own text, so matching it does not depend on the UI language.
+- assertVisible: ".*keeper e2e.*"
+- takeScreenshot: screenshots/18-2-takes-list
+- tapOn: ".*keeper e2e.*"
+- scrollUntilVisible:
+    element:
+      id: take-best
+    direction: DOWN
+    centerElement: true
+- assertVisible:
+    id: take-best
+    selected: true

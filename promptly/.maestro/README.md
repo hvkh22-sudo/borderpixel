@@ -44,6 +44,7 @@ Maestro README). On the iPhone, follow the same steps by hand using the flow fil
   15-settings-persist.yaml # a setting changed in Settings survives an app restart
   16-media-selftest.yaml   # Diagnostics › media self-test (burn-in, mux, audio timing), non-gating
   17-templates-marks.yaml  # template → editor blanks + fit meter, pause mark button (gating since 2026-12-09)
+  18-best-take.yaml        # (camera, Android CI, non-gating) best take + note survive a restart
   shared/                  # helpers used with runFlow (launch, onboarding, dialogs, back, record)
 ```
 
