@@ -152,6 +152,15 @@ describe('runMediaSelfTest', () => {
     expect(mockFiles.has('file:///cache/exports/captioned_1.mp4')).toBe(false);
   });
 
+  it('leaves the running step in the report, so a native crash mid-step is still traceable', async () => {
+    const seen: Record<string, string> = {};
+    await runMediaSelfTest((step) => {
+      seen[step] = String(mockFiles.get('file:///cache/selftest/report.txt'));
+    });
+    expect(seen.burnIn).toMatch(/PASS input:.*\n\(running: burnIn\)$/s);
+    expect(seen.mux).toMatch(/PASS burnIn: finished.*\n\(running: mux\)$/s);
+  });
+
   it('places the beep WAV at the offset the timing check expects', async () => {
     const { PromptlyMedia } = jest.requireMock('../nativeMedia');
     await runMediaSelfTest();

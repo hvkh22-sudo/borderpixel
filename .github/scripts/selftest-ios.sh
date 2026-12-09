@@ -7,6 +7,12 @@ UDID="$1"
 echo "--- media self-test (flow 16, non-gating)"
 maestro --device "$UDID" test .maestro/16-media-selftest.yaml --test-output-dir e2e-ios/out-selftest
 echo "self-test flow exit: $?"
+# A native crash ends the flow without a result: print the crashing thread of the newest report.
+IPS=$(ls -t ~/Library/Logs/DiagnosticReports/Promptly*.ips 2>/dev/null | head -n 1)
+if [ -n "$IPS" ] && [ "$IPS" -nt .maestro/16-media-selftest.yaml ]; then
+  echo "--- crash report $IPS"
+  python3 ../.github/scripts/ips-summary.py "$IPS"
+fi
 mkdir -p e2e-ios/selftest
 [ -f screenshots/16-selftest.png ] && cp screenshots/16-selftest.png e2e-ios/selftest/screenshot-16-selftest.png
 C=$(xcrun simctl get_app_container "$UDID" app.promptly.placeholder data 2>/dev/null)

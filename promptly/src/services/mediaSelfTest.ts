@@ -81,21 +81,30 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e)).s
 
 export async function runMediaSelfTest(onStep?: (step: 'prepare' | 'burnIn' | 'mux' | 'audio') => void): Promise<SelfTestResult> {
   const checks: SelfTestCheck[] = [];
-  const done = (): SelfTestResult => {
-    const text = formatSelfTest(checks, Platform.OS);
+  const writeReport = (text: string) => {
     try {
       freshFile(selfTestDir(), 'report.txt').write(text);
     } catch {
       // The on-screen result is what matters; the file is for CI.
     }
+  };
+  const done = (): SelfTestResult => {
+    const text = formatSelfTest(checks, Platform.OS);
+    writeReport(text);
     return { checks, text };
+  };
+  // The report is rewritten before each step, so if a native step crashes the app, CI still
+  // reads which step was running and what passed before it.
+  const step = (name: 'prepare' | 'burnIn' | 'mux' | 'audio') => {
+    writeReport(`${formatSelfTest(checks, Platform.OS)}\n(running: ${name})`);
+    onStep?.(name);
   };
   if (!PromptlyMedia.isAvailable()) {
     checks.push({ id: 'input', ok: false, detail: 'native media module missing' });
     return done();
   }
 
-  onStep?.('prepare');
+  step('prepare');
   const dir = selfTestDir();
   let clip: File;
   let beep: File;
@@ -112,7 +121,7 @@ export async function runMediaSelfTest(onStep?: (step: 'prepare' | 'burnIn' | 'm
   const android = Platform.OS === 'android';
 
   // Burn-in: one caption over the whole clip, default style and position.
-  onStep?.('burnIn');
+  step('burnIn');
   try {
     const { cues, style } = burnInPayload([{ id: 'selftest', startMs: 0, endMs: 2000, text: 'Promptly self-test' }], 'clean', 'lower', false);
     const out = await PromptlyMedia.burnInCaptions(clip.uri, cues, style).promise;
@@ -127,7 +136,7 @@ export async function runMediaSelfTest(onStep?: (step: 'prepare' | 'burnIn' | 'm
     const info = await PromptlyMedia.getVideoInfo(dest.uri);
     checks.push(...checkBurnIn(input, info));
     if (android && info.hasAudio) {
-      onStep?.('audio');
+      step('audio');
       const a = await audioSamples(dest.uri);
       checks.push(timingCheck('burnInAudioTiming', CLIP_BEEP_MS, findToneOnsetMs(a.samples, a.sampleRate)));
     }
@@ -136,7 +145,7 @@ export async function runMediaSelfTest(onStep?: (step: 'prepare' | 'burnIn' | 'm
   }
 
   // Mux: the clip's own audio is replaced by the beep WAV placed at MUX_OFFSET_MS.
-  onStep?.('mux');
+  step('mux');
   try {
     const dest = freshFile(dir, 'mux.mp4');
     await PromptlyMedia.muxAudio(clip.uri, [{ uri: beep.uri, offsetMs: MUX_OFFSET_MS }], dest.uri).promise;
@@ -144,7 +153,7 @@ export async function runMediaSelfTest(onStep?: (step: 'prepare' | 'burnIn' | 'm
     const info = await PromptlyMedia.getVideoInfo(dest.uri);
     checks.push(...checkMux(input, info));
     if (android && info.hasAudio) {
-      onStep?.('audio');
+      step('audio');
       const a = await audioSamples(dest.uri);
       const expected = MUX_OFFSET_MS + WAV_BEEP_MS;
       checks.push(timingCheck('muxAudioTiming', expected, findToneOnsetMs(a.samples, a.sampleRate)));
