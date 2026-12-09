@@ -27,14 +27,14 @@ jobs:
       run:
         working-directory: promptly
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Select Xcode
         working-directory: .
         run: |
           XC=$(ls -d /Applications/Xcode_*.app | sort -V | tail -n 1)
           sudo xcode-select -s "$XC"
           xcodebuild -version
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
@@ -106,7 +106,7 @@ jobs:
             sips -s format jpeg -s formatOptions 45 -Z 700 "$f" --out "${f%.png}.preview.jpg" >/dev/null
             echo "=== SHOT-BEGIN ${f%.png}.preview.jpg"; base64 -i "${f%.png}.preview.jpg" | fold -w 76; echo "=== SHOT-END"
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: promptly-store-screenshots
@@ -123,8 +123,8 @@ jobs:
       run:
         working-directory: promptly
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: promptly-store-screenshots
           path: promptly/store-shots
@@ -150,7 +150,7 @@ jobs:
               print("\n".join(b[i:i + 76] for i in range(0, len(b), 76)))
               print("=== SHOT-END")
           PY
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: promptly-store-screenshots-framed
           path: promptly/store-framed
