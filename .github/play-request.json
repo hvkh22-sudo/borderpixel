@@ -1,0 +1,6 @@
+{
+  "_comment": "Edit and push on the work branch to start promptly-play. action: check (secrets only, no build) | build | submit. package: Android package name, chosen once, can never change on Google Play.",
+  "request": 1,
+  "action": "check",
+  "package": ""
+}

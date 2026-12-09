@@ -9,10 +9,19 @@
 # FIRST RELEASE: Google accepts the very first upload of a new app only through Play Console, so run
 # the first time with submit off, download the .aab from the EAS build page, and upload it in
 # Play Console → Testing → Internal testing. Later runs can upload with submit on.
+# Started by editing .github/play-request.json on the work branch (workflow_dispatch alone cannot
+# start a workflow that is not on the default branch), or by hand once it is on main. Actions:
+#   check   — read-only: are the secrets there and well-formed, does the Expo token work (no build)
+#   build   — EAS build, no upload
+#   submit  — EAS build, then upload to internal testing as a draft (not for the very first release)
+# The repository and its logs are public: eas-cli output goes through redact.py.
 # Nothing here is committed back: app.json / eas.json are patched only inside the runner.
 name: promptly-play
 
 on:
+  push:
+    branches: [claude/youthful-volta-vdsr0x]
+    paths: ['.github/play-request.json']
   workflow_dispatch:
     inputs:
       package:
@@ -39,6 +48,7 @@ jobs:
     timeout-minutes: 120
     defaults:
       run:
+        shell: bash
         working-directory: promptly
     steps:
       - uses: actions/checkout@v4
@@ -48,23 +58,56 @@ jobs:
           cache: npm
           cache-dependency-path: promptly/package-lock.json
 
+      - name: Read the request (file on push, inputs by hand)
+        id: req
+        env:
+          EVENT: ${{ github.event_name }}
+          IN_PACKAGE: ${{ inputs.package }}
+          IN_SUBMIT: ${{ inputs.submit }}
+        run: |
+          if [ "$EVENT" = "push" ]; then
+            f=../.github/play-request.json
+            ACTION=$(jq -r '.action // "check"' "$f"); PACKAGE=$(jq -r '.package // ""' "$f")
+          else
+            PACKAGE=$IN_PACKAGE; if [ "$IN_SUBMIT" = "true" ]; then ACTION=submit; else ACTION=build; fi
+          fi
+          case "$ACTION" in check|build|submit) ;; *) echo "::error::unknown action: $ACTION"; exit 1;; esac
+          if [ "$ACTION" != "check" ]; then
+            [ -n "$PACKAGE" ] || { echo "::error::$ACTION needs package"; exit 1; }
+            echo "$PACKAGE" | grep -Eq '^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$' \
+              || { echo "::error::package must look like com.example.app (lowercase letters, digits, dots)"; exit 1; }
+          fi
+          echo "action: $ACTION, package: ${PACKAGE:-none}"
+          { echo "action=$ACTION"; echo "package=$PACKAGE"; } >> "$GITHUB_OUTPUT"
+
       - name: Check secrets are present (names only)
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
-          SUBMIT: ${{ inputs.submit }}
+          ACTION: ${{ steps.req.outputs.action }}
         run: |
           missing=0
-          [ -n "$EXPO_TOKEN" ] || { echo "::error::Repository secret EXPO_TOKEN is not set"; missing=1; }
-          if [ "$SUBMIT" = "true" ] && [ -z "$GOOGLE_SERVICE_ACCOUNT_JSON" ]; then
-            echo "::error::Upload needs the GOOGLE_SERVICE_ACCOUNT_JSON secret"; missing=1
-          fi
+          if [ -n "$EXPO_TOKEN" ]; then echo "EXPO_TOKEN: set"; else echo "::error::Repository secret EXPO_TOKEN is not set"; missing=1; fi
+          if [ -n "$GOOGLE_SERVICE_ACCOUNT_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICE_ACCOUNT_JSON" | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{const k=JSON.parse(d);process.exit(k.type==="service_account"&&k.private_key?0:1)}catch{process.exit(1)}})' \
+              && echo "GOOGLE_SERVICE_ACCOUNT_JSON: set, looks like a service account key" \
+              || { echo "::error::GOOGLE_SERVICE_ACCOUNT_JSON is set but is not a service account key"; missing=1; }
+          elif [ "$ACTION" = "submit" ]; then echo "::error::Upload needs the GOOGLE_SERVICE_ACCOUNT_JSON secret"; missing=1
+          else echo "GOOGLE_SERVICE_ACCOUNT_JSON: not set (only needed for submit)"; fi
           exit $missing
 
-      - run: npm ci --no-audit --no-fund
+      - name: Check the Expo token (signed in or not; no account name)
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          npx --yes eas-cli@27.11.0 whoami >/dev/null 2>&1 && echo "Expo token: works" \
+            || { echo "::error::The Expo token was refused (expired, revoked or mistyped)"; exit 1; }
+
+      - if: steps.req.outputs.action != 'check'
+        run: npm ci --no-audit --no-fund
 
       - name: Write the service account key to a temp file
-        if: ${{ inputs.submit }}
+        if: steps.req.outputs.action == 'submit'
         env:
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
         run: |
@@ -74,31 +117,36 @@ jobs:
             || { echo "::error::GOOGLE_SERVICE_ACCOUNT_JSON is not a service account key"; exit 1; }
 
       - name: Apply the package name (and key path)
+        if: steps.req.outputs.action != 'check'
         env:
-          PACKAGE: ${{ inputs.package }}
-          SUBMIT: ${{ inputs.submit }}
+          PACKAGE: ${{ steps.req.outputs.package }}
+          ACTION: ${{ steps.req.outputs.action }}
         run: |
-          if [ "$SUBMIT" = "true" ]; then node scripts/playConfig.js "$PACKAGE" "$RUNNER_TEMP/play_key.json"
+          if [ "$ACTION" = "submit" ]; then node scripts/playConfig.js "$PACKAGE" "$RUNNER_TEMP/play_key.json"
           else node scripts/playConfig.js "$PACKAGE"; fi
 
       - name: Link the EAS project (creates it on first run)
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: npx --yes eas-cli@27.11.0 init --non-interactive --force
-
-      - name: Build the App Bundle (EAS Build, ~20–40 min)
+        if: steps.req.outputs.action != 'check'
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
-          npx --yes eas-cli@27.11.0 build --platform android --profile play --non-interactive --wait --json > "$RUNNER_TEMP/build.json"
+          set -o pipefail
+          npx --yes eas-cli@27.11.0 init --non-interactive --force 2>&1 | python3 ../.github/scripts/redact.py
+
+      - name: Build the App Bundle (EAS Build, ~20–40 min)
+        if: steps.req.outputs.action != 'check'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          npx --yes eas-cli@27.11.0 build --platform android --profile play --non-interactive --wait --json 2> >(python3 ../.github/scripts/redact.py >&2) > "$RUNNER_TEMP/build.json"
           node -e 'const b=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const id=(Array.isArray(b)?b[0]:b).id;if(!id)process.exit(1);console.log("build id: "+id);require("fs").appendFileSync(process.env.GITHUB_ENV,"EAS_BUILD_ID="+id+"\n")' "$RUNNER_TEMP/build.json"
 
       - name: Upload to internal testing (draft)
-        if: ${{ inputs.submit }}
+        if: steps.req.outputs.action == 'submit'
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         # This run's build by id (not --latest: another build finishing meanwhile must not be uploaded).
-        run: npx --yes eas-cli@27.11.0 submit --platform android --profile play --id "$EAS_BUILD_ID" --non-interactive --wait
+        run: npx --yes eas-cli@27.11.0 submit --platform android --profile play --id "$EAS_BUILD_ID" --non-interactive --wait 2>&1 | python3 ../.github/scripts/redact.py
 
       - name: Remove the key file
         if: always()
