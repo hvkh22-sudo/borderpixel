@@ -150,6 +150,8 @@ describe('Export', () => {
     const Export = require('../export/[id]').default;
     await renderScreen(<Export />);
     expect(await screen.findByText('This take no longer exists.')).toBeTruthy();
+    // The sheet draws its own title (the native iOS sheet header covered the first line).
+    expect(screen.getByRole('header', { name: 'Export' })).toBeTruthy();
     await fireEvent.press(screen.getByTestId('export-not-found-back'));
     expect(require('expo-router').router.back).toHaveBeenCalled();
   });

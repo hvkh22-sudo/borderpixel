@@ -87,15 +87,25 @@ export default function ExportScreen() {
     status.kind === "done" || status.kind === "error" ? status.message : null,
   );
 
+  // Own title instead of the native sheet header: on iOS the header covered the top of this sheet
+  // (the first line was hidden under it, CI flow 14), as it did on the Create sheet.
+  const title = (
+    <Text variant="headline" accessibilityRole="header" center>
+      {t("export.title")}
+    </Text>
+  );
+
   if (rec === undefined)
     return (
       <Screen>
+        {title}
         <DelayedLoading />
       </Screen>
     );
   if (rec === null) {
     return (
       <Screen>
+        {title}
         <Text center accessibilityLiveRegion="polite">
           {t("preview.notFound")}
         </Text>
@@ -244,6 +254,7 @@ export default function ExportScreen() {
 
   return (
     <Screen>
+      {title}
       {hasCaptions ? (
         burnInAvailable ? (
           <ListRow

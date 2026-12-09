@@ -47,7 +47,7 @@ function Navigator() {
         <Stack.Screen name="record/[id]" options={{ headerShown: false, gestureEnabled: false, animation: 'fade' }} />
         <Stack.Screen name="take/[id]" options={{ title: t('preview.title') }} />
         <Stack.Screen name="captions/[id]" options={{ title: t('captions.title') }} />
-        <Stack.Screen name="export/[id]" options={{ presentation: 'formSheet', title: t('export.title'), sheetAllowedDetents: [0.7, 0.95] }} />
+        <Stack.Screen name="export/[id]" options={{ presentation: 'formSheet', headerShown: false, sheetAllowedDetents: [0.7, 0.95] }} />
         <Stack.Screen name="takes" options={{ title: t('takes.title') }} />
         <Stack.Screen name="paywall" options={{ presentation: 'modal', headerShown: false }} />
         <Stack.Screen name="settings/index" options={{ title: t('settings.title') }} />
