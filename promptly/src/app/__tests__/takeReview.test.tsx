@@ -59,3 +59,40 @@ it('shows the best mark and the note in the Takes list', async () => {
   expect(screen.getAllByLabelText(/^Best take, /)).toHaveLength(1);
   expect(screen.getByLabelText(/^Best take, .*the keeper$/)).toBeTruthy();
 });
+
+it('saves the note when the app goes to the background', async () => {
+  const { AppState } = require('react-native');
+  const listeners: ((s: string) => void)[] = [];
+  // The preset's AppState.addEventListener is already a mock; wrap it and put it back afterwards.
+  const original = AppState.addEventListener;
+  AppState.addEventListener = (type: string, listener: (s: string) => void) => {
+    listeners.push(listener);
+    return { remove: () => {} };
+  };
+  try {
+    const a = await take('s1', 'a.mp4');
+    const view = await renderScreen(<TakeReview id={a.id} isBest={false} note={null} onChanged={() => {}} />);
+    await fireEvent.changeText(screen.getByTestId('take-note'), 'typed, then home button');
+    expect(listeners).toHaveLength(1);
+    listeners[0]!('background');
+    await waitFor(async () => expect((await mockRepos.recordings.get(a.id))?.note).toBe('typed, then home button'));
+    view.unmount();
+  } finally {
+    AppState.addEventListener = original;
+  }
+});
+
+it('retries clearing the note after a failed write', async () => {
+  const a = await take('s1', 'a.mp4');
+  await mockRepos.recordings.setNote(a.id, 'old');
+  const setNote = jest.spyOn(mockRepos.recordings, 'setNote').mockRejectedValueOnce(new Error('disk full'));
+  await renderScreen(<TakeReview id={a.id} isBest={false} note="old" onChanged={() => {}} />);
+  const input = screen.getByTestId('take-note');
+  await fireEvent.changeText(input, '');
+  await fireEvent(input, 'endEditing');
+  await waitFor(() => expect(setNote).toHaveBeenCalledTimes(1));
+  // The clear failed, so the database still holds "old"; ending the edit again must write.
+  await fireEvent(input, 'endEditing');
+  await waitFor(() => expect(setNote).toHaveBeenCalledTimes(2));
+  await waitFor(async () => expect((await mockRepos.recordings.get(a.id))?.note ?? null).toBeNull());
+});

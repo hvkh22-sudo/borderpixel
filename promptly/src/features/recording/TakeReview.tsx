@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { AppState, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button } from '../../components/Button';
 import { t } from '../../localization/i18n';
@@ -20,12 +20,14 @@ interface Props {
 
 /**
  * Take screen: mark the best take and keep a short private note. The note saves when editing
- * ends and when the screen goes away, so a quick back swipe does not lose it.
+ * ends, when the app goes to the background and when the screen goes away, so neither a quick
+ * back swipe nor the OS killing a backgrounded app loses it.
  */
 export function TakeReview({ id, isBest, note, onChanged }: Props) {
   const { colors } = useTheme();
   const [text, setText] = useState(note ?? '');
-  const saved = useRef(normalizeTakeNote(note ?? ''));
+  // What the database holds; undefined after a failed write (unknown, so the next save always writes).
+  const saved = useRef<string | null | undefined>(normalizeTakeNote(note ?? ''));
   const latest = useRef(text);
   const idRef = useRef(id);
   useEffect(() => {
@@ -40,11 +42,18 @@ export function TakeReview({ id, isBest, note, onChanged }: Props) {
     try {
       await (await getRepositories()).recordings.setNote(idRef.current, latest.current);
     } catch (e) {
-      saved.current = null; // retry on the next save
+      saved.current = undefined; // unknown: retry on the next save, even for an empty note
       logDiagnostic('storage', 'take_note_failed', e);
     }
   }, []);
   useEffect(() => () => void saveNote(), [saveNote]);
+  // Going to the background does not blur the field on iOS, and the OS may then kill the app.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') void saveNote();
+    });
+    return () => sub.remove();
+  }, [saveNote]);
 
   const toggleBest = async () => {
     try {

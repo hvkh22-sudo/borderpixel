@@ -51,6 +51,30 @@ describe('AnalyticsBatcher', () => {
     await b.flush();
     expect(batches[0]!.events.map((e) => e.t)).toEqual([3, 4, 5, 6, 7]);
   });
+
+  it('does not put back a batch that failed after opt-out cleared the queue', async () => {
+    let reject: (e: Error) => void = () => {};
+    const sent: AnalyticsBatch[] = [];
+    let calls = 0;
+    const adapter: AnalyticsAdapter = {
+      name: 'test',
+      send: (batch) => {
+        calls++;
+        if (calls === 1) return new Promise<void>((_, r) => (reject = r));
+        sent.push(batch);
+        return Promise.resolve();
+      },
+    };
+    const b = new AnalyticsBatcher({ adapter, session: 's', app, batchSize: 10 });
+    b.add(ev(1));
+    const inFlight = b.flush();
+    b.clear(); // the user turns analytics off while the send is in flight
+    reject(new Error('offline'));
+    await inFlight;
+    expect(b.pending).toBe(0);
+    await b.flush();
+    expect(sent).toHaveLength(0);
+  });
 });
 
 describe('resolveAdapter', () => {

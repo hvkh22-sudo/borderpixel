@@ -10,6 +10,7 @@
  *   (no device id, no advertising id, no user id);
  * - the queue is bounded (oldest dropped first) and lives in memory only;
  * - a failed batch is retried once on the next flush, then dropped;
+ * - clear() (opt-out) also discards a batch whose send was in flight and then failed;
  * - nothing throws into the app.
  */
 import type { AnalyticsEvent } from './analytics';
@@ -44,12 +45,15 @@ export class AnalyticsBatcher {
   private queue: TimedEvent[] = [];
   private retry: TimedEvent[] | null = null;
   private sending = false;
+  /** Bumped by clear(): a send that was in flight then must not put its events back. */
+  private generation = 0;
   dropped = 0;
 
   constructor(private readonly opts: BatcherOptions) {}
 
   /** Opt-out: forget everything not yet sent. */
   clear(): void {
+    this.generation++;
     this.queue = [];
     this.retry = null;
   }
@@ -81,7 +85,8 @@ export class AnalyticsBatcher {
       }
       if (this.queue.length === 0) return;
       const batch = this.queue.splice(0, this.opts.batchSize ?? BATCH_SIZE);
-      if (!(await this.trySend(batch))) this.retry = batch;
+      const gen = this.generation;
+      if (!(await this.trySend(batch)) && gen === this.generation) this.retry = batch;
     } finally {
       this.sending = false;
     }
