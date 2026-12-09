@@ -1,0 +1,38 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "jest",
+  "jest": {
+    "projectType": "custom",
+    "enableFindRelatedTests": false,
+    "config": {
+      "testMatch": [
+        "<rootDir>/src/features/captions/__tests__/*.test.ts",
+        "<rootDir>/src/__tests__/properties.test.ts",
+        "<rootDir>/src/__tests__/properties.recordingAndStorage.test.ts",
+        "<rootDir>/src/features/monetization/__tests__/entitlements.test.ts",
+        "<rootDir>/src/services/__tests__/purchases.test.ts",
+        "<rootDir>/src/services/__tests__/transcription.test.ts",
+        "<rootDir>/src/storage/__tests__/repositories.test.ts",
+        "<rootDir>/src/app/__tests__/takeReview.test.tsx"
+      ]
+    }
+  },
+  "mutate": [
+    "src/features/captions/captions.ts",
+    "src/features/captions/longTake.ts",
+    "src/features/monetization/entitlements.ts",
+    "src/storage/repositories.ts:395-547"
+  ],
+  "coverageAnalysis": "off",
+  "reporters": [
+    "clear-text",
+    "json"
+  ],
+  "jsonReporter": {
+    "fileName": "reports/mutation/mutation-part3.json"
+  },
+  "tempDirName": ".stryker-tmp",
+  "concurrency": 4,
+  "timeoutMS": 20000,
+  "_comment": "Mutation testing part 3 (night 2026-12-09, item 25): captions/SRT, long-take chunking, entitlements, and the takes part of the repositories (best take, note). Run like stryker.config.json with `npx stryker run stryker.part3.config.json`."
+}
