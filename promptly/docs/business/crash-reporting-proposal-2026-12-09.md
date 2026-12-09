@@ -26,7 +26,7 @@ sentry.io/pricing before deciding.
 Sentry on the free Developer plan, crashes and errors only. Settings:
 - no performance tracing, no session replay, no screenshots;
 - `sendDefaultPii: false`, a `beforeSend` that drops breadcrumbs carrying UI text, and no script text,
-  transcript or file path in error messages (`logDiagnostic` already keeps codes only);
+  transcript or file path in error messages (`logDiagnostic` already keeps codes and short messages, with file paths removed);
 - crash reports only from release builds.
 
 ## What changes if approved
