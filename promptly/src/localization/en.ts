@@ -554,6 +554,8 @@ export const en = {
       { q: 'Is the script visible in my video?', a: 'No. The script is drawn on your screen only. The camera records the scene without it.' },
       { q: 'Voice Follow lost my place', a: 'Tap the line you are reading to jump there. Speaking a few words from the script also helps it find you again.' },
       { q: 'Can I mark pauses and emphasis?', a: 'Yes. Type // where you want to pause (or tap the pause button in the editor), and put *stars* around words to stress. The prompter highlights them; they never appear in captions or in the video.' },
+      { q: 'How do I start from a template or a file?', a: 'On Home, tap “Create a video”, then “Start from a template” or “Import a text file” (.txt or .md). Templates have [blanks] in square brackets; the editor shows how many are still empty.' },
+      { q: 'What do 15s, 30s, 60s and 90s in the editor mean?', a: 'They estimate whether the script fits a video of that length at your speaking pace. A check mark means it fits. The estimate learns from your takes, so it gets closer over time.' },
       { q: 'Where are my recordings?', a: 'In Takes, inside Promptly. Use Export to save them to Photos or share them.' },
       { q: 'How do I cancel my subscription?', a: 'Open Settings › Subscription › Manage subscription. You can also cancel in your store account settings.' },
     ],

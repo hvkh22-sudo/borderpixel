@@ -570,6 +570,8 @@ export const es: Strings = {
       { q: '¿El guion se ve en mi video?', a: 'No. El guion solo se muestra en tu pantalla. La cámara graba la escena sin él.' },
       { q: 'Seguimiento de voz perdió mi posición', a: 'Toca la línea que estás leyendo para saltar ahí. Decir algunas palabras del guion también ayuda a que te vuelva a encontrar.' },
       { q: '¿Puedo marcar pausas y énfasis?', a: 'Sí. Escribe // donde quieras hacer una pausa (o toca el botón de pausa en el editor) y pon *asteriscos* alrededor de las palabras que quieras enfatizar. El teleprompter las resalta; nunca aparecen en los subtítulos ni en el video.' },
+      { q: '¿Cómo empiezo con una plantilla o un archivo?', a: 'En Inicio, toca «Crear un video» y luego «Empezar con una plantilla» o «Importar un archivo de texto» (.txt o .md). Las plantillas tienen [espacios] entre corchetes; el editor muestra cuántos quedan vacíos.' },
+      { q: '¿Qué significan 15 s, 30 s, 60 s y 90 s en el editor?', a: 'Estiman si el guion cabe en un video de esa duración a tu ritmo de habla. Una marca de verificación indica que cabe. La estimación aprende de tus tomas, así que se ajusta con el tiempo.' },
       { q: '¿Dónde están mis grabaciones?', a: 'En Tomas, dentro de Promptly. Usa Exportar para guardarlas en Fotos o compartirlas.' },
       { q: '¿Cómo cancelo mi suscripción?', a: 'Abre Configuración › Suscripción › Administrar suscripción. También puedes cancelarla en la configuración de tu cuenta de la tienda.' },
     ],

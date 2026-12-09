@@ -572,6 +572,8 @@ export const fr: Strings = {
       { q: 'Le script est-il visible dans ma vidéo ?', a: 'Non. Le script s’affiche uniquement sur votre écran. La caméra filme la scène sans lui.' },
       { q: 'Le Suivi vocal a perdu ma position', a: 'Touchez la ligne que vous lisez pour y aller directement. Prononcer quelques mots du script l’aide aussi à vous retrouver.' },
       { q: 'Puis-je marquer des pauses et des mots à accentuer ?', a: 'Oui. Tapez // là où vous voulez faire une pause (ou touchez le bouton de pause dans l’éditeur), et entourez de *étoiles* les mots à accentuer. Le téléprompteur les met en évidence ; ils n’apparaissent jamais dans les sous-titres ni dans la vidéo.' },
+      { q: 'Comment partir d’un modèle ou d’un fichier ?', a: 'Sur l’accueil, touchez « Créer une vidéo », puis « Partir d’un modèle » ou « Importer un fichier texte » (.txt ou .md). Les modèles contiennent des [blancs] entre crochets ; l’éditeur indique combien restent à remplir.' },
+      { q: 'Que signifient 15 s, 30 s, 60 s et 90 s dans l’éditeur ?', a: 'Ils estiment si le script tient dans une vidéo de cette durée à votre rythme de parole. Une coche signifie qu’il tient. L’estimation apprend de vos prises et devient plus précise avec le temps.' },
       { q: 'Où sont mes enregistrements ?', a: 'Dans Prises, au sein de Promptly. Utilisez Exporter pour les enregistrer dans Photos ou les partager.' },
       { q: 'Comment résilier mon abonnement ?', a: 'Ouvrez Réglages › Abonnement › Gérer l’abonnement. Vous pouvez aussi résilier dans les réglages de votre compte de la boutique.' },
     ],

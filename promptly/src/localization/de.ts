@@ -570,6 +570,8 @@ export const de: Strings = {
       { q: 'Ist das Skript in meinem Video zu sehen?', a: 'Nein. Das Skript wird nur auf deinem Bildschirm angezeigt. Die Kamera nimmt die Szene ohne es auf.' },
       { q: 'Stimm-Tracking hat meine Stelle verloren', a: 'Tippe auf die Zeile, die du gerade liest, um dorthin zu springen. Wenn du ein paar Wörter aus dem Skript sprichst, findet es dich auch wieder.' },
       { q: 'Kann ich Pausen und Betonungen markieren?', a: 'Ja. Tippe // dort, wo du eine Pause machen willst (oder nutze die Pausen-Taste im Editor), und setze *Sternchen* um Wörter, die du betonen willst. Der Teleprompter hebt sie hervor; in Untertiteln und im Video erscheinen sie nie.' },
+      { q: 'Wie starte ich mit einer Vorlage oder einer Datei?', a: 'Tippe auf der Startseite auf „Video erstellen“ und dann auf „Mit Vorlage starten“ oder „Textdatei importieren“ (.txt oder .md). Vorlagen enthalten [Lücken] in eckigen Klammern; der Editor zeigt, wie viele noch leer sind.' },
+      { q: 'Was bedeuten 15 s, 30 s, 60 s und 90 s im Editor?', a: 'Sie schätzen, ob das Skript bei deinem Sprechtempo in ein Video dieser Länge passt. Ein Häkchen heißt: Es passt. Die Schätzung lernt aus deinen Takes und wird mit der Zeit genauer.' },
       { q: 'Wo sind meine Aufnahmen?', a: 'Unter „Deine Takes“ in Promptly. Mit „Exportieren“ speicherst du sie in Fotos oder teilst sie.' },
       { q: 'Wie kündige ich mein Abo?', a: 'Öffne Einstellungen › Abo › Abo verwalten. Du kannst auch in den Einstellungen deines Store-Kontos kündigen.' },
     ],

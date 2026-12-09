@@ -568,6 +568,8 @@ export const pt: Strings = {
       { q: 'O roteiro aparece no meu vídeo?', a: 'Não. O roteiro aparece só na sua tela. A câmera grava a cena sem ele.' },
       { q: 'A Rolagem por voz perdeu o ponto', a: 'Toque na linha que você está lendo para pular até ela. Falar algumas palavras do roteiro também ajuda a reencontrar o ponto.' },
       { q: 'Posso marcar pausas e ênfases?', a: 'Sim. Digite // onde quiser pausar (ou toque no botão de pausa no editor) e coloque *asteriscos* em volta das palavras que quer enfatizar. O teleprompter as destaca; elas nunca aparecem nas legendas nem no vídeo.' },
+      { q: 'Como começo com um modelo ou um arquivo?', a: 'Na tela inicial, toque em “Criar um vídeo” e depois em “Começar com um modelo” ou “Importar um arquivo de texto” (.txt ou .md). Os modelos têm [lacunas] entre colchetes; o editor mostra quantas ainda estão vazias.' },
+      { q: 'O que significam 15 s, 30 s, 60 s e 90 s no editor?', a: 'Eles estimam se o roteiro cabe em um vídeo dessa duração no seu ritmo de fala. Uma marca de verificação indica que cabe. A estimativa aprende com as suas tomadas e fica mais precisa com o tempo.' },
       { q: 'Onde ficam minhas gravações?', a: 'Em Tomadas, dentro do Promptly. Use Exportar para salvá-las em Fotos ou compartilhá-las.' },
       { q: 'Como cancelo minha assinatura?', a: 'Abra Ajustes › Assinatura › Gerenciar assinatura. Você também pode cancelar nos ajustes da conta da loja.' },
     ],
