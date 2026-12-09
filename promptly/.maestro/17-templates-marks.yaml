@@ -3,8 +3,8 @@
 # English UI only (the blank counter is matched by text).
 appId: app.promptly.placeholder
 tags:
-  # Non-gating while new: runs in its own CI step until it has passed on both platforms.
-  - new
+  # Gating since 2026-12-09: passed 4 times on Android and twice on iOS in its non-gating step.
+  - core
 ---
 - runFlow: shared/launch.yaml
 - runFlow: shared/skip-onboarding.yaml
