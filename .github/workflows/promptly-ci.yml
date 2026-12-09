@@ -110,7 +110,9 @@ jobs:
       - name: Install Maestro
         working-directory: .
         run: |
-          curl -fsSL https://get.maestro.mobile.dev | bash
+          # Maestro pinned (security review: installer used to fetch the latest release); bump on purpose.
+          curl -fsSL https://get.maestro.mobile.dev | MAESTRO_VERSION=2.13.0 bash
+          "$HOME/.maestro/bin/maestro" --version 2>/dev/null | grep -qF 2.13.0 || { echo "::error::Maestro is not 2.13.0"; exit 1; }
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
           # ImageMagick: trims Play screenshots to 2:1 and shrinks the previews printed to the log.
           command -v convert >/dev/null || command -v magick >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick; }
@@ -204,7 +206,9 @@ jobs:
       # Simulator ≠ iPhone: no camera and simulated audio, so camera flows are skipped here.
       - name: Run flows on iOS Simulator
         run: |
-          curl -fsSL https://get.maestro.mobile.dev | bash
+          # Maestro pinned (security review: installer used to fetch the latest release); bump on purpose.
+          curl -fsSL https://get.maestro.mobile.dev | MAESTRO_VERSION=2.13.0 bash
+          "$HOME/.maestro/bin/maestro" --version 2>/dev/null | grep -qF 2.13.0 || { echo "::error::Maestro is not 2.13.0"; exit 1; }
           export PATH="$HOME/.maestro/bin:$PATH"
           UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print(next(x['udid'] for k,v in sorted(d.items(),reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
           xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b

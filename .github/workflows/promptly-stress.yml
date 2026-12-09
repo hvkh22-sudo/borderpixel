@@ -43,7 +43,9 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Install Maestro
         run: |
-          curl -fsSL https://get.maestro.mobile.dev | bash
+          # Maestro pinned (security review: installer used to fetch the latest release); bump on purpose.
+          curl -fsSL https://get.maestro.mobile.dev | MAESTRO_VERSION=2.13.0 bash
+          "$HOME/.maestro/bin/maestro" --version 2>/dev/null | grep -qF 2.13.0 || { echo "::error::Maestro is not 2.13.0"; exit 1; }
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
       - name: Repeat camera flows
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0

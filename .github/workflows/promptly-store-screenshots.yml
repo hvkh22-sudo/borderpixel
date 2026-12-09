@@ -52,7 +52,9 @@ jobs:
             CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || { grep -n -E 'error:' -A8 build.log | head -120; tail -n 40 build.log; exit 1; }
       - name: Capture screenshots
         run: |
-          curl -fsSL https://get.maestro.mobile.dev | bash
+          # Maestro pinned (security review: installer used to fetch the latest release); bump on purpose.
+          curl -fsSL https://get.maestro.mobile.dev | MAESTRO_VERSION=2.13.0 bash
+          "$HOME/.maestro/bin/maestro" --version 2>/dev/null | grep -qF 2.13.0 || { echo "::error::Maestro is not 2.13.0"; exit 1; }
           export PATH="$HOME/.maestro/bin:$PATH"
           # A freshly booted simulator (the iPad above all) can need minutes before the driver answers.
           export MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
