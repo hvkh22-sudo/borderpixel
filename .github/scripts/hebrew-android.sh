@@ -24,6 +24,12 @@ if ! maestro test .maestro/07-hebrew-rtl.yaml --test-output-dir e2e/out-he \
   adb exec-out screencap -p > e2e/he/screenshot-he-failure.png
 fi
 find e2e/out-he screenshots -name '07-*.png' 2>/dev/null | while read -r f; do cp "$f" "e2e/he/screenshot-$(basename "$f")"; done
+# Core flows that select only by testID, again in Hebrew. Non-gating, no retry, so a failure shows.
+echo "--- Core flows in Hebrew (01, 06, 10, 15; non-gating)"
+for f in 01-first-run 06-paywall 10-ai-hidden 15-settings-persist; do
+  if maestro test .maestro/$f.yaml --test-output-dir e2e/out-he-core; then echo "Hebrew $f on Android: PASS"
+  else echo "Hebrew $f on Android: FAIL (non-gating)"; adb exec-out screencap -p > "e2e/he/screenshot-he-$f-failure.png"; fi
+done
 # Hebrew Play screenshots while the system language is still Hebrew.
 sh ../.github/scripts/play-store-android.sh he
 set_locale en-US

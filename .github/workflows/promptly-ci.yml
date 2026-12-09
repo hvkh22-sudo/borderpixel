@@ -268,6 +268,13 @@ jobs:
             || { echo "Hebrew flow: retrying once"; maestro --device "$UDID" test .maestro/07-hebrew-rtl.yaml --test-output-dir e2e-ios/out-he; } \
             || { echo "Hebrew flow failed (non-gating)"; xcrun simctl io "$UDID" screenshot e2e-ios/he/screenshot-he-failure.png; }
           find e2e-ios/out-he screenshots -name '07-*.png' 2>/dev/null | while read -r f; do cp "$f" "e2e-ios/he/screenshot-$(basename "$f")"; done
+          # Core flows that select only by testID, again with the system in Hebrew (RTL layout, Hebrew
+          # strings). Non-gating until they have a passing record; no retry, so a failure shows.
+          echo "--- Core flows in Hebrew (01, 06, 10, 15; non-gating)"
+          for f in 01-first-run 06-paywall 10-ai-hidden 15-settings-persist; do
+            maestro --device "$UDID" test .maestro/$f.yaml --test-output-dir e2e-ios/out-he-core && echo "Hebrew $f on iOS: PASS" \
+              || { echo "Hebrew $f on iOS: FAIL (non-gating)"; xcrun simctl io "$UDID" screenshot "e2e-ios/he/screenshot-he-$f-failure.png" || true; }
+          done
           sh ../.github/scripts/print-failure-shots.sh e2e-ios
           sh ../.github/scripts/print-e2e-diagnostics.sh e2e-ios/debug e2e-ios/out e2e-ios/maestro-home
           echo "--- iOS crash reports for Promptly (simulator)"
