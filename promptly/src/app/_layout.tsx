@@ -1,9 +1,10 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Platform, useWindowDimensions, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { createSheetDetents } from '../components/sheetDetents';
 import { useBootstrap } from '../hooks/useBootstrap';
 import { t } from '../localization/i18n';
 import { ThemeProvider, useTheme } from '../theme/ThemeProvider';
@@ -15,8 +16,7 @@ export const unstable_settings = { initialRouteName: 'index' };
 function Navigator() {
   const { colors, dark } = useTheme();
   const { ready } = useBootstrap();
-  // The three Create options don't fit the half-height sheet at large text sizes; open it taller there.
-  const createDetents = useWindowDimensions().fontScale > 1.3 ? [0.9] : [0.55, 0.9];
+  const createDetents = createSheetDetents(useWindowDimensions(), Platform.OS === 'ios' && Platform.isPad);
   if (!ready) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background }}>

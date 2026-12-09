@@ -69,6 +69,15 @@ tags:
 # Long-press opens the script actions (the "…" button is nested and not reachable on iOS).
 - longPressOn:
     id: library-script-item
+# The first press can be eaten by dismissing the keyboard (as in flow 02): try once more if the
+# actions sheet is not up.
+- runFlow:
+    when:
+      notVisible:
+        id: script-action-delete
+    commands:
+      - longPressOn:
+          id: library-script-item
 - tapOn:
     id: script-action-delete
 - tapOn:
