@@ -22,6 +22,15 @@ Collected on 2026-12-07 with `grep -rn Promptly` (excluding node_modules and gen
 ## Can stay
 - Internal identifiers (`PromptlyMedia`, file names, docs, the repository folder).
 
+## One command (2026-12-09)
+`node scripts/rename.js --name "<Name>" --scheme <scheme> --id <reverse.dns.id>` prints every file it
+would change (66 today); add `--write` to apply. It covers the visible name in the seven UI
+dictionaries, the iOS permission texts, the sample scripts and templates, the Home title
+(`APP_NAME` in `src/services/config.ts`), the store texts and the static site pages; `app.json`
+(name, slug, scheme, both store ids); and the app id and `promptly://` links in E2E flows and CI.
+It does not touch the RevenueCat, App Store Connect or Play Console setup, the site's URL path, or
+internal identifiers. Unit-tested (`scripts/__tests__/rename.test.js`).
+
 ## Suggested order
 1. Founder picks the name (and checks trademark and store availability).
 2. One commit: app.json ids + scheme + Maestro appId/links + visible strings + sample + store texts + site.

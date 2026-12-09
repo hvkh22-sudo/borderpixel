@@ -19,6 +19,7 @@ import { useFocusData } from '../hooks/useAsyncData';
 import { currentLanguage, formatClock, formatDuration, t } from '../localization/i18n';
 import { flipInRtl } from '../localization/layoutDirection';
 import { track } from '../services/analytics';
+import { APP_NAME } from '../services/config';
 import { getRepositories } from '../services/db';
 import { useFirstRun } from '../state/firstRun';
 import { useSession } from '../state/session';
@@ -75,7 +76,7 @@ export default function Home() {
     <SafeAreaView style={[styles.flex, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={styles.topBar}>
         <Text variant="title" accessibilityRole="header">
-          Promptly
+          {APP_NAME}
         </Text>
         <View style={styles.row}>
           <IconButton testID="home-takes" icon="film-outline" label={t('home.takes')} onPress={() => router.push('/takes')} />
