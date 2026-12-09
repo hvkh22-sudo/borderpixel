@@ -5,7 +5,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 
-import { collectBackup, serializeBackup } from '../../storage/backup';
+import { BackupError, collectBackup, serializeBackup } from '../../storage/backup';
 import { createRepos, renderScreen } from './testUtils';
 
 let mockRepos: Awaited<ReturnType<typeof createRepos>>;
@@ -43,6 +43,14 @@ it('rejects files that are not backups', async () => {
   await renderScreen(<Privacy />);
   await fireEvent.press(screen.getByLabelText('Import scripts'));
   await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('This file isn’t a Promptly scripts backup.'));
+});
+
+it('says the file is too large instead of "not a backup" when the picker refuses it', async () => {
+  mockPick.mockRejectedValue(new BackupError('too_large', '999999999'));
+  const Privacy = require('../settings/privacy').default;
+  await renderScreen(<Privacy />);
+  await fireEvent.press(screen.getByLabelText('Import scripts'));
+  await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('This file is too large to be a Promptly scripts backup.'));
 });
 
 it('restores a script that was deleted after the backup was made', async () => {

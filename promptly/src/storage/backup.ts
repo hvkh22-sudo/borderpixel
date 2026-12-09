@@ -25,7 +25,7 @@ export interface BackupFile extends BackupData {
   exportedAt: number;
 }
 
-export type BackupErrorCode = 'invalid_json' | 'not_a_backup' | 'unsupported_version' | 'malformed';
+export type BackupErrorCode = 'invalid_json' | 'not_a_backup' | 'unsupported_version' | 'malformed' | 'too_large';
 
 export class BackupError extends Error {
   constructor(

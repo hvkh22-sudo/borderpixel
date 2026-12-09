@@ -2,8 +2,28 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 
+import { BackupError } from '../storage/backup';
+
+/**
+ * Far above any real backup (thousands of scripts with their version history), low enough that a
+ * wrong pick (a video, a disk image) is refused before it is read into memory.
+ */
+export const MAX_BACKUP_BYTES = 50 * 1024 * 1024;
+
 export async function pickBackupText(): Promise<string | null> {
   const res = await DocumentPicker.getDocumentAsync({ type: ['application/json', 'text/plain', '*/*'], copyToCacheDirectory: true, multiple: false });
-  if (res.canceled || !res.assets[0]) return null;
-  return new File(res.assets[0].uri).text();
+  const asset = res.canceled ? undefined : res.assets[0];
+  if (!asset) return null;
+  const file = new File(asset.uri);
+  try {
+    const size = typeof asset.size === 'number' ? asset.size : file.size;
+    if (typeof size === 'number' && size > MAX_BACKUP_BYTES) throw new BackupError('too_large', String(size));
+    return await file.text();
+  } finally {
+    try {
+      file.delete(); // the picker's cache copy (it holds every script in plain text), not the user's file
+    } catch {
+      // A leftover copy in the cache is harmless and the system clears it.
+    }
+  }
 }

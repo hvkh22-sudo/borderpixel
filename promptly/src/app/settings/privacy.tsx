@@ -56,7 +56,7 @@ export default function Privacy() {
       const r = await importBackup(await getRepositories(), text, randomUUID);
       Alert.alert(r.scriptsAdded + r.foldersAdded === 0 ? t('privacy.importNothing') : t('privacy.importDone', { scripts: r.scriptsAdded, folders: r.foldersAdded }));
     } catch (e) {
-      Alert.alert(e instanceof BackupError ? t('privacy.importInvalid') : t('errors.generic'));
+      Alert.alert(e instanceof BackupError ? t(e.code === 'too_large' ? 'privacy.importTooLarge' : 'privacy.importInvalid') : t('errors.generic'));
     }
   };
 

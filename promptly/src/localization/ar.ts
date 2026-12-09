@@ -565,6 +565,7 @@ export const ar: Strings = {
     importDone: 'اكتمل الاستيراد. النصوص: {scripts} · المجلدات: {folders}',
     importNothing: 'كل ما في هذا الملف موجود بالفعل في Promptly.',
     importInvalid: 'هذا الملف ليس نسخة احتياطية لنصوص Promptly.',
+    importTooLarge: 'هذا الملف أكبر من أن يكون نسخة احتياطية لنصوص Promptly.',
   },
   help: {
     title: 'المساعدة والدعم',

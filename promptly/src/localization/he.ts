@@ -564,6 +564,7 @@ export const he: Strings = {
     importDone: 'הייבוא הסתיים. תסריטים: {scripts} · תיקיות: {folders}',
     importNothing: 'כל מה שבקובץ כבר קיים ב-Promptly.',
     importInvalid: 'הקובץ הזה אינו גיבוי תסריטים של Promptly.',
+    importTooLarge: 'הקובץ הזה גדול מדי בשביל גיבוי תסריטים של Promptly.',
   },
   help: {
     title: 'עזרה ותמיכה',

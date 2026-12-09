@@ -561,6 +561,7 @@ export const pt: Strings = {
     importDone: 'Importação concluída. Roteiros: {scripts} · Pastas: {folders}',
     importNothing: 'Tudo neste arquivo já está no Promptly.',
     importInvalid: 'Este arquivo não é um backup de roteiros do Promptly.',
+    importTooLarge: 'Este arquivo é grande demais para ser um backup de roteiros do Promptly.',
   },
   help: {
     title: 'Ajuda e suporte',

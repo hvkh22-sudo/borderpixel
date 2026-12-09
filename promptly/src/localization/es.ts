@@ -563,6 +563,7 @@ export const es: Strings = {
     importDone: 'Importación terminada. Guiones: {scripts} · Carpetas: {folders}',
     importNothing: 'Todo lo de este archivo ya está en Promptly.',
     importInvalid: 'Este archivo no es una copia de seguridad de guiones de Promptly.',
+    importTooLarge: 'Este archivo es demasiado grande para ser una copia de seguridad de guiones de Promptly.',
   },
   help: {
     title: 'Ayuda y soporte',

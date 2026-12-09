@@ -565,6 +565,7 @@ export const fr: Strings = {
     importDone: 'Importation terminée. Scripts : {scripts} · Dossiers : {folders}',
     importNothing: 'Tout le contenu de ce fichier est déjà dans Promptly.',
     importInvalid: 'Ce fichier n’est pas une sauvegarde de scripts Promptly.',
+    importTooLarge: 'Ce fichier est trop volumineux pour être une sauvegarde de scripts Promptly.',
   },
   help: {
     title: 'Aide et assistance',

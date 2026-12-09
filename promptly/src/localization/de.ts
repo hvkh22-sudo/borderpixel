@@ -563,6 +563,7 @@ export const de: Strings = {
     importDone: 'Import abgeschlossen. Skripte: {scripts} · Ordner: {folders}',
     importNothing: 'Alles aus dieser Datei ist schon in Promptly.',
     importInvalid: 'Diese Datei ist kein Promptly-Skript-Backup.',
+    importTooLarge: 'Diese Datei ist zu groß für ein Promptly-Skript-Backup.',
   },
   help: {
     title: 'Hilfe & Support',

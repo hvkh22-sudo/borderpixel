@@ -547,6 +547,7 @@ export const en = {
     importDone: 'Import finished. Scripts: {scripts} · Folders: {folders}',
     importNothing: 'Everything in this file is already in Promptly.',
     importInvalid: 'This file isn’t a Promptly scripts backup.',
+    importTooLarge: 'This file is too large to be a Promptly scripts backup.',
   },
   help: {
     title: 'Help & support',
