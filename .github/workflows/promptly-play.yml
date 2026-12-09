@@ -74,7 +74,8 @@ jobs:
           case "$ACTION" in check|build|submit) ;; *) echo "::error::unknown action: $ACTION"; exit 1;; esac
           if [ "$ACTION" != "check" ]; then
             [ -n "$PACKAGE" ] || { echo "::error::$ACTION needs package"; exit 1; }
-            echo "$PACKAGE" | grep -Eq '^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$' \
+            re_pkg='^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$'
+            [[ "$PACKAGE" =~ $re_pkg ]] \
               || { echo "::error::package must look like com.example.app (lowercase letters, digits, dots)"; exit 1; }
           fi
           echo "action: $ACTION, package: ${PACKAGE:-none}"

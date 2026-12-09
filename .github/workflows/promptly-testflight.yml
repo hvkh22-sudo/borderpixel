@@ -92,6 +92,12 @@ jobs:
           case "$ACTION" in check|credentials|build|submit) ;; *) echo "::error::unknown action: $ACTION"; exit 1;; esac
           case "$TEAM" in INDIVIDUAL|COMPANY_OR_ORGANIZATION) ;; *) echo "::error::unknown team type: $TEAM"; exit 1;; esac
           if [ "$ACTION" != "check" ] && [ -z "$BUNDLE" ]; then echo "::error::$ACTION needs bundle_id"; exit 1; fi
+          # Shape checks before anything reaches $GITHUB_OUTPUT (a newline could add outputs).
+          re_bundle='^[A-Za-z][A-Za-z0-9-]*(\.[A-Za-z0-9][A-Za-z0-9-]*)+$'
+          if [ -n "$BUNDLE" ] && ! [[ "$BUNDLE" =~ $re_bundle ]]; then
+            echo "::error::bundle_id must look like com.example.app"; exit 1; fi
+          if [ -n "$ASC" ] && ! [[ "$ASC" =~ ^[0-9]{6,}$ ]]; then
+            echo "::error::asc_app_id must be the numeric Apple ID of the app"; exit 1; fi
           if [ "$ACTION" = "submit" ] && [ -z "$ASC" ]; then echo "::error::submit needs asc_app_id (create the app in App Store Connect first)"; exit 1; fi
           echo "action: $ACTION, bundle id: ${BUNDLE:-none}, team type: $TEAM, app id: ${ASC:+set}"
           { echo "action=$ACTION"; echo "bundle=$BUNDLE"; echo "asc=$ASC"; echo "team=$TEAM"; } >> "$GITHUB_OUTPUT"
@@ -167,9 +173,13 @@ jobs:
           EXPO_APPLE_TEAM_TYPE: ${{ steps.req.outputs.team }}
         run: |
           set -o pipefail
-          npx --yes eas-cli@$EAS_CLI build --platform ios --profile testflight --non-interactive --wait 2>&1 | python3 -u ../.github/scripts/redact.py
+          # JSON (with the artifact link) goes to a file, never to the public log; only the build id is printed.
+          npx --yes eas-cli@$EAS_CLI build --platform ios --profile testflight --non-interactive --wait --json \
+            2> >(python3 -u ../.github/scripts/redact.py >&2) > "$RUNNER_TEMP/build.json"
+          node -e 'const b=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const id=(Array.isArray(b)?b[0]:b).id;if(!id)process.exit(1);console.log("build id: "+id);require("fs").appendFileSync(process.env.GITHUB_ENV,"EAS_BUILD_ID="+id+"\n")' "$RUNNER_TEMP/build.json"
 
       - name: Upload to TestFlight
+        # This run's build by id (not --latest: another build finishing meanwhile must not be uploaded).
         if: steps.req.outputs.action == 'submit'
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
@@ -179,8 +189,8 @@ jobs:
           EXPO_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           set -o pipefail
-          npx --yes eas-cli@$EAS_CLI submit --platform ios --profile testflight --latest --non-interactive --wait 2>&1 | python3 -u ../.github/scripts/redact.py
+          npx --yes eas-cli@$EAS_CLI submit --platform ios --profile testflight --id "$EAS_BUILD_ID" --non-interactive --wait 2>&1 | python3 -u ../.github/scripts/redact.py
 
       - name: Remove the key file
         if: always()
-        run: rm -f "$RUNNER_TEMP/asc_key.p8"
+        run: rm -f "$RUNNER_TEMP/asc_key.p8" "$RUNNER_TEMP/build.json"

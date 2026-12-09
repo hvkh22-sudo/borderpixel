@@ -40,8 +40,10 @@ jobs:
         id: pick
         env:
           GH_TOKEN: ${{ github.token }}
+          IN_RUN: ${{ inputs.run_id }}
         run: |
-          RUN="${{ inputs.run_id }}"
+          RUN="$IN_RUN"
+          if [ -n "$RUN" ] && ! [[ "$RUN" =~ ^[0-9]+$ ]]; then echo "::error::run_id must be a number"; exit 1; fi
           [ -n "$RUN" ] || RUN=$(gh api "repos/${{ github.repository }}/actions/artifacts?name=promptly-ios-sim-app&per_page=1" --jq '.artifacts[0].workflow_run.id // empty')
           if [ -z "$RUN" ]; then echo "No promptly-ios-sim-app artifact yet (a promptly-ci run makes one): nothing to test."; else echo "testing the app from promptly-ci run $RUN"; fi
           echo "run=$RUN" >> "$GITHUB_OUTPUT"
@@ -56,7 +58,10 @@ jobs:
         if: steps.pick.outputs.run != ''
         env:
           MAESTRO_DRIVER_STARTUP_TIMEOUT: '240000'
+          PROBE_ROUNDS: ${{ inputs.probe_rounds || '20' }}
+          SUITE_ROUNDS: ${{ inputs.suite_rounds || '3' }}
         run: |
+          [[ "$PROBE_ROUNDS" =~ ^[0-9]+$ && "$SUITE_ROUNDS" =~ ^[0-9]+$ ]] || { echo "::error::rounds must be numbers"; exit 1; }
           curl -fsSL https://get.maestro.mobile.dev | bash
           export PATH="$HOME/.maestro/bin:$PATH"
           XC=$(ls -d /Applications/Xcode_*.app | sort -V | tail -n 1); sudo xcode-select -s "$XC"
@@ -65,7 +70,7 @@ jobs:
           (cd app && ditto -x -k Promptly-sim.zip .)
           xcrun simctl install "$UDID" app/Promptly.app
           xcrun simctl launch "$UDID" app.promptly.placeholder ; sleep 20
-          bash .github/scripts/ios-stress.sh "$UDID" "${{ inputs.probe_rounds || '20' }}" "${{ inputs.suite_rounds || '3' }}"
+          bash .github/scripts/ios-stress.sh "$UDID" "$PROBE_ROUNDS" "$SUITE_ROUNDS"
       - uses: actions/upload-artifact@v4
         if: always() && steps.pick.outputs.run != ''
         with:
