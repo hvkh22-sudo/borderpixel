@@ -1,10 +1,16 @@
 Thanks for testing Promptly!
 
-Please try:
-1. Write or paste a short script (or open the sample on Home).
-2. Record a take with the script scrolling (Timed), then try Voice Follow: the script moves as you speak.
-3. Add captions to the take, pick a style, and export it to Photos.
-4. Try the app in Hebrew if your phone is set to Hebrew.
+Most important (needs a real iPhone): Settings > tap the version number 5 times > Diagnostics >
+Run self-test. Tell us whether it passed, and paste the copied report (it holds no scripts or recordings).
+
+Then please try:
+1. Start a script: write, paste, pick a template, or import a .txt / .md file.
+2. In the editor, add a pause mark (//) and watch the length meter (15/30/60/90 s).
+3. Record a take with Timed scrolling, then try Voice Follow: the script moves as you speak.
+4. Add captions, turn on "Burn captions into video" in Export and save to Photos. Check the captions are inside
+   the video and the teleprompter text is not.
+5. Mark a best take and add a note.
+6. Try the app in Hebrew if your phone is set to Hebrew.
 
 Tell us: anything that crashed, froze or looked wrong; whether the sound and captions were in sync;
 and which phone and iOS version you used. Screenshots help (TestFlight: take a screenshot, then Share Beta Feedback).
