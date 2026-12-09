@@ -1,4 +1,4 @@
-# App Review notes (DRAFT, updated 2026-11-28)
+# App Review notes (DRAFT, updated 2026-12-09)
 
 Paste the "Notes" block into App Store Connect → App Review Information → Notes. No demo account is
 needed: the app has no sign-in. Fill in the contact fields with the founder's details.
@@ -17,6 +17,10 @@ HOW TO TEST (about 2 minutes)
 4. Tap "Add captions" → "Generate captions" (allow Speech Recognition). Captions are made on the device.
 5. Tap "Export" → "Save to Photos" (allow adding photos) or "Share video".
 The teleprompter text is shown on screen only; it is never recorded into the video.
+
+OTHER WAYS TO START A SCRIPT
+Home → "Create a video" offers: write from scratch, paste, start from a template, or import a .txt/.md
+file (from Files). Templates contain [blanks] in square brackets to fill in.
 
 VOICE FOLLOW
 On the setup screen choose "Voice Follow": the script moves as you speak. Free users get a few Voice
@@ -39,6 +43,9 @@ the app stored on the device.
 
 ## Before pasting, check
 - The listed products match App Store Connect exactly (product ids, no AI credit pack while AI is off).
+- Burn-in: if the submitted build has caption burn-in off (`EXPO_PUBLIC_FLAG_BURN_IN` not "on"), the
+  Export screen offers the SRT file instead; make sure the store description does not promise burn-in
+  (`node scripts/storeClaims.js production --site`).
 - If the AI Studio ships enabled, add a paragraph about it (what is sent, to whom, consent screen) and
   list the AI products; today the build hides every AI entry point when the AI service is not set.
 - Screenshots: the store flow (`.maestro/11-store.yaml`) covers non-camera screens; camera screens need
