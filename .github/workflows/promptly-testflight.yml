@@ -1,31 +1,42 @@
-# Manual: builds the iOS app in Expo's cloud (EAS Build) and, when asked, uploads it to TestFlight.
+# Builds the iOS app in Expo's cloud (EAS Build) and, when asked, uploads it to TestFlight.
 # Needs repository secrets (Settings → Secrets and variables → Actions), added by the founder:
 #   EXPO_TOKEN      — expo.dev access token
-#   ASC_KEY_ID      — App Store Connect API key id (Team key, App Manager role)
+#   ASC_KEY_ID      — App Store Connect API key id (Team key; Admin role, so it can create the certificate)
 #   ASC_ISSUER_ID   — App Store Connect API issuer id
 #   ASC_KEY_P8      — the full text of the key's .p8 file
 #   APPLE_TEAM_ID   — Apple Developer team id
-# The bundle id is an input (chosen once by the founder; it cannot change for an App Store Connect app).
-# ONE-TIME before the first run (eas-cli refuses to create a distribution certificate in
-# non-interactive mode): on any computer, `npx eas-cli@27.11.0 credentials -p ios` → log in to Expo and
-# Apple → "Build Credentials" → set up all for the bundle id. EAS then stores them for CI.
+#
+# Started by editing .github/testflight-request.json on the work branch (workflow_dispatch alone
+# cannot start a workflow that is not on the default branch), or by hand once it is on main.
+# Actions, in order:
+#   check        — read-only: are the secrets there and well-formed, does the Apple key work (no build)
+#   credentials  — one-time: create the distribution certificate + profile with the API key, in a
+#                  pseudo-terminal (eas-cli only creates them interactively). No Apple ID, no 2FA.
+#   build        — EAS build, no upload
+#   submit       — EAS build, then upload to TestFlight (needs asc_app_id)
+# The repository and its logs are public: eas-cli output goes through redact.py (account names,
+# team names and e-mail addresses are hidden), and the checks print statuses only.
 # Nothing here is committed back: app.json / eas.json are patched only inside the runner.
 name: promptly-testflight
 
 on:
+  push:
+    branches: [claude/youthful-volta-vdsr0x]
+    paths: ['.github/testflight-request.json']
   workflow_dispatch:
     inputs:
-      bundle_id:
-        description: 'iOS bundle id, e.g. com.example.teleprompter'
+      action:
+        description: 'check | credentials | build | submit'
         required: true
-        type: string
-      submit:
-        description: 'Upload the build to TestFlight (needs asc_app_id)'
+        type: choice
+        default: check
+        options: [check, credentials, build, submit]
+      bundle_id:
+        description: 'iOS bundle id, e.g. com.example.teleprompter (not needed for check)'
         required: false
-        type: boolean
-        default: false
+        type: string
       asc_app_id:
-        description: 'App Store Connect app id (numeric "Apple ID" of the app) — required to upload'
+        description: 'App Store Connect app id (numeric "Apple ID" of the app), for submit'
         required: false
         type: string
       apple_team_type:
@@ -43,12 +54,16 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  EAS_CLI: '27.11.0'
+
 jobs:
   testflight:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     defaults:
       run:
+        shell: bash
         working-directory: promptly
     steps:
       - uses: actions/checkout@v4
@@ -58,34 +73,59 @@ jobs:
           cache: npm
           cache-dependency-path: promptly/package-lock.json
 
-      - name: Check secrets are present (names only)
+      - name: Read the request (file on push, inputs by hand)
+        id: req
+        env:
+          EVENT: ${{ github.event_name }}
+          IN_ACTION: ${{ inputs.action }}
+          IN_BUNDLE: ${{ inputs.bundle_id }}
+          IN_ASC: ${{ inputs.asc_app_id }}
+          IN_TEAM: ${{ inputs.apple_team_type }}
+        run: |
+          if [ "$EVENT" = "push" ]; then
+            f=../.github/testflight-request.json
+            ACTION=$(jq -r '.action // "check"' "$f"); BUNDLE=$(jq -r '.bundle_id // ""' "$f")
+            ASC=$(jq -r '.asc_app_id // ""' "$f"); TEAM=$(jq -r '.apple_team_type // "INDIVIDUAL"' "$f")
+          else
+            ACTION=$IN_ACTION; BUNDLE=$IN_BUNDLE; ASC=$IN_ASC; TEAM=${IN_TEAM:-INDIVIDUAL}
+          fi
+          case "$ACTION" in check|credentials|build|submit) ;; *) echo "::error::unknown action: $ACTION"; exit 1;; esac
+          case "$TEAM" in INDIVIDUAL|COMPANY_OR_ORGANIZATION) ;; *) echo "::error::unknown team type: $TEAM"; exit 1;; esac
+          if [ "$ACTION" != "check" ] && [ -z "$BUNDLE" ]; then echo "::error::$ACTION needs bundle_id"; exit 1; fi
+          if [ "$ACTION" = "submit" ] && [ -z "$ASC" ]; then echo "::error::submit needs asc_app_id (create the app in App Store Connect first)"; exit 1; fi
+          echo "action: $ACTION, bundle id: ${BUNDLE:-none}, team type: $TEAM, app id: ${ASC:+set}"
+          { echo "action=$ACTION"; echo "bundle=$BUNDLE"; echo "asc=$ASC"; echo "team=$TEAM"; } >> "$GITHUB_OUTPUT"
+
+      - name: Check the secrets and the Apple key (read-only, statuses only)
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          SUBMIT: ${{ inputs.submit }}
-          ASC_APP_ID: ${{ inputs.asc_app_id }}
-        run: |
-          missing=0
-          for v in EXPO_TOKEN ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID; do
-            if [ -z "${!v}" ]; then echo "::error::Repository secret $v is not set"; missing=1; fi
-          done
-          if [ "$SUBMIT" = "true" ] && [ -z "$ASC_APP_ID" ]; then
-            echo "::error::Upload needs asc_app_id (create the app in App Store Connect first)"; missing=1
-          fi
-          exit $missing
+          BUNDLE_ID: ${{ steps.req.outputs.bundle }}
+        run: node scripts/ascCheck.js
 
-      - run: npm ci --no-audit --no-fund
+      - name: Check the Expo token (signed in or not; no account name)
+        if: always() && steps.req.outcome == 'success'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then echo "FAIL EXPO_TOKEN: missing"; exit 1; fi
+          if npx --yes eas-cli@$EAS_CLI whoami >/dev/null 2>&1; then echo "PASS EXPO_TOKEN: signed in"; else echo "FAIL EXPO_TOKEN: refused by Expo"; exit 1; fi
+
+      - if: steps.req.outputs.action != 'check'
+        run: npm ci --no-audit --no-fund
 
       - name: Apply bundle id (and App Store Connect app id)
+        if: steps.req.outputs.action != 'check'
         env:
-          BUNDLE_ID: ${{ inputs.bundle_id }}
-          ASC_APP_ID: ${{ inputs.asc_app_id }}
+          BUNDLE_ID: ${{ steps.req.outputs.bundle }}
+          ASC_APP_ID: ${{ steps.req.outputs.asc }}
         run: node scripts/testflightConfig.js "$BUNDLE_ID" "$ASC_APP_ID"
 
       - name: Write the App Store Connect key to a temp file
+        if: steps.req.outputs.action != 'check'
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
@@ -94,29 +134,50 @@ jobs:
           grep -q 'BEGIN PRIVATE KEY' "$RUNNER_TEMP/asc_key.p8" || { echo "::error::ASC_KEY_P8 does not look like a .p8 key"; exit 1; }
 
       - name: Link the EAS project (creates it on first run)
+        if: steps.req.outputs.action != 'check'
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: npx --yes eas-cli@27.11.0 init --non-interactive --force
+        run: |
+          set -o pipefail
+          npx --yes eas-cli@$EAS_CLI init --non-interactive --force 2>&1 | python3 -u ../.github/scripts/redact.py
+
+      - name: One-time signing setup (certificate + profile, API key, pseudo-terminal)
+        if: steps.req.outputs.action == 'credentials'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EXPO_ASC_API_KEY_PATH: ${{ runner.temp }}/asc_key.p8
+          EXPO_ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          EXPO_ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          EXPO_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          EXPO_APPLE_TEAM_TYPE: ${{ steps.req.outputs.team }}
+        run: |
+          python3 -m pip install --quiet pexpect==4.9.0
+          python3 -u ../.github/scripts/eas-credentials-pty.py "$EAS_CLI" testflight
 
       - name: Build for the App Store (EAS Build, ~30–40 min)
+        if: steps.req.outputs.action == 'build' || steps.req.outputs.action == 'submit'
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           EXPO_ASC_API_KEY_PATH: ${{ runner.temp }}/asc_key.p8
           EXPO_ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           EXPO_ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           EXPO_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          EXPO_APPLE_TEAM_TYPE: ${{ inputs.apple_team_type }}
-        run: npx --yes eas-cli@27.11.0 build --platform ios --profile testflight --non-interactive --wait
+          EXPO_APPLE_TEAM_TYPE: ${{ steps.req.outputs.team }}
+        run: |
+          set -o pipefail
+          npx --yes eas-cli@$EAS_CLI build --platform ios --profile testflight --non-interactive --wait 2>&1 | python3 -u ../.github/scripts/redact.py
 
       - name: Upload to TestFlight
-        if: ${{ inputs.submit }}
+        if: steps.req.outputs.action == 'submit'
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           EXPO_ASC_API_KEY_PATH: ${{ runner.temp }}/asc_key.p8
           EXPO_ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           EXPO_ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           EXPO_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: npx --yes eas-cli@27.11.0 submit --platform ios --profile testflight --latest --non-interactive --wait
+        run: |
+          set -o pipefail
+          npx --yes eas-cli@$EAS_CLI submit --platform ios --profile testflight --latest --non-interactive --wait 2>&1 | python3 -u ../.github/scripts/redact.py
 
       - name: Remove the key file
         if: always()

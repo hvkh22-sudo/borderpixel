@@ -1,0 +1,8 @@
+{
+  "_comment": "Editing this file on the work branch starts promptly-testflight. action: check | credentials | build | submit. See .github/workflows/promptly-testflight.yml. Bump request to re-run the same action.",
+  "request": 1,
+  "action": "check",
+  "bundle_id": "",
+  "apple_team_type": "INDIVIDUAL",
+  "asc_app_id": ""
+}

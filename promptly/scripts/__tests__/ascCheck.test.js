@@ -1,0 +1,54 @@
+const crypto = require('crypto');
+const { checkSecrets, ascToken, explainStatus } = require('../ascCheck');
+
+const { privateKey, publicKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
+const p8 = privateKey.export({ type: 'pkcs8', format: 'pem' });
+
+const good = {
+  EXPO_TOKEN: 'x'.repeat(40),
+  ASC_KEY_ID: 'ABC123DEF4',
+  ASC_ISSUER_ID: '69a6de7e-1234-47e3-e053-5b8c7c11a4d1',
+  ASC_KEY_P8: p8,
+  APPLE_TEAM_ID: 'Z9Y8X7W6V5',
+};
+
+describe('ascCheck', () => {
+  it('reports every secret as ok when present and well formed', () => {
+    expect(checkSecrets(good).map((r) => r.status)).toEqual(['ok', 'ok', 'ok', 'ok', 'ok']);
+  });
+
+  it('reports missing and malformed secrets by name, never by value', () => {
+    const r = checkSecrets({ ...good, EXPO_TOKEN: '', ASC_KEY_ID: 'abc', ASC_KEY_P8: 'not a key' });
+    expect(r).toEqual([
+      { name: 'EXPO_TOKEN', status: 'missing' },
+      { name: 'ASC_KEY_ID', status: 'wrong format' },
+      { name: 'ASC_ISSUER_ID', status: 'ok' },
+      { name: 'ASC_KEY_P8', status: 'wrong format' },
+      { name: 'APPLE_TEAM_ID', status: 'ok' },
+    ]);
+    expect(JSON.stringify(r)).not.toContain('not a key');
+  });
+
+  it('trims a pasted secret before checking it', () => {
+    expect(checkSecrets({ ...good, APPLE_TEAM_ID: ' Z9Y8X7W6V5\n' })[4].status).toBe('ok');
+  });
+
+  it('signs an App Store Connect token that verifies with the key', () => {
+    const now = 1_800_000_000;
+    const token = ascToken({ keyId: good.ASC_KEY_ID, issuerId: good.ASC_ISSUER_ID, keyP8: p8, now });
+    const [h, p, s] = token.split('.');
+    const dec = (x) => JSON.parse(Buffer.from(x, 'base64url').toString());
+    expect(dec(h)).toEqual({ alg: 'ES256', kid: 'ABC123DEF4', typ: 'JWT' });
+    expect(dec(p)).toEqual({ iss: good.ASC_ISSUER_ID, iat: now, exp: now + 600, aud: 'appstoreconnect-v1' });
+    const ok = crypto.verify('sha256', Buffer.from(`${h}.${p}`), { key: publicKey, dsaEncoding: 'ieee-p1363' }, Buffer.from(s, 'base64url'));
+    expect(ok).toBe(true);
+    expect(Buffer.from(s, 'base64url')).toHaveLength(64);
+  });
+
+  it('explains the statuses that decide the next step', () => {
+    expect(explainStatus('list apps', 200)).toBe('list apps: allowed');
+    expect(explainStatus('x', 401)).toContain('do not match');
+    expect(explainStatus('x', 403)).toContain('Admin');
+    expect(explainStatus('x', 500)).toBe('x: HTTP 500');
+  });
+});
