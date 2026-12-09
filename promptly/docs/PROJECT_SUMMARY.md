@@ -163,8 +163,12 @@ and iPad are unverified.
 - **Media self-test** (Diagnostics, and CI flow 16) runs the real burn-in and audio merge on a
   bundled 2 s clip. First Android emulator run: audio timing within 10 ms, old audio removed; one
   failure was a bug in the check (double rotation swap), fixed, and the host check now decodes a
-  frame to confirm the shown size. Emulator only, not a phone.
-- 826 app tests (Jest), property tests for the recording machine and repository sequences, a
+  frame to confirm the shown size. Emulator only, not a phone. On the iOS Simulator the burn-in
+  crashes inside Apple's software renderer (not our code, per the parsed crash report); it is
+  skipped there and the mux is still checked. Burn-in on a real iPhone is not tested yet.
+- Mutation testing on six logic modules (1,117 mutants): one Markdown import bug fixed, tests added.
+- iPad: sheets were too short to show their buttons; they now open at 90 % on iPad.
+- 858 app tests (Jest), property tests for the recording machine and repository sequences, a
   Voice Follow benchmark (80 scripts × 11 conditions), a bundle size budget in CI.
 - Proposals awaiting the founder: price scenarios, name candidates (not a trademark check),
   analytics provider (PostHog EU proposed, nothing enabled), legal text updates for a lawyer,
