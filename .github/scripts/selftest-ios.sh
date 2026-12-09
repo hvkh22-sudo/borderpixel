@@ -20,7 +20,7 @@ D="$C/Library/Caches/selftest"
 echo "--- app report ($D/report.txt)"
 cat "$D/report.txt" 2>/dev/null || echo "(no report file)"
 echo
-for f in clip.mp4 burnin.mp4 mux.mp4; do cp "$D/$f" "e2e-ios/selftest/$f" 2>/dev/null || echo "(could not copy $f)"; done
+for f in clip.mp4 burnin.mp4 mux.mp4 report.txt; do cp "$D/$f" "e2e-ios/selftest/$f" 2>/dev/null || echo "(could not copy $f)"; done
 echo "--- host check of the outputs"
 command -v ffmpeg >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install --quiet ffmpeg >/dev/null 2>&1 || true
 if command -v ffmpeg >/dev/null; then python3 ../.github/scripts/selftest-verify.py e2e-ios/selftest; else echo "ffmpeg not available: host check skipped"; fi

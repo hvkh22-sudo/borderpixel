@@ -102,6 +102,8 @@ export interface PromptlyMediaNativeModule {
    * Android: any connected Bluetooth audio device). Read-only. Absent in builds older than this API.
    */
   bluetoothAudioConnected?(): boolean;
+  /** iOS: true on the Simulator. Absent on Android and in builds older than this constant. */
+  readonly isSimulator?: boolean;
   addListener(event: 'onProgress', cb: (e: ProgressEvent) => void): { remove(): void };
   addListener(event: 'onRemoteKey', cb: (e: RemoteKeyNativeEvent) => void): { remove(): void };
 }

@@ -87,14 +87,22 @@ def main():
         results.append(ok)
         print(f"{'PASS' if ok else 'FAIL'} host:{name}: {detail}")
 
-    for path in (clip, burn, mux):
+    # The app skips the burn-in on the iOS Simulator (Apple simulator crash, see mediaSelfTest.ts);
+    # its report then says "SKIP burnIn" and only the mux output is checked here.
+    report = os.path.join(d, "report.txt")
+    skip_burn = os.path.exists(report) and "SKIP burnIn" in open(report, encoding="utf-8").read()
+    if skip_burn:
+        print("SKIP host:burnin: skipped by the app (iOS Simulator)")
+    outputs = (("mux", mux),) if skip_burn else (("burnin", burn), ("mux", mux))
+    needed = (clip,) + tuple(p for _, p in outputs)
+    for path in needed:
         if not os.path.exists(path):
             check(os.path.basename(path), False, "file not found")
-    if not all(os.path.exists(p) for p in (clip, burn, mux)):
+    if not all(os.path.exists(p) for p in needed):
         print("host check: FAIL (missing files)")
         return
 
-    for name, path in (("burnin", burn), ("mux", mux)):
+    for name, path in outputs:
         info = probe(path)
         streams = ", ".join(
             f"{s['codec_type']}:{s.get('codec_name')}"
@@ -104,21 +112,22 @@ def main():
         )
         print(f"info {name}: {streams}")
 
-    for name, path in (("burnin", burn), ("mux", mux)):
+    for name, path in outputs:
         w, h = shown_size(path)
         check(f"{name}ShownSize", (w, h) == (W, H), f"shown as {w}x{h}, expected {W}x{H} (portrait)")
 
-    src, out = gray_frame(clip, 1.0), gray_frame(burn, 1.0)
-    caption = band_diff(src, out, CAPTION_Y - 0.04, CAPTION_Y + 0.04)
-    top = band_diff(src, out, 0.05, 0.40)
-    # Re-encoding alone changes pixels a little everywhere; a drawn caption changes its band a lot.
-    check("captionsDrawn", caption > 12 and caption > 3 * max(top, 1),
-          f"mean pixel change in caption band {caption:.1f}, in top band {top:.1f}")
+    if not skip_burn:
+        src, out = gray_frame(clip, 1.0), gray_frame(burn, 1.0)
+        caption = band_diff(src, out, CAPTION_Y - 0.04, CAPTION_Y + 0.04)
+        top = band_diff(src, out, 0.05, 0.40)
+        # Re-encoding alone changes pixels a little everywhere; a drawn caption changes its band a lot.
+        check("captionsDrawn", caption > 12 and caption > 3 * max(top, 1),
+              f"mean pixel change in caption band {caption:.1f}, in top band {top:.1f}")
 
-    s, r = audio(burn)
-    o = onset_ms(s, r)
-    check("burnInAudioTiming", o is not None and abs(o - 1000) <= TIMING_TOLERANCE_MS,
-          f"beep at {o if o is None else round(o)} ms, expected 1000 ms")
+        s, r = audio(burn)
+        o = onset_ms(s, r)
+        check("burnInAudioTiming", o is not None and abs(o - 1000) <= TIMING_TOLERANCE_MS,
+              f"beep at {o if o is None else round(o)} ms, expected 1000 ms")
     s, r = audio(mux)
     o = onset_ms(s, r)
     check("muxAudioTiming", o is not None and abs(o - 700) <= TIMING_TOLERANCE_MS,

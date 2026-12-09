@@ -40,6 +40,8 @@ export type SelfTestCheckId =
 export interface SelfTestCheck {
   id: SelfTestCheckId;
   ok: boolean;
+  /** Not run on this device (ok stays true so it never fails the summary); shown as SKIP. */
+  skipped?: boolean;
   /** Measured values, numbers only (not translated). */
   detail: string;
 }
@@ -148,12 +150,13 @@ export interface SelfTestSummary {
 
 export function summarize(checks: SelfTestCheck[]): SelfTestSummary {
   const failed = checks.filter((c) => !c.ok).length;
-  return { passed: checks.length - failed, failed, ok: checks.length > 0 && failed === 0 };
+  const skipped = checks.filter((c) => c.ok && c.skipped).length;
+  return { passed: checks.length - failed - skipped, failed, ok: checks.length - skipped > 0 && failed === 0 };
 }
 
 /** Plain text for the Diagnostics report and the CI log (no user content). */
 export function formatSelfTest(checks: SelfTestCheck[], platform: string): string {
   const s = summarize(checks);
-  const lines = checks.map((c) => `${c.ok ? 'PASS' : 'FAIL'} ${c.id}: ${c.detail}`);
+  const lines = checks.map((c) => `${!c.ok ? 'FAIL' : c.skipped ? 'SKIP' : 'PASS'} ${c.id}: ${c.detail}`);
   return [`media self-test (${platform}): ${s.ok ? 'PASS' : `FAIL ${s.failed}`}`, ...lines].join('\n');
 }

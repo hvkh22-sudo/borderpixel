@@ -11,6 +11,7 @@ const mockInfo: Record<string, { width: number; height: number; durationMs: numb
 /** Beep onsets (ms) "heard" in each output file's audio, by file name. */
 let mockBeeps: Record<string, number[]> = {};
 let mockBurnInError: Error | null = null;
+let mockSimulator = false;
 
 jest.mock('react-native', () => ({
   Platform: {
@@ -94,6 +95,7 @@ function mockWavWithBeeps(onsets: number[], totalMs = 2000, sampleRate = 16000):
 jest.mock('../nativeMedia', () => ({
   PromptlyMedia: {
     isAvailable: () => true,
+    isSimulator: () => mockSimulator,
     getVideoInfo: jest.fn(async (uri: string) => mockInfo[uri.split('/').pop()!] ?? { width: 0, height: 0, durationMs: 0, rotation: 0, hasAudio: false }),
     burnInCaptions: jest.fn(() => ({
       id: 'j1',
@@ -118,6 +120,7 @@ beforeEach(() => {
   mockFiles.clear();
   mockOs = 'android';
   mockBurnInError = null;
+  mockSimulator = false;
   mockInfo['clip.mp4'] = good;
   mockInfo['burnin.mp4'] = { ...good, durationMs: 2010 };
   mockInfo['mux.mp4'] = { ...good, durationMs: 2000 };
@@ -174,6 +177,19 @@ describe('runMediaSelfTest', () => {
     expect(ids).not.toContain('burnInAudioTiming');
     expect(ids).not.toContain('muxAudioTiming');
     expect(r.checks.every((c) => c.ok)).toBe(true);
+  });
+
+  it('skips the burn-in on the iOS Simulator and still checks the mux', async () => {
+    mockOs = 'ios';
+    mockSimulator = true;
+    const { PromptlyMedia } = jest.requireMock('../nativeMedia');
+    PromptlyMedia.burnInCaptions.mockClear();
+    const r = await runMediaSelfTest();
+    expect(PromptlyMedia.burnInCaptions).not.toHaveBeenCalled();
+    expect(r.checks.map((c) => c.id)).toEqual(['input', 'burnIn', 'mux', 'muxDuration', 'muxAudio']);
+    expect(r.text).toMatch(/^media self-test \(ios\): PASS\n/);
+    expect(r.text).toContain('SKIP burnIn: iOS Simulator');
+    expect(mockFiles.has('file:///cache/selftest/burnin.mp4')).toBe(false);
   });
 
   it('fails when burn-in drops the sound', async () => {

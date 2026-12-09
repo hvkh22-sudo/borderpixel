@@ -121,27 +121,34 @@ export async function runMediaSelfTest(onStep?: (step: 'prepare' | 'burnIn' | 'm
   const android = Platform.OS === 'android';
 
   // Burn-in: one caption over the whole clip, default style and position.
-  step('burnIn');
-  try {
-    const { cues, style } = burnInPayload([{ id: 'selftest', startMs: 0, endMs: 2000, text: 'Promptly self-test' }], 'clean', 'lower', false);
-    const out = await PromptlyMedia.burnInCaptions(clip.uri, cues, style).promise;
-    const dest = freshFile(dir, 'burnin.mp4');
-    await new File(out).copy(dest);
+  // Not on the iOS Simulator: there Core Animation's simulator renderer crashes the app inside
+  // AVVideoCompositionCoreAnimationTool (Apple frames only, IOSurface "API Misuse", CI 2026-12-09).
+  // Phones render with Metal; the burn-in on an iPhone is covered by the device test instead.
+  if (PromptlyMedia.isSimulator()) {
+    checks.push({ id: 'burnIn', ok: true, skipped: true, detail: 'iOS Simulator: not run (Apple renderer crash)' });
+  } else {
+    step('burnIn');
     try {
-      new File(out).delete();
-    } catch {
-      // Cache file; harmless.
+      const { cues, style } = burnInPayload([{ id: 'selftest', startMs: 0, endMs: 2000, text: 'Promptly self-test' }], 'clean', 'lower', false);
+      const out = await PromptlyMedia.burnInCaptions(clip.uri, cues, style).promise;
+      const dest = freshFile(dir, 'burnin.mp4');
+      await new File(out).copy(dest);
+      try {
+        new File(out).delete();
+      } catch {
+        // Cache file; harmless.
+      }
+      checks.push({ id: 'burnIn', ok: true, detail: 'finished' });
+      const info = await PromptlyMedia.getVideoInfo(dest.uri);
+      checks.push(...checkBurnIn(input, info));
+      if (android && info.hasAudio) {
+        step('audio');
+        const a = await audioSamples(dest.uri);
+        checks.push(timingCheck('burnInAudioTiming', CLIP_BEEP_MS, findToneOnsetMs(a.samples, a.sampleRate)));
+      }
+    } catch (e) {
+      checks.push({ id: 'burnIn', ok: false, detail: errorText(e) });
     }
-    checks.push({ id: 'burnIn', ok: true, detail: 'finished' });
-    const info = await PromptlyMedia.getVideoInfo(dest.uri);
-    checks.push(...checkBurnIn(input, info));
-    if (android && info.hasAudio) {
-      step('audio');
-      const a = await audioSamples(dest.uri);
-      checks.push(timingCheck('burnInAudioTiming', CLIP_BEEP_MS, findToneOnsetMs(a.samples, a.sampleRate)));
-    }
-  } catch (e) {
-    checks.push({ id: 'burnIn', ok: false, detail: errorText(e) });
   }
 
   // Mux: the clip's own audio is replaced by the beep WAV placed at MUX_OFFSET_MS.

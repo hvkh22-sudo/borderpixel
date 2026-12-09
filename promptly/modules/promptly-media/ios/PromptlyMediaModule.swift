@@ -51,6 +51,16 @@ public final class PromptlyMediaModule: Module {
 
     Events("onProgress", "onRemoteKey")
 
+    // The media self-test skips the caption burn-in on the Simulator: Core Animation's simulator
+    // renderer crashes inside AVVideoCompositionCoreAnimationTool (IOSurface, "API Misuse").
+    Constant("isSimulator") { () -> Bool in
+      #if targetEnvironment(simulator)
+        return true
+      #else
+        return false
+      #endif
+    }
+
     Function("setRemoteKeysEnabled") { (enabled: Bool) in
       DispatchQueue.main.async { [weak self] in
         guard let self else { return }

@@ -115,6 +115,10 @@ describe('summary and text', () => {
     expect(summarize([]).ok).toBe(false);
     expect(summarize([{ id: 'input', ok: true, detail: '' }])).toEqual({ passed: 1, failed: 0, ok: true });
     expect(summarize([{ id: 'input', ok: true, detail: '' }, { id: 'mux', ok: false, detail: 'x' }])).toEqual({ passed: 1, failed: 1, ok: false });
+    // A skipped check neither passes nor fails; only skipped checks is not a pass.
+    expect(summarize([{ id: 'input', ok: true, detail: '' }, { id: 'burnIn', ok: true, skipped: true, detail: '' }])).toEqual({ passed: 1, failed: 0, ok: true });
+    expect(summarize([{ id: 'burnIn', ok: true, skipped: true, detail: '' }]).ok).toBe(false);
+    expect(formatSelfTest([{ id: 'burnIn', ok: true, skipped: true, detail: 'sim' }], 'ios')).toBe('media self-test (ios): FAIL 0\nSKIP burnIn: sim');
   });
 
   it('formats one line per check', () => {

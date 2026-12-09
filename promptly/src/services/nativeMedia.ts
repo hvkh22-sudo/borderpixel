@@ -45,6 +45,9 @@ let remoteListeners = 0;
 export const PromptlyMedia = {
   isAvailable: () => native != null,
 
+  /** iOS Simulator (from the native constant); false elsewhere and in older builds. */
+  isSimulator: () => native?.isSimulator === true,
+
   /** True when this build's native module can forward hardware remote keys. */
   remoteKeysAvailable: () => typeof native?.setRemoteKeysEnabled === 'function',
 

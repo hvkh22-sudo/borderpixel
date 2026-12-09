@@ -201,7 +201,7 @@ function DiagnosticsScreen() {
                 variant="caption"
                 muted={c.ok}
               >
-                {`${c.ok ? "✓" : "✗"} ${t(`diagnostics.selfTest.check.${c.id}`)}: ${c.detail}`}
+                {`${!c.ok ? "✗" : c.skipped ? "–" : "✓"} ${t(`diagnostics.selfTest.check.${c.id}`)}: ${c.detail}`}
               </Text>
             ))}
           </View>
