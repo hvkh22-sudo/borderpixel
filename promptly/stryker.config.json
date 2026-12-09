@@ -3,7 +3,24 @@
   "testRunner": "jest",
   "jest": {
     "projectType": "custom",
-    "enableFindRelatedTests": true
+    "enableFindRelatedTests": false,
+    "config": {
+      "testMatch": [
+        "<rootDir>/src/__tests__/properties.test.ts",
+        "<rootDir>/src/__tests__/properties.recordingAndStorage.test.ts",
+        "<rootDir>/src/app/__tests__/createFromFile.test.tsx",
+        "<rootDir>/src/features/monetization/__tests__/reviewPrompt.test.ts",
+        "<rootDir>/src/features/recording/__tests__/recordingMachine.test.ts",
+        "<rootDir>/src/features/recording/__tests__/recordingSession.test.ts",
+        "<rootDir>/src/features/scripts/__tests__/fit.test.ts",
+        "<rootDir>/src/features/scripts/__tests__/textImport.test.ts",
+        "<rootDir>/src/features/teleprompter/__tests__/marks.test.ts",
+        "<rootDir>/src/features/voice-follow/__tests__/*.test.ts",
+        "<rootDir>/src/services/__tests__/files.test.ts",
+        "<rootDir>/src/services/__tests__/scriptFileImport.test.ts",
+        "<rootDir>/src/services/__tests__/storeReview.test.ts"
+      ]
+    }
   },
   "mutate": [
     "src/features/recording/recordingMachine.ts",
@@ -24,5 +41,5 @@
   "tempDirName": ".stryker-tmp",
   "concurrency": 4,
   "timeoutMS": 20000,
-  "_comment": "Mutation testing (night 2026-12-08, item 21). Stryker is not a dependency: run with `npm install --no-save @stryker-mutator/core@10.1.1 @stryker-mutator/jest-runner@10.1.1 && npx stryker run`. coverageAnalysis is off because the jest-expo environment lacks the Stryker mixin."
+  "_comment": "Mutation testing (night 2026-12-08, item 21). Stryker is not a dependency: run with `npm install --no-save @stryker-mutator/core@10.1.1 @stryker-mutator/jest-runner@10.1.1 && npx stryker run`. coverageAnalysis is off because the jest-expo environment lacks the Stryker mixin. Only the tests that import the mutated files run (jest.config.testMatch), so a run takes minutes, not hours."
 }
