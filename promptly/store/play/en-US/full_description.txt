@@ -16,7 +16,9 @@ CAPTIONS IN MINUTES
 • Export the video with captions burned in, or as an SRT file
 
 YOUR SCRIPTS, ORGANIZED
-• Paste or write scripts, sort them into folders, search
+• Paste or write scripts, start from a template, or import a .txt or .md file
+• Sort them into folders and search
+• Mark pauses and words to stress right in the script
 • Export and import a backup whenever you want
 
 PRIVATE BY DESIGN
