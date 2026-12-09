@@ -22,4 +22,10 @@ while [ "$i" -le "$ROUNDS" ]; do
   i=$((i + 1))
 done
 echo "--- stress done: $seen crash line(s) in total"
+# Whose crashes: the emulator's own apps (Google search, WebView) crash now and then too.
+APP=app.promptly.placeholder
+ours=$(grep -c -E "(Cmdline|Process): $APP([ ,:\r]|\$)|Process $APP .* has died" e2e/logcat.txt || true)
+echo "--- crash report lines naming this app: $ours (0 = no crash of this app)"
+others=$(grep -o -E "(Cmdline|Process): [A-Za-z0-9._:]+" e2e/logcat.txt | grep -v -E ": $APP(:|\$)" | sort | uniq -c || true)
+[ -n "$others" ] && { echo "--- crashes of other processes (not this app):"; echo "$others"; }
 exit 0
