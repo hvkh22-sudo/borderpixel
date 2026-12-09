@@ -4,6 +4,23 @@
 > and `app.json` has **not** been changed. Prepared 2026-10-20 from the code at that date.
 > Items marked **ASSUMPTION** depend on decisions that have not been made yet or on vendor terms nobody has confirmed.
 
+## 0. Re-check against the code of 2026-12-09 (launch build: AI off, no analytics provider)
+
+Dependencies added since this draft, and what they mean for the label:
+
+| Dependency / code | Leaves the device? | Label impact |
+|---|---|---|
+| `expo-store-review` (rating prompt after the 3rd export) | Apple's own rating dialog; nothing sent by us | none |
+| `expo-document-picker` (import a .txt / .md script) | No: the file is read on the phone | none |
+| `@expo/app-integrity` (`src/services/integrity.ts`) | Only with AI requests (App Attest / Play Integrity tokens to the Worker) | none while AI is off; with AI on, it adds nothing beyond the existing User ID row |
+| `src/services/analyticsTransport.ts` (batching adapter) | Only when both `EXPO_PUBLIC_ANALYTICS_PROVIDER` and `EXPO_PUBLIC_ANALYTICS_URL` are set; neither is in any build profile | none today; §4 applies when a provider is chosen |
+| Script templates, reading marks, best take, take notes | No: stored in SQLite on the phone | none |
+
+**Result for the launch build (AI off):** the label in §2 minus the AI rows. That is, Purchases (Purchase
+History) and Identifiers (User ID) for RevenueCat. Other Usage Data and User Content apply only when the AI
+Worker is on. The manifest in §3 is unchanged: no new required-reason API comes from these dependencies
+(re-check with `expo prebuild -p ios` before submission).
+
 ## 1. What actually leaves the device (from the code)
 
 | Flow | Code | Destination | What is sent | Retained? |
