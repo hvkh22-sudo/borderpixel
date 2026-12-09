@@ -533,6 +533,7 @@ export const de: Strings = {
     about: 'Über Promptly',
     version: 'App-Version {v}',
     resetPrompter: 'Teleprompter-Einstellungen zurücksetzen',
+    licenses: 'Open-Source-Lizenzen',
     remote: 'Fernbedienung',
     remoteEnabled: 'Bluetooth-Fernbedienung oder Tastatur nutzen',
     remoteEnabledHint: 'Auf dem Aufnahmebildschirm bewegen Pfeiltasten, Bild auf/ab und Leertaste das Skript um ein paar Zeilen. Im zeitgesteuerten Modus startet und pausiert die Leertaste.',
@@ -564,6 +565,10 @@ export const de: Strings = {
     importNothing: 'Alles aus dieser Datei ist schon in Promptly.',
     importInvalid: 'Diese Datei ist kein Promptly-Skript-Backup.',
     importTooLarge: 'Diese Datei ist zu groß für ein Promptly-Skript-Backup.',
+  },
+  licenses: {
+    title: 'Open-Source-Lizenzen',
+    intro: 'Promptly basiert auf diesen Open-Source-Paketen. Tippe auf eines, um seine Lizenz zu lesen (auf Englisch).',
   },
   help: {
     title: 'Hilfe & Support',

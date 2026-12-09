@@ -533,6 +533,7 @@ export const es: Strings = {
     about: 'Acerca de',
     version: 'Versión {v}',
     resetPrompter: 'Restablecer ajustes del teleprompter',
+    licenses: 'Licencias de código abierto',
     remote: 'Control remoto',
     remoteEnabled: 'Usar un control remoto o teclado Bluetooth',
     remoteEnabledHint: 'En la pantalla de grabación: las flechas, Re Pág/Av Pág y Espacio mueven el guion unas líneas. En modo Ritmo fijo, Espacio reproduce y pausa.',
@@ -564,6 +565,10 @@ export const es: Strings = {
     importNothing: 'Todo lo de este archivo ya está en Promptly.',
     importInvalid: 'Este archivo no es una copia de seguridad de guiones de Promptly.',
     importTooLarge: 'Este archivo es demasiado grande para ser una copia de seguridad de guiones de Promptly.',
+  },
+  licenses: {
+    title: 'Licencias de código abierto',
+    intro: 'Promptly está hecho con estos paquetes de código abierto. Toca uno para leer su licencia (en inglés).',
   },
   help: {
     title: 'Ayuda y soporte',

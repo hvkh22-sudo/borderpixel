@@ -535,6 +535,7 @@ export const fr: Strings = {
     about: 'À propos',
     version: 'Version de l’application : {v}',
     resetPrompter: 'Réinitialiser les réglages du téléprompteur',
+    licenses: 'Licences open source',
     remote: 'Télécommande',
     remoteEnabled: 'Utiliser une télécommande ou un clavier Bluetooth',
     remoteEnabledHint: 'Sur l’écran d’enregistrement : les flèches, Page préc./suiv. et Espace font avancer le script de quelques lignes. En mode Vitesse fixe, Espace lance et met en pause le défilement.',
@@ -566,6 +567,10 @@ export const fr: Strings = {
     importNothing: 'Tout le contenu de ce fichier est déjà dans Promptly.',
     importInvalid: 'Ce fichier n’est pas une sauvegarde de scripts Promptly.',
     importTooLarge: 'Ce fichier est trop volumineux pour être une sauvegarde de scripts Promptly.',
+  },
+  licenses: {
+    title: 'Licences open source',
+    intro: 'Promptly est construit avec ces paquets open source. Touchez-en un pour lire sa licence (en anglais).',
   },
   help: {
     title: 'Aide et assistance',

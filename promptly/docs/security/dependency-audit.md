@@ -11,9 +11,12 @@
   - `node-forge` is "BSD-3-Clause OR GPL-2.0": we use it under BSD-3; build tooling only.
   - MPL-2.0 is `lightningcss` (CSS build tooling, not in the app); CC-BY-4.0 is `caniuse-lite` data
     (build tooling).
-  - **Gap:** the app has no "Open-source licenses" screen. MIT/BSD/Apache ask that the copyright and
-    license notices travel with copies of the software. Neither store checks this, but it is the usual
-    practice; recommended before the public release (a generated list in Settings › About).
+  - **Done the same night:** Settings › Open-source licenses lists the 82 packages in the JS bundle
+    plus every direct dependency, each with its own license text (`src/generated/licenses.json`, made
+    by `scripts/licenses.js` from the bundle's source map; a unit test fails when a dependency changes
+    without regenerating). All 82 are MIT or ISC. **Not listed yet:** native libraries pulled in by
+    CocoaPods / Gradle (RevenueCat native SDKs, React Native's bundled C++ libraries such as folly,
+    boost, glog, fmt); add them before the public release.
 
 ## 2026-12-07
 - **server/**: `npm audit` found 4 (3 high, 1 moderate), all in `wrangler` and its local simulator

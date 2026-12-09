@@ -517,6 +517,7 @@ export const en = {
     about: 'About',
     version: 'Version {v}',
     resetPrompter: 'Reset teleprompter settings',
+    licenses: 'Open-source licenses',
     remote: 'Remote control',
     remoteEnabled: 'Use a Bluetooth remote or keyboard',
     remoteEnabledHint: 'On the recording screen: arrow keys, Page Up/Down and Space move the script a few lines. In Timed mode, Space plays and pauses.',
@@ -548,6 +549,10 @@ export const en = {
     importNothing: 'Everything in this file is already in Promptly.',
     importInvalid: 'This file isn’t a Promptly scripts backup.',
     importTooLarge: 'This file is too large to be a Promptly scripts backup.',
+  },
+  licenses: {
+    title: 'Open-source licenses',
+    intro: 'Promptly is built with these open-source packages. Tap one to read its license (in English).',
   },
   help: {
     title: 'Help & support',

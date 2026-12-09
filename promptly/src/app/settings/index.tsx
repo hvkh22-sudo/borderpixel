@@ -74,6 +74,7 @@ export default function Settings() {
         <ListRow testID="settings-subscription" icon="card-outline" title={t('settings.subscription')} value={access.isPro ? (access.source === 'lifetime' ? t('subscription.lifetime') : t('subscription.pro')) : t('subscription.free')} onPress={() => router.push('/settings/subscription')} />
         <ListRow testID="settings-privacy" icon="shield-checkmark-outline" title={t('settings.privacy')} onPress={() => router.push('/settings/privacy')} />
         <ListRow testID="settings-help" icon="help-circle-outline" title={t('settings.help')} onPress={() => router.push('/settings/help')} />
+        <ListRow testID="settings-licenses" icon="document-text-outline" title={t('settings.licenses')} onPress={() => router.push('/settings/licenses')} />
         <ListRow testID="settings-reset-prompter" icon="refresh-outline" title={t('settings.resetPrompter')} onPress={() => useSettings.getState().setPrompter(DEFAULT_PROMPTER)} />
       </Section>
       {/* Hidden entry to the diagnostics screen for device testing: tap 5 times. */}

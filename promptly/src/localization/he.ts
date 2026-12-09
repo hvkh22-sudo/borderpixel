@@ -534,6 +534,7 @@ export const he: Strings = {
     about: 'אודות',
     version: 'גרסה {v}',
     resetPrompter: 'איפוס הגדרות הטלפרומפטר',
+    licenses: 'רישיונות קוד פתוח',
     remote: 'שלט רחוק',
     remoteEnabled: 'שליטה בשלט Bluetooth או במקלדת',
     remoteEnabledHint: 'במסך ההקלטה: מקשי החיצים, Page Up/Down ומקש הרווח מזיזים את התסריט כמה שורות. במצב "בקצב קבוע", מקש הרווח מפעיל ומשהה את הגלילה.',
@@ -565,6 +566,10 @@ export const he: Strings = {
     importNothing: 'כל מה שבקובץ כבר קיים ב-Promptly.',
     importInvalid: 'הקובץ הזה אינו גיבוי תסריטים של Promptly.',
     importTooLarge: 'הקובץ הזה גדול מדי בשביל גיבוי תסריטים של Promptly.',
+  },
+  licenses: {
+    title: 'רישיונות קוד פתוח',
+    intro: 'Promptly בנויה עם חבילות הקוד הפתוח האלה. הקישו על חבילה כדי לקרוא את הרישיון שלה (באנגלית).',
   },
   help: {
     title: 'עזרה ותמיכה',

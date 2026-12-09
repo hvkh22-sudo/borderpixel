@@ -531,6 +531,7 @@ export const pt: Strings = {
     about: 'Sobre',
     version: 'Versão {v}',
     resetPrompter: 'Redefinir ajustes do teleprompter',
+    licenses: 'Licenças de código aberto',
     remote: 'Controle remoto',
     remoteEnabled: 'Usar controle Bluetooth ou teclado',
     remoteEnabledHint: 'Na tela de gravação: setas, Page Up/Down e Espaço movem o roteiro algumas linhas. No modo Ritmo fixo, Espaço inicia e pausa.',
@@ -562,6 +563,10 @@ export const pt: Strings = {
     importNothing: 'Tudo neste arquivo já está no Promptly.',
     importInvalid: 'Este arquivo não é um backup de roteiros do Promptly.',
     importTooLarge: 'Este arquivo é grande demais para ser um backup de roteiros do Promptly.',
+  },
+  licenses: {
+    title: 'Licenças de código aberto',
+    intro: 'O Promptly é feito com estes pacotes de código aberto. Toque em um para ler a licença (em inglês).',
   },
   help: {
     title: 'Ajuda e suporte',

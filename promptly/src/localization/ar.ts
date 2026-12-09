@@ -535,6 +535,7 @@ export const ar: Strings = {
     about: 'حول التطبيق',
     version: 'الإصدار {v}',
     resetPrompter: 'إعادة ضبط إعدادات الملقّن',
+    licenses: 'تراخيص المصادر المفتوحة',
     remote: 'التحكم عن بُعد',
     remoteEnabled: 'استخدام جهاز تحكم Bluetooth أو لوحة مفاتيح',
     remoteEnabledHint: 'في شاشة التسجيل: مفاتيح الأسهم وPage Up/Down والمسافة تحرّك النص بضعة أسطر. في وضع «بسرعة ثابتة»، يشغّل مفتاح المسافة التمرير ويوقفه مؤقتًا.',
@@ -566,6 +567,10 @@ export const ar: Strings = {
     importNothing: 'كل ما في هذا الملف موجود بالفعل في Promptly.',
     importInvalid: 'هذا الملف ليس نسخة احتياطية لنصوص Promptly.',
     importTooLarge: 'هذا الملف أكبر من أن يكون نسخة احتياطية لنصوص Promptly.',
+  },
+  licenses: {
+    title: 'تراخيص المصادر المفتوحة',
+    intro: 'بُني Promptly بهذه الحزم مفتوحة المصدر. الضغط على حزمة يعرض ترخيصها (بالإنجليزية).',
   },
   help: {
     title: 'المساعدة والدعم',

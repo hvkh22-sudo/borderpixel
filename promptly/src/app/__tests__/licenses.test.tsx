@@ -1,0 +1,40 @@
+/* Settings › Open-source licenses, and the generated notices staying in step with package.json. */
+import { fireEvent, screen } from '@testing-library/react-native';
+
+import { renderScreen, unnamedControls } from './testUtils';
+import notices from '../../generated/licenses.json';
+
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn() } }));
+
+const pkg = require('../../../package.json') as { dependencies: Record<string, string> };
+
+describe('generated open-source notices', () => {
+  it('lists every direct dependency at its installed version (re-run scripts/licenses.js after an update)', () => {
+    const listed = new Map(notices.packages.map((p) => [p.name, p.version]));
+    for (const name of Object.keys(pkg.dependencies)) {
+      const installed = (require(`${name}/package.json`) as { version: string }).version;
+      expect([name, listed.get(name)]).toEqual([name, installed]);
+    }
+  });
+
+  it('has a license text for every package, with no copyleft-only license', () => {
+    for (const p of notices.packages) {
+      expect([p.name, p.textId && (notices.texts as Record<string, string>)[p.textId]?.length > 50]).toEqual([p.name, true]);
+      expect(p.license).not.toMatch(/^(A?GPL|SSPL)/);
+    }
+  });
+});
+
+describe('Licenses screen', () => {
+  it('lists packages and opens a license text on tap', async () => {
+    const Licenses = require('../settings/licenses').default;
+    await renderScreen(<Licenses />);
+    expect(screen.getByText(/open-source packages/)).toBeTruthy();
+    expect(screen.queryByTestId('license-text')).toBeNull();
+    await fireEvent.press(screen.getByTestId('license-react-native'));
+    expect(screen.getByTestId('license-text')).toHaveTextContent(/MIT License/);
+    await fireEvent.press(screen.getByTestId('license-react-native'));
+    expect(screen.queryByTestId('license-text')).toBeNull();
+    expect(unnamedControls()).toEqual([]);
+  });
+});
