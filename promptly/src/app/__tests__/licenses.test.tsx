@@ -19,7 +19,8 @@ describe('generated open-source notices', () => {
 
   it('has a license text for every package, with no copyleft-only license', () => {
     for (const p of notices.packages) {
-      expect([p.name, p.textId && (notices.texts as Record<string, string>)[p.textId]?.length > 50]).toEqual([p.name, true]);
+      const text = p.textId ? (notices.texts as Record<string, string>)[p.textId] : undefined;
+      expect([p.name, (text ?? '').length > 50]).toEqual([p.name, true]);
       expect(p.license).not.toMatch(/^(A?GPL|SSPL)/);
     }
   });

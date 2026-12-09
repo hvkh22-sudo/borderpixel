@@ -32,6 +32,13 @@ export function recordingPathFor(fileName: string): string {
   return toFsPath(recordingFile(fileName).uri);
 }
 
+/** True when `path` is the recordings directory or anything under it (where only finished takes live). */
+export function isInsideRecordings(path: string): boolean {
+  const dir = toFsPath(recordingsDir().uri).replace(/\/+$/, '');
+  const p = toFsPath(path).replace(/\/+$/, '');
+  return p === dir || p.startsWith(`${dir}/`);
+}
+
 /** The file name when `path` is directly inside the recordings directory, else null. */
 export function recordingNameIfInside(path: string): string | null {
   const dir = toFsPath(recordingsDir().uri).replace(/\/+$/, '');

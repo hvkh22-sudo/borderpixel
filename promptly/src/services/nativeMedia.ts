@@ -15,7 +15,7 @@ import type {
   VideoInfo,
   WavResult,
 } from '../../modules/promptly-media';
-import { exportsDir } from './files';
+import { exportsDir, isInsideRecordings } from './files';
 
 const native = requireOptionalNativeModule<PromptlyMediaNativeModule>('PromptlyMedia');
 
@@ -115,6 +115,11 @@ export const PromptlyMedia = {
   },
 
   muxAudio(videoUri: string, segments: AudioSegment[], outputUri: string, onProgress?: (p: number) => void): Job<string> {
+    // Native code replaces whatever is at the output path. Takes live in the recordings folder and are
+    // never overwritten automatically: the muxed file goes to scratch and the caller moves it in.
+    if (isInsideRecordings(outputUri)) {
+      return { id: '', promise: Promise.reject(new Error('muxAudio output must not be inside the recordings folder')), cancel: () => {} };
+    }
     return job((id) => mod().muxAudio(id, videoUri, segments, outputUri), onProgress);
   },
 };

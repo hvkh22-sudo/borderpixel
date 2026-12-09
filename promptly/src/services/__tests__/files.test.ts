@@ -1,5 +1,5 @@
 /* Take deletion removes the take's kept audio sidecars and nothing else. */
-import { deleteRecordingFile, findOrphanRecordings, isAudioSidecarOf } from '../files';
+import { deleteRecordingFile, findOrphanRecordings, isAudioSidecarOf, isInsideRecordings } from '../files';
 
 const mockFs = new Map<string, number>(); // uri -> size
 
@@ -47,6 +47,15 @@ const names = () => [...mockFs.keys()].map((u) => u.slice(dir.length)).sort();
 
 beforeEach(() => {
   mockFs.clear();
+});
+
+test('isInsideRecordings covers the folder and everything under it, with or without the file:// scheme', () => {
+  expect(isInsideRecordings('file:///docs/recordings/take_1.mp4')).toBe(true);
+  expect(isInsideRecordings('/docs/recordings/take_1.mp4')).toBe(true);
+  expect(isInsideRecordings('file:///docs/recordings/')).toBe(true);
+  expect(isInsideRecordings('file:///docs/recordings/sub/x.mp4')).toBe(true);
+  expect(isInsideRecordings('file:///docs/recordings-old/x.mp4')).toBe(false);
+  expect(isInsideRecordings('file:///cache/scratch/take_1_av.mp4')).toBe(false);
 });
 
 test('isAudioSidecarOf matches only the exact take stem', () => {
