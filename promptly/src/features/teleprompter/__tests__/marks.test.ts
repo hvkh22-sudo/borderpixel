@@ -79,3 +79,18 @@ describe('pause marks in the editor and estimates', () => {
     expect(estimateSpeakingSeconds(paused, 150)).toBe(Math.round(60 + 4 * PAUSE_MARK_SECONDS));
   });
 });
+
+/* Added after mutation testing (docs/testing/mutation-2026-12-08.md). */
+describe('marks at the edges', () => {
+  it('sees a mark at the very start of the text', () => {
+    expect(hasMarks('// pause first')).toBe(true);
+    expect(hasMarks('*Stop* scrolling')).toBe(true);
+    expect(hasMarks('no marks here')).toBe(false);
+  });
+
+  it('spaces a pause by any whitespace, a newline included', () => {
+    expect(insertPause('line\nnext', 5).text).toBe('line\n// next');
+    expect(insertPause('line\tnext', 4).text).toBe('line //\tnext');
+    expect(insertPause('ab', 1)).toEqual({ text: 'a // b', cursor: 5 });
+  });
+});

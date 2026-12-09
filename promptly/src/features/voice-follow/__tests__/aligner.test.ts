@@ -322,3 +322,50 @@ describe('countWords for scripts without spaces', () => {
     expect(countWords('שלום לכולם')).toBe(2);
   });
 });
+
+/* Added after mutation testing (docs/testing/mutation-2026-12-08.md): the manual-control API. */
+describe('ScriptAligner manual controls', () => {
+  it('after a manual move, only speech from then on counts (ignoreSpokenSoFar)', () => {
+    const a = new ScriptAligner(SCRIPT);
+    const { hyp } = speak(a, scriptWords(0, 6));
+    expect(a.cursor).toBe(5);
+    // The reader drags the script ahead mid-utterance and carries on reading from there.
+    a.setCursor(30);
+    a.ignoreSpokenSoFar();
+    speak(a, scriptWords(31, 33), hyp);
+    expect(a.cursor).toBe(32);
+  });
+
+  it('clamps a manual cursor and reports offsets at the edges', () => {
+    const a = new ScriptAligner('one two three');
+    a.setCursor(99);
+    expect(a.cursor).toBe(2);
+    expect(a.isComplete).toBe(true);
+    expect(a.charOffsetForCursor()).toBe(13);
+    a.setCursor(-7);
+    expect(a.cursor).toBe(-1);
+    expect(a.isComplete).toBe(false);
+    expect(a.charOffsetForCursor()).toBe(0);
+    expect(a.charOffsetForCursor(0)).toBe(3);
+    expect(a.charOffsetForCursor(50)).toBe(13);
+  });
+
+  it('maps a character offset to the word before the one starting there', () => {
+    const a = new ScriptAligner('  one two three');
+    expect(a.wordIndexAtChar(0)).toBe(-1); // before the first word
+    expect(a.cursorBeforeChar(0)).toBe(-1);
+    expect(a.cursorBeforeChar(2)).toBe(-1); // start of "one": nothing before it
+    expect(a.cursorBeforeChar(3)).toBe(0); // inside "one"
+    expect(a.cursorBeforeChar(6)).toBe(0); // start of "two"
+    expect(a.cursorBeforeChar(7)).toBe(1); // inside "two"
+    expect(a.wordIndexAtChar(100)).toBe(2);
+  });
+
+  it('an empty script never completes and holds on any speech', () => {
+    const a = new ScriptAligner('');
+    expect(a.wordCount).toBe(0);
+    expect(a.isComplete).toBe(false);
+    expect(a.update('hello there').kind).toBe('hold');
+    expect(a.cursor).toBe(-1);
+  });
+});
