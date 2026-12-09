@@ -55,25 +55,54 @@ export function TakeReview({ id, isBest, note, onChanged }: Props) {
     return () => sub.remove();
   }, [saveNote]);
 
-  const toggleBest = async () => {
-    try {
-      await (await getRepositories()).recordings.setBest(id, !isBest);
-    } catch (e) {
-      logDiagnostic('storage', 'take_best_failed', e);
+  // Shown state toggles at once and writes run in order, so a quick double tap ends where the
+  // second tap left it (code review 2026-12-09 #7). The prop takes over again once no write is pending.
+  const [best, setBestShown] = useState(isBest);
+  const bestRef = useRef(isBest);
+  const pending = useRef(0);
+  const writes = useRef<Promise<void>>(Promise.resolve());
+  useEffect(() => {
+    if (pending.current === 0) {
+      bestRef.current = isBest;
+      setBestShown(isBest);
     }
-    onChanged();
+  }, [isBest]);
+
+  const toggleBest = () => {
+    const next = !bestRef.current;
+    bestRef.current = next;
+    setBestShown(next);
+    pending.current += 1;
+    writes.current = writes.current
+      .then(async () => {
+        const repos = await getRepositories();
+        try {
+          await repos.recordings.setBest(id, next);
+        } catch (e) {
+          logDiagnostic('storage', 'take_best_failed', e);
+          // Show what is stored, not what was asked for.
+          const stored = (await repos.recordings.get(id).catch(() => null))?.isBest ?? !next;
+          bestRef.current = stored;
+          setBestShown(stored);
+        }
+      })
+      .catch((e: unknown) => logDiagnostic('storage', 'take_best_failed', e))
+      .finally(() => {
+        pending.current -= 1;
+        onChanged();
+      });
   };
 
   return (
     <View style={styles.wrap}>
       <Button
         testID="take-best"
-        label={isBest ? t('preview.bestOn') : t('preview.bestOff')}
-        icon={isBest ? 'star' : 'star-outline'}
+        label={best ? t('preview.bestOn') : t('preview.bestOff')}
+        icon={best ? 'star' : 'star-outline'}
         variant="secondary"
-        selected={isBest}
+        selected={best}
         accessibilityHint={t('preview.bestHint')}
-        onPress={() => void toggleBest()}
+        onPress={toggleBest}
       />
       <TextInput
         testID="take-note"

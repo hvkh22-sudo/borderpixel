@@ -33,7 +33,7 @@ export default function Licenses() {
               testID={`license-${p.name}`}
               title={p.name}
               value={`${p.version} · ${p.license}`}
-              selected={expanded}
+              expanded={text ? expanded : undefined}
               onPress={text ? () => setOpen(expanded ? null : p.name) : undefined}
             />
             {expanded && text ? (

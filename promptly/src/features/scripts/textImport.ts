@@ -70,7 +70,18 @@ function decodeUtf8(bytes: Uint8Array): string | null {
   return out;
 }
 
-/** Markdown to spoken text: keeps the words and the line structure. */
+/**
+ * Bold or italic text from Markdown becomes the app's own emphasis mark `*word*` when it can be one
+ * (teleprompter/marks.ts: no space or `*` at its edges, at most 120 characters, not inside a word);
+ * otherwise only the Markdown characters are dropped.
+ */
+function toEmphasis(inner: string, before: string, after: string): string {
+  const fits = /^[^\s*][^*\n]{0,118}[^\s*]$|^[^\s*]$/u.test(inner);
+  const edge = (c: string) => c === '' || !/[*\p{L}\p{N}]/u.test(c);
+  return fits && edge(before) && edge(after) ? `*${inner}*` : inner;
+}
+
+/** Markdown to spoken text: keeps the words, the line structure and numbered list markers. */
 export function stripMarkdown(text: string): string {
   return text
     .split('\n')
@@ -80,12 +91,19 @@ export function stripMarkdown(text: string): string {
         .replace(/^\s{0,3}>\s?/, '') // block quotes
         // Horizontal rules before bullets: "* * *" would otherwise lose its first "* " as a bullet.
         .replace(/^\s*(?:[-*_]\s*){3,}$/, '') // horizontal rules
-        .replace(/^\s*(?:[-*+]|\d+[.)])\s+/, '') // list bullets
+        // Bullets only: "1." and "2)" are spoken, so numbered markers stay.
+        .replace(/^\s*[-*+]\s+/, '') // list bullets
         .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1') // images → alt text
         .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1') // links → text
-        .replace(/(\*\*|__)(.+?)\1/g, '$2') // bold
-        .replace(/(^|[^\w*])[*_]([^*_\n]+)[*_](?=[^\w*]|$)/g, '$1$2') // italic
-        .replace(/`([^`]+)`/g, '$1'), // inline code
+        .replace(/`([^`]+)`/g, '$1') // inline code
+        // Bold (** or __) and _italic_ become the emphasis mark. A single *word* already is one, and
+        // a lone "*" (as in "2 * 3") is left alone.
+        .replace(/(\*\*|__)(.+?)\1/g, (m, _d: string, inner: string, at: number, all: string) =>
+          toEmphasis(inner, all[at - 1] ?? '', all[at + m.length] ?? ''),
+        )
+        .replace(/(^|[^\p{L}\p{N}_])_([^_\n]+)_(?![\p{L}\p{N}_])/gu, (m, pre: string, inner: string, at: number, all: string) =>
+          pre + toEmphasis(inner, pre, all[at + m.length] ?? ''),
+        ),
     )
     .join('\n');
 }

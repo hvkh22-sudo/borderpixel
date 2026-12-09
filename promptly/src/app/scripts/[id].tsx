@@ -71,6 +71,8 @@ export default function Editor() {
   // Untitled (or auto-titled) scripts keep taking their title from the first line until the user edits the title.
   const autoTitle = useRef(false);
   const loadedOnce = useRef(false);
+  /** Last cursor/selection in the body, for inserting a pause mark there. */
+  const selection = useRef<{ start: number; end: number } | null>(null);
 
   // Load on first focus, and reload when returning from a modal (AI Studio applies drafts and restores
   // versions directly in storage). Pending local edits win; they are flushed before Studio opens.
@@ -95,6 +97,7 @@ export default function Editor() {
             return;
           if (snapTimer.current) clearTimeout(snapTimer.current);
           latest.current = { title: s.title, body: s.body, dirty: false };
+          selection.current = null;
           setTitle(s.title);
           setBody(s.body);
           // The stored text becomes the newest history version, so undo returns to the pre-AI text.
@@ -173,14 +176,15 @@ export default function Editor() {
   }, [flush]);
 
   const schedule = (nextTitle: string, nextBody: string) => {
+    // Nothing is written before the stored script has loaded: an early edit would overwrite it
+    // (with an empty title and the edit alone) while the screen still shows the old text.
+    if (!loadedOnce.current) return;
     latest.current = { title: nextTitle, body: nextBody, dirty: true };
     setSaveState("saving");
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => void flush(), AUTOSAVE_MS);
   };
 
-  /** Last cursor/selection in the body, for inserting a pause mark there. */
-  const selection = useRef<{ start: number; end: number } | null>(null);
   const onBody = (text: string) => {
     setBody(text);
     const nextTitle = autoTitle.current
@@ -199,6 +203,7 @@ export default function Editor() {
     if (snapTimer.current) clearTimeout(snapTimer.current);
     setHistory(h);
     const text = currentText(h);
+    selection.current = null;
     setBody(text);
     schedule(title, text);
   };
@@ -207,6 +212,7 @@ export default function Editor() {
     const clip = await Clipboard.getStringAsync();
     if (!clip) return;
     const next = body ? `${body}\n\n${clip}` : clip;
+    selection.current = null;
     setHistory((h) =>
       pushVersion(
         pushVersion(h, body, "manual", Date.now()),
@@ -347,12 +353,14 @@ export default function Editor() {
                 testID="editor-pause"
                 icon="pause-outline"
                 label={t("editor.insertPause")}
+                disabled={!loaded}
                 onPress={insertPauseMark}
               />
               <IconButton
                 testID="editor-paste"
                 icon="clipboard-outline"
                 label={t("editor.pasteAppend")}
+                disabled={!loaded}
                 onPress={pasteAppend}
               />
             </View>

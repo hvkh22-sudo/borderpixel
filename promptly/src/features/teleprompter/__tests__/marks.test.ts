@@ -94,3 +94,13 @@ describe('marks at the edges', () => {
     expect(insertPause('ab', 1)).toEqual({ text: 'a // b', cursor: 5 });
   });
 });
+
+// Code review 2026-12-09 #6: a `//` inside emphasis is shown as text, so it is not a pause.
+describe('pause count matches what is shown', () => {
+  it('skips a // inside emphasis', () => {
+    expect(countPauses('*a // b*')).toBe(0);
+    expect(countPauses('*a // b* then // go')).toBe(1);
+    expect(countPauses('plain // one // two')).toBe(2);
+    expect(countPauses('https://x.y')).toBe(0);
+  });
+});

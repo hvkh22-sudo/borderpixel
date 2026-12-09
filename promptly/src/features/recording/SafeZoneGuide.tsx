@@ -27,6 +27,8 @@ export function SafeZoneGuide() {
 }
 
 const styles = StyleSheet.create({
-  fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, pointerEvents: 'none' },
+  // Band x values are physical (the other apps' button column is on the right whatever the UI
+  // language). RTL layouts swap `left` to the right edge, so this subtree is laid out LTR.
+  fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, pointerEvents: 'none', direction: 'ltr' },
   band: { position: 'absolute', backgroundColor: 'rgba(255,255,255,0.10)', borderColor: 'rgba(255,255,255,0.45)', borderWidth: StyleSheet.hairlineWidth, borderStyle: 'dashed' },
 });

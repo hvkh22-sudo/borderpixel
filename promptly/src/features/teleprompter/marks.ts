@@ -51,9 +51,13 @@ export function markSpans(text: string): MarkSpan[] {
   return out;
 }
 
-/** Pauses in a script, for duration estimates (each one is a beat, not a word). */
+/**
+ * Pauses in a script, for duration estimates (each one is a beat, not a word). Counts the pauses
+ * the prompter shows, so a `//` inside `*…*` (shown as text) adds no time.
+ */
 export function countPauses(text: string): number {
-  return [...text.matchAll(PAUSE_RE)].length;
+  if (text.search(PAUSE_RE) < 0) return 0;
+  return markSpans(text).filter((s) => s.kind === 'pause').length;
 }
 
 export interface StyledPiece {

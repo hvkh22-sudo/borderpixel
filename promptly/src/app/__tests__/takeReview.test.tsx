@@ -33,6 +33,30 @@ it('marks the best take and unmarks the script’s previous best', async () => {
   expect((await mockRepos.recordings.get(a.id))?.isBest).toBe(false);
 });
 
+// Code review 2026-12-09 #7: a quick double tap left the take marked.
+it('ends where the second of two quick taps left it', async () => {
+  const a = await take('s1', 'a.mp4');
+  const onChanged = jest.fn();
+  await renderScreen(<TakeReview id={a.id} isBest={false} note={null} onChanged={onChanged} />);
+  await fireEvent.press(screen.getByTestId('take-best'));
+  expect(screen.getByText('Best take')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('take-best'));
+  expect(screen.getByText('Mark as best take')).toBeTruthy();
+  await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(2));
+  expect((await mockRepos.recordings.get(a.id))?.isBest).toBe(false);
+});
+
+it('shows the stored state when the write fails', async () => {
+  const a = await take('s1', 'a.mp4');
+  jest.spyOn(mockRepos.recordings, 'setBest').mockRejectedValueOnce(new Error('disk'));
+  const onChanged = jest.fn();
+  await renderScreen(<TakeReview id={a.id} isBest={false} note={null} onChanged={onChanged} />);
+  await fireEvent.press(screen.getByTestId('take-best'));
+  await waitFor(() => expect(onChanged).toHaveBeenCalled());
+  expect(screen.getByText('Mark as best take')).toBeTruthy();
+  expect((await mockRepos.recordings.get(a.id))?.isBest).toBe(false);
+});
+
 it('saves the note when editing ends and when the screen goes away', async () => {
   const a = await take('s1', 'a.mp4');
   const view = await renderScreen(<TakeReview id={a.id} isBest={false} note={null} onChanged={() => {}} />);

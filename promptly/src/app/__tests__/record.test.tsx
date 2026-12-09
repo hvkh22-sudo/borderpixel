@@ -854,7 +854,8 @@ describe('Record: safe-zone guide', () => {
     useSettings.getState().setCamera({ safeZoneGuide: true });
     await openRecord();
     const guide = screen.getByTestId('record-safe-zone', hidden);
-    expect(guide.props.style).toMatchObject({ pointerEvents: 'none', position: 'absolute' });
+    // Laid out LTR so the wide right band stays on the physical right in Hebrew and Arabic.
+    expect(guide.props.style).toMatchObject({ pointerEvents: 'none', position: 'absolute', direction: 'ltr' });
     await act(async () => fireEvent(guide, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 844 } } }));
     expect(screen.getByTestId('record-safe-zone-top', hidden)).toBeTruthy();
     expect(screen.getByTestId('record-safe-zone-bottom', hidden)).toBeTruthy();

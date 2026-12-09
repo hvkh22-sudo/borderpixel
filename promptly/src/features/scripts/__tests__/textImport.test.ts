@@ -51,7 +51,7 @@ describe('normalizeScriptText', () => {
 describe('stripMarkdown', () => {
   it('keeps the words and line breaks', () => {
     const md = ['# Hook', '', '**Stop** scrolling. This is _important_.', '- first point', '1. second point', '> a quote', '---', 'See [our site](https://x.y) and `code`.', 'snake_case_word stays'].join('\n');
-    expect(stripMarkdown(md)).toBe(['Hook', '', 'Stop scrolling. This is important.', 'first point', 'second point', 'a quote', '', 'See our site and code.', 'snake_case_word stays'].join('\n'));
+    expect(stripMarkdown(md)).toBe(['Hook', '', '*Stop* scrolling. This is *important*.', 'first point', '1. second point', 'a quote', '', 'See our site and code.', 'snake_case_word stays'].join('\n'));
   });
 });
 
@@ -70,7 +70,7 @@ describe('importTextFile', () => {
   });
 
   it('strips markdown only for .md files', () => {
-    expect(importTextFile(utf8('# Title\n**Bold** text'), 'a.md')).toMatchObject({ ok: true, body: 'Title\nBold text' });
+    expect(importTextFile(utf8('# Title\n**Bold** text'), 'a.md')).toMatchObject({ ok: true, body: 'Title\n*Bold* text' });
     expect(importTextFile(utf8('# Title\n**Bold** text'), 'a.txt')).toMatchObject({ ok: true, body: '# Title\n**Bold** text' });
   });
 
@@ -157,14 +157,14 @@ describe('Markdown and title edges', () => {
     expect(stripMarkdown('>quote')).toBe('quote');
     expect(stripMarkdown('>  two spaces')).toBe(' two spaces');
     expect(stripMarkdown('a > b')).toBe('a > b');
-    expect(stripMarkdown('12) twelfth')).toBe('twelfth');
+    expect(stripMarkdown('12) twelfth')).toBe('12) twelfth');
     expect(stripMarkdown('-not a bullet')).toBe('-not a bullet');
     expect(stripMarkdown('* * *')).toBe('');
     expect(stripMarkdown('word ---')).toBe('word ---');
     expect(stripMarkdown('--- word')).toBe('--- word');
     expect(stripMarkdown('![a photo](p.png) and ![](x.png)')).toBe('a photo and ');
-    expect(stripMarkdown('*a* and *b*')).toBe('a and b');
-    expect(stripMarkdown('end *word*')).toBe('end word');
+    expect(stripMarkdown('*a* and *b*')).toBe('*a* and *b*');
+    expect(stripMarkdown('end *word*')).toBe('end *word*');
     expect(stripMarkdown('*word*x')).toBe('*word*x');
   });
 
@@ -183,5 +183,26 @@ describe('Markdown and title edges', () => {
 
   it('accepts a file of exactly the size limit', () => {
     expect(importTextFile(new Uint8Array(MAX_IMPORT_BYTES).fill(0x61), 'a.txt')).toMatchObject({ ok: true });
+  });
+});
+
+// Code review 2026-12-09 #4: the italic rule removed the app's own *emphasis* marks, damaged
+// "2 * 3 * 4" and dropped spoken list numbers.
+describe('Markdown import keeps reading marks and spoken text', () => {
+  it('keeps *emphasis* and // pauses as the app marks', () => {
+    expect(stripMarkdown('Say *this* now // ok')).toBe('Say *this* now // ok');
+  });
+
+  it('turns bold and _italic_ into the emphasis mark only where it can be one', () => {
+    expect(stripMarkdown('__bold words__ end')).toBe('*bold words* end');
+    expect(stripMarkdown('**a**b')).toBe('ab');
+    expect(stripMarkdown('** spaced **')).toBe(' spaced ');
+    expect(stripMarkdown('_x_y and snake_case')).toBe('_x_y and snake_case');
+  });
+
+  it('leaves arithmetic and numbered lines alone', () => {
+    expect(stripMarkdown('2 * 3 * 4')).toBe('2 * 3 * 4');
+    expect(stripMarkdown('1. First thing')).toBe('1. First thing');
+    expect(stripMarkdown('* bullet')).toBe('bullet');
   });
 });

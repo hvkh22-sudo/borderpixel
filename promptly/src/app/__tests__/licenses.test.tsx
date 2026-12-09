@@ -32,8 +32,11 @@ describe('Licenses screen', () => {
     await renderScreen(<Licenses />);
     expect(screen.getByText(/open-source packages/)).toBeTruthy();
     expect(screen.queryByTestId('license-text')).toBeNull();
+    // Announced as a disclosure (expanded / collapsed), not as a selected choice (code review #5).
+    expect(screen.getByTestId('license-react-native').props.accessibilityState).toEqual({ expanded: false });
     await fireEvent.press(screen.getByTestId('license-react-native'));
     expect(screen.getByTestId('license-text')).toHaveTextContent(/MIT License/);
+    expect(screen.getByTestId('license-react-native').props.accessibilityState).toEqual({ expanded: true });
     await fireEvent.press(screen.getByTestId('license-react-native'));
     expect(screen.queryByTestId('license-text')).toBeNull();
     expect(unnamedControls()).toEqual([]);

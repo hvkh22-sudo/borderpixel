@@ -171,6 +171,60 @@ describe('Editor pause mark', () => {
     await fireEvent.press(screen.getByTestId('editor-undo'));
     expect(screen.getByTestId('editor-body').props.value).toBe('Hello world');
   });
+
+  // Code review 2026-12-09 #1: Pause before the script loaded overwrote it with "//".
+  it('cannot overwrite the stored script before it has loaded', async () => {
+    const s = await mockRepos.scripts.create({ title: 'Keep', body: 'Stored words' });
+    mockParams.id = s.id;
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const markOpened = mockRepos.scripts.markOpened.bind(mockRepos.scripts);
+    jest.spyOn(mockRepos.scripts, 'markOpened').mockImplementation(async (sid: string) => {
+      await gate;
+      return markOpened(sid);
+    });
+    const Editor = require('../scripts/[id]').default;
+    await renderScreen(<Editor />);
+    expect(screen.getByTestId('editor-pause').props.accessibilityState?.disabled).toBe(true);
+    expect(screen.getByTestId('editor-paste').props.accessibilityState?.disabled).toBe(true);
+    await fireEvent.press(screen.getByTestId('editor-pause'));
+    await act(async () => new Promise((r) => setTimeout(r, 900)));
+    expect(await mockRepos.scripts.get(s.id)).toMatchObject({ title: 'Keep', body: 'Stored words' });
+    await act(async () => release());
+    await screen.findByDisplayValue('Stored words');
+    expect(screen.getByTestId('editor-pause').props.accessibilityState?.disabled).toBe(false);
+    await act(async () => new Promise((r) => setTimeout(r, 900)));
+    expect(await mockRepos.scripts.get(s.id)).toMatchObject({ title: 'Keep', body: 'Stored words' });
+  });
+
+  // Code review 2026-12-09 #3: a cursor from the old text put the pause mid-word.
+  it('appends at the end after the text was replaced from Studio', async () => {
+    const s = await mockRepos.scripts.create({ title: 'T', body: 'Original text that is fairly long here' });
+    mockParams.id = s.id;
+    const Editor = require('../scripts/[id]').default;
+    await renderScreen(<Editor />);
+    const body = await screen.findByDisplayValue('Original text that is fairly long here');
+    await fireEvent(body, 'selectionChange', { nativeEvent: { selection: { start: 12, end: 12 } } });
+    await mockRepos.scripts.update(s.id, { body: 'AI wrote a different opening' });
+    await refocus();
+    await screen.findByDisplayValue('AI wrote a different opening');
+    await fireEvent.press(screen.getByTestId('editor-pause'));
+    expect(screen.getByTestId('editor-body').props.value).toBe('AI wrote a different opening //');
+  });
+
+  it('appends at the end after Undo', async () => {
+    const s = await mockRepos.scripts.create({ title: 'T', body: 'Alpha beta gamma delta' });
+    mockParams.id = s.id;
+    const Editor = require('../scripts/[id]').default;
+    await renderScreen(<Editor />);
+    const body = await screen.findByDisplayValue('Alpha beta gamma delta');
+    await fireEvent.changeText(body, 'Alpha');
+    await fireEvent(body, 'selectionChange', { nativeEvent: { selection: { start: 3, end: 3 } } });
+    await fireEvent.press(screen.getByTestId('editor-undo'));
+    expect(screen.getByTestId('editor-body').props.value).toBe('Alpha beta gamma delta');
+    await fireEvent.press(screen.getByTestId('editor-pause'));
+    expect(screen.getByTestId('editor-body').props.value).toBe('Alpha beta gamma delta //');
+  });
 });
 
 describe('Delete all my data', () => {

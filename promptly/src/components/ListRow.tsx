@@ -17,13 +17,15 @@ interface Props {
   toggle?: { value: boolean; onChange: (v: boolean) => void };
   /** Single-choice rows (e.g. speech language): shows a checkmark and exposes the selected state. */
   selected?: boolean;
+  /** Disclosure rows (e.g. a license text): chevron points down when open, exposes the expanded state. */
+  expanded?: boolean;
   right?: ReactNode;
   destructive?: boolean;
   /** Stable id for end-to-end tests: on the row when tappable, else on the switch, else on the row. */
   testID?: string;
 }
 
-export function ListRow({ title, subtitle, icon, value, onPress, toggle, selected, right, destructive, testID }: Props) {
+export function ListRow({ title, subtitle, icon, value, onPress, toggle, selected, expanded, right, destructive, testID }: Props) {
   const { colors } = useTheme();
   // Toggle rows: the native Switch is the accessibility element (label + hint), so the
   // visible text is hidden from AT to avoid reading it twice.
@@ -60,7 +62,11 @@ export function ListRow({ title, subtitle, icon, value, onPress, toggle, selecte
           accessibilityHint={subtitle}
         />
       ) : null}
-      {onPress && !toggle ? <Ionicons {...decorative} name="chevron-forward" size={18} color={colors.textMuted} style={flipInRtl()} /> : null}
+      {onPress && !toggle && expanded !== undefined ? (
+        <Ionicons {...decorative} name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} />
+      ) : onPress && !toggle ? (
+        <Ionicons {...decorative} name="chevron-forward" size={18} color={colors.textMuted} style={flipInRtl()} />
+      ) : null}
     </View>
   );
   if (!onPress) return content;
@@ -71,7 +77,9 @@ export function ListRow({ title, subtitle, icon, value, onPress, toggle, selecte
       accessibilityLabel={title}
       accessibilityHint={subtitle}
       accessibilityValue={value ? { text: value } : undefined}
-      accessibilityState={selected === undefined ? undefined : { selected }}
+      accessibilityState={
+        selected === undefined && expanded === undefined ? undefined : { ...(selected === undefined ? {} : { selected }), ...(expanded === undefined ? {} : { expanded }) }
+      }
       onPress={onPress}
       style={({ pressed }) => pressed && { opacity: 0.7 }}
     >
