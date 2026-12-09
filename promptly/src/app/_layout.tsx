@@ -1,9 +1,10 @@
-import { Stack } from 'expo-router';
+import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, Platform, useWindowDimensions, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AppErrorScreen } from '../components/AppErrorScreen';
 import { createSheetDetents } from '../components/sheetDetents';
 import { useBootstrap } from '../hooks/useBootstrap';
 import { t } from '../localization/i18n';
@@ -58,6 +59,12 @@ function Navigator() {
       </Stack>
     </>
   );
+}
+
+/** A screen that throws while rendering shows a recoverable error screen, not a white one. */
+export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
+  if (__DEV__) console.warn('screen error caught by the root ErrorBoundary');
+  return <AppErrorScreen onRetry={() => void retry()} />;
 }
 
 export default function RootLayout() {

@@ -689,5 +689,8 @@ export const fr: Strings = {
   errors: {
     generic: 'Un problème est survenu. Réessayez.',
     notFound: 'Cet élément n’existe plus.',
+    screenTitle: 'Un problème est survenu',
+    screenBody: 'Cet écran a cessé de fonctionner. Vos scripts et prises enregistrés sont en sécurité.',
+    goHome: 'Aller à l’accueil',
   },
 };

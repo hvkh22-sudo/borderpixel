@@ -687,5 +687,8 @@ export const es: Strings = {
   errors: {
     generic: 'Algo salió mal. Inténtalo de nuevo.',
     notFound: 'Este elemento ya no existe.',
+    screenTitle: 'Algo salió mal',
+    screenBody: 'Esta pantalla dejó de funcionar. Tus guiones y tomas guardados están a salvo.',
+    goHome: 'Ir al inicio',
   },
 };

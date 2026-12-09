@@ -688,5 +688,8 @@ export const he: Strings = {
   errors: {
     generic: 'משהו השתבש. נסו שוב.',
     notFound: 'הפריט הזה כבר לא קיים.',
+    screenTitle: 'משהו השתבש',
+    screenBody: 'המסך הזה הפסיק לעבוד. התסריטים וההקלטות שנשמרו לא נפגעו.',
+    goHome: 'למסך הבית',
   },
 };

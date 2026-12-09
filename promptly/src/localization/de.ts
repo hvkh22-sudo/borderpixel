@@ -687,5 +687,8 @@ export const de: Strings = {
   errors: {
     generic: 'Etwas ist schiefgelaufen. Bitte versuch es nochmal.',
     notFound: 'Dieses Element gibt es nicht mehr.',
+    screenTitle: 'Etwas ist schiefgelaufen',
+    screenBody: 'Dieser Bildschirm funktioniert nicht mehr. Deine gespeicherten Skripte und Takes sind sicher.',
+    goHome: 'Zur Startseite',
   },
 };

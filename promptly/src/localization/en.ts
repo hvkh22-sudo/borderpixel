@@ -671,6 +671,9 @@ export const en = {
   errors: {
     generic: 'Something went wrong. Please try again.',
     notFound: 'This item no longer exists.',
+    screenTitle: 'Something went wrong',
+    screenBody: 'This screen stopped working. Your saved scripts and takes are safe.',
+    goHome: 'Go to Home',
   },
 } as const;
 

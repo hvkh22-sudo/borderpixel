@@ -685,5 +685,8 @@ export const pt: Strings = {
   errors: {
     generic: 'Algo deu errado. Tente de novo.',
     notFound: 'Este item não existe mais.',
+    screenTitle: 'Algo deu errado',
+    screenBody: 'Esta tela parou de funcionar. Seus roteiros e takes salvos estão seguros.',
+    goHome: 'Ir para o início',
   },
 };
