@@ -10,11 +10,21 @@
 3. **בוחרים שם חבילה** (package). זו החלטה סופית, ואי אפשר לשנות אותה אחר כך. למשל `com.yourname.teleprompter`.
 4. **מוודאים שיש סוד `EXPO_TOKEN` ב-GitHub.** אם הגדרת אותו בשביל TestFlight, הוא כבר קיים.
 
+## איך מפעילים את הבנייה
+כפתור "Run workflow" לא מופיע ב-GitHub כל עוד העבודה לא מוזגה ל-main. לכן מפעילים דרך הקובץ
+`.github/play-request.json`: כותבים לי "תריץ בדיקה לאנדרואיד" או "תבנה לאנדרואיד עם החבילה X", ואני
+משנה את הקובץ ודוחף. אפשר גם לבד: לשנות את `action` ואת `package` בקובץ, ולשמור (commit) בענף העבודה.
+- `check`: רק בודק שהסודות קיימים ושה-EXPO_TOKEN עובד. לא בונה ולא עולה כסף.
+- `build`: בונה קובץ ‎.aab ב-EAS.
+- `submit`: בונה ומעלה למסלול הבדיקה הפנימית כטיוטה.
+
+**מצב היום (09.12):** ריצת check הראשונה נכשלה כצפוי: הסוד `EXPO_TOKEN` עוד לא קיים.
+
 ## העלאה ראשונה (חייבת להיות ידנית)
 גוגל מקבלת את ההעלאה הראשונה של אפליקציה חדשה רק דרך האתר.
 
-1. ב-GitHub: Actions › promptly-play › Run workflow.
-2. ממלאים את שם החבילה ומשאירים את submit כבוי.
+1. מפעילים `build` (לא `submit`) עם שם החבילה.
+2. מחכים שהריצה תסתיים (20–40 דקות).
 3. בסוף הריצה נכנסים ל-expo.dev › הפרויקט › Builds, ומורידים את קובץ ה-`.aab`.
 4. ב-Play Console: Testing › Internal testing › Create new release. מעלים את הקובץ ומוסיפים בודקים לפי כתובת מייל.
 
@@ -22,7 +32,7 @@
 1. ב-Google Cloud יוצרים Service Account ומורידים את מפתח ה-JSON שלו.
 2. ב-Play Console › Users and permissions מזמינים את המייל של ה-Service Account, עם הרשאה לנהל שחרורים.
 3. שומרים את תוכן קובץ ה-JSON כסוד ב-GitHub בשם `GOOGLE_SERVICE_ACCOUNT_JSON`. לא שולחים אותו בצ'אט.
-4. מריצים את ה-workflow כש-submit דולק. השחרור נוצר כטיוטה, ואתה זה שמאשר אותו ב-Play Console.
+4. מפעילים `submit`. השחרור נוצר כטיוטה, ואתה זה שמאשר אותו ב-Play Console.
 
 ## מה מוכן בשבילך בריפו
 - **טקסטים לחנות:** `store/play/en-US` ו-`store/play/he-IL`.
@@ -30,3 +40,20 @@
 - **צילומי מסך מהאמולטור:** ב-artifact של `promptly-android-e2e`, בתיקייה `e2e/play/`.
 - **טיוטת תשובות ל-Data safety:** `docs/launch/data-safety-android.md`. בגרסה הראשונה רלוונטיות רק השורות של RevenueCat.
 - **טיוטת דירוג תוכן:** `docs/launch/age-rating.md`.
+
+## רשימת בדיקה ב-Play Console לפני שחרור לציבור
+כל אלה נמצאים ב-Play Console › הפרויקט › "Set up your app" / "App content". אני לא יכול למלא אותם
+בשבילך, אבל הטיוטות מוכנות:
+- [ ] **Privacy policy:** כתובת אינטרנט ציבורית. הטיוטה: `docs/launch/privacy-policy-draft.md`. צריך אישור משפטי לפני פרסום.
+- [ ] **App access:** "כל האפליקציה פתוחה בלי התחברות" (אין חשבונות).
+- [ ] **Ads:** "אין פרסומות".
+- [ ] **Content rating:** שאלון IARC, לפי `docs/launch/age-rating.md`.
+- [ ] **Target audience:** 13 ומעלה (לא ילדים).
+- [ ] **Data safety:** לפי `docs/launch/data-safety-android.md`.
+- [ ] **Government apps / Financial features / Health:** "לא".
+- [ ] **Store listing:** טקסטים מ-`store/play/`, אייקון 512×512, Feature graphic, לפחות 2 צילומי מסך.
+- [ ] **Products:** מנויים (חודשי, שנתי) ומוצר חד-פעמי (לכל החיים), עם אותם מזהים כמו ב-RevenueCat. המחירים עוד לא הוחלטו.
+- [ ] **בדיקה סגורה לחשבון פרטי:** בחשבון מפתח פרטי חדש, גוגל דורשת בדיקה סגורה עם לפחות 12 בודקים
+      במשך 14 ימים לפני שמותר לפרסם לציבור. כדאי להתחיל אותה מוקדם. (הכלל הזה משתנה מדי פעם, אז כדאי לבדוק
+      את מה שכתוב ב-Play Console.)
+- [ ] **הצהרה על הרשאות:** מצלמה ומיקרופון. ההסבר: הקלטת וידאו וזיהוי דיבור על המכשיר.
