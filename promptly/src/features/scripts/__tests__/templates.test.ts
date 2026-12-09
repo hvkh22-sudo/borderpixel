@@ -1,13 +1,17 @@
 import { countWords, estimateSpeakingSeconds } from '../../voice-follow/text';
+import { UI_LANGUAGES } from '../../../localization/i18n';
 import { templateById, templatesFor, unfilledBlanks } from '../templates';
+
+const LANGUAGES = ['en', 'he', 'es', 'pt', 'fr', 'de', 'ar'];
+const paragraphs = (body: string) => body.split(/\n\s*\n/).length;
 
 describe('script templates', () => {
   it('has the same templates, in the same order, in every language', () => {
     const ids = templatesFor('en').map((t) => t.id);
     expect(ids).toHaveLength(8);
-    expect(templatesFor('he').map((t) => t.id)).toEqual(ids);
     expect(templatesFor('xx')).toBe(templatesFor('en'));
-    for (const lang of ['en', 'he']) {
+    for (const lang of LANGUAGES) {
+      expect(templatesFor(lang).map((t) => t.id)).toEqual(ids);
       for (const tpl of templatesFor(lang)) {
         expect(tpl.title.trim()).not.toBe('');
         expect(tpl.description.trim()).not.toBe('');
@@ -19,7 +23,29 @@ describe('script templates', () => {
       }
     }
     expect(templateById('he', 'review')?.title).toBe('ביקורת כנה');
+    expect(templateById('de', 'review')?.title).toBe('Ehrliche Bewertung');
     expect(templateById('en', 'nope')).toBeUndefined();
+  });
+
+  it('has its own templates for every UI language', () => {
+    expect([...UI_LANGUAGES].sort()).toEqual([...LANGUAGES].sort());
+    for (const lang of UI_LANGUAGES.filter((l) => l !== 'en')) expect(templatesFor(lang)).not.toBe(templatesFor('en'));
+  });
+
+  it('keeps each translation structurally identical to English', () => {
+    const en = templatesFor('en');
+    for (const lang of LANGUAGES) {
+      templatesFor(lang).forEach((tpl, i) => {
+        const source = en[i]!;
+        const where = `${lang}/${tpl.id}`;
+        expect({ where, targetSec: tpl.targetSec }).toEqual({ where, targetSec: source.targetSec });
+        expect({ where, blanks: unfilledBlanks(tpl.body).length }).toEqual({ where, blanks: unfilledBlanks(source.body).length });
+        expect({ where, paragraphs: paragraphs(tpl.body) }).toEqual({ where, paragraphs: paragraphs(source.body) });
+        // Every bracket opens a countable blank (one line, at most 60 characters inside).
+        expect({ where, brackets: tpl.body.split('[').length - 1 }).toEqual({ where, brackets: unfilledBlanks(tpl.body).length });
+        expect(tpl.body.trim()).not.toBe('');
+      });
+    }
   });
 
   it('keeps Hebrew first-person copy gender-neutral', () => {

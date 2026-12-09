@@ -3,21 +3,21 @@
  * the creator to fill in. Original copy, one set per UI language (English fallback). Pure data
  * plus two helpers; the editor shows how many blanks are left.
  *
+ * Spanish, Portuguese, French, German and Arabic live in `templateLocales/` (machine-translated,
+ * pending native review).
+ *
  * Hebrew: the creator speaks in the first person, so the copy uses forms that are the same for
  * every speaker (past tense, "כאן [השם שלי]", nouns) and plural imperatives for the audience.
  */
 
-export type TemplateId = 'quickTip' | 'miniStory' | 'myth' | 'threeThings' | 'review' | 'howTo' | 'launch' | 'intro';
+import * as ar from './templateLocales/ar';
+import * as de from './templateLocales/de';
+import * as es from './templateLocales/es';
+import * as fr from './templateLocales/fr';
+import * as pt from './templateLocales/pt';
+import type { ScriptTemplate } from './templateTypes';
 
-export interface ScriptTemplate {
-  id: TemplateId;
-  title: string;
-  /** One line on when to use it. */
-  description: string;
-  /** Rough spoken length once filled in. */
-  targetSec: 30 | 45 | 60 | 90;
-  body: string;
-}
+export type { ScriptTemplate, TemplateId } from './templateTypes';
 
 const EN: ScriptTemplate[] = [
   {
@@ -269,7 +269,16 @@ const HE: ScriptTemplate[] = [
   },
 ];
 
-const TEMPLATES: Record<string, ScriptTemplate[]> = { en: EN, he: HE };
+/** Keyed by the UI language codes in `src/localization/i18n.ts`. */
+const TEMPLATES: Record<string, ScriptTemplate[]> = {
+  en: EN,
+  he: HE,
+  es: es.templates,
+  pt: pt.templates,
+  fr: fr.templates,
+  de: de.templates,
+  ar: ar.templates,
+};
 
 /** Templates in the UI language; English when there are none for it. */
 export function templatesFor(language: string): ScriptTemplate[] {

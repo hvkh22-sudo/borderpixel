@@ -1,8 +1,12 @@
 /** Original sample scripts used for the first-run "Try a sample" action, one per UI language. */
-export interface SampleScript {
-  title: string;
-  body: string;
-}
+import * as ar from './templateLocales/ar';
+import * as de from './templateLocales/de';
+import * as es from './templateLocales/es';
+import * as fr from './templateLocales/fr';
+import * as pt from './templateLocales/pt';
+import type { SampleScript } from './templateTypes';
+
+export type { SampleScript } from './templateTypes';
 
 const EN: SampleScript = {
   title: 'My first Promptly video',
@@ -26,7 +30,16 @@ const HE: SampleScript = {
 נסו בעצמכם: הקישו על "הקלטה", קראו את זה בקול, ותראו כמה זה מרגיש טבעי.`,
 };
 
-const SAMPLES: Record<string, SampleScript> = { en: EN, he: HE };
+/** Keyed by the UI language codes in `src/localization/i18n.ts`. */
+const SAMPLES: Record<string, SampleScript> = {
+  en: EN,
+  he: HE,
+  es: es.sample,
+  pt: pt.sample,
+  fr: fr.sample,
+  de: de.sample,
+  ar: ar.sample,
+};
 
 /** The sample in the UI language; English when there is none for it. */
 export function sampleScriptFor(language: string): SampleScript {
