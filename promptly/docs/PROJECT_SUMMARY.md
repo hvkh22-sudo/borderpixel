@@ -1,4 +1,4 @@
-# Promptly — project summary for a second opinion (2026-12-05, updated 2026-12-09)
+# Promptly — project summary for a second opinion (2026-12-05, updated 2026-12-10)
 
 Written for an outside reviewer (e.g. another coding agent) who has not seen the history. Everything
 here can be checked in the repository `hvkh22-sudo/borderpixel`, branch `claude/youthful-volta-vdsr0x`
@@ -157,6 +157,19 @@ and iPad are unverified.
   - native-module reviews.
 
   History: `DEVELOPMENT_PLAN.md`, `QUALITY_CHECKLIST.md`.
+
+### Night of 2026-12-09/10 (see `docs/plans/2026-12-09-night.md`)
+- Goal: a build on the founder's phone. TestFlight and Play workflows start from a request file and
+  stop at a read-only secrets check; all secrets are still missing, so no build has been uploaded.
+- Security review of the last two nights (`docs/security/review-2026-12-09.md`): build download links
+  hidden in public logs, uploads by build id, workflow inputs checked, all Actions pinned to SHAs,
+  server AI gate (refuses AI unless integrity is enforced), backup import capped at 50 MiB, native
+  mux refuses to write into the recordings folder. All with tests.
+- Paywall Restore without purchases set up now says "unavailable". Open-source licenses screen.
+- Store-claim check covers the landing pages: 7 burn-in / AI wording conflicts for the founder.
+- New E2E: flow 18 (best take after a relaunch) and Hebrew core flows, both non-gating.
+- 914 app tests, 77 server tests. Docs: first iPhone test guide, APK install steps, CHANGELOG,
+  release-day runbook, support replies, RevenueCat setup, crash-reporting proposal (not installed).
 
 ### Night of 2026-12-08/09 (see `docs/plans/2026-12-08-night.md`)
 - 40-item night plan approved by the founder; status per item in the plan doc.
