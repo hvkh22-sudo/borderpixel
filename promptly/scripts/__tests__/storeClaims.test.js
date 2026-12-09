@@ -1,4 +1,4 @@
-const { conflicts, flagOn, CLAIMS } = require('../storeClaims');
+const { conflicts, flagOn, htmlText, CLAIMS } = require('../storeClaims');
 
 describe('store claims versus build flags', () => {
   const texts = { 'a.txt': 'Export the video with captions burned in.', 'b.txt': 'ייצוא עם כתוביות צרובות', 'c.txt': 'Scroll at your pace.' };
@@ -21,5 +21,15 @@ describe('store claims versus build flags', () => {
   it('treats a feature switched off outside the build (AI) as a conflict wherever promised', () => {
     expect(conflicts({}, { 'd.txt': 'AI writes your script' }, ['aiStudio'])).toEqual([{ flag: 'aiStudio', file: 'd.txt' }]);
     expect(conflicts({}, { 'd.txt': 'Said with a smile' }, ['aiStudio'])).toEqual([]);
+  });
+
+  it('catches "burn them in" phrasing', () => {
+    expect(conflicts({}, { 'e.txt': 'Edit them, then burn them in or export an SRT file.' })).toEqual([{ flag: 'burnIn', file: 'e.txt' }]);
+  });
+
+  it('reads only the visible text of a web page', () => {
+    const html = '<style>.ai{}</style><!-- AI note --><h3>AI&nbsp;Script&nbsp;Studio</h3><script>var AI=1</script><p>Plain</p>';
+    expect(htmlText(html).trim()).toBe('AI Script Studio Plain');
+    expect(conflicts({}, { 'p.html': htmlText('<p class="AI">Voice Follow</p><!-- AI -->') }, ['aiStudio'])).toEqual([]);
   });
 });
