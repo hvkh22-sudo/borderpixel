@@ -2,6 +2,7 @@ import {
   INITIAL_RECORDING_STATE,
   RecordingEvent,
   RecordingState,
+  estimateBytesPerSecond,
   isBusy,
   recorderMaxFileSize,
   recordingReducer,
@@ -95,5 +96,72 @@ describe('storage estimates', () => {
   it('estimates remaining seconds conservatively', () => {
     expect(remainingRecordSeconds(50 * 1024 * 1024)).toBe(0);
     expect(remainingRecordSeconds(1024 * 1024 * 1024)).toBeGreaterThan(400);
+  });
+
+  it('treats zero or negative free space as unknown (no limit passed to the recorder)', () => {
+    expect(recorderMaxFileSize(0)).toBeUndefined();
+    expect(recorderMaxFileSize(-1)).toBeUndefined();
+    expect(recorderMaxFileSize(1)).toBe(50 * 1024 * 1024);
+  });
+
+  it('converts bit rates to bytes per second and keeps 100 MB aside', () => {
+    expect(estimateBytesPerSecond()).toBe((17_000_000 + 128_000) / 8);
+    expect(estimateBytesPerSecond(8_000, 8_000)).toBe(2_000);
+    // 100 MB reserved, the rest at 1 MB/s.
+    expect(remainingRecordSeconds(100 * 1024 * 1024 + 30 * 1024 * 1024, 1024 * 1024)).toBe(30);
+    expect(remainingRecordSeconds(100 * 1024 * 1024 + 30 * 1024 * 1024 + 1, 1024 * 1024)).toBe(30);
+  });
+});
+
+describe('transitions pinned by mutation testing', () => {
+  const at = (status: RecordingState['status'], extra: Partial<RecordingState> = {}): RecordingState => ({ ...INITIAL_RECORDING_STATE, status, ...extra });
+
+  it('prepares again only from idle or a failure, keeping the take counter', () => {
+    for (const s of ['idle', 'recoverableFailure', 'unrecoverableFailure'] as const) {
+      expect(recordingReducer(at(s, { takeId: 4, error: 'unknown' }), { type: 'PREPARE' })).toEqual({ ...INITIAL_RECORDING_STATE, takeId: 4, status: 'preparing' });
+    }
+    for (const s of ['ready', 'recording', 'previewable'] as const) {
+      const st = at(s);
+      expect(recordingReducer(st, { type: 'PREPARE' })).toBe(st);
+    }
+  });
+
+  it('accepts a start request from ready or countdown only', () => {
+    expect(recordingReducer(at('ready'), { type: 'START_REQUESTED' }).status).toBe('starting');
+    expect(recordingReducer(at('countdown'), { type: 'START_REQUESTED' }).status).toBe('starting');
+    for (const s of ['idle', 'preparing', 'recording', 'previewable'] as const) {
+      const st = at(s);
+      expect(recordingReducer(st, { type: 'START_REQUESTED' })).toBe(st);
+    }
+  });
+
+  it('reports zero duration when the start time is unknown', () => {
+    const st = at('starting', { startedAt: null });
+    expect(recordingReducer(st, { type: 'RECORDING_FINISHED', filePath: 'f.mp4', at: 5000 }).durationMs).toBe(0);
+  });
+
+  it('ignores a failure after the take is already previewable or before anything started', () => {
+    for (const s of ['idle', 'previewable'] as const) {
+      const st = at(s);
+      expect(recordingReducer(st, { type: 'FAILED', error: 'unknown' })).toBe(st);
+    }
+    expect(recordingReducer(at('recording'), { type: 'FAILED', error: 'unknown' }).status).toBe('recoverableFailure');
+  });
+
+  it('retries only from previewable or a recoverable failure; discard always resets', () => {
+    expect(recordingReducer(at('previewable', { takeId: 2 }), { type: 'RETRY' })).toEqual({ ...INITIAL_RECORDING_STATE, takeId: 2, status: 'preparing' });
+    expect(recordingReducer(at('recoverableFailure', { takeId: 2 }), { type: 'RETRY' }).status).toBe('preparing');
+    const blocked = at('unrecoverableFailure');
+    expect(recordingReducer(blocked, { type: 'RETRY' })).toBe(blocked);
+    expect(recordingReducer(at('recording', { takeId: 3, filePath: 'x' }), { type: 'DISCARD' })).toEqual({ ...INITIAL_RECORDING_STATE, takeId: 3 });
+    const st = at('ready');
+    expect(recordingReducer(st, { type: 'NOPE' } as unknown as RecordingEvent)).toBe(st);
+  });
+
+  it('is busy exactly while a take is starting, counting down, recording or finishing', () => {
+    const busy = ['recording', 'stopping', 'finalizing', 'countdown', 'starting'];
+    for (const s of ['idle', 'preparing', 'ready', 'starting', 'countdown', 'recording', 'stopping', 'finalizing', 'previewable', 'recoverableFailure', 'unrecoverableFailure'] as const) {
+      expect(isBusy(s)).toBe(busy.includes(s));
+    }
   });
 });

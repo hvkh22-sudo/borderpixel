@@ -76,7 +76,8 @@
       "/node_modules/",
       "/server/",
       "nodeSqlite\\.ts$",
-      "testUtils\\.tsx$"
+      "testUtils\\.tsx$",
+      "<rootDir>/.stryker-tmp/"
     ],
     "transformIgnorePatterns": [
       "node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|react-native-svg|zustand)"

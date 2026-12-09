@@ -4,6 +4,7 @@ import {
   recordAsk,
   recordExport,
   REVIEW_MIN_GAP_MS,
+  REVIEW_PROMPT_KEY,
   shouldAskForReview,
 } from '../reviewPrompt';
 
@@ -39,5 +40,21 @@ describe('review prompt policy', () => {
     expect(parseReviewPrompt('x')).toEqual(EMPTY_REVIEW_PROMPT);
     expect(parseReviewPrompt({ exports: -3, asks: 'no' })).toEqual(EMPTY_REVIEW_PROMPT);
     expect(parseReviewPrompt({ exports: 4.7, asks: [1, 'a', 2, NaN, 3, 4] })).toEqual({ exports: 4, asks: [2, 3, 4] });
+  });
+
+  it('rejects non-numeric and infinite counts', () => {
+    expect(parseReviewPrompt({ exports: '5', asks: [] }).exports).toBe(0);
+    expect(parseReviewPrompt({ exports: Infinity, asks: [] }).exports).toBe(0);
+    expect(parseReviewPrompt({ exports: 3, asks: [Infinity, '7', 7] }).asks).toEqual([7]);
+  });
+
+  it('stores at most three asks', () => {
+    let s = { exports: 9, asks: [] as number[] };
+    for (let i = 0; i < 5; i++) s = recordAsk(s, NOW + i);
+    expect(s.asks).toEqual([NOW + 2, NOW + 3, NOW + 4]);
+  });
+
+  it('keeps its storage key (changing it would reset everyone’s count)', () => {
+    expect(REVIEW_PROMPT_KEY).toBe('reviewPrompt.v1');
   });
 });

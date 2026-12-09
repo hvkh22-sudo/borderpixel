@@ -82,3 +82,106 @@ describe('importTextFile', () => {
     expect(importTextFile(new Uint8Array([0xf9, 0xec, 0xe5, 0xed]), 'a.txt')).toEqual({ ok: false, error: 'notText' });
   });
 });
+
+/* Added after mutation testing (docs/testing/mutation-2026-12-08.md): the hand-written decoder is
+   compared with the platform's strict decoder, and the Markdown/title rules are pinned at their edges. */
+describe('decoder agrees with a strict reference decoder', () => {
+  const fc: typeof import('fast-check') = require('fast-check');
+  const strict = new TextDecoder('utf-8', { fatal: true });
+  const reference = (bytes: Uint8Array): string | null => {
+    try {
+      return strict.decode(bytes);
+    } catch {
+      return null;
+    }
+  };
+  // Mostly valid UTF-8 pieces (1–4 bytes) mixed with arbitrary bytes, so both the valid and the
+  // invalid paths (bad lead, bad or missing continuation, overlong, surrogate, > U+10FFFF) are hit.
+  const piece = fc.oneof(
+    { weight: 4, arbitrary: fc.fullUnicode().map((c) => [...utf8(c)]) },
+    { weight: 1, arbitrary: fc.integer({ min: 0, max: 255 }).map((b) => [b]) },
+    { weight: 1, arbitrary: fc.constantFrom([0xe0, 0x80, 0x80], [0xc0, 0xaf], [0xed, 0xa0, 0x80], [0xf4, 0x90, 0x80, 0x80], [0xf0, 0x80, 0x80, 0x80], [0xe2, 0x82]) },
+  );
+  const bytesArb = fc
+    .array(piece, { maxLength: 40 })
+    .map((ps) => new Uint8Array(ps.flat()))
+    // A UTF-16 BOM switches decoders; that path is checked separately.
+    .filter((b) => !(b[0] === 0xff && b[1] === 0xfe) && !(b[0] === 0xfe && b[1] === 0xff));
+
+  it('decodes exactly what a strict UTF-8 decoder accepts', () => {
+    fc.assert(
+      fc.property(bytesArb, (bytes) => {
+        expect(decodeText(bytes)).toBe(reference(bytes));
+      }),
+      { numRuns: 2000 },
+    );
+  });
+
+  it('round-trips any text through UTF-16 LE and BE', () => {
+    fc.assert(
+      fc.property(fc.fullUnicodeString({ maxLength: 50 }), (s) => {
+        expect(decodeText(utf16(s, true))).toBe(s);
+        expect(decodeText(utf16(s, false))).toBe(s);
+      }),
+    );
+  });
+
+  it('handles the edges by hand', () => {
+    expect(decodeText(new Uint8Array([0xff, 0xfe]))).toBe(''); // BOM only
+    expect(decodeText(new Uint8Array([0xff, 0xfe, 0x61]))).toBeNull(); // odd UTF-16 length
+    expect(decodeText(new Uint8Array([0xff]))).toBeNull(); // half a BOM is not UTF-16
+    expect(decodeText(new Uint8Array([0xef, 0xbb]))).toBeNull(); // half a UTF-8 BOM
+    expect(decodeText(new Uint8Array([0x7f, 0xc2, 0x80, 0xdf, 0xbf]))).toBe('\u007f\u0080\u07ff');
+    expect(decodeText(new Uint8Array([0xe0, 0xa0, 0x80, 0xef, 0xbf, 0xbf]))).toBe('\u0800\uffff');
+    expect(decodeText(new Uint8Array([0xf0, 0x90, 0x80, 0x80, 0xf4, 0x8f, 0xbf, 0xbf]))).toBe('\u{10000}\u{10ffff}');
+    expect(decodeText(new Uint8Array([0xc1, 0xbf]))).toBeNull(); // overlong 2-byte lead
+    expect(decodeText(new Uint8Array([0xf5, 0x80, 0x80, 0x80]))).toBeNull(); // lead above U+10FFFF
+  });
+
+  it('keeps multi-byte characters intact across the internal 4096-character chunks', () => {
+    const s = 'a'.repeat(4095) + 'ש😀' + 'b'.repeat(5000) + 'é';
+    expect(decodeText(utf8(s))).toBe(s);
+    expect(decodeText(utf16(s, true))).toBe(s);
+    const t = 'x'.repeat(4096 * 2 + 7);
+    expect(decodeText(utf16(t, false))).toBe(t);
+  });
+});
+
+describe('Markdown and title edges', () => {
+  it('strips only what is Markdown, at the start of a line', () => {
+    expect(stripMarkdown('## Title')).toBe('Title');
+    expect(stripMarkdown('   ### Indented')).toBe('Indented');
+    expect(stripMarkdown('a # not a heading')).toBe('a # not a heading');
+    expect(stripMarkdown('#hashtag')).toBe('#hashtag');
+    expect(stripMarkdown('####### seven')).toBe('####### seven');
+    expect(stripMarkdown('>quote')).toBe('quote');
+    expect(stripMarkdown('>  two spaces')).toBe(' two spaces');
+    expect(stripMarkdown('a > b')).toBe('a > b');
+    expect(stripMarkdown('12) twelfth')).toBe('twelfth');
+    expect(stripMarkdown('-not a bullet')).toBe('-not a bullet');
+    expect(stripMarkdown('* * *')).toBe('');
+    expect(stripMarkdown('word ---')).toBe('word ---');
+    expect(stripMarkdown('--- word')).toBe('--- word');
+    expect(stripMarkdown('![a photo](p.png) and ![](x.png)')).toBe('a photo and ');
+    expect(stripMarkdown('*a* and *b*')).toBe('a and b');
+    expect(stripMarkdown('end *word*')).toBe('end word');
+    expect(stripMarkdown('*word*x')).toBe('*word*x');
+  });
+
+  it('tidies whitespace and line separators', () => {
+    expect(normalizeScriptText('a\rb')).toBe('a\nb');
+    expect(normalizeScriptText('a\u2028b\u2029c')).toBe('a\nb\nc');
+    expect(normalizeScriptText('a \u00a0 \nb')).toBe('a\nb');
+  });
+
+  it('keeps names that only contain an extension-like word', () => {
+    expect(titleFromFileName('C:\\scripts\\notes.text')).toBe('notes');
+    expect(titleFromFileName('a.md.backup')).toBe('a.md.backup');
+    expect(titleFromFileName('my__long___name.TXT')).toBe('my long name');
+    expect(titleFromFileName('folder/')).toBeNull();
+  });
+
+  it('accepts a file of exactly the size limit', () => {
+    expect(importTextFile(new Uint8Array(MAX_IMPORT_BYTES).fill(0x61), 'a.txt')).toMatchObject({ ok: true });
+  });
+});

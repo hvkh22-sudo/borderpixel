@@ -78,8 +78,9 @@ export function stripMarkdown(text: string): string {
       line
         .replace(/^\s{0,3}#{1,6}\s+/, '') // headings
         .replace(/^\s{0,3}>\s?/, '') // block quotes
-        .replace(/^\s*(?:[-*+]|\d+[.)])\s+/, '') // list bullets
+        // Horizontal rules before bullets: "* * *" would otherwise lose its first "* " as a bullet.
         .replace(/^\s*(?:[-*_]\s*){3,}$/, '') // horizontal rules
+        .replace(/^\s*(?:[-*+]|\d+[.)])\s+/, '') // list bullets
         .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1') // images → alt text
         .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1') // links → text
         .replace(/(\*\*|__)(.+?)\1/g, '$2') // bold

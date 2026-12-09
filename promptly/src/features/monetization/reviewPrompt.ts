@@ -37,8 +37,8 @@ export function shouldAskForReview(state: ReviewPromptState, now: number): boole
   if (state.exports < REVIEW_MIN_EXPORTS) return false;
   if (state.asks.length >= REVIEW_MAX_ASKS) return false;
   const last = state.asks.at(-1);
-  // A clock set back (last ask "in the future") waits too, instead of asking again.
-  return last === undefined || (now >= last && now - last >= REVIEW_MIN_GAP_MS);
+  // A clock set back (last ask "in the future") gives a negative gap, so it waits too.
+  return last === undefined || now - last >= REVIEW_MIN_GAP_MS;
 }
 
 export function recordAsk(state: ReviewPromptState, now: number): ReviewPromptState {
