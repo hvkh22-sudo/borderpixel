@@ -105,6 +105,11 @@ export default function Paywall() {
     setBusy(true);
     try {
       const info = await restore();
+      // null: purchases are not set up in this build or on this device. "Nothing found" would mislead.
+      if (!info) {
+        setMessage(t('paywall.unavailable'));
+        return;
+      }
       const a = deriveAccess(info);
       useAccess.getState().setAccess(a);
       track({ name: 'purchase_restored', found: a.isPro });

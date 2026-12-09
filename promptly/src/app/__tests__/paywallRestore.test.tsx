@@ -1,0 +1,101 @@
+/* Paywall: restore purchases and the "already Pro" states (purchases service mocked). */
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+
+import { renderScreen } from './testUtils';
+import { FREE_ACCESS } from '../../features/monetization/entitlements';
+import { useAccess } from '../../state/access';
+
+const mockFetchPackages = jest.fn();
+const mockRestore = jest.fn();
+const mockTrack = jest.fn();
+jest.mock('../../services/purchases', () => ({
+  fetchPackages: () => mockFetchPackages(),
+  purchase: jest.fn(),
+  restore: () => mockRestore(),
+}));
+jest.mock('../../services/analytics', () => ({ track: (e: unknown) => mockTrack(e) }));
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
+  useLocalSearchParams: () => ({}),
+}));
+
+const Paywall = require('../paywall').default;
+
+const monthly = { identifier: 'm', product: { priceString: '$4.99', price: 4.99 } };
+const lifetime = { identifier: 'l', product: { priceString: '$59.99', price: 59.99 } };
+const info = (active: Record<string, { isActive: boolean; productIdentifier: string; willRenew?: boolean; expirationDate?: string | null }>, nonSub: string[] = []) => ({
+  entitlements: { active },
+  nonSubscriptionProductIds: nonSub,
+});
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  useAccess.getState().setAccess(FREE_ACCESS);
+  mockFetchPackages.mockResolvedValue({ monthly, annual: null, lifetime });
+});
+
+describe('Paywall restore', () => {
+  it('restores an active subscription and says so', async () => {
+    mockRestore.mockResolvedValue(info({ pro: { isActive: true, productIdentifier: 'promptly_pro_monthly', willRenew: true, expirationDate: null } }));
+    await renderScreen(<Paywall />);
+    await screen.findByLabelText('Monthly, $4.99/month');
+    await fireEvent.press(screen.getByTestId('paywall-restore'));
+    expect(await screen.findByTestId('paywall-message')).toHaveTextContent('Purchases restored');
+    expect(useAccess.getState().access).toMatchObject({ isPro: true, source: 'subscription' });
+    expect(mockTrack).toHaveBeenCalledWith({ name: 'purchase_restored', found: true });
+  });
+
+  it('says nothing was found when the store has no purchases', async () => {
+    mockRestore.mockResolvedValue(info({}));
+    await renderScreen(<Paywall />);
+    await screen.findByLabelText('Monthly, $4.99/month');
+    await fireEvent.press(screen.getByTestId('paywall-restore'));
+    expect(await screen.findByTestId('paywall-message')).toHaveTextContent('No previous purchases found');
+    expect(useAccess.getState().access.isPro).toBe(false);
+    expect(mockTrack).toHaveBeenCalledWith({ name: 'purchase_restored', found: false });
+  });
+
+  it('says purchases are unavailable when they are not set up, without claiming nothing was found', async () => {
+    mockRestore.mockResolvedValue(null);
+    await renderScreen(<Paywall />);
+    await screen.findByLabelText('Monthly, $4.99/month');
+    await fireEvent.press(screen.getByTestId('paywall-restore'));
+    expect(await screen.findByTestId('paywall-message')).toHaveTextContent(/^Purchases aren’t available right now/);
+    expect(mockTrack).not.toHaveBeenCalledWith(expect.objectContaining({ name: 'purchase_restored' }));
+  });
+
+  it('says purchases are unavailable when the store call fails, and re-enables the button', async () => {
+    mockRestore.mockRejectedValue(new Error('network'));
+    await renderScreen(<Paywall />);
+    await screen.findByLabelText('Monthly, $4.99/month');
+    await fireEvent.press(screen.getByTestId('paywall-restore'));
+    expect(await screen.findByTestId('paywall-message')).toHaveTextContent(/^Purchases aren’t available right now/);
+    await waitFor(() => expect(screen.getByTestId('paywall-restore')).not.toBeDisabled());
+  });
+
+  it('keeps an existing Pro state when restore cannot reach the store', async () => {
+    useAccess.getState().setAccess({ ...FREE_ACCESS, isPro: true, source: 'subscription', productId: 'promptly_pro_monthly' });
+    mockRestore.mockRejectedValue(new Error('network'));
+    await renderScreen(<Paywall />);
+    await fireEvent.press(await screen.findByTestId('paywall-restore'));
+    await screen.findByTestId('paywall-message');
+    expect(useAccess.getState().access.isPro).toBe(true);
+  });
+});
+
+describe('Paywall for people who already have Pro', () => {
+  it('lifetime owners see no plans to buy', async () => {
+    useAccess.getState().setAccess({ ...FREE_ACCESS, isPro: true, source: 'lifetime', productId: 'promptly_lifetime' });
+    await renderScreen(<Paywall />);
+    await waitFor(() => expect(mockFetchPackages).toHaveBeenCalled());
+    expect(screen.queryByLabelText(/^Monthly/)).toBeNull();
+    expect(screen.queryByLabelText(/^Lifetime/)).toBeNull();
+  });
+
+  it('subscribers see only lifetime, not another subscription', async () => {
+    useAccess.getState().setAccess({ ...FREE_ACCESS, isPro: true, source: 'subscription', productId: 'promptly_pro_monthly' });
+    await renderScreen(<Paywall />);
+    expect(await screen.findByLabelText(/^Lifetime/)).toBeTruthy();
+    expect(screen.queryByLabelText(/^Monthly/)).toBeNull();
+  });
+});

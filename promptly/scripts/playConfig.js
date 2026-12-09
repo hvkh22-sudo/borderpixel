@@ -6,6 +6,8 @@
 const fs = require('fs');
 const path = require('path');
 
+const { applyPublicEnv } = require('./buildEnv');
+
 /** Java-style package, 2+ segments, each starting with a letter; no placeholder. Play's own rule. */
 function validPackage(id) {
   return typeof id === 'string' && /^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/.test(id) && !/placeholder/i.test(id);
@@ -32,6 +34,9 @@ if (require.main === module) {
   const read = (f) => JSON.parse(fs.readFileSync(path.join(root, f), 'utf8'));
   const { app, eas } = applyPlayConfig(read('app.json'), read('eas.json'), pkg, keyPath || undefined);
   fs.writeFileSync(path.join(root, 'app.json'), `${JSON.stringify(app, null, 2)}\n`);
-  fs.writeFileSync(path.join(root, 'eas.json'), `${JSON.stringify(eas, null, 2)}\n`);
+  // Public keys from repository secrets (passed as env by the workflow), names only in the log.
+  const withEnv = applyPublicEnv(eas, 'play', process.env);
+  fs.writeFileSync(path.join(root, 'eas.json'), `${JSON.stringify(withEnv.eas, null, 2)}\n`);
+  console.log(`public build values set: ${withEnv.set.length ? withEnv.set.join(', ') : 'none (purchases stay off in this build)'}`);
   console.log(`package: ${pkg}${keyPath ? ', service account key set' : ''}`);
 }

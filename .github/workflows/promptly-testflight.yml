@@ -122,6 +122,8 @@ jobs:
         env:
           BUNDLE_ID: ${{ steps.req.outputs.bundle }}
           ASC_APP_ID: ${{ steps.req.outputs.asc }}
+          # Optional; without it the build has purchases switched off. Copied into eas.json in the runner.
+          EXPO_PUBLIC_RC_IOS_KEY: ${{ secrets.RC_IOS_KEY }}
         run: node scripts/testflightConfig.js "$BUNDLE_ID" "$ASC_APP_ID"
 
       - name: Write the App Store Connect key to a temp file

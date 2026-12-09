@@ -6,6 +6,8 @@
 const fs = require('fs');
 const path = require('path');
 
+const { applyPublicEnv } = require('./buildEnv');
+
 /** Reverse-DNS, 2+ parts, letters/digits/hyphens, no placeholder. Apple's own rule is similar. */
 function validBundleId(id) {
   return typeof id === 'string' && /^[A-Za-z][A-Za-z0-9-]*(\.[A-Za-z0-9][A-Za-z0-9-]*)+$/.test(id) && !/placeholder/i.test(id);
@@ -38,6 +40,9 @@ if (require.main === module) {
   const read = (f) => JSON.parse(fs.readFileSync(path.join(root, f), 'utf8'));
   const { app, eas } = applyTestflightConfig(read('app.json'), read('eas.json'), bundleId, ascAppId || undefined);
   fs.writeFileSync(path.join(root, 'app.json'), `${JSON.stringify(app, null, 2)}\n`);
-  fs.writeFileSync(path.join(root, 'eas.json'), `${JSON.stringify(eas, null, 2)}\n`);
+  // Public keys from repository secrets (passed as env by the workflow), names only in the log.
+  const withEnv = applyPublicEnv(eas, 'testflight', process.env);
+  fs.writeFileSync(path.join(root, 'eas.json'), `${JSON.stringify(withEnv.eas, null, 2)}\n`);
+  console.log(`public build values set: ${withEnv.set.length ? withEnv.set.join(', ') : 'none (purchases stay off in this build)'}`);
   console.log(`bundle id: ${bundleId}${ascAppId ? `, ascAppId set` : ''}`);
 }

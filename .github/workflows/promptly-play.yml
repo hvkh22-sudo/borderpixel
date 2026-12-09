@@ -121,6 +121,8 @@ jobs:
         env:
           PACKAGE: ${{ steps.req.outputs.package }}
           ACTION: ${{ steps.req.outputs.action }}
+          # Optional; without it the build has purchases switched off. Copied into eas.json in the runner.
+          EXPO_PUBLIC_RC_ANDROID_KEY: ${{ secrets.RC_ANDROID_KEY }}
         run: |
           if [ "$ACTION" = "submit" ]; then node scripts/playConfig.js "$PACKAGE" "$RUNNER_TEMP/play_key.json"
           else node scripts/playConfig.js "$PACKAGE"; fi
