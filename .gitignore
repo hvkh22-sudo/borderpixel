@@ -1,2 +1,8 @@
 # Claude Code agent worktrees (local only)
 .claude/worktrees/
+
+# Python bytecode caches
+__pycache__/
+*.pyc
+# Scratch tests written by review agents (local only)
+promptly/src/__scratch_review__/
