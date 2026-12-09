@@ -1,4 +1,19 @@
-# Dependency audit (updated 2026-12-07)
+# Dependency audit (updated 2026-12-09)
+
+## 2026-12-09
+- **app** (`npm audit --omit=dev`): unchanged from 2026-12-07: 10 (1 critical, 4 high, 5 moderate),
+  the same build-tooling packages. Still not fixed, for the same reason (the fix moves Expo and native
+  modules to newer patches; take it as its own change after the first device test).
+- **server/**: 0.
+- **Licenses** (917 packages in the production tree, which also includes build tooling): MIT 790, ISC 52,
+  BSD-3 23, Apache-2.0 21, BSD-2 10, BlueOak-1.0.0 6, MPL-2.0 3, others permissive (0BSD, Unlicense,
+  CC0, Python-2.0, CC-BY-4.0). No GPL/AGPL-only package. Notes:
+  - `node-forge` is "BSD-3-Clause OR GPL-2.0": we use it under BSD-3; build tooling only.
+  - MPL-2.0 is `lightningcss` (CSS build tooling, not in the app); CC-BY-4.0 is `caniuse-lite` data
+    (build tooling).
+  - **Gap:** the app has no "Open-source licenses" screen. MIT/BSD/Apache ask that the copyright and
+    license notices travel with copies of the software. Neither store checks this, but it is the usual
+    practice; recommended before the public release (a generated list in Settings › About).
 
 ## 2026-12-07
 - **server/**: `npm audit` found 4 (3 high, 1 moderate), all in `wrangler` and its local simulator
