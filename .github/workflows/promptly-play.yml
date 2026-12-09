@@ -97,11 +97,20 @@ jobs:
           else echo "GOOGLE_SERVICE_ACCOUNT_JSON: not set (only needed for submit)"; fi
           exit $missing
 
+      # eas-cli comes from a lockfile (security review L3): the exact dependency tree, not a fresh
+      # npm resolve, runs with the Expo token and the key files.
+      - name: Install the locked eas-cli
+        run: |
+          npm ci --prefix ../.github/tools/eas-cli --ignore-scripts --no-audit --no-fund
+          echo "$GITHUB_WORKSPACE/.github/tools/eas-cli/node_modules/.bin" >> "$GITHUB_PATH"
+          v=$(../.github/tools/eas-cli/node_modules/.bin/eas --version | grep -o "eas-cli/[0-9.]* .*" | tail -n 1)
+          case "$v" in "eas-cli/27.11.0 "*) echo "$v";; *) echo "::error::eas-cli is $v, expected 27.11.0 (update .github/tools/eas-cli)"; exit 1;; esac
+
       - name: Check the Expo token (signed in or not; no account name)
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
-          npx --yes eas-cli@27.11.0 whoami >/dev/null 2>&1 && echo "Expo token: works" \
+          eas whoami >/dev/null 2>&1 && echo "Expo token: works" \
             || { echo "::error::The Expo token was refused (expired, revoked or mistyped)"; exit 1; }
 
       - if: steps.req.outputs.action != 'check'
@@ -134,14 +143,14 @@ jobs:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           set -o pipefail
-          npx --yes eas-cli@27.11.0 init --non-interactive --force 2>&1 | python3 ../.github/scripts/redact.py
+          eas init --non-interactive --force 2>&1 | python3 ../.github/scripts/redact.py
 
       - name: Build the App Bundle (EAS Build, ~20–40 min)
         if: steps.req.outputs.action != 'check'
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
-          npx --yes eas-cli@27.11.0 build --platform android --profile play --non-interactive --wait --json 2> >(python3 ../.github/scripts/redact.py >&2) > "$RUNNER_TEMP/build.json"
+          eas build --platform android --profile play --non-interactive --wait --json 2> >(python3 ../.github/scripts/redact.py >&2) > "$RUNNER_TEMP/build.json"
           node -e 'const b=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const id=(Array.isArray(b)?b[0]:b).id;if(!id)process.exit(1);console.log("build id: "+id);require("fs").appendFileSync(process.env.GITHUB_ENV,"EAS_BUILD_ID="+id+"\n")' "$RUNNER_TEMP/build.json"
 
       - name: Upload to internal testing (draft)
@@ -149,7 +158,7 @@ jobs:
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         # This run's build by id (not --latest: another build finishing meanwhile must not be uploaded).
-        run: npx --yes eas-cli@27.11.0 submit --platform android --profile play --id "$EAS_BUILD_ID" --non-interactive --wait 2>&1 | python3 ../.github/scripts/redact.py
+        run: eas submit --platform android --profile play --id "$EAS_BUILD_ID" --non-interactive --wait 2>&1 | python3 ../.github/scripts/redact.py
 
       - name: Remove the key file
         if: always()

@@ -1,0 +1,9 @@
+{
+  "name": "promptly-release-tools",
+  "private": true,
+  "description": "eas-cli for the release workflows, locked here so its dependency tree is fixed (security review L3). Kept apart from the app's package.json so the app's own dependencies do not move. typescript is pinned only so npm ci accepts the lock (two optional peers disagree otherwise).",
+  "dependencies": {
+    "eas-cli": "27.11.0",
+    "typescript": "5.9.3"
+  }
+}

@@ -112,13 +112,23 @@ jobs:
           BUNDLE_ID: ${{ steps.req.outputs.bundle }}
         run: node scripts/ascCheck.js
 
+      # eas-cli comes from a lockfile (security review L3): the exact dependency tree, not a fresh
+      # npm resolve, runs with the Expo token and the key files.
+      - name: Install the locked eas-cli
+        if: always() && steps.req.outcome == 'success'
+        run: |
+          npm ci --prefix ../.github/tools/eas-cli --ignore-scripts --no-audit --no-fund
+          echo "$GITHUB_WORKSPACE/.github/tools/eas-cli/node_modules/.bin" >> "$GITHUB_PATH"
+          v=$(../.github/tools/eas-cli/node_modules/.bin/eas --version | grep -o "eas-cli/[0-9.]* .*" | tail -n 1)
+          case "$v" in "eas-cli/$EAS_CLI "*) echo "$v";; *) echo "::error::eas-cli is $v, expected $EAS_CLI (update .github/tools/eas-cli)"; exit 1;; esac
+
       - name: Check the Expo token (signed in or not; no account name)
         if: always() && steps.req.outcome == 'success'
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           if [ -z "$EXPO_TOKEN" ]; then echo "FAIL EXPO_TOKEN: missing"; exit 1; fi
-          if npx --yes eas-cli@$EAS_CLI whoami >/dev/null 2>&1; then echo "PASS EXPO_TOKEN: signed in"; else echo "FAIL EXPO_TOKEN: refused by Expo"; exit 1; fi
+          if eas whoami >/dev/null 2>&1; then echo "PASS EXPO_TOKEN: signed in"; else echo "FAIL EXPO_TOKEN: refused by Expo"; exit 1; fi
 
       - if: steps.req.outputs.action != 'check'
         run: npm ci --no-audit --no-fund
@@ -147,7 +157,7 @@ jobs:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           set -o pipefail
-          npx --yes eas-cli@$EAS_CLI init --non-interactive --force 2>&1 | python3 -u ../.github/scripts/redact.py
+          eas init --non-interactive --force 2>&1 | python3 -u ../.github/scripts/redact.py
 
       - name: One-time signing setup (certificate + profile, API key, pseudo-terminal)
         if: steps.req.outputs.action == 'credentials'
@@ -174,7 +184,7 @@ jobs:
         run: |
           set -o pipefail
           # JSON (with the artifact link) goes to a file, never to the public log; only the build id is printed.
-          npx --yes eas-cli@$EAS_CLI build --platform ios --profile testflight --non-interactive --wait --json \
+          eas build --platform ios --profile testflight --non-interactive --wait --json \
             2> >(python3 -u ../.github/scripts/redact.py >&2) > "$RUNNER_TEMP/build.json"
           node -e 'const b=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const id=(Array.isArray(b)?b[0]:b).id;if(!id)process.exit(1);console.log("build id: "+id);require("fs").appendFileSync(process.env.GITHUB_ENV,"EAS_BUILD_ID="+id+"\n")' "$RUNNER_TEMP/build.json"
 
@@ -189,7 +199,7 @@ jobs:
           EXPO_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           set -o pipefail
-          npx --yes eas-cli@$EAS_CLI submit --platform ios --profile testflight --id "$EAS_BUILD_ID" --non-interactive --wait 2>&1 | python3 -u ../.github/scripts/redact.py
+          eas submit --platform ios --profile testflight --id "$EAS_BUILD_ID" --non-interactive --wait 2>&1 | python3 -u ../.github/scripts/redact.py
 
       - name: Remove the key file
         if: always()

@@ -13,6 +13,7 @@ Usage: python3 .github/scripts/eas-credentials-pty.py <eas-cli version> <profile
 """
 import os
 import re
+import subprocess
 import sys
 
 import pexpect  # installed by the workflow (pip install pexpect)
@@ -35,7 +36,13 @@ QUESTION = r"\?\s*(›|\(Y/n\)|\(y/N\))"
 
 def main() -> int:
     version, profile = sys.argv[1], sys.argv[2]
-    cmd = f"npx --yes eas-cli@{version} credentials:configure-build --platform ios --profile {profile}"
+    # `eas` is the locked eas-cli the workflow put on PATH (.github/tools/eas-cli).
+    out = subprocess.run(["eas", "--version"], capture_output=True, text=True).stdout
+    found = next((l for l in out.splitlines() if l.startswith("eas-cli/")), out.strip())
+    if not found.startswith(f"eas-cli/{version} "):
+        print(f"eas-cli on PATH is '{found}', expected {version}", flush=True)
+        return 1
+    cmd = f"eas credentials:configure-build --platform ios --profile {profile}"
     child = pexpect.spawn("/bin/bash", ["-c", cmd], encoding="utf-8", timeout=600,
                           dimensions=(50, 200), env={**os.environ, "FORCE_COLOR": "0"})
     patterns = [p for p, _ in ANSWERS] + [DONE, QUESTION, pexpect.EOF, pexpect.TIMEOUT]
