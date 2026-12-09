@@ -2,6 +2,7 @@
 # (the unexplained single iOS failures in flows 01, 02, 10, 12) and repeats the gating core suite.
 # Reuses the simulator app of an earlier promptly-ci run (no build). Not part of the regular CI;
 # also runs nightly and writes a per-flow pass/fail table to the run summary.
+# Last started by a push: 2026-12-09 night (flow 17 now in the core suite).
 name: promptly-ios-stress
 
 on:

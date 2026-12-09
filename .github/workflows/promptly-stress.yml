@@ -22,8 +22,8 @@ permissions:
   actions: read
 
 env:
-  # APK under test: promptly-ci run 48179405554 (2026-12-08, media self-test build).
-  STRESS_RUN_ID: '48179405554'
+  # APK under test: promptly-ci run 48242486044 (2026-12-09, export sheet title, flow 17 gating).
+  STRESS_RUN_ID: '48242486044'
 
 jobs:
   android-camera-stress:
