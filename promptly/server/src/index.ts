@@ -6,6 +6,7 @@ import { DurableObject } from 'cloudflare:workers';
 
 import { fetchEntitlement } from './entitlements';
 import { handle, type HandlerConfig } from './handler';
+import { aiGate } from './gate';
 import { INTEGRITY_DEFAULTS, parseIntegrityMode, type IntegrityDeps } from './integrity';
 import { AnthropicLlm } from './llm';
 import { decodeIntegrityToken, parseServiceAccount } from './playIntegrity';
@@ -30,6 +31,8 @@ export interface Env {
   AI_ENABLED: string;
   /** Device integrity enforcement: off | report (default) | enforce. */
   INTEGRITY_MODE?: string;
+  /** "true" lifts the deploy gate (AI on while integrity is not enforced); for on-device testing only. */
+  AI_ALLOW_UNENFORCED?: string;
   APPLE_TEAM_ID?: string;
   IOS_BUNDLE_ID?: string;
   /** "true" accepts App Attest development-environment keys (dev builds). */
@@ -173,8 +176,9 @@ function integrityDeps(env: Env): IntegrityDeps {
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
-    if (env.AI_ENABLED !== 'true') {
-      return new Response(JSON.stringify({ error: 'temporarily_unavailable' }), { status: 503, headers: { 'content-type': 'application/json' } });
+    const gate = aiGate(env);
+    if (!gate.open) {
+      return new Response(JSON.stringify({ error: gate.error }), { status: gate.status, headers: { 'content-type': 'application/json' } });
     }
     const config: HandlerConfig = {
       freePerMonth: num(env.FREE_PER_MONTH, 5),

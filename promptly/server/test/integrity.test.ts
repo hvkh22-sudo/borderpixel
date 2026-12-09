@@ -106,9 +106,15 @@ const lastIntegrityLog = (logs: Record<string, string | number>[]) => logs.filte
 describe('integrity mode parsing', () => {
   it('defaults to report', () => {
     expect(parseIntegrityMode(undefined)).toBe('report');
-    expect(parseIntegrityMode('bogus')).toBe('report');
+    expect(parseIntegrityMode('')).toBe('report');
+    expect(parseIntegrityMode('report')).toBe('report');
     expect(parseIntegrityMode('off')).toBe('off');
     expect(parseIntegrityMode('enforce')).toBe('enforce');
+    // Case and spaces are ignored; an unknown value (typo) fails safe to enforce, never to report.
+    expect(parseIntegrityMode(' Enforce ')).toBe('enforce');
+    expect(parseIntegrityMode('OFF')).toBe('off');
+    expect(parseIntegrityMode('enforced')).toBe('enforce');
+    expect(parseIntegrityMode('bogus')).toBe('enforce');
   });
 });
 

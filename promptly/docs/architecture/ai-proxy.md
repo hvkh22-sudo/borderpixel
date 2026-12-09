@@ -127,6 +127,10 @@ character plus 2,000 tokens for the schema.
   some emulators) loses AI. Founder decision before AI goes live; recommended on.
 - **Free-tier draining:** random IDs each get the free allowance; with rotating IPs the free daily budget
   can be spent by one attacker until `enforce` is on. `enforce` is a deploy gate, not optional.
+  **In code since 2026-12-09** (`server/src/gate.ts`): with `AI_ENABLED=true` the Worker answers
+  503 `integrity_not_enforced` unless `INTEGRITY_MODE` is `enforce`. `AI_ALLOW_UNENFORCED=true` lifts
+  the gate on purpose, for on-device verification in `report` mode; remove it before launch.
+  `INTEGRITY_MODE` ignores case and spaces, and an unknown value (a typo) counts as `enforce`.
 - Founder approval of model, allowances, budget; set `AI_ENABLED=true`.
 - Quality eval across models (see docs/business/ai-unit-economics.md).
 

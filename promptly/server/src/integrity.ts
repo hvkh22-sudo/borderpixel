@@ -53,8 +53,16 @@ const ATTESTED_KEY_TTL_MS = 400 * 24 * 60 * 60 * 1000;
 const NONCE_RE = /^[A-Za-z0-9_-]{43}$/;
 const KEY_ID_RE = /^[A-Za-z0-9+/]{43}=$/;
 
+/**
+ * INTEGRITY_MODE from the environment. Unset or empty means the documented default, `report`.
+ * Case and surrounding spaces are ignored. Any other unknown value (a typo such as "enforced")
+ * fails safe to `enforce`: a typo must never silently leave protection off.
+ */
 export function parseIntegrityMode(v: string | undefined): IntegrityMode {
-  return v === 'off' || v === 'enforce' ? v : 'report';
+  const m = (v ?? '').trim().toLowerCase();
+  if (m === '' || m === 'report') return 'report';
+  if (m === 'off') return 'off';
+  return 'enforce';
 }
 
 export interface Ctx {
