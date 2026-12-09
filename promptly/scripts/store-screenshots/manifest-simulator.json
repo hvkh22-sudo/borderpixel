@@ -1,0 +1,34 @@
+{
+  "_note": "Captions for the screens the iOS Simulator can capture (promptly-store-screenshots, flow 11). The camera screen needs a real phone (manifest.json shot 01). Honest copy only: every line describes what the captured screen shows. The 'file' names are the flow's screenshots without the language tag.",
+  "tagline": {
+    "en": "Teleprompter that follows you",
+    "he": "טלפרומפטר שעוקב אחריכם"
+  },
+  "shots": [
+    {
+      "file": "3-setup.png",
+      "en": { "headline": "Your script, right under the camera", "subline": "Pick the format, the scrolling and the look before you record." },
+      "he": { "headline": "התסריט שלכם, ממש מתחת למצלמה", "subline": "בוחרים פורמט, גלילה ותצוגה לפני ההקלטה." }
+    },
+    {
+      "file": "2-editor.png",
+      "en": { "headline": "Write it, see if it fits", "subline": "The editor shows whether your script fits 15, 30, 60 or 90 seconds." },
+      "he": { "headline": "כותבים ורואים אם זה נכנס", "subline": "העורך מראה אם התסריט נכנס ב-15, 30, 60 או 90 שניות." }
+    },
+    {
+      "file": "5-templates.png",
+      "en": { "headline": "Start from a proven structure", "subline": "Eight templates with blanks to fill in: tips, stories, reviews and more." },
+      "he": { "headline": "מתחילים ממבנה שעובד", "subline": "שמונה תבניות עם מקומות למילוי: טיפים, סיפורים, ביקורות ועוד." }
+    },
+    {
+      "file": "4-home.png",
+      "en": { "headline": "All your scripts in one place", "subline": "No account needed. Your scripts and videos stay on your phone." },
+      "he": { "headline": "כל התסריטים במקום אחד", "subline": "אין צורך בחשבון. התסריטים והסרטונים נשארים בטלפון." }
+    },
+    {
+      "file": "1-welcome.png",
+      "en": { "headline": "Record your first take in minutes", "subline": "A short guide, then straight to recording." },
+      "he": { "headline": "הטייק הראשון תוך דקות", "subline": "הסבר קצר, ומיד להקלטה." }
+    }
+  ]
+}

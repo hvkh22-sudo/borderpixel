@@ -66,3 +66,17 @@ tags:
       id: editor-body
     timeout: 10000
 - takeScreenshot: screenshots/store-${LANG_TAG}-2-editor
+# Templates (added 2026-12-09): the picker, from Home.
+- runFlow: shared/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-create
+    timeout: 10000
+- runFlow: shared/open-create.yaml
+- tapOn:
+    id: create-template
+- extendedWaitUntil:
+    visible:
+      id: template-quickTip
+    timeout: 10000
+- takeScreenshot: screenshots/store-${LANG_TAG}-5-templates
