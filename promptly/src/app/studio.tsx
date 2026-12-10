@@ -323,7 +323,8 @@ function VersionList({ versions, onRestore }: { versions: ScriptVersionRow[]; on
       <Text variant="headline" accessibilityRole="header">
         {t('studio.history')}
       </Text>
-      {versions.slice(0, 10).map((v) => (
+      {/* Every stored version (the repository keeps 30): the pre-AI original must stay restorable. */}
+      {versions.map((v) => (
         <Card key={v.id}>
           <Text variant="caption" muted>
             {[new Date(v.createdAt).toLocaleString(), versionSourceLabel(v.source)].filter(Boolean).join(' · ')}

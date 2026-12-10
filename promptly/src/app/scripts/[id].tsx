@@ -31,7 +31,11 @@ import {
   estimateSpeakingSeconds,
 } from "../../features/voice-follow/text";
 import { useSingleFlight } from "../../hooks/useSingleFlight";
-import { formatDuration, t } from "../../localization/i18n";
+import {
+  allTranslations,
+  formatDuration,
+  t,
+} from "../../localization/i18n";
 import {
   contentDirectionStyle,
   flipInRtl,
@@ -95,10 +99,22 @@ export default function Editor() {
             s.title === latest.current.title
           )
             return;
+          // Studio writes only the body; an auto title follows its new first line.
+          const nextTitle = autoTitle.current
+            ? deriveTitle(s.body, t("common.untitled"))
+            : s.title;
+          const saved =
+            nextTitle === s.title ||
+            (await repos.scripts.update(id, { title: nextTitle }).then(
+              () => true,
+              () => false,
+            ));
+          if (!alive || latest.current.dirty) return;
           if (snapTimer.current) clearTimeout(snapTimer.current);
-          latest.current = { title: s.title, body: s.body, dirty: false };
+          // A failed title write stays dirty, so the next flush retries it.
+          latest.current = { title: nextTitle, body: s.body, dirty: !saved };
           selection.current = null;
-          setTitle(s.title);
+          setTitle(nextTitle);
           setBody(s.body);
           // The stored text becomes the newest history version, so undo returns to the pre-AI text.
           setHistory((h) => pushVersion(h, s.body, "manual", Date.now()));
@@ -113,9 +129,10 @@ export default function Editor() {
         if (!alive) return;
         loadedOnce.current = true;
         const untitled = t("common.untitled");
+        // A blank script keeps the untitled text of the language it was created in.
         autoTitle.current =
           s.title === "" ||
-          s.title === untitled ||
+          allTranslations("common.untitled").includes(s.title) ||
           s.title === deriveTitle(s.body, untitled);
         setFolders(allFolders);
         setFolderId(s.folderId);
@@ -205,7 +222,11 @@ export default function Editor() {
     const text = currentText(h);
     selection.current = null;
     setBody(text);
-    schedule(title, text);
+    const nextTitle = autoTitle.current
+      ? deriveTitle(text, t("common.untitled"))
+      : title;
+    if (nextTitle !== title) setTitle(nextTitle);
+    schedule(nextTitle, text);
   };
 
   const pasteAppend = async () => {
@@ -346,8 +367,12 @@ export default function Editor() {
                 icon="arrow-redo"
                 iconStyle={flipInRtl()}
                 label={t("common.redo")}
-                disabled={history.current >= history.versions.length - 1}
-                onPress={() => applyHistory(redo(history))}
+                // An edit not yet snapshotted ends the redo branch; redoing would drop it.
+                disabled={
+                  history.current >= history.versions.length - 1 ||
+                  currentText(history) !== body
+                }
+                onPress={() => applyHistory(redo(pendingSnapshot()))}
               />
               <IconButton
                 testID="editor-pause"

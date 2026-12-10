@@ -19,6 +19,7 @@ import { useDiagnosticsOverrides } from '../../services/diagnosticsOverrides';
 import { deleteRecordingFile, wipeLocalFiles } from '../../services/files';
 import { INITIAL_FIRST_RUN } from '../../features/onboarding/firstRun';
 import { useFirstRun } from '../../state/firstRun';
+import { useSession } from '../../state/session';
 import { useSettings } from '../../state/settings';
 import { BackupError, backupFileName, collectBackup, importBackup, serializeBackup } from '../../storage/backup';
 import { USAGE_KEY_PREFIX } from '../../storage/repositories';
@@ -101,6 +102,8 @@ export default function Privacy() {
     // and writes them (or only their later changes) back.
     useFirstRun.getState().hydrate(INITIAL_FIRST_RUN);
     useDiagnosticsOverrides.getState().hydrate(null);
+    // The recovered takes were just deleted: Home must not offer them.
+    useSession.getState().dismissRecovered();
     await diagnosticsLog.clear();
     // Files without a row (export copies, imported backups, leftovers of an interrupted take)
     // are personal data too; a leftover take would otherwise come back as "recovered".

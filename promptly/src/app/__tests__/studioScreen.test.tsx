@@ -54,6 +54,27 @@ describe('Studio', () => {
     expect((await mockRepos.scripts.listVersions(s.id)).map((v) => v.source)).toEqual(['improve', 'before_ai']);
   });
 
+  it('lists every stored version, so the pre-AI original stays restorable after many applies', async () => {
+    const s = await mockRepos.scripts.create({ title: 'T', body: 'ORIGINAL TEXT' });
+    // Six applies store two rows each (before_ai + draft): the original is the 12th, oldest row.
+    let prev = 'ORIGINAL TEXT';
+    for (let i = 1; i <= 6; i++) {
+      await mockRepos.scripts.addVersion(s.id, prev, 'before_ai');
+      prev = `draft ${i}`;
+      await mockRepos.scripts.addVersion(s.id, prev, 'improve');
+    }
+    await mockRepos.scripts.update(s.id, { body: prev });
+    Object.assign(mockParams, { scriptId: s.id });
+    const Studio = require('../studio').default;
+    await renderScreen(<Studio />);
+    expect(await screen.findByText('ORIGINAL TEXT')).toBeTruthy();
+    const restores = screen.getAllByLabelText('Restore');
+    expect(restores).toHaveLength(12);
+    await fireEvent.press(restores[11]!);
+    await waitFor(() => expect(router.back).toHaveBeenCalled());
+    expect((await mockRepos.scripts.get(s.id))?.body).toBe('ORIGINAL TEXT');
+  });
+
   it('cancels a Generate request when the screen closes and opens no paywall', async () => {
     let signal: AbortSignal | undefined;
     const { AiError } = jest.requireActual('../../services/ai');

@@ -35,6 +35,13 @@ export function setLanguage(languageCode: string): void {
   active = dictionaries[activeLanguage]!;
 }
 
+/** A string in every bundled language (for values stored while another language was active). */
+export function allTranslations(key: TKey): string[] {
+  return Object.values(dictionaries)
+    .map((d) => lookup(d, key))
+    .filter((v): v is string => typeof v === "string");
+}
+
 export function currentLanguage(): string {
   return activeLanguage;
 }

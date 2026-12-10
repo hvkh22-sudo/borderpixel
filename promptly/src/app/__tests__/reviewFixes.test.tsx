@@ -123,6 +123,78 @@ describe('Editor auto title', () => {
   });
 });
 
+describe('Editor auto title after Undo and Studio', () => {
+  it('re-derives the title when Undo replaces the body', async () => {
+    const s = await mockRepos.scripts.create({ title: 'Untitled script', body: '' });
+    mockParams.id = s.id;
+    const Editor = require('../scripts/[id]').default;
+    await renderScreen(<Editor />);
+    await screen.findByTestId('editor-folder-chip'); // loaded
+    await fireEvent.changeText(screen.getByTestId('editor-body'), 'Wrong opening line');
+    expect(screen.getByTestId('editor-title').props.value).toBe('Wrong opening line');
+    await fireEvent.press(screen.getByTestId('editor-undo'));
+    expect(screen.getByTestId('editor-body').props.value).toBe('');
+    expect(screen.getByTestId('editor-title').props.value).toBe('Untitled script');
+    await waitFor(async () => expect(await mockRepos.scripts.get(s.id)).toMatchObject({ title: 'Untitled script', body: '' }), { timeout: 2000 });
+  });
+
+  it('re-derives the title when Studio rewrites the first line', async () => {
+    const s = await mockRepos.scripts.create({ title: 'Old opening', body: 'Old opening\nThe rest' });
+    mockParams.id = s.id;
+    const Editor = require('../scripts/[id]').default;
+    await renderScreen(<Editor />);
+    await screen.findByDisplayValue('Old opening\nThe rest');
+    await mockRepos.scripts.update(s.id, { body: 'New opening\nThe rest' });
+    await refocus();
+    await screen.findByDisplayValue('New opening\nThe rest');
+    expect(screen.getByTestId('editor-title').props.value).toBe('New opening');
+    await waitFor(async () => expect((await mockRepos.scripts.get(s.id))?.title).toBe('New opening'), { timeout: 2000 });
+  });
+
+  it('follows the first line of a blank script created in another UI language', async () => {
+    const { setLanguage } = require('../../localization/i18n');
+    const s = await mockRepos.scripts.create({ title: 'Untitled script', body: '' });
+    mockParams.id = s.id;
+    setLanguage('he');
+    try {
+      const Editor = require('../scripts/[id]').default;
+      await renderScreen(<Editor />);
+      await screen.findByTestId('editor-folder-chip'); // loaded
+      await fireEvent.changeText(screen.getByTestId('editor-body'), 'שלום לכולם');
+      expect(screen.getByTestId('editor-title').props.value).toBe('שלום לכולם');
+      await waitFor(async () => expect((await mockRepos.scripts.get(s.id))?.title).toBe('שלום לכולם'), { timeout: 2000 });
+    } finally {
+      setLanguage('en');
+    }
+  });
+});
+
+describe('Editor redo', () => {
+  it('does not throw away text typed after Undo', async () => {
+    const s = await mockRepos.scripts.create({ title: 'T', body: 'Hello' });
+    mockParams.id = s.id;
+    const Editor = require('../scripts/[id]').default;
+    await renderScreen(<Editor />);
+    const body = await screen.findByDisplayValue('Hello');
+    await fireEvent.changeText(body, 'Hello world');
+    // Let the undo snapshot of "Hello world" happen.
+    await act(async () => new Promise((r) => setTimeout(r, 1300)));
+    await fireEvent.press(screen.getByTestId('editor-undo'));
+    expect(screen.getByTestId('editor-body').props.value).toBe('Hello');
+    const typed = 'Hello there, my long new sentence';
+    await fireEvent.changeText(screen.getByTestId('editor-body'), typed);
+    // A new edit ends the redo branch, before its undo snapshot exists.
+    expect(screen.getByTestId('editor-redo').props.accessibilityState?.disabled).toBe(true);
+    await fireEvent.press(screen.getByTestId('editor-redo'));
+    expect(screen.getByTestId('editor-body').props.value).toBe(typed);
+    await waitFor(async () => expect((await mockRepos.scripts.get(s.id))?.body).toBe(typed), { timeout: 2000 });
+    await fireEvent.press(screen.getByTestId('editor-undo'));
+    expect(screen.getByTestId('editor-body').props.value).toBe('Hello');
+    await fireEvent.press(screen.getByTestId('editor-redo'));
+    expect(screen.getByTestId('editor-body').props.value).toBe(typed);
+  });
+});
+
 describe('Editor template blanks', () => {
   it('counts the [blanks] left and drops the note once they are filled', async () => {
     const s = await mockRepos.scripts.create({ title: 'Quick tip', body: 'Stop [the mistake]. Do [this] instead.' });
@@ -242,6 +314,15 @@ describe('Delete all my data', () => {
     await confirmDelete();
     expect(mockWipe).toHaveBeenCalled();
     expect(alert).toHaveBeenLastCalledWith('All data deleted');
+  });
+
+  it('clears the Home "takes recovered" banner count', async () => {
+    jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const { useSession } = require('../../state/session');
+    useSession.getState().setRecoveredTakes(1);
+    await confirmDelete();
+    expect(await mockRepos.recordings.list()).toEqual([]);
+    expect(useSession.getState().recoveredTakes).toBe(0);
   });
 
   it('reports an error and logs it when some files could not be deleted', async () => {
