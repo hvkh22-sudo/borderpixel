@@ -31,7 +31,8 @@ for f in 01-first-run 06-paywall 10-ai-hidden 15-settings-persist; do
   else echo "Hebrew $f on Android: FAIL (non-gating)"; adb exec-out screencap -p > "e2e/he/screenshot-he-$f-failure.png"; fi
 done
 # Safe-zone side (flow 19): the wide band must be on the physical right in Hebrew too. Screenshot only;
-# compared with the English one taken after the switch back. Non-gating.
+# compared with the English one taken after the switch back. Non-gating. With --test-output-dir,
+# Maestro writes the screenshot under that folder (…/takeScreenshot/screenshots/), so both are searched.
 if maestro test -e LANG_TAG=he .maestro/19-safe-zone.yaml --test-output-dir e2e/out-he-sz; then echo "safe-zone (he) on Android: screenshot taken"
 else echo "safe-zone (he) on Android: FAIL (non-gating)"; adb exec-out screencap -p > e2e/he/screenshot-he-19-failure.png; fi
 # Hebrew Play screenshots while the system language is still Hebrew.
@@ -39,5 +40,6 @@ sh ../.github/scripts/play-store-android.sh he
 set_locale en-US
 if maestro test -e LANG_TAG=en .maestro/19-safe-zone.yaml --test-output-dir e2e/out-en-sz; then echo "safe-zone (en) on Android: screenshot taken"
 else echo "safe-zone (en) on Android: FAIL (non-gating)"; fi
-find screenshots -name '19-safe-zone-*.png' 2>/dev/null | while read -r f; do cp "$f" "e2e/he/screenshot-$(basename "$f")"; done
+echo "safe-zone screenshots found: $(find screenshots e2e/out-he-sz e2e/out-en-sz -name '19-safe-zone-*.png' 2>/dev/null | wc -l)"
+find screenshots e2e/out-he-sz e2e/out-en-sz -name '19-safe-zone-*.png' 2>/dev/null | while read -r f; do cp "$f" "e2e/he/screenshot-$(basename "$f")"; done
 exit 0
