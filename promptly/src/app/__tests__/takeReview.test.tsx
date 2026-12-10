@@ -84,6 +84,14 @@ it('shows the best mark and the note in the Takes list', async () => {
   expect(screen.getByLabelText(/^Best take, .*the keeper$/)).toBeTruthy();
 });
 
+it('saves the note shortly after typing stops, without a blur', async () => {
+  const a = await take('s1', 'a.mp4');
+  await renderScreen(<TakeReview id={a.id} isBest={false} note={null} onChanged={jest.fn()} />);
+  await fireEvent.changeText(screen.getByTestId('take-note'), 'keeper');
+  expect((await mockRepos.recordings.get(a.id))?.note).toBeNull();
+  await waitFor(async () => expect((await mockRepos.recordings.get(a.id))?.note).toBe('keeper'), { timeout: 2000 });
+});
+
 it('saves the note when the app goes to the background', async () => {
   const { AppState } = require('react-native');
   const listeners: ((s: string) => void)[] = [];

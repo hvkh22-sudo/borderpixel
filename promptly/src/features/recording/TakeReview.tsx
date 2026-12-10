@@ -23,6 +23,9 @@ interface Props {
  * ends, when the app goes to the background and when the screen goes away, so neither a quick
  * back swipe nor the OS killing a backgrounded app loses it.
  */
+/** Same pause as the script editor's autosave. */
+const NOTE_AUTOSAVE_MS = 600;
+
 export function TakeReview({ id, isBest, note, onChanged }: Props) {
   const { colors } = useTheme();
   const [text, setText] = useState(note ?? '');
@@ -47,6 +50,12 @@ export function TakeReview({ id, isBest, note, onChanged }: Props) {
     }
   }, []);
   useEffect(() => () => void saveNote(), [saveNote]);
+  // Also saved shortly after typing stops: a killed app (crash, force stop, low memory) gets no blur
+  // or background event, and the note would be lost (found by E2E flow 18).
+  useEffect(() => {
+    const timer = setTimeout(() => void saveNote(), NOTE_AUTOSAVE_MS);
+    return () => clearTimeout(timer);
+  }, [text, saveNote]);
   // Going to the background does not blur the field on iOS, and the OS may then kill the app.
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
