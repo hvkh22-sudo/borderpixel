@@ -56,3 +56,27 @@ Do Not Disturb on.
 - Captures 1, 2, 5, 6 and 7 and the whole preview video need a real phone and a person on camera.
 - Capture 3 can come from CI once flow 17 has run (it is new and non-gating).
 - No screenshot shows the AI Studio while it is off (founder approval needed to turn it on).
+
+## 4. Review of the CI-framed set (2026-12-10)
+
+Run `promptly-store-screenshots` 48418593763 (commit dda57bb). Reviewed by eye from the
+JPEG previews the frame job prints into its log: EN and HE, iPhone 6.9", shots 01–05.
+
+| Check | EN | HE |
+|---|---|---|
+| Headline + subline fit, no truncation | ✅ | ✅ |
+| Mirroring: back chevron, list rows, card arrows, 3-step strip, segmented control order | n/a | ✅ |
+| Undo/redo icons flipped in RTL (deliberate, `flipInRtl()`) | n/a | ✅ |
+| Prompter preview text right-aligned | n/a | ✅ |
+| "~30 שנ׳" / "~14 שנ׳" durations read correctly | n/a | ✅ |
+| No real names or personal content (store sample script only) | ✅ | ✅ |
+
+Cosmetic notes, not changed:
+- Shot 01 (Set up): the "Scrolling" row is cut by the sticky "Open camera" bar, so the
+  "Voice Follow" label shows its first line only. The screen scrolls; this is the capture
+  position, not a layout bug.
+- Phone mockups are 2–5 % larger in frames whose subline is one line (HE 01 and 05), because
+  the frame layout fits the phone into the space left. Side by side in a store gallery it is
+  barely visible.
+- These are simulator captures for layout review; final store images still need the real
+  captures in section 1 (camera, Voice Follow, captions, export).
