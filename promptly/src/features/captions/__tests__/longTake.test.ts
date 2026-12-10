@@ -125,3 +125,170 @@ describe('WAV helpers', () => {
     expect(chunkByteRange({ index: 0, startMs: 590_000, endMs: 700_000 }, f).length).toBe(10_000 * 32);
   });
 });
+
+describe('planChunks boundaries', () => {
+  it('keeps a take up to one part plus both overlaps in a single part', () => {
+    // 10 s parts with 3 s overlap: up to 16 s is one part, even though the tail would be 6 s.
+    expect(planChunks(16_000, 10_000, 3_000)).toEqual([{ index: 0, startMs: 0, endMs: 16_000 }]);
+    expect(planChunks(16_001, 10_000, 3_000)).toEqual([
+      { index: 0, startMs: 0, endMs: 10_000 },
+      { index: 1, startMs: 7_000, endMs: 16_001 },
+    ]);
+  });
+
+  it('folds a tail shorter than 5 s into the last part, and keeps a 5 s tail as its own range', () => {
+    expect(planChunks(54_999)).toEqual([{ index: 0, startMs: 0, endMs: 54_999 }]);
+    expect(planChunks(55_000)).toEqual([
+      { index: 0, startMs: 0, endMs: 50_000 },
+      { index: 1, startMs: 49_000, endMs: 55_000 },
+    ]);
+  });
+});
+
+describe('mergeChunkResults boundaries', () => {
+  const partA = (...segments: RecognizedSegment[]) => ({ startMs: 0, endMs: 50_000, segments });
+  const partB = (...segments: RecognizedSegment[]) => ({ startMs: 49_000, endMs: 99_000, segments });
+
+  it('drops what the next part heard before the cut, even when it differs from the previous part', () => {
+    // Part 2 misheard a word in the overlap that part 1 did not report at all.
+    const out = mergeChunkResults([partA(seg('x', 48_000, 48_400)), partB(seg('y', 49_100, 49_300), seg('z', 50_000, 50_300))]);
+    expect(out.map((s) => s.text)).toEqual(['x', 'z']);
+  });
+
+  it('gives a segment centred exactly on the cut to the later part', () => {
+    // The cut is at 49.5 s; both segments are centred on it.
+    const out = mergeChunkResults([partA(seg('one', 48_000, 48_400), seg('edge', 49_400, 49_600)), partB(seg('edge', 49_410, 49_590), seg('four', 50_500, 50_800))]);
+    expect(out.map((s) => [s.text, s.startMs])).toEqual([
+      ['one', 48_000],
+      ['edge', 49_410],
+      ['four', 50_500],
+    ]);
+  });
+
+  it('does not cut parts that only touch', () => {
+    // No overlap, so nothing is trimmed, even a segment that runs a little past its part's end.
+    const a = { startMs: 0, endMs: 10_000, segments: [seg('late', 9_900, 10_300)] };
+    const b = { startMs: 10_000, endMs: 20_000, segments: [seg('early', 9_700, 10_100), seg('next', 11_000, 11_200)] };
+    expect(mergeChunkResults([a, b]).map((s) => s.text)).toEqual(['late', 'early', 'next']);
+  });
+
+  it('orders each part’s segments by time', () => {
+    const out = mergeChunkResults([{ startMs: 0, endMs: 10_000, segments: [seg('b', 2_000, 2_200), seg('a', 1_000, 1_200), seg('c', 3_000, 3_200)] }]);
+    expect(out.map((s) => s.text)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('de-duplicates only real words repeated less than 400 ms apart', () => {
+    // Punctuation-only segments normalize to nothing: never treated as the same word.
+    const dots = mergeChunkResults([partA(seg('…', 49_200, 49_400)), partB(seg('…', 49_600, 49_700))]);
+    expect(dots).toHaveLength(2);
+    // Exactly 400 ms apart: a genuine repeat, kept.
+    const far = mergeChunkResults([partA(seg('so', 49_000, 49_100)), partB(seg('so', 49_500, 49_600))]);
+    expect(far.map((s) => s.startMs)).toEqual([49_000, 49_500]);
+    const near = mergeChunkResults([partA(seg('so', 49_000, 49_100)), partB(seg('so', 49_499, 49_600))]);
+    expect(near.map((s) => s.startMs)).toEqual([49_000]);
+  });
+});
+
+describe('detectPrematureEnd boundary', () => {
+  it('reports a gap only when the tail is longer than the slack', () => {
+    expect(detectPrematureEnd([seg('a', 0, 117_000)], 120_000)).toBeNull();
+    expect(detectPrematureEnd([seg('a', 0, 116_999.4)], 120_000)).toEqual({ startMs: 116_999, endMs: 120_000, reason: 'stopped_early' });
+    // The latest end counts, not the last segment in the list.
+    expect(detectPrematureEnd([seg('a', 0, 119_000), seg('b', 1_000, 2_000)], 120_000)).toBeNull();
+  });
+});
+
+describe('wavHeader layout', () => {
+  it('writes the canonical little-endian PCM fields', () => {
+    const b = wavHeader(1_000, 48_000, 2, 16);
+    const v = new DataView(b.buffer);
+    const ascii = (at: number) => String.fromCharCode(...b.slice(at, at + 4));
+    expect(b).toHaveLength(44);
+    expect([ascii(0), ascii(8), ascii(12), ascii(36)]).toEqual(['RIFF', 'WAVE', 'fmt ', 'data']);
+    expect(v.getUint32(4, true)).toBe(36 + 1_000); // RIFF size
+    expect(v.getUint32(16, true)).toBe(16); // fmt chunk size
+    expect(v.getUint16(20, true)).toBe(1); // PCM
+    expect(v.getUint16(22, true)).toBe(2); // channels
+    expect(v.getUint32(24, true)).toBe(48_000); // sample rate
+    expect(v.getUint32(28, true)).toBe(48_000 * 4); // byte rate
+    expect(v.getUint16(32, true)).toBe(4); // block align
+    expect(v.getUint16(34, true)).toBe(16); // bits per sample
+    expect(v.getUint32(40, true)).toBe(1_000); // data size
+  });
+
+  it('round-trips through the parser for mono 8-bit and stereo 24-bit', () => {
+    expect(parseWavHeader(wavHeader(800, 8_000, 1, 8), 844)).toEqual({ sampleRate: 8_000, channels: 1, bitsPerSample: 8, dataOffset: 44, dataBytes: 800 });
+    const f = parseWavHeader(wavHeader(6 * 44_100, 44_100, 2, 24), 0);
+    expect(f).toEqual({ sampleRate: 44_100, channels: 2, bitsPerSample: 24, dataOffset: 44, dataBytes: 6 * 44_100 });
+    expect(wavDurationMs(f)).toBe(1000);
+    const header = new DataView(wavHeader(0, 44_100, 2, 24).buffer);
+    expect(header.getUint32(28, true)).toBe(44_100 * 6);
+    expect(header.getUint16(32, true)).toBe(6);
+  });
+});
+
+describe('parseWavHeader errors and chunk walking', () => {
+  const fourcc = (s: string) => [...s].map((c) => c.charCodeAt(0));
+  const u32 = (n: number) => [n & 0xff, (n >>> 8) & 0xff, (n >>> 16) & 0xff, (n >>> 24) & 0xff];
+  const u16 = (n: number) => [n & 0xff, (n >>> 8) & 0xff];
+  const fmtChunk = (channels = 1, sampleRate = 16_000, bits = 16, size = 16) => [
+    ...fourcc('fmt '),
+    ...u32(size),
+    ...u16(1),
+    ...u16(channels),
+    ...u32(sampleRate),
+    ...u32((sampleRate * channels * bits) / 8),
+    ...u16((channels * bits) / 8),
+    ...u16(bits),
+  ];
+  const riff = (...chunks: number[][]) => new Uint8Array([...fourcc('RIFF'), ...u32(0), ...fourcc('WAVE'), ...chunks.flat()]);
+  const dataChunk = (size: number) => [...fourcc('data'), ...u32(size)];
+
+  it('rejects input that is not RIFF/WAVE', () => {
+    expect(() => parseWavHeader(new Uint8Array(fourcc('RIFF')))).toThrow('Not a WAV file');
+    const avi = riff(fmtChunk(), dataChunk(0));
+    avi.set(fourcc('AVI '), 8);
+    expect(() => parseWavHeader(avi)).toThrow('Not a WAV file');
+    const rifx = riff(fmtChunk(), dataChunk(0));
+    rifx.set(fourcc('RIFX'), 0);
+    expect(() => parseWavHeader(rifx)).toThrow('Not a WAV file');
+  });
+
+  it('rejects a truncated or too small fmt chunk', () => {
+    expect(() => parseWavHeader(riff(fmtChunk().slice(0, 20)))).toThrow('WAV fmt chunk truncated');
+    expect(() => parseWavHeader(riff(fmtChunk(1, 16_000, 16, 14), dataChunk(0)))).toThrow('WAV fmt chunk truncated');
+  });
+
+  it('rejects formats it cannot split into frames', () => {
+    for (const [channels, rate, bits] of [
+      [0, 16_000, 16],
+      [1, 0, 16],
+      [1, 16_000, 0],
+      [1, 16_000, 4],
+      [1, 16_000, 12],
+    ] as const) {
+      expect(() => parseWavHeader(riff(fmtChunk(channels, rate, bits), dataChunk(0)))).toThrow('Unsupported WAV format');
+    }
+  });
+
+  it('rejects data before fmt and a file without data', () => {
+    expect(() => parseWavHeader(riff(dataChunk(0), fmtChunk()))).toThrow('WAV data before fmt');
+    expect(() => parseWavHeader(riff(fmtChunk()))).toThrow('WAV data chunk not found');
+    // A bare 12-byte RIFF/WAVE container is a WAV file, just without data.
+    expect(() => parseWavHeader(riff())).toThrow('WAV data chunk not found');
+    // A chunk header cut short at the end of the bytes is not read past the end.
+    expect(() => parseWavHeader(riff(fmtChunk(), fourcc('LIS')))).toThrow('WAV data chunk not found');
+  });
+
+  it('skips the pad byte after an odd-sized chunk', () => {
+    const bytes = riff(fmtChunk(), [...fourcc('LIST'), ...u32(3), 1, 2, 3, 0], dataChunk(320));
+    expect(parseWavHeader(bytes, bytes.length + 320)).toMatchObject({ dataOffset: 12 + 24 + 12 + 8, dataBytes: 320 });
+  });
+
+  it('uses the header size when chunks follow the data, and the file size when the header claims too much', () => {
+    // 1,000 bytes of data followed by a 100-byte trailing chunk: the header is right.
+    expect(parseWavHeader(wavHeader(1_000, 16_000), 44 + 1_000 + 108).dataBytes).toBe(1_000);
+    // A streamed writer left 0xFFFFFFFF: only what the file holds counts.
+    expect(parseWavHeader(wavHeader(0xffffffff, 16_000), 44 + 2_000).dataBytes).toBe(2_000);
+  });
+});

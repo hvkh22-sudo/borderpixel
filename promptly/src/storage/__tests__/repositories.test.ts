@@ -2,7 +2,16 @@
  * @jest-environment node
  */
 import { migrate, MIGRATIONS } from '../migrations';
-import { FolderRepository, KeyValueStore, RecordingRepository, ScriptRepository, deriveTitle, normalizeFolderName } from '../repositories';
+import {
+  FolderRepository,
+  KeyValueStore,
+  RecordingRepository,
+  ScriptRepository,
+  TAKE_NOTE_MAX,
+  deriveTitle,
+  normalizeFolderName,
+  normalizeTakeNote,
+} from '../repositories';
 import { createTestDb } from './nodeSqlite';
 
 async function setup() {
@@ -349,5 +358,102 @@ describe('RecordingRepository best take and note', () => {
     expect((await recordings.setNote(r.id, 'x'.repeat(400)))?.length).toBe(280);
     expect(await recordings.setNote(r.id, '   ')).toBeNull();
     expect((await recordings.get(r.id))?.note).toBeNull();
+  });
+});
+
+describe('RecordingRepository row mapping and updates', () => {
+  const input = { scriptId: 's1', fileName: 'take.mp4', durationMs: 4000, width: 1080, height: 1920, status: 'ready' as const };
+
+  it('returns the documented defaults from add and reads the same back', async () => {
+    const { recordings } = await setup();
+    const r = await recordings.add(input);
+    const expected = {
+      ...input,
+      id: 'id1',
+      createdAt: 1010,
+      cues: null,
+      captionStyle: null,
+      captionPosition: 'lower',
+      savedToLibrary: false,
+      audioMissing: false,
+      isBest: false,
+      note: null,
+    };
+    expect(r).toEqual(expected);
+    expect(await recordings.get(r.id)).toEqual(expected);
+  });
+
+  it('keeps a take saved without sound flagged until the merged file replaces it', async () => {
+    const { recordings } = await setup();
+    const silent = await recordings.add({ ...input, fileName: 'silent.mp4', audioMissing: true });
+    const other = await recordings.add({ ...input, fileName: 'other.mp4', audioMissing: true });
+    expect(silent.audioMissing).toBe(true);
+    expect(await recordings.get(silent.id)).toMatchObject({ fileName: 'silent.mp4', audioMissing: true });
+
+    await recordings.replaceWithMerged(silent.id, 'merged.mp4');
+    expect(await recordings.get(silent.id)).toMatchObject({ fileName: 'merged.mp4', audioMissing: false });
+    expect(await recordings.getByFileName('silent.mp4')).toBeNull();
+    // Only that take changes.
+    expect(await recordings.get(other.id)).toMatchObject({ fileName: 'other.mp4', audioMissing: true });
+  });
+
+  it('unmarking a take leaves the best mark of the other takes alone', async () => {
+    const { recordings } = await setup();
+    const a1 = await recordings.add({ ...input, fileName: 'a1.mp4' });
+    const a2 = await recordings.add({ ...input, fileName: 'a2.mp4' });
+    await recordings.setBest(a1.id, true);
+    await recordings.setBest(a2.id, false);
+    expect((await recordings.get(a1.id))?.isBest).toBe(true);
+    expect((await recordings.get(a2.id))?.isBest).toBe(false);
+  });
+
+  it('maps every caption position and falls back to lower for unknown stored values', async () => {
+    const { db, recordings } = await setup();
+    const r = await recordings.add(input);
+    await recordings.saveCaptions(r.id, [], 'clean', 'middle');
+    expect((await recordings.get(r.id))?.captionPosition).toBe('middle');
+    await recordings.saveCaptions(r.id, [], 'clean', 'upper');
+    expect((await recordings.get(r.id))?.captionPosition).toBe('upper');
+    await recordings.saveCaptions(r.id, [], 'clean');
+    // The default is stored as such, not only mapped on read.
+    expect(await db.getFirstAsync<{ caption_position: string }>('SELECT caption_position FROM recordings WHERE id = ?', [r.id])).toEqual({
+      caption_position: 'lower',
+    });
+    await db.runAsync('UPDATE recordings SET caption_position = ? WHERE id = ?', ['sideways', r.id]);
+    expect((await recordings.get(r.id))?.captionPosition).toBe('lower');
+    await db.runAsync('UPDATE recordings SET caption_position = ? WHERE id = ?', ['', r.id]);
+    expect((await recordings.get(r.id))?.captionPosition).toBe('lower');
+  });
+
+  it('maps saved-to-library, status and missing audio flags from the stored row', async () => {
+    const { db, recordings } = await setup();
+    const r = await recordings.add({ ...input, status: 'recovered' });
+    expect(await recordings.get(r.id)).toMatchObject({ savedToLibrary: false, status: 'recovered', audioMissing: false });
+    await db.runAsync('UPDATE recordings SET status = ?, audio_missing = 1 WHERE id = ?', ['something-new', r.id]);
+    await recordings.markSavedToLibrary(r.id);
+    expect(await recordings.get(r.id)).toMatchObject({ savedToLibrary: true, status: 'ready', audioMissing: true });
+    expect((await recordings.listSummaries())[0]).toMatchObject({ savedToLibrary: true, status: 'ready', audioMissing: true });
+  });
+
+  it('reads missing, corrupt or non-list caption JSON as no captions', async () => {
+    const { db, recordings } = await setup();
+    const r = await recordings.add(input);
+    expect((await recordings.get(r.id))?.cues).toBeNull();
+    for (const bad of ['', '{not json', '{"id":"c1"}', 'null', '42']) {
+      await db.runAsync('UPDATE recordings SET captions_json = ? WHERE id = ?', [bad, r.id]);
+      expect((await recordings.get(r.id))?.cues).toBeNull();
+    }
+    await db.runAsync('UPDATE recordings SET captions_json = ? WHERE id = ?', ['[]', r.id]);
+    expect((await recordings.get(r.id))?.cues).toEqual([]);
+  });
+});
+
+describe('normalizeTakeNote', () => {
+  it('trims before and after capping, so neither leading nor cut-off spaces are kept', () => {
+    // A space right at the cap is dropped instead of being kept as the last character.
+    expect(normalizeTakeNote(`${'a'.repeat(279)} b`)).toBe('a'.repeat(279));
+    // Leading whitespace does not use up the cap.
+    expect(normalizeTakeNote(`  ${'b'.repeat(300)}`)).toBe('b'.repeat(TAKE_NOTE_MAX));
+    expect(normalizeTakeNote('\n\t ')).toBeNull();
   });
 });

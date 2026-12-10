@@ -3,6 +3,7 @@ import {
   FREE_ACCESS,
   LIMITS,
   PRODUCT_IDS,
+  annualSavingsPercent,
   checkFeature,
   deriveAccess,
   monthlyAiAllowance,
@@ -122,5 +123,55 @@ describe('annualSavingsPercent', () => {
     expect(annualSavingsPercent(5, 58)).toBeNull(); // 3%
     expect(annualSavingsPercent(5, 70)).toBeNull(); // costs more
     expect(annualSavingsPercent(Number.NaN, 10)).toBeNull();
+  });
+});
+
+describe('entitlement details', () => {
+  it('the free state grants nothing and expects no renewal or billing problem', () => {
+    expect(FREE_ACCESS).toEqual({ isPro: false, source: 'none', productId: null, expiresAt: null, willRenew: false, billingIssue: false });
+  });
+
+  it('detects lifetime from the active entitlement’s product even before the purchase history lists it', () => {
+    const a = deriveAccess(info({ pro: { productIdentifier: PRODUCT_IDS.lifetime, expirationDate: null } }));
+    expect(a.source).toBe('lifetime');
+  });
+
+  it('lifetime never renews and never reports a billing problem, whatever the store says', () => {
+    const a = deriveAccess(info({ pro: { willRenew: true, billingIssueDetectedAt: '2026-10-01T00:00:00Z' }, nonSubscriptionProductIds: [PRODUCT_IDS.lifetime] }));
+    expect(a).toEqual({ isPro: true, source: 'lifetime', productId: PRODUCT_IDS.lifetime, expiresAt: null, willRenew: false, billingIssue: false });
+  });
+
+  it('a healthy subscription reports its own product, expiry and renewal, without a billing issue', () => {
+    const a = deriveAccess(info({ pro: { productIdentifier: PRODUCT_IDS.annual } }));
+    expect(a).toEqual({
+      isPro: true,
+      source: 'subscription',
+      productId: PRODUCT_IDS.annual,
+      expiresAt: '2026-11-20T00:00:00Z',
+      willRenew: true,
+      billingIssue: false,
+    });
+  });
+
+  it('explains on the paywall why options are hidden', () => {
+    expect(paywallPlan(FREE_ACCESS)).toEqual({ showSubscriptions: true, showLifetime: true, noticeKey: null });
+    expect(paywallPlan(deriveAccess(info({ pro: {} })))).toEqual({ showSubscriptions: false, showLifetime: true, noticeKey: 'paywall.notice.cancelSubAfterLifetime' });
+    expect(paywallPlan(deriveAccess(info({ pro: {}, nonSubscriptionProductIds: [PRODUCT_IDS.lifetime] })))).toEqual({
+      showSubscriptions: false,
+      showLifetime: false,
+      noticeKey: 'paywall.notice.ownsLifetime',
+    });
+  });
+
+  it('lifetime has no monthly AI allowance (it uses its one-time grant and packs)', () => {
+    expect(monthlyAiAllowance(deriveAccess(info({ pro: {}, nonSubscriptionProductIds: [PRODUCT_IDS.lifetime] })))).toBe(0);
+  });
+
+  it('mentions savings from exactly 5 % up to, but not including, 100 %', () => {
+    expect(annualSavingsPercent(10, 114)).toBe(5);
+    expect(annualSavingsPercent(10, 115)).toBeNull(); // 4 %
+    expect(annualSavingsPercent(10, 1)).toBe(99);
+    expect(annualSavingsPercent(10, 1e-12)).toBeNull(); // rounds to 100 %: not a real price
+    expect(annualSavingsPercent(-5, -30)).toBeNull();
   });
 });

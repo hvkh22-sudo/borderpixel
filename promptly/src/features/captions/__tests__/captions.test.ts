@@ -7,6 +7,7 @@ import {
   cueHasWordTiming,
   correctWithScript,
   cueAt,
+  deleteCue,
   estimateWordsFromTranscript,
   formatSrtTime,
   hasWordLevelTiming,
@@ -339,5 +340,280 @@ describe('fixOverlaps', () => {
       { id: 'b', startMs: 600, endMs: 1200, text: 'b' },
     ]);
     expect(out[0]!.endMs).toBe(600);
+  });
+});
+
+describe('segmentsToWords and timing flags edges', () => {
+  it('skips blank segments and returns words in time order', () => {
+    const out = segmentsToWords([
+      { text: 'world', startMs: 500, endMs: 900, confidence: 0.9 },
+      { text: '   ', startMs: 400, endMs: 450, confidence: 0.9 },
+      { text: 'hello', startMs: 0, endMs: 400, confidence: 0.9 },
+    ]);
+    expect(out.map((w) => w.text)).toEqual(['hello', 'world']);
+  });
+
+  it('has no word-level timing without words', () => {
+    expect(hasWordLevelTiming([])).toBe(false);
+  });
+});
+
+describe('segmentWords break rules at the exact limits', () => {
+  const loose = { maxChars: 1000, maxWords: 99, maxDurationMs: 100_000, minDurationMs: 0, pauseBreakMs: 100_000 };
+  const texts = (cues: Cue[]) => cues.map((c) => c.text);
+
+  it('allows exactly maxChars and breaks one character past it', () => {
+    expect(texts(segmentWords(words('abc def gh x'), { ...loose, maxChars: 10 }))).toEqual(['abc def gh', 'x']);
+  });
+
+  it('allows exactly maxDurationMs and breaks past it', () => {
+    // Word ends: 300, 650, 1000, 1350.
+    expect(texts(segmentWords(words('a b c d'), { ...loose, maxDurationMs: 1000 }))).toEqual(['a b c', 'd']);
+  });
+
+  it('breaks on a pause of exactly pauseBreakMs, not one ms shorter', () => {
+    expect(texts(segmentWords(words('a b c', 0, 300, 450)))).toEqual(['a', 'b', 'c']);
+    expect(texts(segmentWords(words('a b c', 0, 300, 449)))).toEqual(['a b c']);
+  });
+
+  it('breaks after a clause end only once the cue has two words', () => {
+    expect(texts(segmentWords(words('Well, I think so')))).toEqual(['Well, I think so']);
+    expect(texts(segmentWords(words('So yes, I think')))).toEqual(['So yes,', 'I think']);
+  });
+
+  it('treats punctuation as a sentence or clause end only at the end of a word', () => {
+    expect(texts(segmentWords(words('version 3.5 is out')))).toEqual(['version 3.5 is out']);
+    expect(texts(segmentWords(words('we got 1,000 more')))).toEqual(['we got 1,000 more']);
+    // A closing quote after the full stop still ends the sentence.
+    expect(texts(segmentWords(words('He said "stop." then left')))).toEqual(['He said "stop."', 'then left']);
+  });
+
+  it('drops word timing when an engine word holds a space or is empty', () => {
+    const phrase: TimedWord[] = [
+      { text: 'New York', startMs: 0, endMs: 500, confidence: 0.9 },
+      { text: 'city', startMs: 550, endMs: 800, confidence: 0.9 },
+    ];
+    expect(segmentWords(phrase)[0]!.words).toBeUndefined();
+    const withEmpty: TimedWord[] = [
+      { text: 'one', startMs: 0, endMs: 300, confidence: 0.9 },
+      { text: '', startMs: 300, endMs: 310, confidence: 0.9 },
+      { text: 'two', startMs: 350, endMs: 650, confidence: 0.9 },
+    ];
+    expect(segmentWords(withEmpty)[0]!.words).toBeUndefined();
+  });
+});
+
+describe('fixOverlaps ordering and gaps', () => {
+  it('orders cues by start and keeps gaps between cues that do not overlap', () => {
+    const out = fixOverlaps([
+      { id: 'b', startMs: 1500, endMs: 2000, text: 'b' },
+      { id: 'a', startMs: 0, endMs: 1000, text: 'a' },
+    ]);
+    expect(out.map((c) => [c.id, c.startMs, c.endMs])).toEqual([
+      ['a', 0, 1000],
+      ['b', 1500, 2000],
+    ]);
+  });
+});
+
+describe('correctWithScript punctuation and thresholds', () => {
+  it('keeps the recognizer’s trailing punctuation when the script has none there', () => {
+    expect(correctWithScript(words('hello, world'), 'Hello world').map((w) => w.text)).toEqual(['Hello,', 'world']);
+  });
+
+  it('keeps all of the script’s trailing punctuation', () => {
+    expect(correctWithScript(words('wait for it'), 'Wait... for it').map((w) => w.text)).toEqual(['Wait...', 'for', 'it']);
+  });
+
+  it('matches numbers written with digits', () => {
+    expect(correctWithScript(words('it took 25 minutes'), 'It took 25, maybe more').map((w) => w.text)).toEqual(['It', 'took', '25,', 'minutes']);
+  });
+
+  it('keeps all of the recognizer’s trailing punctuation, and only trailing punctuation', () => {
+    expect(correctWithScript(words('wait... for it'), 'Wait for it')[0]!.text).toBe('Wait...');
+    expect(correctWithScript(words('U.S.A is big'), 'USA is big')[0]!.text).toBe('USA');
+  });
+
+  it('keeps aligning after a word the speaker added mid-sentence', () => {
+    expect(correctWithScript(words('write your um scrip before you start'), 'Write your script before you start.').map((w) => w.text)).toEqual([
+      'Write',
+      'your',
+      'um',
+      'script',
+      'before',
+      'you',
+      'start.',
+    ]);
+  });
+
+  it('still corrects the script part after a long ad-libbed intro', () => {
+    const fixed = correctWithScript(words('okay so um yeah well like you know write your scrip'), 'Write your script.');
+    expect(fixed.map((w) => w.text).slice(-3)).toEqual(['Write', 'your', 'script.']);
+    expect(fixed[0]!.text).toBe('okay');
+  });
+
+  it('keeps correcting after the speaker skips a line of the script', () => {
+    const fixed = correctWithScript(words('write your script skip it'), 'Write your script before you hit record. Most creators skip it.');
+    expect(fixed.map((w) => w.text)).toEqual(['Write', 'your', 'script', 'skip', 'it.']);
+  });
+
+  it('corrects a short take read from late in a long script', () => {
+    const script = [...Array.from({ length: 6000 }, (_, i) => `filler${i}`), 'Finally', 'remember', 'subscribe', 'today.'].join(' ');
+    expect(correctWithScript(words('finaly remember subscribe today'), script).map((w) => w.text)).toEqual(['Finally', 'remember', 'subscribe', 'today.']);
+  });
+
+  it('accepts a match exactly at minSimilarity', () => {
+    // "hallo" / "hello": one edit in five letters = 0.8.
+    expect(correctWithScript(words('hallo world'), 'Hello world', 0.8)[0]!.text).toBe('Hello');
+    expect(correctWithScript(words('hallo world'), 'Hello world', 0.81)[0]!.text).toBe('hallo');
+  });
+});
+
+describe('correctWithScript on long takes (chunked alignment)', () => {
+  // A script drawn at random from 400 pseudo-words of 7 letters (a small vocabulary, like real
+  // speech, keeps the similarity cache warm); capitalized so a correction is visible.
+  const makeWords = (n: number) => {
+    // xorshift32: integer-only, so the sequence does not lose precision and repeat.
+    let seed = 2463534242;
+    const next = () => {
+      seed ^= seed << 13;
+      seed ^= seed >>> 17;
+      seed ^= seed << 5;
+      return seed >>> 0;
+    };
+    const vocab = Array.from({ length: 400 }, () => Array.from({ length: 7 }, () => String.fromCharCode(97 + (next() % 26))).join(''));
+    return Array.from({ length: n }, () => vocab[next() % vocab.length]!);
+  };
+  const cap = (w: string) => w[0]!.toUpperCase() + w.slice(1);
+  // Every fifth word is misheard (one letter changed in the middle).
+  const misheard = (w: string, i: number) => (i % 5 === 0 ? `${w.slice(0, 3)}${w[3] === 'z' ? 'y' : 'z'}${w.slice(4)}` : w);
+  const timed = (list: string[]): TimedWord[] => list.map((text, i) => ({ text, startMs: i * 350, endMs: i * 350 + 300, confidence: 0.9 }));
+
+  it('corrects the whole take when it is too long for one alignment table', () => {
+    const base = makeWords(2100); // 2,100 × 2,100 cells: above the single-table limit
+    const out = correctWithScript(timed(base.map(misheard)), base.map(cap).join(' '));
+    const wrong = out.map((w, i) => (w.text === cap(base[i]!) ? -1 : i)).filter((i) => i >= 0);
+    expect(wrong).toEqual([]);
+  });
+
+  it('finds the script again after the speaker skips a long part', () => {
+    const base = makeWords(3600);
+    const said = [...base.slice(0, 1000), ...base.slice(2500)];
+    const out = correctWithScript(timed(said.map(misheard)), base.map(cap).join(' '));
+    const wrong = out.map((w, i) => (w.text === cap(said[i]!) ? -1 : i)).filter((i) => i >= 0);
+    expect(wrong).toEqual([]);
+  });
+});
+
+describe('cue editing edges', () => {
+  const three: Cue[] = [
+    { id: 'c1', startMs: 0, endMs: 1000, text: 'one two three four' },
+    { id: 'c2', startMs: 1000, endMs: 2000, text: 'five six' },
+    { id: 'c3', startMs: 2000, endMs: 3000, text: 'seven' },
+  ];
+
+  it('deletes only the cue with that id', () => {
+    expect(deleteCue(three, 'c2').map((c) => c.id)).toEqual(['c1', 'c3']);
+    expect(deleteCue(three, 'nope')).toEqual(three);
+  });
+
+  it('finds the active cue with the start inclusive and the end exclusive', () => {
+    expect(cueAt(three, -1)).toBeUndefined();
+    expect(cueAt(three, 0)?.id).toBe('c1');
+    expect(cueAt(three, 999)?.id).toBe('c1');
+    expect(cueAt(three, 1000)?.id).toBe('c2');
+    expect(cueAt(three, 3000)).toBeUndefined();
+  });
+
+  it('retimes the first cue, accepts exactly 100 ms and ignores unknown ids', () => {
+    expect(retimeCue(three, 'c1', 100, 800)[0]).toMatchObject({ startMs: 100, endMs: 800 });
+    expect(retimeCue(three, 'c1', 0, 100)[0]).toMatchObject({ startMs: 0, endMs: 100 });
+    const later = shiftAll(three, 1000);
+    expect(retimeCue(later, 'nope', 0, 500)).toBe(later);
+  });
+
+  it('allows a merge up to exactly MAX_CUE_CHARS and refuses unknown ids', () => {
+    const pair = (bLength: number): Cue[] => [
+      { id: 'a', startMs: 0, endMs: 1000, text: 'x'.repeat(100) },
+      { id: 'b', startMs: 1000, endMs: 2000, text: 'y'.repeat(bLength) },
+    ];
+    expect(canMergeWithNext(pair(MAX_CUE_CHARS - 101), 'a')).toBe(true);
+    expect(canMergeWithNext(pair(MAX_CUE_CHARS - 100), 'a')).toBe(false);
+    expect(canMergeWithNext(pair(5), 'nope')).toBe(false);
+  });
+
+  it('splits only inside a known cue', () => {
+    expect(splitCue(three, 'nope', 1)).toBe(three);
+    expect(splitCue(three, 'c1', 0)).toBe(three);
+    expect(splitCue(three, 'c1', 4)).toBe(three);
+  });
+
+  it('divides untimed cues by characters and gives the new cue an unused id', () => {
+    const cues: Cue[] = [three[0]!, { ...three[1]!, id: 'c3' }];
+    const split = splitCue(cues, 'c1', 2);
+    // "one two" is 7 of 17 characters of a 1,000 ms cue.
+    expect(split.map((c) => [c.id, c.startMs, c.endMs, c.text])).toEqual([
+      ['c1', 0, 412, 'one two'],
+      ['c4', 412, 1000, 'three four'],
+      ['c3', 1000, 2000, 'five six'],
+    ]);
+  });
+
+  it('keeps a timed split strictly inside the cue when the word timing lies outside it', () => {
+    const late: Cue = { id: 'c1', startMs: 0, endMs: 1000, text: 'a b', words: [{ text: 'a', startMs: 0, endMs: 100 }, { text: 'b', startMs: 1500, endMs: 1600 }] };
+    expect(splitCue([late], 'c1', 1).map((c) => [c.startMs, c.endMs])).toEqual([
+      [0, 999],
+      [999, 1000],
+    ]);
+    const early: Cue = { id: 'c1', startMs: 500, endMs: 1000, text: 'a b', words: [{ text: 'a', startMs: 400, endMs: 450 }, { text: 'b', startMs: 450, endMs: 600 }] };
+    expect(splitCue([early], 'c1', 1).map((c) => [c.startMs, c.endMs])).toEqual([
+      [500, 501],
+      [501, 1000],
+    ]);
+  });
+
+  it('drops word timing when any saved word entry is malformed', () => {
+    const plain = { id: 'c1', startMs: 0, endMs: 1000, text: 'hi there' };
+    const hi = { text: 'hi', startMs: 0, endMs: 400 };
+    for (const bad of [null, { text: 5, startMs: 450, endMs: 900 }, { text: 'there', startMs: 'x', endMs: 900 }, { text: 'there', startMs: 450, endMs: null }]) {
+      expect(sanitizeCue({ ...plain, words: [hi, bad] } as unknown as Cue)).toEqual(plain);
+    }
+  });
+});
+
+describe('SRT edges', () => {
+  it('writes trimmed text', () => {
+    expect(toSrt([{ id: 'c1', startMs: 0, endMs: 1000, text: '  Hello  ' }])).toBe('1\n00:00:00,000 --> 00:00:01,000\nHello\n');
+  });
+
+  it('parses several CRLF blocks, multi-line text and dot separators', () => {
+    const srt = '1\r\n00:00:01,000 --> 00:00:02,000\r\nLine one\r\nLine two  \r\n\r\n2\r\n00:00:03.500 --> 00:00:04,000\r\nThere\r\n';
+    expect(parseSrt(srt)).toEqual([
+      { id: 'c1', startMs: 1000, endMs: 2000, text: 'Line one Line two' },
+      { id: 'c2', startMs: 3500, endMs: 4000, text: 'There' },
+    ]);
+  });
+
+  it('skips blocks without a time line and accepts blocks without a number', () => {
+    expect(parseSrt('just a note\n\n00:00:01,000 --> 00:00:02,000\nNo number')).toEqual([{ id: 'c1', startMs: 1000, endMs: 2000, text: 'No number' }]);
+  });
+
+  it('rejects a malformed timestamp', () => {
+    expect(() => parseSrt('1\n00:00:01 --> 00:00:02,000\nHi')).toThrow('Invalid SRT timestamp: 00:00:01');
+  });
+});
+
+describe('transcript quality and estimated words', () => {
+  it('measures low confidence among words that report a confidence', () => {
+    const w = (confidence: number): TimedWord => ({ text: 'w', startMs: 0, endMs: 1, confidence });
+    expect(assessTranscript([w(0.9), w(0.3), w(-1), w(0.4)])).toEqual({ wordCount: 4, lowConfidenceRatio: 2 / 3, hasSpeech: true });
+    expect(assessTranscript([w(0.5), w(0)]).lowConfidenceRatio).toBe(0.5);
+    expect(assessTranscript([w(-1), w(-1)])).toEqual({ wordCount: 2, lowConfidenceRatio: 0, hasSpeech: true });
+  });
+
+  it('estimates nothing for an empty or reversed span', () => {
+    expect(estimateWordsFromTranscript('a b', 1000, 1000)).toEqual([]);
+    expect(estimateWordsFromTranscript('a b', 1000, 500)).toEqual([]);
+    expect(estimateWordsFromTranscript('   ', 0, 1000)).toEqual([]);
   });
 });
