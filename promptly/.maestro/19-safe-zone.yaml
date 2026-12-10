@@ -1,0 +1,47 @@
+# Safe-zone guide side check: turn the guide on and open the camera, then take a screenshot. Run with
+# the system in Hebrew (hebrew-android.sh) and in English, so the two screenshots can be compared:
+# the wide band (the other apps' button column) must be on the physical RIGHT in both
+# (code review 2026-12-09 #2). Needs a camera, so Android only, non-gating; leaves the setting on
+# only for this run's app data.
+appId: app.promptly.placeholder
+tags:
+  - camera
+  - hebrew
+---
+- runFlow: shared/launch.yaml
+- runFlow: shared/skip-onboarding.yaml
+- runFlow: shared/new-script-to-prepare.yaml
+- scrollUntilVisible:
+    element:
+      id: prepare-safe-zone
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: prepare-safe-zone
+- scrollUntilVisible:
+    element:
+      id: prepare-start
+    direction: UP
+- tapOn:
+    id: prepare-start
+- runFlow: shared/allow-system-dialogs.yaml
+- runFlow:
+    when:
+      visible:
+        id: record-permission-allow
+    commands:
+      - tapOn:
+          id: record-permission-allow
+      - runFlow: shared/allow-system-dialogs.yaml
+- extendedWaitUntil:
+    visible:
+      id: record-button
+    timeout: 20000
+- extendedWaitUntil:
+    visible:
+      id: maestro-wait-never-present
+    timeout: 2000
+    optional: true
+- takeScreenshot: screenshots/19-safe-zone-${LANG_TAG}
+- tapOn:
+    id: record-close
