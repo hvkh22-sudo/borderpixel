@@ -40,6 +40,10 @@ sh ../.github/scripts/play-store-android.sh he
 set_locale en-US
 if maestro test -e LANG_TAG=en .maestro/19-safe-zone.yaml --test-output-dir e2e/out-en-sz; then echo "safe-zone (en) on Android: screenshot taken"
 else echo "safe-zone (en) on Android: FAIL (non-gating)"; fi
-echo "safe-zone screenshots found: $(find screenshots e2e/out-he-sz e2e/out-en-sz -name '19-safe-zone-*.png' 2>/dev/null | wc -l)"
-find screenshots e2e/out-he-sz e2e/out-en-sz -name '19-safe-zone-*.png' 2>/dev/null | while read -r f; do cp "$f" "e2e/he/screenshot-$(basename "$f")"; done
+echo "safe-zone screenshots found: $(find e2e/out-he-sz e2e/out-en-sz -name '19-safe-zone-*.png' 2>/dev/null | wc -l)"
+# Named by the output folder (he/en), in case the file name kept the variable unexpanded.
+for lang in he en; do
+  f=$(find "e2e/out-$lang-sz" -name '19-safe-zone-*.png' 2>/dev/null | head -n 1)
+  if [ -n "$f" ]; then cp "$f" "e2e/he/screenshot-19-safe-zone-$lang.png"; fi
+done
 exit 0
