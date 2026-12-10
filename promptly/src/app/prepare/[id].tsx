@@ -326,7 +326,7 @@ export default function Prepare() {
             accessibilityLabel={t('prepare.countdown')}
             value={prompter.countdownSec}
             onChange={(countdownSec) => setPrompter({ countdownSec })}
-            options={[0, 3, 5, 10].map((n) => ({ value: n as 0 | 3 | 5 | 10, label: n === 0 ? t('common.off') : t('common.seconds', { n }), testID: `countdown-${n}` }))}
+            options={[0, 3, 5, 10].map((n) => ({ value: n as 0 | 3 | 5 | 10, label: n === 0 ? t('prepare.countdownOff') : t('common.seconds', { n }), testID: `countdown-${n}` }))}
           />
         </View>
         {camera.orientation === 'portrait' ? (

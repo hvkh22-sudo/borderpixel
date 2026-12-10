@@ -95,6 +95,13 @@ describe("i18n", () => {
     expect(isRtl()).toBe(false);
   });
 
+  // Words that are genuinely the same as English in one language (not brand names), per language
+  // so an untranslated copy in another language still fails.
+  const SAME_AS_ENGLISH: Partial<Record<string, string[]>> = {
+    es: ["diagnostics.no"],
+    pt: ["prepare.portrait"],
+  };
+
   it.each([
     ["he", he],
     ["es", es],
@@ -104,7 +111,7 @@ describe("i18n", () => {
     ["ar", ar],
   ] as const)(
     "has every English key in %s, with the same placeholders",
-    (_code, dict) => {
+    (code, dict) => {
       const enPaths = leafPaths(en);
       expect(enPaths.length).toBeGreaterThan(100);
       expect(leafPaths(dict).sort()).toEqual([...enPaths].sort());
@@ -129,7 +136,9 @@ describe("i18n", () => {
               "presets.youtube",
               "studio.title",
               "diagnostics.aiStudio",
-            ].concat(Object.keys(en.platform).map((k) => `platform.${k}`)),
+            ]
+              .concat(Object.keys(en.platform).map((k) => `platform.${k}`))
+              .concat(SAME_AS_ENGLISH[code] ?? []),
           ).toContain(path);
         }
       }

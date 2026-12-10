@@ -269,6 +269,7 @@ export const he: Strings = {
     alignLeft: 'התחלה',
     alignCenter: 'מרכז',
     countdown: 'ספירה לאחור',
+    countdownOff: 'ללא',
     camera: 'מצלמה',
     front: 'קדמית',
     back: 'אחורית',

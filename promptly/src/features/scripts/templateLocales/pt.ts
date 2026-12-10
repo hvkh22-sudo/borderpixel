@@ -125,7 +125,7 @@ Está disponível [quando e onde].
     targetSec: 45,
     body: `Oi, eu sou [seu nome].
 
-Eu ajudo [quem você ajuda] com [no que você ajuda].
+Eu ajudo [quem você ajuda] com [o assunto em que você ajuda].
 
 Criei este canal porque [seu motivo].
 

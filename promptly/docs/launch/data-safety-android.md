@@ -5,7 +5,12 @@
 > Read that table first. Items marked **ASSUMPTION** need confirmation.
 
 ## 0. First release (2026-11-30 update): AI service off
-The first build ships with `AI_ENABLED` false, so nothing reaches the Worker or Anthropic. For that
+The first build ships with `AI_ENABLED` false, so nothing reaches Anthropic. **Correction
+2026-12-10:** `AI_ENABLED` is a server switch only. What keeps data from reaching the Worker at all is
+the client build: no store profile in `eas.json` sets `EXPO_PUBLIC_AI_BASE_URL`, so the app sends no
+AI request. If a build sets that URL while the server is off, the request (script text, anonymous ID,
+integrity calls, IP) still reaches Cloudflare before the 503. Before filling the form, confirm the store
+build has no `EXPO_PUBLIC_AI_BASE_URL` (or set `EXPO_PUBLIC_FLAG_AI_STUDIO=off` for it). For that
 build only the RevenueCat rows apply: **Purchase history** and **Device or other IDs** (both
 collected, not shared, required). The AI text and AI counter rows below apply only to a later build
 with the AI service on; re-answer the form then.
@@ -57,7 +62,7 @@ Deletion requests: "Copy support ID" was decided against (the ID also authorizes
 
 ## 5. Other Play declarations to fill
 
-- **AI-Generated Content policy:** apps that generate content with AI *"must contain in-app user reporting or flagging features"* so users can report offensive output without leaving the app. **GAP:** `src/app/studio.tsx` has no report or flag control. A minimal option is a "Report this draft" action that sends tool + output (with consent) or opens mailto with the draft attached.
+- **AI-Generated Content policy:** apps that generate content with AI *"must contain in-app user reporting or flagging features"* so users can report offensive output without leaving the app. ~~GAP~~ **Done:** `src/app/studio.tsx` has a "Report this draft" action (mailto), checked 2026-12-10. It opens mail to the support address (`config.supportEmail`; the final support address is still a founder item).
 - **Subscriptions** (see checklist): the offer terms (duration, price, trial conversion, how to cancel) must be clear, and the app must explain how to manage or cancel. `Purchases.showManageSubscriptions()` is wired in `src/app/settings/subscription.tsx`.
 - **Privacy policy URL** in Play Console and inside the app. The in-app link shows only when `EXPO_PUBLIC_PRIVACY_URL` is set.
 - **Content rating questionnaire, Target audience, Ads (No ads), App access (no login → "All functionality available without special access").**

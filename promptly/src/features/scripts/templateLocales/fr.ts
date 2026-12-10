@@ -44,7 +44,7 @@ Si vous êtes [dans une situation similaire], souvenez-vous-en.`,
   {
     id: 'myth',
     title: 'Mythe ou réalité',
-    description: 'Corrigez une idée reçue de votre audience',
+    description: 'Corrigez une idée reçue chez votre public',
     targetSec: 45,
     body: `Vous avez sûrement entendu dire que [le mythe].
 
@@ -125,7 +125,7 @@ C’est disponible [quand et où].
     targetSec: 45,
     body: `Bonjour, moi c’est [votre nom].
 
-J’aide [qui vous aidez] avec [ce sur quoi vous les aidez].
+J’aide [qui vous aidez] à [ce que vous les aidez à faire].
 
 J’ai lancé cette chaîne parce que [votre raison].
 

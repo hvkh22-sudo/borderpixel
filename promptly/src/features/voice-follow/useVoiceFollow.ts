@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { track } from '../../services/analytics';
 import { logDiagnostic } from '../../services/diagnosticsLog';
-import { ExpoSpeechEngine, contextualStringsFor, ensureSpeechPermission, getSpeechCapabilities } from '../../services/speechEngine';
+import { ExpoSpeechEngine, contextualStringsFor, ensureSpeechPermission, wantsOnDeviceRecognition } from '../../services/speechEngine';
 import { PersistedAudio, VoiceFollowController, VoiceFollowSnapshot } from './voiceFollowController';
 
 export interface VoiceFollowApi {
@@ -103,7 +103,7 @@ export function useVoiceFollow(script: string): VoiceFollowApi {
         await engine.start({
           locale,
           contextualStrings: contextualStringsFor(script),
-          onDevice: getSpeechCapabilities().onDevice,
+          onDevice: wantsOnDeviceRecognition(),
           persistAudio,
           audioFilePrefix,
           recordingStartedAt,

@@ -1,7 +1,7 @@
 /* Session bookkeeping of ExpoSpeechEngine over a fake recognizer module. */
 import { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
 
-import { ExpoSpeechEngine, persistOptions } from '../speechEngine';
+import { ExpoSpeechEngine, persistOptions, wantsOnDeviceRecognition } from '../speechEngine';
 
 const mockListeners = new Map<string, Set<(e: unknown) => void>>();
 
@@ -9,6 +9,8 @@ jest.mock('expo-speech-recognition', () => ({
   ExpoSpeechRecognitionModule: {
     start: jest.fn(),
     stop: jest.fn(),
+    supportsOnDeviceRecognition: jest.fn(() => false),
+    isRecognitionAvailable: jest.fn(() => true),
     addListener: (name: string, cb: (e: unknown) => void) => {
       if (!mockListeners.has(name)) mockListeners.set(name, new Set());
       mockListeners.get(name)?.add(cb);
@@ -175,5 +177,21 @@ describe('segment timing next to the take', () => {
     await engine.start(opts);
     emit('audiostart', { uri: 'file:///cache/a.wav', timestamp: 1 });
     expect(writes).toEqual([]);
+  });
+});
+
+describe('wantsOnDeviceRecognition', () => {
+  const supports = ExpoSpeechRecognitionModule.supportsOnDeviceRecognition as jest.Mock;
+
+  it("always asks on iOS, even when the phone's default language has no on-device model", () => {
+    supports.mockReturnValue(false);
+    expect(wantsOnDeviceRecognition('ios')).toBe(true);
+  });
+
+  it('follows the device capability on Android', () => {
+    supports.mockReturnValue(false);
+    expect(wantsOnDeviceRecognition('android')).toBe(false);
+    supports.mockReturnValue(true);
+    expect(wantsOnDeviceRecognition('android')).toBe(true);
   });
 });

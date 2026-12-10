@@ -258,6 +258,19 @@ export function getSpeechCapabilities(): SpeechCapabilities {
   }
 }
 
+/**
+ * Whether Voice Follow asks for on-device recognition ("Promptly requests on-device processing where
+ * available", privacy screen and policy). On iOS it is always asked for: the library applies it only
+ * when the recognizer for the chosen speech language supports it (ExpoSpeechRecognizer.prepareRequest),
+ * while supportsOnDeviceRecognition() checks the phone's default language, so a script in another
+ * language could go to Apple's servers although an on-device model for it existed (privacy review
+ * 2026-12-10). On Android the check does not depend on the language and forcing an on-device
+ * recognizer fails when the language's offline model is missing, so it follows the capability.
+ */
+export function wantsOnDeviceRecognition(os: string = Platform.OS): boolean {
+  return os === 'ios' || getSpeechCapabilities().onDevice;
+}
+
 /** Distinctive words/phrases from the script to bias the recognizer. */
 export function contextualStringsFor(script: string): string[] {
   const words = script.match(/[\p{L}\p{M}\p{N}'’-]{6,}/gu) ?? [];

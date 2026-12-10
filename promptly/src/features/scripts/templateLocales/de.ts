@@ -114,12 +114,12 @@ Es ist für [die Menschen, denen es hilft], damit du [den Vorteil hast].
 
 Es ist [wann und wo] verfügbar.
 
-[Die eine Aktion, die du dir wünschst] — der Link ist [wo der Link ist].`,
+[Die eine Aktion, die du dir von deinem Publikum wünschst] — der Link ist [wo der Link ist].`,
   },
   {
     id: 'intro',
     title: 'Stell dich vor',
-    description: 'Ein angepinntes Video, das Neuen zeigt, warum sie dir folgen sollten',
+    description: 'Ein angepinntes Video, das neuen Zuschauern zeigt, warum sie dir folgen sollten',
     targetSec: 45,
     body: `Hi, ich bin [dein Name].
 
@@ -139,7 +139,7 @@ export const sample: SampleScript = {
 
 Der Trick: Ich lese das hier gerade ab, aber man sieht es nicht — weil die Wörter direkt unter der Kamera stehen.
 
-Wenn ich eine Pause mache, wartet das Skript auf mich. Wenn ich weiterrede, geht es mit.
+Wenn ich eine Pause mache, wartet das Skript auf mich. Wenn ich weiterrede, läuft es mit.
 
 Probier es selbst aus: Tippe auf Aufnehmen, lies das hier laut vor und merk, wie natürlich es sich anfühlt.`,
 };

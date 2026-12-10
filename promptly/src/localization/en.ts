@@ -252,6 +252,8 @@ export const en = {
     alignLeft: 'Start',
     alignCenter: 'Center',
     countdown: 'Countdown',
+    /** First option of the countdown control: short, it shares a row with "3 s" / "5 s" / "10 s". */
+    countdownOff: 'Off',
     camera: 'Camera',
     front: 'Front',
     back: 'Back',
