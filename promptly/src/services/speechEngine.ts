@@ -93,6 +93,8 @@ export class ExpoSpeechEngine implements SpeechEngine {
   async start(options: SpeechStartOptions): Promise<void> {
     this.lastOptions = options;
     this.audioIndex = 0;
+    // A file of an earlier take whose audioend never came must not hold up (or join) this take.
+    this.audioStartedAt.clear();
     this.timing =
       options.persistAudio && options.audioFilePrefix && options.recordingStartedAt != null
         ? { version: 1, recordingStartedAt: options.recordingStartedAt, segments: [] }
@@ -145,6 +147,11 @@ export class ExpoSpeechEngine implements SpeechEngine {
     }
     // stop() (not abort) lets the recognizer finalize persisted audio files.
     ExpoSpeechRecognitionModule.stop();
+  }
+
+  /** A persisted audio file has started and its audioend (the segment) has not arrived yet. */
+  hasPendingAudio(): boolean {
+    return this.audioStartedAt.size > 0;
   }
 
   private clearRestart(): void {

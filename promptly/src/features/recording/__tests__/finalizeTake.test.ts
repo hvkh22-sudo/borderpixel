@@ -8,7 +8,7 @@ const mockFs = new Map<string, number>(); // uri -> size in bytes
 const mockTexts = new Map<string, string>(); // uri -> written text
 const mockFail = { copy: false, move: false };
 const mockRecordings: { id: string; fileName: string; status: string; audioMissing?: boolean }[] = [];
-const mockRepoFail = { add: false };
+const mockRepoFail = { add: false, replace: false };
 const mockMux = jest.fn<Promise<string>, [string, { uri: string; offsetMs: number }[], string]>();
 const mockMuxAvailable = { value: true };
 const mockLog = jest.fn();
@@ -87,6 +87,7 @@ jest.mock('../../../services/db', () => ({
         return r;
       },
       replaceWithMerged: async (id: string, fileName: string) => {
+        if (mockRepoFail.replace) throw new Error('db');
         const r = mockRecordings.find((x) => x.id === id);
         if (r) Object.assign(r, { fileName, audioMissing: false });
       },
@@ -119,6 +120,7 @@ beforeEach(() => {
   mockFail.copy = false;
   mockFail.move = false;
   mockRepoFail.add = false;
+  mockRepoFail.replace = false;
   mockMuxAvailable.value = true;
   mockMux.mockReset();
   mockLog.mockReset();
@@ -409,6 +411,18 @@ describe('Restore sound (merge kept audio later)', () => {
     expect(await restoreTakeAudio(rec)).toEqual({ fileName: 'take_1_av.mp4' });
     expect(mockRecordings[0]).toMatchObject({ fileName: 'take_1_av.mp4', audioMissing: false });
     expect(mockFs.get(`${REC}/take_1_av.mp4`)).toBe(150);
+  });
+
+  it('removes the merged file when the take could not be switched to it, so a later delete leaves nothing behind', async () => {
+    setTiming([{ file: 'take_1_audio_0.wav', startedAt: 1_250 }]);
+    mockMux.mockImplementation(async (_v, _s, out) => (mockFs.set(out, 150), out));
+    mockRepoFail.replace = true;
+    expect(await restoreTakeAudio(rec)).toEqual({ error: 'failed' });
+    expect(mockRecordings[0]).toMatchObject({ fileName: 'take_1.mp4', audioMissing: true });
+    // Otherwise it would come back as a "recovered" take after the user deletes take_1.
+    expect(mockFs.has(`${REC}/take_1_av.mp4`)).toBe(false);
+    for (const kept of ['take_1.mp4', 'take_1_audio_0.wav', 'take_1_audio.json']) expect(mockFs.has(`${REC}/${kept}`)).toBe(true);
+    expect(canRestoreAudio('take_1.mp4')).toBe(true);
   });
 
   it('refuses a second restore of the same take while the first is merging', async () => {

@@ -21,8 +21,13 @@ export interface VoiceFollowApi {
   resync(charOffset: number): void;
 }
 
+/**
+ * Upper bound of stop()'s wait for the last audioend. Android sends it only after the recognizer's
+ * final result, which can take well over a few hundred ms. Below recordingSession's voiceFollowStopMs.
+ */
+const STOP_AUDIO_WAIT_MS = 2500;
 /** Longer than stop()'s wait for the last audioend, so an unmount never drops it. */
-const AUDIO_TAIL_MS = 2000;
+const AUDIO_TAIL_MS = 3000;
 
 const IDLE: VoiceFollowSnapshot = { status: 'idle', cursor: -1, charOffset: 0, confidence: 0, error: null };
 
@@ -35,6 +40,8 @@ export function useVoiceFollow(script: string): VoiceFollowApi {
   // Bumped by stop() and unmount: a start() that resolves afterwards must release the mic.
   const generation = useRef(0);
   const failedDuringRun = useRef(false);
+  /** Wakes stop() when a persisted segment arrives. */
+  const audioArrived = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const gen = generation;
@@ -57,7 +64,10 @@ export function useVoiceFollow(script: string): VoiceFollowApi {
       }),
       engine.onEnd(() => controller.handleSessionEnd()),
     ];
-    const audioSub = engine.onAudioPersisted((a) => persisted.current.push(a));
+    const audioSub = engine.onAudioPersisted((a) => {
+      persisted.current.push(a);
+      audioArrived.current?.();
+    });
     const tick = setInterval(() => active.current && controller.tick(Date.now()), 250);
     return () => {
       unsub();
@@ -134,8 +144,20 @@ export function useVoiceFollow(script: string): VoiceFollowApi {
       // The recognizer may already be gone; persisted audio is still collected below.
     }
     controller.stop();
+    const deadline = Date.now() + STOP_AUDIO_WAIT_MS;
     // audioend for the last file arrives shortly after stop.
     await new Promise((r) => setTimeout(r, 400));
+    // Not always shortly: a file still open would be left out of the mux, so wait for it (bounded).
+    while (engine.hasPendingAudio() && Date.now() < deadline) {
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, deadline - Date.now());
+        audioArrived.current = () => {
+          clearTimeout(timer);
+          resolve();
+        };
+      });
+      audioArrived.current = null;
+    }
     return [...persisted.current];
   }, [controller, engine]);
 

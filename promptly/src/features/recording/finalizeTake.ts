@@ -219,6 +219,7 @@ async function restoreTakeAudioOnce(rec: { id: string; fileName: string; duratio
   if (!exists(raw) || segments.length === 0) return { error: 'no_audio' };
   const mergedName = `${stem}_av.mp4`;
   const tmp = scratchFile(mergedName);
+  const dest = recordingFile(mergedName);
   try {
     if (tmp.exists) tmp.delete();
     const job = PromptlyMedia.muxAudio(
@@ -228,7 +229,6 @@ async function restoreTakeAudioOnce(rec: { id: string; fileName: string; duratio
     );
     await withTimeout(job.promise, muxTimeoutMs(rec.durationMs), () => job.cancel());
     if (!exists(tmp)) throw new Error('mux produced no output');
-    const dest = recordingFile(mergedName);
     // Left by an earlier attempt that was interrupted before the database pointed at it (the row
     // still names the raw file, which is kept with its audio): a byproduct, replaced by this output.
     // Without this the move fails on iOS (destination exists) and Restore can never succeed.
@@ -239,6 +239,9 @@ async function restoreTakeAudioOnce(rec: { id: string; fileName: string; duratio
   } catch (e) {
     logDiagnostic('mux', 'restore_audio_failed', e);
     deleteQuietly(scratchFile(mergedName));
+    // The row still names the raw file, kept with its audio; a merged copy it does not point at
+    // would come back as a "recovered" take once the user deletes this one.
+    deleteQuietly(dest);
     return { error: 'failed' };
   }
   // Safe now: the row points at the merged file.

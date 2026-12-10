@@ -134,10 +134,14 @@ export function deleteRecordingFile(fileName: string): void {
   // move and the cleanup) and the kept WAVs `X_audio_N.wav`: they belong to this take too, or the
   // original would be recovered as a new take on the next launch.
   const original = /_av\.mp4$/i.test(fileName) ? fileName.replace(/_av\.mp4$/i, '') : null;
+  // Likewise a raw take `X.mp4` may have a merged `X_av.mp4` from a Restore sound interrupted before
+  // the database switched to it; left behind, it would be recovered as a new take.
+  const merged = original == null ? fileName.replace(/\.(mov|mp4)$/i, '_av.mp4') : null;
   for (const entry of recordingsDir().list()) {
     if (!(entry instanceof File)) continue;
     const isOriginal = original != null && (entry.name === `${original}.mp4` || entry.name === `${original}.mov`);
-    if (!isOriginal && !isAudioSidecarOf(fileName, entry.name) && !(original && isAudioSidecarOf(`${original}.mp4`, entry.name))) continue;
+    const isMerged = merged != null && merged !== fileName && entry.name === merged;
+    if (!isOriginal && !isMerged && !isAudioSidecarOf(fileName, entry.name) && !(original && isAudioSidecarOf(`${original}.mp4`, entry.name))) continue;
     try {
       entry.delete();
     } catch {

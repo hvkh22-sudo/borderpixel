@@ -138,6 +138,23 @@ describe('ExpoSpeechEngine', () => {
     jest.advanceTimersByTime(200);
     expect(start).toHaveBeenCalledTimes(3);
   });
+
+  it('reports a persisted file still open until its audioend, and forgets an earlier take\'s', async () => {
+    const engine = new ExpoSpeechEngine();
+    const got = jest.fn();
+    engine.onAudioPersisted(got);
+    await engine.start({ ...opts, persistAudio: true });
+    emit('audiostart', { uri: 'file:///cache/a.wav', timestamp: 1 });
+    expect(engine.hasPendingAudio()).toBe(true);
+    emit('audioend', { uri: 'file:///cache/a.wav' });
+    expect(engine.hasPendingAudio()).toBe(false);
+    emit('audiostart', { uri: 'file:///cache/b.wav', timestamp: 2 });
+    await engine.stop();
+    await engine.start({ ...opts, persistAudio: true }); // next take; b.wav's audioend never came
+    expect(engine.hasPendingAudio()).toBe(false);
+    emit('audioend', { uri: 'file:///cache/b.wav' });
+    expect(got).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('persistOptions', () => {

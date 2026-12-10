@@ -102,6 +102,14 @@ test('deleting a muxed take also removes its leftover original and WAVs, nothing
   expect(findOrphanRecordings(new Set(['take_30.mp4', 'take_3_x.mp4']))).toEqual([]);
 });
 
+test('deleting a take also removes a merged file left by an interrupted Restore sound', () => {
+  for (const n of ['take_5.mp4', 'take_5_av.mp4', 'take_5_audio_0.wav', 'take_5_audio.json', 'take_50_av.mp4']) mockFs.set(dir + n, 100);
+  deleteRecordingFile('take_5.mp4');
+  expect(names()).toEqual(['take_50_av.mp4']);
+  // The deleted take does not come back as a "recovered" one on the next launch.
+  expect(findOrphanRecordings(new Set(['take_50_av.mp4']))).toEqual([]);
+});
+
 test('an interrupted Restore sound (X_av.mp4 next to a registered X) is not a second take', () => {
   for (const n of ['take_5.mp4', 'take_5_av.mp4', 'take_6_av.mp4', 'take_7.mov', 'take_7_av.mp4']) mockFs.set(dir + n, 100);
   // take_5 and take_7 are listed: their _av files are restore leftovers. take_6_av has no registered
