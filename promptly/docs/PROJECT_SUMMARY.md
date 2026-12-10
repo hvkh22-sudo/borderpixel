@@ -168,7 +168,7 @@ and iPad are unverified.
 - Paywall Restore without purchases set up now says "unavailable". Open-source licenses screen.
 - Store-claim check covers the landing pages: 7 burn-in / AI wording conflicts for the founder.
 - New E2E: flow 18 (best take after a relaunch) and Hebrew core flows, both non-gating.
-- 914 app tests, 77 server tests. Docs: first iPhone test guide, APK install steps, CHANGELOG,
+- 987 app tests, 77 server tests. Code review: 7 findings fixed (one could overwrite a script). Docs: first iPhone test guide, APK install steps, CHANGELOG,
   release-day runbook, support replies, RevenueCat setup, crash-reporting proposal (not installed).
 
 ### Night of 2026-12-08/09 (see `docs/plans/2026-12-08-night.md`)
