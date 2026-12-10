@@ -597,7 +597,7 @@ export default function RecordScreen() {
               markManualJump();
               prompterRef.current?.restart();
               // Back at the top only if it stays there: Restart does not stop a playing preview.
-              if (!isRecording && !playing) movedBeforeTakeRef.current = false;
+              if (!isRecording && !(playing && !isBusy(state.status))) movedBeforeTakeRef.current = false;
               if (voice) vf.resync(0);
             }} />
           </View>

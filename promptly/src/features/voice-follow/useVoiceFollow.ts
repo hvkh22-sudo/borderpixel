@@ -40,8 +40,8 @@ export function useVoiceFollow(script: string): VoiceFollowApi {
   // Bumped by stop() and unmount: a start() that resolves afterwards must release the mic.
   const generation = useRef(0);
   const failedDuringRun = useRef(false);
-  /** Wakes stop() when a persisted segment arrives. */
-  const audioArrived = useRef<(() => void) | null>(null);
+  /** Wake every waiting stop() call when a persisted segment arrives (a second stop() can overlap the first). */
+  const audioArrived = useRef(new Set<() => void>());
 
   useEffect(() => {
     const gen = generation;
@@ -66,7 +66,7 @@ export function useVoiceFollow(script: string): VoiceFollowApi {
     ];
     const audioSub = engine.onAudioPersisted((a) => {
       persisted.current.push(a);
-      audioArrived.current?.();
+      for (const wake of [...audioArrived.current]) wake();
     });
     const tick = setInterval(() => active.current && controller.tick(Date.now()), 250);
     return () => {
@@ -150,13 +150,14 @@ export function useVoiceFollow(script: string): VoiceFollowApi {
     // Not always shortly: a file still open would be left out of the mux, so wait for it (bounded).
     while (engine.hasPendingAudio() && Date.now() < deadline) {
       await new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, deadline - Date.now());
-        audioArrived.current = () => {
+        const wake = () => {
           clearTimeout(timer);
+          audioArrived.current.delete(wake);
           resolve();
         };
+        const timer = setTimeout(wake, deadline - Date.now());
+        audioArrived.current.add(wake);
       });
-      audioArrived.current = null;
     }
     return [...persisted.current];
   }, [controller, engine]);

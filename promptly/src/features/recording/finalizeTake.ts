@@ -235,7 +235,9 @@ async function restoreTakeAudioOnce(rec: { id: string; fileName: string; duratio
     if (exists(dest)) dest.delete();
     await tmp.move(dest);
     if (!exists(dest)) throw new Error('merged file missing after move');
-    await (await getRepositories()).recordings.replaceWithMerged(rec.id, mergedName);
+    // Deleted while merging (from a reopened take screen): the merged file belongs to nothing and
+    // would come back as a "recovered" take, so the catch removes it.
+    if (!(await (await getRepositories()).recordings.replaceWithMerged(rec.id, mergedName))) throw new Error('take deleted while merging');
   } catch (e) {
     logDiagnostic('mux', 'restore_audio_failed', e);
     deleteQuietly(scratchFile(mergedName));

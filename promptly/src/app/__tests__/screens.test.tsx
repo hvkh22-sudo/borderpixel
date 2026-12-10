@@ -152,6 +152,7 @@ describe('Settings', () => {
     ['ar', 'ar-SA', 'العربية (المملكة العربية السعودية)'],
     ['fr', 'fr-CA', 'Français (CA)'],
     ['en', 'en-NZ', 'English (NZ)'],
+    ['es', 'es-419', 'Español'],
   ])('names the speech language for a %s UI with speech locale %s', async (lang, tag, name) => {
     const { setLanguage } = require('../../localization/i18n');
     setLanguage(lang);

@@ -90,6 +90,7 @@ jest.mock('../../../services/db', () => ({
         if (mockRepoFail.replace) throw new Error('db');
         const r = mockRecordings.find((x) => x.id === id);
         if (r) Object.assign(r, { fileName, audioMissing: false });
+        return !!r;
       },
     },
   }),
@@ -423,6 +424,17 @@ describe('Restore sound (merge kept audio later)', () => {
     expect(mockFs.has(`${REC}/take_1_av.mp4`)).toBe(false);
     for (const kept of ['take_1.mp4', 'take_1_audio_0.wav', 'take_1_audio.json']) expect(mockFs.has(`${REC}/${kept}`)).toBe(true);
     expect(canRestoreAudio('take_1.mp4')).toBe(true);
+  });
+
+  it('removes the merged file when the take was deleted while it was merging', async () => {
+    setTiming([{ file: 'take_1_audio_0.wav', startedAt: 1_250 }]);
+    mockMux.mockImplementation(async (_v, _s, out) => {
+      mockRecordings.splice(0, mockRecordings.length); // deleted from a reopened take screen meanwhile
+      mockFs.set(out, 150);
+      return out;
+    });
+    expect(await restoreTakeAudio(rec)).toEqual({ error: 'failed' });
+    expect(mockFs.has(`${REC}/take_1_av.mp4`)).toBe(false);
   });
 
   it('refuses a second restore of the same take while the first is merging', async () => {

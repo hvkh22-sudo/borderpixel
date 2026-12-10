@@ -24,7 +24,9 @@ function speechLocaleName(tag: string): string {
   const key = `settings.speechLocaleNames.${tag}` as TKey;
   const name = t(key);
   if (name !== key) return name;
-  const [lang = '', region] = tag.split('-');
+  const [lang = '', ...rest] = tag.split('-');
+  // Only a two-letter country is shown: "es-419" or a script subtag ("zh-Hans") would be read out as a number or code.
+  const region = rest.find((p) => /^[A-Z]{2}$/.test(p));
   const langKey = `settings.speechLanguageNames.${lang}` as TKey;
   const language = t(langKey);
   if (language === langKey) return tag;

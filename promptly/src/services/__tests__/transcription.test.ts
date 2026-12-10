@@ -239,6 +239,9 @@ it('does not repeat words heard in the overlap when parts have text but no timin
   const words = segmentsToWords(r.segments);
   expect(words.map((w) => w.text).join(' ')).toBe(`${many('a', 99)} edge ${many('b', 98)} bridge ${many('c', 40)}`);
   expect(hasWordLevelTiming(words)).toBe(false);
+  // Each part's phrase covers only its own share of the take, so estimated words never run backwards in time.
+  for (let i = 1; i < r.segments.length; i++) expect(r.segments[i]!.startMs).toBeGreaterThanOrEqual(r.segments[i - 1]!.endMs);
+  for (let i = 1; i < words.length; i++) expect(words[i]!.startMs).toBeGreaterThanOrEqual(words[i - 1]!.startMs);
 });
 
 it('flags a one-word part without timing as estimated', async () => {

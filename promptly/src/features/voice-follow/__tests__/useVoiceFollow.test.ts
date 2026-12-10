@@ -65,6 +65,20 @@ describe('useVoiceFollow.stop', () => {
     ]);
   });
 
+  it('wakes both of two overlapping stop() calls when the last file arrives', async () => {
+    const result = await startedHook();
+    emit('audiostart', { uri: W0, timestamp: 1_100 });
+    const got: unknown[] = [];
+    await act(async () => {
+      void result.current.stop().then((a) => got.push(a));
+      void result.current.stop().then((a) => got.push(a));
+      await jest.advanceTimersByTimeAsync(700);
+      emit('audioend', { uri: W0 });
+      await jest.advanceTimersByTimeAsync(10);
+    });
+    expect(got).toEqual([[{ uri: W0, startedAt: 1_100 }], [{ uri: W0, startedAt: 1_100 }]]);
+  });
+
   it('returns soon after Stop when no audio file is still open', async () => {
     const result = await startedHook();
     emit('audiostart', { uri: W0, timestamp: 1_100 });

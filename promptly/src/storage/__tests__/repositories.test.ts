@@ -390,7 +390,8 @@ describe('RecordingRepository row mapping and updates', () => {
     expect(silent.audioMissing).toBe(true);
     expect(await recordings.get(silent.id)).toMatchObject({ fileName: 'silent.mp4', audioMissing: true });
 
-    await recordings.replaceWithMerged(silent.id, 'merged.mp4');
+    expect(await recordings.replaceWithMerged(silent.id, 'merged.mp4')).toBe(true);
+    expect(await recordings.replaceWithMerged('gone', 'gone_av.mp4')).toBe(false);
     expect(await recordings.get(silent.id)).toMatchObject({ fileName: 'merged.mp4', audioMissing: false });
     expect(await recordings.getByFileName('silent.mp4')).toBeNull();
     // Only that take changes.
