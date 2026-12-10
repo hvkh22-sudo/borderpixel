@@ -10,7 +10,17 @@ import { aiGate } from './gate';
 import { INTEGRITY_DEFAULTS, parseIntegrityMode, type IntegrityDeps } from './integrity';
 import { AnthropicLlm } from './llm';
 import { decodeIntegrityToken, parseServiceAccount } from './playIntegrity';
-import { dayCounterPrefix, pruneCacheBatch, staleDayKeys, type PrunableStorage, type QuotaStore } from './quota';
+import {
+  dayCounterPrefix,
+  nextDayPruneAt,
+  pruneCacheBatch,
+  pruneDayCounters,
+  rememberDayPrefix,
+  staleDayKeys,
+  utcDay,
+  type PrunableStorage,
+  type QuotaStore,
+} from './quota';
 
 export interface Env {
   ANTHROPIC_API_KEY: string;
@@ -53,8 +63,9 @@ export interface Env {
 export class Counters extends DurableObject {
   /**
    * Daily counters (`d:2026-11-01`, per IP and per user) are only needed for their day: earlier days
-   * of the same counter are deleted when a new day is written, so per-IP data stays short-lived as
-   * the privacy policy says. Monthly and lifetime counters are kept.
+   * of the same counter are deleted when a new day is written, and an alarm shortly after UTC
+   * midnight deletes the rest, so per-IP data stays short-lived as the privacy policy says even for
+   * an address that never comes back. Monthly and lifetime counters are kept.
    */
   private async pruneOlderDays(key: string): Promise<void> {
     const prefix = dayCounterPrefix(key);
@@ -62,11 +73,24 @@ export class Counters extends DurableObject {
     const existing = await this.ctx.storage.list({ prefix });
     const stale = staleDayKeys([...existing.keys()], key);
     if (stale.length) await this.ctx.storage.delete(stale);
+    await rememberDayPrefix(this.storage(), key);
+    if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(nextDayPruneAt(Date.now()));
+  }
+
+  /** Nightly: delete the day counters of earlier days; re-arm only while today's counters remain. */
+  async alarm(): Promise<void> {
+    const now = Date.now();
+    const left = await pruneDayCounters(this.storage(), utcDay(now));
+    if (left) await this.ctx.storage.setAlarm(nextDayPruneAt(now));
+  }
+
+  private storage(): PrunableStorage {
+    return this.ctx.storage as unknown as PrunableStorage;
   }
 
   /** Expired cache entries (integrity challenges never redeemed, old key bindings) are removed, a bounded batch per write. */
   private pruneExpiredCache(now: number): Promise<number> {
-    return pruneCacheBatch(this.ctx.storage as unknown as PrunableStorage, now);
+    return pruneCacheBatch(this.storage(), now);
   }
 
   async consume(key: string, limit: number): Promise<{ allowed: boolean; used: number }> {

@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import { dayCounterPrefix, pruneCacheBatch, PRUNE_CURSOR_KEY, staleDayKeys, type PrunableStorage } from '../src/quota';
+import {
+  DAY_PREFIXES_KEY,
+  dayCounterPrefix,
+  nextDayPruneAt,
+  pruneCacheBatch,
+  pruneDayCounters,
+  PRUNE_CURSOR_KEY,
+  rememberDayPrefix,
+  staleDayKeys,
+  utcDay,
+  type PrunableStorage,
+} from '../src/quota';
 
 describe('daily counter pruning', () => {
   it('recognizes per-day keys only', () => {
@@ -70,5 +81,52 @@ describe('cache pruning in bounded batches', () => {
     expect(await pruneCacheBatch(f.storage, 100)).toBe(0);
     expect(f.data.has(key(1))).toBe(true);
     expect(await pruneCacheBatch(fakeStorage({}).storage, 100)).toBe(0);
+  });
+});
+
+describe('nightly day-counter alarm', () => {
+  it('runs a few minutes after the next UTC midnight', () => {
+    const now = Date.UTC(2026, 10, 1, 23, 59, 30);
+    expect(new Date(nextDayPruneAt(now)).toISOString()).toBe('2026-11-02T00:05:00.000Z');
+    expect(new Date(nextDayPruneAt(Date.UTC(2026, 11, 31, 0, 0, 0))).toISOString()).toBe('2027-01-01T00:05:00.000Z');
+    expect(utcDay(Date.UTC(2026, 10, 2, 0, 5))).toBe('2026-11-02');
+  });
+
+  it('remembers each day-counter prefix once, and ignores keys that are not per-day', async () => {
+    const f = fakeStorage({});
+    expect(await rememberDayPrefix(f.storage, 'd:2026-11-01')).toBe(true);
+    expect(await rememberDayPrefix(f.storage, 'd:2026-11-02')).toBe(false);
+    expect(await rememberDayPrefix(f.storage, 'b:2026-11-02')).toBe(true);
+    expect(await rememberDayPrefix(f.storage, 'm:2026-11')).toBe(false);
+    expect(f.data.get(DAY_PREFIXES_KEY)).toEqual(['d:', 'b:']);
+  });
+
+  it("deletes an address's last counters the night after, even if it never returns", async () => {
+    const f = fakeStorage({ 'd:2026-11-01': 3, 'b:2026-11-01': 1, 'i:2026-10-30': 2, [DAY_PREFIXES_KEY]: ['d:', 'b:', 'i:'] });
+    expect(await pruneDayCounters(f.storage, '2026-11-02')).toBe(0);
+    expect([...f.data.keys()]).toEqual([]);
+  });
+
+  it("keeps today's counters, monthly and lifetime counters, cache entries and other keys", async () => {
+    const f = fakeStorage({
+      'd:2026-11-01': 3,
+      'd:2026-11-02': 1,
+      'spend_free:2026-11-01': 0.4,
+      'm:2026-11': 9,
+      lifetime_total: 4,
+      'cache:x': { value: 1, expiresAt: 0 },
+      'd:note': 'not a day key',
+      [DAY_PREFIXES_KEY]: ['d:', 'spend_free:'],
+    });
+    expect(await pruneDayCounters(f.storage, '2026-11-02')).toBe(1);
+    expect([...f.data.keys()].sort()).toEqual(['cache:x', 'd:2026-11-02', 'd:note', DAY_PREFIXES_KEY, 'lifetime_total', 'm:2026-11'].sort());
+    expect(f.data.get(DAY_PREFIXES_KEY)).toEqual(['d:']);
+  });
+
+  it('walks more day keys than one page', async () => {
+    const days = Array.from({ length: 300 }, (_, i) => `d:2026-${String(1 + Math.floor(i / 28)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}`);
+    const f = fakeStorage({ ...Object.fromEntries(days.map((k) => [k, 1])), [DAY_PREFIXES_KEY]: ['d:'] });
+    expect(await pruneDayCounters(f.storage, '2027-01-01')).toBe(0);
+    expect(f.data.size).toBe(0);
   });
 });

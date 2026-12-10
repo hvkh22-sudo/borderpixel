@@ -109,8 +109,10 @@ environment; field names come from developer.android.com), entitlement presence 
 
 ## Data retention (2026-11-01)
 Per-day counters (`d:`/`b:`/`i:` per IP, `chal_issued:`/`unverified:` per user, `spend:` global) are
-deleted when the same counter is first written on a later day, and expired cache entries (unredeemed
-integrity challenges) are removed on the next cache write. Monthly and lifetime counters are kept.
+deleted when the same counter is first written on a later day, and (since 2026-12-10) by a Durable
+Object alarm a few minutes after the next UTC midnight, so the last counter of an IP address that
+never returns is gone within about 24 hours too (`pruneDayCounters` in `server/src/quota.ts`). Expired
+cache entries (unredeemed integrity challenges) are removed on the next cache write. Monthly and lifetime counters are kept.
 Challenges per user per day: 60 (was 300). The budget reservation assumes up to 3 input tokens per
 character plus 2,000 tokens for the schema.
 

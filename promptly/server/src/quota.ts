@@ -123,3 +123,66 @@ export async function pruneCacheBatch(storage: PrunableStorage, now: number, bat
   }
   return expired.length;
 }
+
+/** Storage key listing the day-counter prefixes this object holds, so the nightly alarm knows what to scan. */
+export const DAY_PREFIXES_KEY = 'day_prefixes';
+/** Minutes after UTC midnight at which the day-counter alarm runs. */
+const PRUNE_AFTER_MIDNIGHT_MS = 5 * 60_000;
+
+/** The next UTC midnight after `now`, plus a few minutes, in epoch ms. */
+export function nextDayPruneAt(now: number): number {
+  const d = new Date(now);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1) + PRUNE_AFTER_MIDNIGHT_MS;
+}
+
+/** `2026-11-01` for the UTC day of `now`. */
+export function utcDay(now: number): string {
+  return new Date(now).toISOString().slice(0, 10);
+}
+
+/**
+ * Records that `key` (a per-day counter) exists in this object. Returns true when the prefix is
+ * new, so the caller can make sure an alarm is set.
+ */
+export async function rememberDayPrefix(storage: PrunableStorage, key: string): Promise<boolean> {
+  const prefix = dayCounterPrefix(key);
+  if (!prefix) return false;
+  const known = (await storage.get<string[]>(DAY_PREFIXES_KEY)) ?? [];
+  if (known.includes(prefix)) return false;
+  await storage.put(DAY_PREFIXES_KEY, [...known, prefix]);
+  return true;
+}
+
+/**
+ * Deletes every per-day counter from a day before `today` (UTC), for the prefixes recorded by
+ * rememberDayPrefix. Returns how many day counters remain (today's), so the caller re-arms the
+ * alarm only while there is something left to delete tomorrow. Without this, the last day's
+ * counter of an IP address that never came back was kept for ever (privacy review 2026-12-10);
+ * pruning on the next write only covered addresses that returned.
+ */
+export async function pruneDayCounters(storage: PrunableStorage, today: string): Promise<number> {
+  const prefixes = (await storage.get<string[]>(DAY_PREFIXES_KEY)) ?? [];
+  const keep: string[] = [];
+  let remaining = 0;
+  for (const prefix of prefixes) {
+    const current = `${prefix}${today}`;
+    let startAfter: string | undefined;
+    let left = 0;
+    for (;;) {
+      const page = await storage.list<unknown>({ prefix, startAfter, limit: PRUNE_BATCH });
+      const keys = [...page.keys()].filter((k) => dayCounterPrefix(k) === prefix);
+      const old = keys.filter((k) => k < current);
+      if (old.length) await storage.delete(old);
+      left += keys.length - old.length;
+      if (page.size < PRUNE_BATCH) break;
+      startAfter = [...page.keys()][page.size - 1];
+    }
+    if (left) keep.push(prefix);
+    remaining += left;
+  }
+  if (keep.length !== prefixes.length) {
+    if (keep.length) await storage.put(DAY_PREFIXES_KEY, keep);
+    else await storage.delete([DAY_PREFIXES_KEY]);
+  }
+  return remaining;
+}
