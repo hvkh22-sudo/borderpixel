@@ -15,7 +15,7 @@ import { deriveAccess, FREE_ACCESS } from '../features/monetization/entitlements
 import { loadFirstRun } from '../features/onboarding/firstRun';
 import { canonicalSpeechLocale } from '../features/settings/speechLocales';
 import { recoverOrphanRecordings } from '../features/recording/orphanRecovery';
-import { setLanguage } from '../localization/i18n';
+import { preferredUiLanguage, setLanguage } from '../localization/i18n';
 import { syncLayoutDirection } from '../localization/layoutDirection';
 import { setAnalyticsEnabled, setAnalyticsSink, track } from '../services/analytics';
 import { installAnalyticsTransport } from '../services/analyticsTransport';
@@ -63,8 +63,9 @@ export function useBootstrap(): { ready: boolean; recovered: number } {
       if (st !== 'active') flushSettings();
     });
     (async () => {
-      const locale = getLocales()[0];
-      setLanguage(locale?.languageCode ?? 'en');
+      const locales = getLocales();
+      const locale = locales[0];
+      setLanguage(preferredUiLanguage(locales.map((l) => l.languageCode)));
       // Layout mirroring follows the UI language; a mismatch is fixed for the next launch.
       if (syncLayoutDirection() && __DEV__) console.info('layout direction updated; restart the app to apply');
       let repos: Awaited<ReturnType<typeof getRepositories>> | null = null;

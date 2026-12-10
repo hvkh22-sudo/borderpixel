@@ -142,6 +142,29 @@ describe('Settings', () => {
     await fireEvent.press(screen.getByLabelText('Dark'));
     expect(useSettings.getState().appearance).toBe('dark');
   });
+
+  // A raw tag ("fr-FR") was the first, selected row and screen readers spelled it out letter by letter.
+  it.each([
+    ['fr', 'fr-FR', 'Français (France)'],
+    ['es', 'es-ES', 'Español (España)'],
+    ['de', 'de-DE', 'Deutsch (Deutschland)'],
+    ['pt', 'pt-BR', 'Português (Brasil)'],
+    ['ar', 'ar-SA', 'العربية (المملكة العربية السعودية)'],
+    ['fr', 'fr-CA', 'Français (CA)'],
+    ['en', 'en-NZ', 'English (NZ)'],
+  ])('names the speech language for a %s UI with speech locale %s', async (lang, tag, name) => {
+    const { setLanguage } = require('../../localization/i18n');
+    setLanguage(lang);
+    try {
+      useSettings.getState().hydrate({ onboardingDone: true, speechLocale: tag });
+      const Settings = require('../settings/index').default;
+      await renderScreen(<Settings />);
+      expect(screen.getByTestId(`settings-speech-${tag}`).props.accessibilityLabel).toBe(name);
+      expect(screen.queryByLabelText(tag)).toBeNull();
+    } finally {
+      setLanguage('en');
+    }
+  });
 });
 
 describe('Prepare', () => {

@@ -5,6 +5,7 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react-native
 import { AppState } from 'react-native';
 
 import { FREE_ACCESS, PRODUCT_IDS, type CustomerInfoLike } from '../../features/monetization/entitlements';
+import { currentLanguage, setLanguage } from '../../localization/i18n';
 import { useAccess } from '../../state/access';
 import { useSession } from '../../state/session';
 import { useSettings } from '../../state/settings';
@@ -125,6 +126,26 @@ describe('useBootstrap', () => {
     expect(useSettings.getState().onboardingDone).toBe(true);
     expect(useSettings.getState().hydrated).toBe(true);
     expect(useAccess.getState().usage.voiceFollowSessionsUsed).toBe(2);
+  });
+
+  // iOS shows the app in the first preferred language it ships (here Hebrew, after Russian); the
+  // in-app screens must follow it, not fall back to English because Russian has no dictionary.
+  it('uses the first device language the app has a dictionary for', async () => {
+    const localization = require('expo-localization') as { getLocales: () => unknown };
+    const spy = jest.spyOn(localization, 'getLocales').mockReturnValue([
+      { languageCode: 'ru', languageTag: 'ru-RU' },
+      { languageCode: 'iw', languageTag: 'iw-IL' },
+    ]);
+    try {
+      const { result } = await renderHook(() => useBootstrap());
+      await waitFor(() => expect(result.current.ready).toBe(true));
+      expect(currentLanguage()).toBe('he');
+      // Speech still defaults to the first device locale: the user may speak Russian on camera.
+      expect(useSettings.getState().speechLocale).toBe('ru-RU');
+    } finally {
+      spy.mockRestore();
+      setLanguage('en');
+    }
   });
 
   it('still opens when the database cannot be opened', async () => {

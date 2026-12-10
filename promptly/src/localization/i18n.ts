@@ -28,11 +28,28 @@ let activeLanguage = "en";
 /** Legacy ISO 639 codes some Android/Java versions still report. */
 const LEGACY_CODES: Record<string, string> = { iw: "he", ji: "yi", in: "id" };
 
-export function setLanguage(languageCode: string): void {
+function baseLanguage(languageCode: string): string {
   const raw = languageCode.split(/[-_]/)[0]!.toLowerCase();
-  const code = LEGACY_CODES[raw] ?? raw;
+  return LEGACY_CODES[raw] ?? raw;
+}
+
+export function setLanguage(languageCode: string): void {
+  const code = baseLanguage(languageCode);
   activeLanguage = dictionaries[code] ? code : "en";
   active = dictionaries[activeLanguage]!;
+}
+
+/**
+ * The first of the device's preferred languages that has a dictionary, else English. iOS picks the
+ * app's bundle language the same way, so screens, system prompts and layout direction agree.
+ */
+export function preferredUiLanguage(
+  languageCodes: readonly (string | null | undefined)[],
+): string {
+  for (const c of languageCodes) {
+    if (c && dictionaries[baseLanguage(c)]) return baseLanguage(c);
+  }
+  return "en";
 }
 
 /** A string in every bundled language (for values stored while another language was active). */

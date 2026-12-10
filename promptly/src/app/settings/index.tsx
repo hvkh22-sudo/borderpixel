@@ -16,11 +16,20 @@ import { DEFAULT_PROMPTER, useSettings, type Appearance } from '../../state/sett
 import { useAccess } from '../../state/access';
 import { spacing } from '../../theme/tokens';
 
-/** A readable language name for known locales (screen readers spelled out "h e dash I L"); the code otherwise. */
+/**
+ * A readable language name (screen readers spelled out "h e dash I L"): the full name for listed
+ * locales, the language name and region code for other regions (fr-CA), the code only as a last resort.
+ */
 function speechLocaleName(tag: string): string {
   const key = `settings.speechLocaleNames.${tag}` as TKey;
   const name = t(key);
-  return name === key ? tag : name;
+  if (name !== key) return name;
+  const [lang = '', region] = tag.split('-');
+  const langKey = `settings.speechLanguageNames.${lang}` as TKey;
+  const language = t(langKey);
+  if (language === langKey) return tag;
+  // Region codes are the same in every language, so they are not translated.
+  return region ? `${language} (${region})` : language;
 }
 
 export default function Settings() {
