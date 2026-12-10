@@ -9,6 +9,7 @@ import {
   measureWpm,
   paceTotals,
   parseRateHistory,
+  startPaceTracker,
   suggestedTimedWpm,
   timedSample,
   trackCursor,
@@ -69,6 +70,25 @@ describe('Voice Follow pace tracker', () => {
     t = trackCursor(t, 5, 11_000);
     t = trackCursor(t, 25, 21_000);
     expect(paceTotals(t)).toEqual({ words: 40, ms: 20_000 });
+  });
+
+  it('starts a take from a tapped line at the first spoken advance, not at the take start', () => {
+    let t = startPaceTracker();
+    t = trackCursor(t, 39, 0); // take starts on a line tapped before it
+    t = trackCursor(t, 40, 3_000); // first word after the lead-in
+    t = trackCursor(t, 70, 15_000);
+    expect(paceTotals(t)).toEqual({ words: 30, ms: 12_000 });
+  });
+
+  it('does not count an aligner jump over a skipped section', () => {
+    let t = startPaceTracker();
+    t = trackCursor(t, -1, 0);
+    t = trackCursor(t, 0, 1_000);
+    t = trackCursor(t, 30, 13_000);
+    t = breakPaceSegment(t); // the record screen breaks before a jump
+    t = trackCursor(t, 130, 14_000);
+    t = trackCursor(t, 160, 26_000);
+    expect(paceTotals(t)).toEqual({ words: 60, ms: 24_000 });
   });
 
   it('gives no sample for a short take', () => {

@@ -31,7 +31,7 @@ import type { SavedTake, TakeOptions } from '../../features/recording/recordingS
 import { useRecordingSession } from '../../features/recording/useRecordingSession';
 import { acceptRecordToggle, mapRemoteKey } from '../../features/teleprompter/remoteKeys';
 import { clampWpm } from '../../features/teleprompter/scrollModel';
-import { breakPaceSegment, createPaceTracker, timedSample, trackCursor, voiceSample } from '../../features/teleprompter/speakingRate';
+import { breakPaceSegment, startPaceTracker, timedSample, trackCursor, voiceSample } from '../../features/teleprompter/speakingRate';
 import { Teleprompter, type TeleprompterHandle } from '../../features/teleprompter/Teleprompter';
 import { countWords } from '../../features/voice-follow/text';
 import { useVoiceFollow } from '../../features/voice-follow/useVoiceFollow';
@@ -104,7 +104,7 @@ export default function RecordScreen() {
   const scriptWords = useMemo(() => countWords(script ?? ''), [script]);
 
   // Speaking-rate measurement (refs only: nothing here re-renders the camera screen).
-  const paceRef = useRef(createPaceTracker());
+  const paceRef = useRef(startPaceTracker());
   const playedMsRef = useRef(0);
   const playSinceRef = useRef(0);
   const timedEndMsRef = useRef<number | null>(null);
@@ -117,7 +117,7 @@ export default function RecordScreen() {
   const { session, state } = useRecordingSession(videoOutput, {
     onRecordingStarted: (at) => {
       startedAtRef.current = at;
-      paceRef.current = createPaceTracker();
+      paceRef.current = startPaceTracker();
       playedMsRef.current = 0;
       timedEndMsRef.current = null;
       // A take that starts mid-script would teach a too-fast pace (whole script, part of the time).
@@ -154,9 +154,13 @@ export default function RecordScreen() {
 
   // Voice Follow: the snapshot only changes when the cursor/status changes, so this is cheap.
   const vfCursor = vf.snapshot.cursor;
+  const vfJumped = vf.snapshot.jumped;
   useEffect(() => {
-    if (voice && isRecording) paceRef.current = trackCursor(paceRef.current, vfCursor, Date.now());
-  }, [voice, isRecording, vfCursor]);
+    if (!(voice && isRecording)) return;
+    // The speaker skipped a section: the words jumped over were not read.
+    if (vfJumped) paceRef.current = breakPaceSegment(paceRef.current);
+    paceRef.current = trackCursor(paceRef.current, vfCursor, Date.now());
+  }, [voice, isRecording, vfCursor, vfJumped]);
 
   // Timed: time actually spent scrolling (pauses excluded).
   useEffect(() => {
@@ -592,7 +596,8 @@ export default function RecordScreen() {
             <IconButton icon="play-skip-back" label={t('record.restart')} color="#fff" background="rgba(0,0,0,0.35)" onPress={() => {
               markManualJump();
               prompterRef.current?.restart();
-              if (!isRecording) movedBeforeTakeRef.current = false;
+              // Back at the top only if it stays there: Restart does not stop a playing preview.
+              if (!isRecording && !playing) movedBeforeTakeRef.current = false;
               if (voice) vf.resync(0);
             }} />
           </View>

@@ -45,6 +45,9 @@ import {
   timedStep,
 } from './scrollModel';
 
+/** A letter or digit: text a spoken word could match (punctuation and spaces are skipped). */
+const WORD_CHAR_RE = /[\p{L}\p{N}]/u;
+
 export interface TeleprompterHandle {
   restart(): void;
   jumpToChar(charOffset: number): void;
@@ -194,22 +197,32 @@ export const Teleprompter = forwardRef<TeleprompterHandle, Props>(function Telep
     }
   });
 
+  /** Char the last jumpToChar put on the reading line; kept until Voice Follow reports other text. */
+  const jumpAnchorRef = useRef<number | null>(null);
+
   // Voice Follow: glide to the speaker's line.
   useEffect(() => {
     if (mode !== 'voice' || followCharOffset == null || !lineIndexRef.current || viewport === 0) return;
-    const target = scrollOffsetForChar(lineIndexRef.current, followCharOffset, viewport, settings.readingLine, topPad);
+    let followChar = followCharOffset;
+    const anchor = jumpAnchorRef.current;
+    // A tap resyncs Voice Follow to the end of the word before the tapped line (that word is read,
+    // the tapped one is not). Following that offset would pull the view back to the previous line.
+    if (anchor != null && followCharOffset <= anchor && !WORD_CHAR_RE.test(script.slice(followCharOffset, anchor))) followChar = anchor;
+    else jumpAnchorRef.current = null;
+    const target = scrollOffsetForChar(lineIndexRef.current, followChar, viewport, settings.readingLine, topPad);
     const lineHeight = settings.fontSize * settings.lineHeight;
     if (Math.abs(target - offset.value) < 1) return;
     if (reducedMotion) offset.value = target;
     else animateTo(target, followAnimationMs(target - offset.value, lineHeight));
     // contentHeight: re-run once the line index is first built.
-  }, [followCharOffset, mode, viewport, topPad, settings.readingLine, settings.fontSize, settings.lineHeight, offset, reducedMotion, animateTo, contentHeight]);
+  }, [followCharOffset, script, mode, viewport, topPad, settings.readingLine, settings.fontSize, settings.lineHeight, offset, reducedMotion, animateTo, contentHeight]);
 
   const jumpToChar = useCallback(
     (charOffset: number) => {
       const idx = lineIndexRef.current;
       if (!idx || viewport === 0) return;
       cancelAnimation(offset);
+      jumpAnchorRef.current = charOffset;
       // Place the line's centre on the reading line (see geometry note).
       const li = lineForChar(idx, charOffset);
       const line = idx.lines[li];

@@ -12,6 +12,7 @@ import { act, render, screen } from '@testing-library/react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { DEFAULT_PROMPTER } from '../../../state/settings';
+import { VoiceFollowController } from '../../voice-follow/voiceFollowController';
 import { Teleprompter, type TeleprompterHandle } from '../Teleprompter';
 
 const WORDS = 'alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike'.split(' ');
@@ -127,5 +128,68 @@ describe('Teleprompter render cost', () => {
       await new Promise((r) => setTimeout(r, 400));
     });
     expect(translateY()).toBeCloseTo(topPad - 60);
+  });
+
+  it('keeps a line tapped in Voice mode on the reading line after the resync', async () => {
+    const short = 'One two three four\n\nFive six';
+    const lh = 40;
+    const ref = createRef<TeleprompterHandle>();
+    const ui = (follow: number) => (
+      <GestureHandlerRootView>
+        <Teleprompter ref={ref} script={short} settings={DEFAULT_PROMPTER} mode="voice" playing={false} followCharOffset={follow} highlightCharOffset={follow} />
+      </GestureHandlerRootView>
+    );
+    const r = await render(ui(0));
+    const viewport = screen.root!.queryAll((n) => typeof n.props.onLayout === 'function' && n.props.accessibilityRole === 'text')[0]!;
+    await act(async () => viewport.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 500 } } }));
+    const reports = [
+      { y: 0, lines: [{ text: 'One two ', y: 0, height: lh }, { text: 'three four', y: lh, height: lh }] },
+      { y: 2 * lh, lines: [{ text: ' ', y: 0, height: lh }] },
+      { y: 3 * lh, lines: [{ text: 'Five six', y: 0, height: lh }] },
+    ];
+    await act(async () => {
+      chunkTexts().forEach((n, i) => {
+        n.props.onLayout({ nativeEvent: { layout: { x: 0, y: reports[i]!.y, width: 300, height: reports[i]!.lines.length * lh } } });
+        n.props.onTextLayout({ nativeEvent: { lines: reports[i]!.lines } });
+      });
+      await new Promise((res) => setTimeout(res, 5));
+    });
+    const translateY = () => {
+      const n = screen.root!.queryAll((x) => x.props.jestAnimatedStyle != null)[0]!;
+      const transform = n.props.jestAnimatedStyle.value.transform as { translateY?: number }[];
+      return transform.find((t) => 'translateY' in t)!.translateY!;
+    };
+    const topPad = 500 * DEFAULT_PROMPTER.readingLine;
+    // Passive effects flush when act() ends: let animations run in a separate act.
+    const settle = () => act(async () => new Promise((res) => setTimeout(res, 800)));
+    // The record screen's tap: Voice Follow resyncs (the tapped word is unread), then the prompter jumps.
+    const vf = new VoiceFollowController(short);
+    const tapped = short.indexOf('Five');
+    vf.resyncToChar(tapped, 0);
+    const follow = vf.snapshot().charOffset;
+    expect(follow).toBeLessThan(tapped); // end of 'four', on the line above
+    await act(async () => {
+      ref.current!.jumpToChar(tapped);
+      r.rerender(ui(follow));
+    });
+    await settle();
+    // 'Five six' (centre 140) stays on the reading line; it used to glide back to 'three four' (60).
+    expect(translateY()).toBeCloseTo(topPad - 140);
+
+    // Speech on the tapped line follows normally from there.
+    vf.markStarted(0);
+    vf.handleResult({ transcript: 'five six', isFinal: false }, 100);
+    await act(async () => {
+      r.rerender(ui(vf.snapshot().charOffset));
+    });
+    await settle();
+    expect(translateY()).toBeCloseTo(topPad - 140);
+
+    // A later move back to earlier text is followed (the tap no longer pins the view).
+    await act(async () => {
+      r.rerender(ui(short.indexOf('two') + 3));
+    });
+    await settle();
+    expect(translateY()).toBeCloseTo(topPad - 20);
   });
 });

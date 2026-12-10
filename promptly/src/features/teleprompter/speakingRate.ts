@@ -72,8 +72,9 @@ interface Segment {
 
 /**
  * Accumulates aligner progress during a take. Feed it every cursor change;
- * call `breakPaceSegment` before a manual jump (tap-to-resync, restart) so the
- * jump itself is never counted as spoken words.
+ * call `breakPaceSegment` before a manual jump (tap-to-resync, restart) or an
+ * aligner jump over a skipped section, so the jump itself is never counted as
+ * spoken words.
  */
 export interface PaceTracker {
   words: number;
@@ -81,10 +82,22 @@ export interface PaceTracker {
   segment: Segment | null;
   /** The next cursor change is a manual jump: start a fresh segment there. */
   broken: boolean;
+  /** The next cursor reported is where the take starts, not a spoken advance. */
+  takeStart: boolean;
+  /** Cursor the take started at; the first segment starts at the first move from it. */
+  restingAt: number | null;
 }
 
 export function createPaceTracker(): PaceTracker {
-  return { words: 0, ms: 0, segment: null, broken: false };
+  return { words: 0, ms: 0, segment: null, broken: false, takeStart: false, restingAt: null };
+}
+
+/**
+ * Tracker for a new take. The cursor at the take start may come from a line tapped before the
+ * take: the time until speech moves it (recognizer start-up, the speaker's lead-in) is not reading.
+ */
+export function startPaceTracker(): PaceTracker {
+  return { ...createPaceTracker(), takeStart: true };
 }
 
 function closeSegment(t: PaceTracker): PaceTracker {
@@ -94,7 +107,12 @@ function closeSegment(t: PaceTracker): PaceTracker {
 }
 
 export function trackCursor(t: PaceTracker, cursor: number, at: number): PaceTracker {
+  if (t.takeStart) return { ...t, takeStart: false, broken: false, restingAt: cursor };
   if (cursor < 0) return t;
+  if (t.restingAt != null) {
+    if (cursor === t.restingAt) return t;
+    return { ...t, restingAt: null, segment: { startCursor: cursor, startAt: at, lastCursor: cursor, lastAt: at } };
+  }
   if (t.broken || !t.segment) {
     const closed = closeSegment(t);
     return { ...closed, broken: false, segment: { startCursor: cursor, startAt: at, lastCursor: cursor, lastAt: at } };
@@ -109,7 +127,7 @@ export function trackCursor(t: PaceTracker, cursor: number, at: number): PaceTra
 }
 
 export function breakPaceSegment(t: PaceTracker): PaceTracker {
-  return { ...closeSegment(t), broken: true };
+  return { ...closeSegment(t), broken: true, restingAt: null };
 }
 
 export function paceTotals(t: PaceTracker): { words: number; ms: number } {

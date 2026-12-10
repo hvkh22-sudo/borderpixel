@@ -784,12 +784,87 @@ describe('Record: learned speaking rate (timed)', () => {
     expect(samples).toHaveLength(0);
   });
 
+  it('does not learn when Restart was pressed while the preview kept scrolling', async () => {
+    const samples = await timedTake(async () => {
+      await fireEvent.press(screen.getByLabelText('Start scrolling'));
+      await advance(500);
+      // Restart does not stop playback: the prompter scrolls from the top again until the take starts.
+      await fireEvent.press(screen.getByLabelText('Scroll back to the start'));
+      await advance(10_000);
+      expect(mockPrompter.props!.playing).toBe(true);
+    });
+    expect(samples).toHaveLength(0);
+  });
+
   it('learns again after Restart puts the prompter back at the top', async () => {
     const samples = await timedTake(async () => {
       await act(async () => mockPrompter.props!.onUserScroll?.());
       await fireEvent.press(screen.getByLabelText('Scroll back to the start'));
     });
     expect(samples).toHaveLength(1);
+  });
+});
+
+describe('Record: learned speaking rate (Voice Follow)', () => {
+  // 300 distinct made-up words (three syllables each), so every spoken word has one place in the script.
+  const SYL = ['ba', 'ke', 'mi', 'lo', 'tu', 'ra', 'se', 'vi', 'no', 'du', 'pa', 'go', 'fe', 'zi', 'hu', 'ja', 'wo', 'ce', 'ny', 'qi'];
+  const WORDS = Array.from({ length: 300 }, (_, i) => `${SYL[i % 20]}${SYL[Math.floor(i / 20) % 20]}${SYL[(i * 7 + 3) % 20]}`);
+  // Ten words per line, as a creator's script would wrap.
+  const BODY = Array.from({ length: 30 }, (_, l) => WORDS.slice(l * 10, l * 10 + 10).join(' ')).join('\n');
+  const MS_PER_WORD = 400; // 150 wpm
+
+  beforeEach(() => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+  });
+
+  async function openVoice() {
+    const s = await mockRepos.scripts.create({ title: 'Pace', body: BODY });
+    mockParams.id = s.id;
+    mockParams.mode = 'voice';
+    const Record = require('../record/[id]').default;
+    await renderScreen(<Record />);
+    await screen.findByTestId('prompter');
+  }
+
+  /** Reads words [from, to) at a steady pace, ten words per recognizer utterance. */
+  async function read(from: number, to: number) {
+    for (let i = from; i < to; i++) {
+      await advance(MS_PER_WORD);
+      const start = from + Math.floor((i - from) / 10) * 10;
+      const isFinal = i === to - 1 || (i - from) % 10 === 9;
+      await act(async () => mockSpeech.emit('result', { isFinal, results: [{ transcript: WORDS.slice(start, i + 1).join(' ') }] }));
+    }
+  }
+
+  async function finishTake() {
+    await press('record-button');
+    await advance(500);
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
+    const samples = useSpeakingRate.getState().history.samples;
+    expect(samples).toHaveLength(1);
+    return samples[0]!.wpm;
+  }
+
+  it('does not count a section skipped by the speaker (aligner jump) as spoken words', async () => {
+    await openVoice();
+    await startTake();
+    await waitFor(() => expect(mockSpeech.start).toHaveBeenCalledTimes(1));
+    await read(0, 100);
+    await read(200, 300); // skipped a paragraph; Voice Follow jumps ahead
+    expect(mockPrompter.props!.followCharOffset).toBeGreaterThan(BODY.indexOf(WORDS[290]!));
+    // Within 10% of the real 150 wpm (test plan VF-05); counting the skipped words gave ~225.
+    expect(Math.abs((await finishTake()) - 150)).toBeLessThanOrEqual(15);
+  });
+
+  it('does not count the pause before speech when the take starts from a tapped line', async () => {
+    await openVoice();
+    await act(async () => mockPrompter.props!.onTapChar(BODY.indexOf(WORDS[40]!)));
+    await startTake();
+    await waitFor(() => expect(mockSpeech.start).toHaveBeenCalledTimes(1));
+    await advance(3000); // recognizer start-up and the speaker's lead-in
+    await read(40, 100);
+    // Counting from the take start gave ~133 wpm for a real 150.
+    expect(Math.abs((await finishTake()) - 150)).toBeLessThanOrEqual(15);
   });
 });
 

@@ -70,6 +70,8 @@ export interface VoiceFollowSnapshot {
   charOffset: number;
   confidence: number;
   error: SpeechErrorCode | null;
+  /** The cursor's last move was an aligner jump over a skipped section, not words read in turn. */
+  jumped: boolean;
 }
 
 export interface ControllerOptions {
@@ -90,6 +92,7 @@ export class VoiceFollowController {
   private lastSpeechAt = 0;
   private lastAdvanceAt = 0;
   private lastConfidence = 0;
+  private lastJumped = false;
   private listeners = new Set<(s: VoiceFollowSnapshot) => void>();
 
   constructor(script: string, opts: Partial<ControllerOptions> = {}) {
@@ -109,6 +112,7 @@ export class VoiceFollowController {
       charOffset: this.aligner.charOffsetForCursor(),
       confidence: this.lastConfidence,
       error: this.error,
+      jumped: this.lastJumped,
     };
   }
 
@@ -134,7 +138,10 @@ export class VoiceFollowController {
     const r = this.aligner.update(e.transcript);
     this.lastSpeechAt = now;
     this.lastConfidence = r.confidence;
-    if (r.kind !== 'hold') this.lastAdvanceAt = now;
+    if (r.kind !== 'hold') {
+      this.lastAdvanceAt = now;
+      this.lastJumped = r.kind === 'jump';
+    }
     if (e.isFinal) this.aligner.resetUtterance();
     if (this.aligner.isComplete) this.setStatus('finished');
     else if (this.status !== 'error') this.setStatus('speaking');
@@ -169,6 +176,7 @@ export class VoiceFollowController {
     this.aligner.setCursor(this.aligner.cursorBeforeChar(charOffset));
     this.aligner.ignoreSpokenSoFar();
     this.lastAdvanceAt = now;
+    this.lastJumped = false;
     if (this.status === 'lost' || this.status === 'finished') this.setStatus('listening');
     else this.emit();
   }

@@ -29,7 +29,7 @@ const STOP_AUDIO_WAIT_MS = 2500;
 /** Longer than stop()'s wait for the last audioend, so an unmount never drops it. */
 const AUDIO_TAIL_MS = 3000;
 
-const IDLE: VoiceFollowSnapshot = { status: 'idle', cursor: -1, charOffset: 0, confidence: 0, error: null };
+const IDLE: VoiceFollowSnapshot = { status: 'idle', cursor: -1, charOffset: 0, confidence: 0, error: null, jumped: false };
 
 export function useVoiceFollow(script: string): VoiceFollowApi {
   const controller = useMemo(() => new VoiceFollowController(script), [script]);

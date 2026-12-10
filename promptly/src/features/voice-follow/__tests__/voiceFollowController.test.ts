@@ -51,6 +51,21 @@ describe('VoiceFollowController', () => {
     expect(c.snapshot().cursor).toBeLessThanOrEqual(0);
   });
 
+  it('marks a confirmed jump over a skipped section so pace learning can leave it out', () => {
+    const words = SCRIPT.split(/\s+/);
+    const c = new VoiceFollowController(SCRIPT);
+    c.markStarted(0);
+    c.handleResult({ transcript: words.slice(0, 3).join(' '), isFinal: true }, 100);
+    expect(c.snapshot()).toMatchObject({ cursor: 2, jumped: false });
+    // Skips "before you hit record. Then read it out loud once."
+    const skipTo = words.indexOf('Keep');
+    for (let i = skipTo + 1; i <= words.length; i++) c.handleResult({ transcript: words.slice(skipTo, i).join(' '), isFinal: false }, 200 + i);
+    expect(c.snapshot().cursor).toBe(words.length - 1);
+    expect(c.snapshot().jumped).toBe(true);
+    c.resyncToChar(0, 1000);
+    expect(c.snapshot().jumped).toBe(false);
+  });
+
   it('does not flash "lost" when speech resumes after a pause', () => {
     const c = new VoiceFollowController(SCRIPT, { silenceAfterMs: 2000, lostAfterMs: 5000 });
     c.markStarted(0);
