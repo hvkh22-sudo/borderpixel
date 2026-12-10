@@ -48,12 +48,24 @@ export interface ChunkResult {
 }
 
 const mid = (s: RecognizedSegment) => (s.startMs + s.endMs) / 2;
-const norm = (s: RecognizedSegment) => normalizeWord(s.text.replace(/[^\p{L}\p{N}'’-]/gu, ''));
+const wordsOf = (s: RecognizedSegment) => s.text.trim().split(/\s+/).filter(Boolean);
+const norm = (w: string) => normalizeWord(w.replace(/[^\p{L}\p{N}'’-]/gu, ''));
+/** Overlap audio is heard by both parts; at normal speech rates 1 s holds at most a few words. */
+const MAX_REPEATED_WORDS = 4;
+
+/** How many leading words of `next` repeat the trailing words of `prev`. */
+function repeatedLead(prev: string[], next: string[]): number {
+  for (let k = Math.min(MAX_REPEATED_WORDS, prev.length, next.length); k > 0; k--) {
+    const tail = prev.slice(prev.length - k).map(norm);
+    if (tail.every((w, i) => w !== '' && w === norm(next[i]!))) return k;
+  }
+  return 0;
+}
 
 /**
  * Joins chunk results. Each overlap is cut at its midpoint: a segment belongs
- * to the chunk containing its midpoint. A word repeated across the cut (both
- * engines heard it, with slightly different timing) is kept once.
+ * to the chunk containing its midpoint. Words repeated across the cut (both
+ * engines heard them, with slightly different timing) are kept once.
  */
 export function mergeChunkResults(chunks: ChunkResult[]): RecognizedSegment[] {
   const sorted = [...chunks].sort((a, b) => a.startMs - b.startMs);
@@ -67,8 +79,12 @@ export function mergeChunkResults(chunks: ChunkResult[]): RecognizedSegment[] {
     const kept = c.segments.filter((s) => mid(s) >= from && mid(s) < to).sort((a, b) => a.startMs - b.startMs);
     const first = kept[0];
     const last = out[out.length - 1];
-    if (first && last && norm(first) !== '' && norm(first) === norm(last) && first.startMs - last.endMs < 400) {
-      kept.shift();
+    if (first && last && first.startMs - last.endMs < 400) {
+      // Phrase segments (e.g. a whole part without timing) can repeat several overlap words: drop only those.
+      const lead = wordsOf(first);
+      const k = repeatedLead(wordsOf(last), lead);
+      if (k === lead.length) kept.shift();
+      else if (k > 0) kept[0] = { ...first, text: lead.slice(k).join(' ') };
     }
     out.push(...kept);
   }

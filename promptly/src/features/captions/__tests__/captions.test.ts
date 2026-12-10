@@ -49,6 +49,18 @@ describe('segmentsToWords', () => {
     expect(hasWordLevelTiming(out)).toBe(false);
     expect(hasWordLevelTiming(out.slice(0, 1))).toBe(true);
   });
+
+  it('keeps measured word timing when the engine reports unknown confidence (-1, Android)', () => {
+    const out = segmentsToWords([
+      { text: 'hello', startMs: 0, endMs: 400, confidence: 0.9 },
+      { text: 'world', startMs: 450, endMs: 800, confidence: -1 },
+    ]);
+    expect(hasWordLevelTiming(out)).toBe(true);
+    expect(segmentWords(out)[0]!.words).toEqual([
+      { text: 'hello', startMs: 0, endMs: 400 },
+      { text: 'world', startMs: 450, endMs: 800 },
+    ]);
+  });
 });
 
 describe('segmentWords', () => {

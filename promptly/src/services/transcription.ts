@@ -118,8 +118,16 @@ export async function transcribeRecording(videoUri: string, locale: string, opts
       };
       try {
         const r = await recognize(source, locale, signal);
-        // A part with text but no timing becomes one estimated phrase spanning the part.
-        const segs = r.segments.length || !r.transcript || plans.length === 1 ? r.segments : [{ text: r.transcript, startMs: 0, endMs: plan.endMs - plan.startMs, confidence: -1 }];
+        let segs = r.segments.map(capAndroidWordEnd);
+        if (!segs.length && r.transcript && plans.length > 1) {
+          // A part with text but no timing becomes one estimated phrase over the part's own share of the
+          // take (overlaps cut at their midpoints), so it does not overlap its neighbours in time.
+          const prev = plans[plan.index - 1];
+          const next = plans[plan.index + 1];
+          const from = prev ? (plan.startMs + prev.endMs) / 2 : plan.startMs;
+          const to = next ? (next.startMs + plan.endMs) / 2 : plan.endMs;
+          segs = [{ text: r.transcript, startMs: from - plan.startMs, endMs: to - plan.startMs, confidence: -1, estimated: true }];
+        }
         results.push({ startMs: plan.startMs, endMs: plan.endMs, segments: offsetSegments(segs, plan.startMs) });
         if (r.transcript) transcripts.push(r.transcript);
       } catch (e) {
@@ -141,6 +149,19 @@ export async function transcribeRecording(videoUri: string, locale: string, opts
     handle.close();
     safeDelete(wavFile);
   }
+}
+
+/**
+ * Android (expo-speech-recognition) reports a word's end as the next word's start minus 1 ms, so a
+ * pause is counted as part of the word before it and never breaks a cue. Cap each end at a generous
+ * speech-length estimate; a real end that is shorter is kept.
+ */
+const ANDROID_WORD_MIN_MS = 350;
+const ANDROID_WORD_MS_PER_CHAR = 80;
+
+function capAndroidWordEnd(s: RecognizedSegment): RecognizedSegment {
+  const cap = s.startMs + Math.max(ANDROID_WORD_MIN_MS, ANDROID_WORD_MS_PER_CHAR * s.text.trim().length);
+  return s.endMs > cap ? { ...s, endMs: cap } : s;
 }
 
 /** Resolves with `work`, or rejects 'cancelled' as soon as `signal` aborts; a late result goes to `onLate`. */

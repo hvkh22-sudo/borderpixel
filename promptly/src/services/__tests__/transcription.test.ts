@@ -3,6 +3,7 @@
  * part is recognized in turn (fake recognizer), and results are merged onto
  * the take's timeline. A failed part becomes a reported gap.
  */
+import { segmentsToWords, segmentWords, hasWordLevelTiming } from '../../features/captions/captions';
 import { transcribeRecording } from '../transcription';
 
 type Listener = (e: unknown) => void;
@@ -11,7 +12,12 @@ const mockFiles = new Map<string, Uint8Array>();
 const mockStarted: string[] = [];
 let mockSession = 0;
 /** Per part file name: what the fake engine "hears". */
-let mockScript: (uri: string) => { error?: string; segments?: { segment: string; startTimeMillis: number; endTimeMillis: number }[] };
+let mockScript: (uri: string) => {
+  error?: string;
+  segments?: { segment: string; startTimeMillis: number; endTimeMillis: number }[];
+  /** Text without segments (Android 13, non-Google engines). */
+  transcript?: string;
+};
 
 jest.mock('react-native', () => ({ Platform: { OS: 'android' } }));
 jest.mock('../nativeMedia', () => ({
@@ -84,7 +90,7 @@ jest.mock('expo-speech-recognition', () => ({
           return;
         }
         const segments = (out.segments ?? []).map((s) => ({ ...s, confidence: 0.9 }));
-        emit('result', { isFinal: true, results: [{ transcript: segments.map((s) => s.segment).join(' '), segments }] });
+        emit('result', { isFinal: true, results: [{ transcript: out.transcript ?? segments.map((s) => s.segment).join(' '), segments }] });
         emit('end', {});
       }, 0);
     },
@@ -195,4 +201,48 @@ it('returns at once on Cancel during audio extraction and deletes the late WAV',
   await Promise.resolve();
   expect(mockFiles.has('file:///cache/late.wav')).toBe(false);
   expect(mockStarted).toHaveLength(0);
+});
+
+it('does not let Android word end times swallow a pause (end = next word start - 1 ms)', async () => {
+  // expo-speech-recognition on Android 14+: each part ends 1 ms before the next starts; the last ends at its start.
+  const parts = [
+    ['so', 0],
+    ['anyway', 2_300],
+    ['we', 2_700],
+    ['start', 2_900],
+  ] as const;
+  mockScript = (uri) =>
+    part(uri) === 1
+      ? { segments: parts.map(([segment, at], i) => ({ segment, startTimeMillis: at, endTimeMillis: parts[i + 1] ? parts[i + 1]![1] - 1 : at })) }
+      : { error: 'no-speech' };
+  const r = await transcribeRecording('file:///docs/take.mp4', 'en-US');
+  const cues = segmentWords(segmentsToWords(r.segments));
+  expect(cues.map((c) => c.text)).toEqual(['so', 'anyway we start']);
+  // "anyway" is not shown before it is said.
+  expect(cues[0]!.endMs).toBeLessThan(2_300);
+  expect(cues[1]!.startMs).toBe(2_300);
+});
+
+it('does not repeat words heard in the overlap when parts have text but no timing', async () => {
+  const many = (p: string, n: number) => Array.from({ length: n }, (_, i) => `${p}${i}`).join(' ');
+  mockScript = (uri) => {
+    switch (part(uri)) {
+      case 1:
+        return { transcript: `${many('a', 99)} edge` };
+      case 2: // 49–99 s: hears "edge" again at its start
+        return { transcript: `edge ${many('b', 98)} bridge` };
+      default:
+        return { transcript: `bridge ${many('c', 40)}` };
+    }
+  };
+  const r = await transcribeRecording('file:///docs/take.mp4', 'en-US');
+  const words = segmentsToWords(r.segments);
+  expect(words.map((w) => w.text).join(' ')).toBe(`${many('a', 99)} edge ${many('b', 98)} bridge ${many('c', 40)}`);
+  expect(hasWordLevelTiming(words)).toBe(false);
+});
+
+it('flags a one-word part without timing as estimated', async () => {
+  mockScript = (uri) => (part(uri) === 2 ? { transcript: 'hello' } : { error: 'no-speech' });
+  const r = await transcribeRecording('file:///docs/take.mp4', 'en-US');
+  expect(hasWordLevelTiming(segmentsToWords(r.segments))).toBe(false);
 });

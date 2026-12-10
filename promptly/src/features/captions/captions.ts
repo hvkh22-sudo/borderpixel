@@ -14,8 +14,10 @@ export interface TimedWord {
   text: string;
   startMs: number;
   endMs: number;
-  /** Recognizer confidence 0..1, or -1 when unavailable. */
+  /** Recognizer confidence 0..1, or -1 when unavailable (Android reports "unknown" for measured words too). */
   confidence: number;
+  /** Timing was estimated, not measured by the engine. Separate from confidence, which can be unknown for timed words. */
+  estimated?: boolean;
 }
 
 /** Measured timing of one word inside a cue (absolute ms in the take). */
@@ -44,6 +46,8 @@ export interface RecognizedSegment {
   startMs: number;
   endMs: number;
   confidence: number;
+  /** Timing was estimated (e.g. a whole part's text spread over the part). */
+  estimated?: boolean;
 }
 
 export interface SegmentationOptions {
@@ -75,7 +79,7 @@ export const LANDSCAPE_SEGMENTATION: SegmentationOptions = {
 /**
  * Recognizers return either word-level or phrase-level segments. Phrase
  * segments are split into words with time distributed by character length —
- * an approximation flagged by `confidence = -1` so the UI can avoid offering
+ * an approximation flagged by `estimated` so the UI can avoid offering
  * word-by-word highlighting on estimated timings.
  */
 export function segmentsToWords(segments: RecognizedSegment[]): TimedWord[] {
@@ -84,7 +88,7 @@ export function segmentsToWords(segments: RecognizedSegment[]): TimedWord[] {
     const parts = seg.text.trim().split(/\s+/).filter(Boolean);
     if (parts.length === 0) continue;
     if (parts.length === 1) {
-      words.push({ text: parts[0]!, startMs: seg.startMs, endMs: seg.endMs, confidence: seg.confidence });
+      words.push({ text: parts[0]!, startMs: seg.startMs, endMs: seg.endMs, confidence: seg.confidence, ...(seg.estimated ? { estimated: true } : {}) });
       continue;
     }
     const totalChars = parts.reduce((s, p) => s + p.length, 0);
@@ -92,7 +96,7 @@ export function segmentsToWords(segments: RecognizedSegment[]): TimedWord[] {
     let t = seg.startMs;
     for (const p of parts) {
       const d = (span * p.length) / totalChars;
-      words.push({ text: p, startMs: Math.round(t), endMs: Math.round(t + d), confidence: -1 });
+      words.push({ text: p, startMs: Math.round(t), endMs: Math.round(t + d), confidence: -1, estimated: true });
       t += d;
     }
   }
@@ -100,7 +104,7 @@ export function segmentsToWords(segments: RecognizedSegment[]): TimedWord[] {
 }
 
 export function hasWordLevelTiming(words: TimedWord[]): boolean {
-  return words.length > 0 && words.every((w) => w.confidence !== -1);
+  return words.length > 0 && words.every((w) => !w.estimated);
 }
 
 const SENTENCE_END = /[.!?…]["')\]]?$/;
@@ -541,10 +545,10 @@ export function assessTranscript(words: TimedWord[]): TranscriptQuality {
 
 /**
  * Fallback when the engine returns a transcript without segment timing:
- * spread words evenly over the speech span. Marked as estimated (-1).
+ * spread words evenly over the speech span. Marked as estimated.
  */
 export function estimateWordsFromTranscript(transcript: string, startMs: number, endMs: number): TimedWord[] {
   const parts = transcript.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0 || endMs <= startMs) return [];
-  return segmentsToWords([{ text: parts.join(' '), startMs, endMs, confidence: -1 }]).map((w) => ({ ...w, confidence: -1 }));
+  return segmentsToWords([{ text: parts.join(' '), startMs, endMs, confidence: -1, estimated: true }]).map((w) => ({ ...w, confidence: -1, estimated: true }));
 }
