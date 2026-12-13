@@ -18,7 +18,14 @@ jest.mock('../../services/files', () => ({
   exportsDir: () => ({ uri: 'file:///cache/exports' }),
 }));
 let mockBurnInOk = true;
-jest.mock('../../services/deviceSupport', () => ({ support: { burnIn: () => ({ ok: mockBurnInOk }) } }));
+let mockBurnInReason = 'flag_off';
+let mockVoiceFollowOk = true;
+jest.mock('../../services/deviceSupport', () => ({
+  support: {
+    burnIn: () => (mockBurnInOk ? { ok: true } : { ok: false, reason: mockBurnInReason }),
+    voiceFollow: () => (mockVoiceFollowOk ? { ok: true } : { ok: false, reason: 'os_too_old' }),
+  },
+}));
 jest.mock('../../services/nativeMedia', () => ({
   PromptlyMedia: {
     burnInCaptions: (_uri: string, _cues: unknown, _style: unknown, onProgress: (p: number) => void) => {
@@ -59,6 +66,9 @@ const cancelledError = (code: string) => Object.assign(new Error('Export cancell
 
 beforeEach(async () => {
   mockRepos = await createRepos();
+  mockBurnInOk = true;
+  mockBurnInReason = 'flag_off';
+  mockVoiceFollowOk = true;
   mockJob.cancel.mockClear();
   mockJob.started = 0;
   mockDeleted.length = 0;
@@ -177,6 +187,25 @@ describe('Export', () => {
   });
 });
 
+// Launch build review 2026-12-13: burn-in is off for the whole production build, not for this phone.
+describe('Export: captions that cannot go into the video', () => {
+  it('says so without blaming the device when the build has burn-in off', async () => {
+    mockBurnInOk = false;
+    const Export = require('../export/[id]').default;
+    await renderScreen(<Export />);
+    expect(await screen.findByText('Videos are exported without captions. Share the SRT file to add them in your editing or posting app.')).toBeTruthy();
+    expect(screen.queryByText(/on this device/)).toBeNull();
+  });
+
+  it('keeps the device wording when the native module is missing', async () => {
+    mockBurnInOk = false;
+    mockBurnInReason = 'native_module_missing';
+    const Export = require('../export/[id]').default;
+    await renderScreen(<Export />);
+    expect(await screen.findByText('Captions can’t be added to the video on this device. Export the SRT file instead.')).toBeTruthy();
+  });
+});
+
 describe('Export: upgrade moment after the first export', () => {
   const { useFirstRun } = require('../../state/firstRun');
   const { useAccess } = require('../../state/access');
@@ -215,6 +244,23 @@ describe('Export: upgrade moment after the first export', () => {
     } finally {
       mockBurnInOk = true;
     }
+  });
+
+  it('does not sell Voice Follow on a device that cannot run it', async () => {
+    mockVoiceFollowOk = false;
+    await exportSrt();
+    const card = await screen.findByTestId('export-upgrade-moment');
+    expect(card).not.toHaveTextContent(/Voice Follow/);
+    expect(card).toHaveTextContent(/bold caption styles/);
+  });
+
+  it('skips the note when no Pro benefit works on the device (launch build, no Voice Follow)', async () => {
+    mockVoiceFollowOk = false;
+    mockBurnInOk = false;
+    await exportSrt();
+    await waitFor(() => expect(useFirstRun.getState().flags.firstExport).toBe(true));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByTestId('export-upgrade-moment')).toBeNull();
   });
 
   it('shows one calm note after the first export, never again', async () => {

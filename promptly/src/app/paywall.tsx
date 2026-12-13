@@ -122,16 +122,19 @@ export default function Paywall() {
     }
   };
 
-  const triggerKey = isKnownTrigger(trigger) ? (`paywall.trigger.${trigger}` as TKey) : null;
+  // Caption styles and word highlighting only reach the saved video through burn-in; without it
+  // they would be a preview-only perk, so the paywall neither sells them nor opens with them.
+  const burnInOk = support.burnIn().ok;
+  const sellsTrigger = isKnownTrigger(trigger) && (burnInOk || (trigger !== 'captionStyle' && trigger !== 'captionWordHighlight'));
+  const triggerKey = sellsTrigger ? (`paywall.trigger.${trigger}` as TKey) : null;
   // AI allowances are only advertised in builds where the AI service works (no promise we can't keep).
   const aiOn = aiAvailable();
+  // Only benefits that work here: Voice Follow needs a capable device. (No display or recording
+  // option is behind Pro, so none is advertised.)
   const benefits: string[] = [
-    t('paywall.benefit1'),
-    // Caption styles and word highlighting only reach the saved video through burn-in; without it
-    // they would be a preview-only perk, so the paywall does not sell them.
-    ...(support.burnIn().ok ? [t('paywall.benefit2')] : []),
+    ...(support.voiceFollow().ok ? [t('paywall.benefit1')] : []),
+    ...(burnInOk ? [t('paywall.benefit2')] : []),
     ...(aiOn ? [selected === 'lifetime' ? t('paywall.benefitLifetimeAi', { n: LIMITS.lifetimeAiCreditGrant }) : t('paywall.benefit3')] : []),
-    t('paywall.benefit4'),
   ];
 
   return (

@@ -15,13 +15,26 @@ tags:
     env:
       SHOT_PREFIX: "04"
 
-- tapOn:
-    id: take-captions
-- extendedWaitUntil:
-    visible:
-      id: "(captions-generate|captions-unsupported)"
-    timeout: 15000
-- takeScreenshot: screenshots/04-5-captions-screen
+# Where captions are unsupported the take screen offers no Add captions button (2026-12-13):
+# record the take screen and stop. Otherwise open the captions editor.
+- runFlow:
+    when:
+      notVisible:
+        id: take-captions
+    commands:
+      - takeScreenshot: screenshots/04-6-unsupported
+- runFlow:
+    when:
+      visible:
+        id: take-captions
+    commands:
+      - tapOn:
+          id: take-captions
+      - extendedWaitUntil:
+          visible:
+            id: "(captions-generate|captions-unsupported)"
+          timeout: 15000
+      - takeScreenshot: screenshots/04-5-captions-screen
 
 # Branch A: captions not supported on this device → record the message and stop here.
 - runFlow:

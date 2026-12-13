@@ -6,21 +6,32 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { decorative } from '../components/a11y';
 import { Button } from '../components/Button';
 import { Text } from '../components/Text';
-import { t } from '../localization/i18n';
+import { t, type TKey } from '../localization/i18n';
 import { track } from '../services/analytics';
+import { support } from '../services/deviceSupport';
 import { useSettings } from '../state/settings';
 import { useTheme } from '../theme/ThemeProvider';
 import { radius, readable, spacing } from '../theme/tokens';
 
-const POINTS = [
-  { icon: 'eye-off-outline', key: 'onboarding.point1' },
-  { icon: 'mic-outline', key: 'onboarding.point2' },
-  { icon: 'text-outline', key: 'onboarding.point3' },
-] as const;
+/**
+ * The promises on the welcome screen, limited to what this build and device do: Voice Follow and
+ * captions only where supported; without burn-in, captions leave the app as an SRT file only.
+ */
+function welcomeCopy() {
+  const captions = support.captions().ok;
+  const burnIn = support.burnIn().ok;
+  type Point = { icon: keyof typeof Ionicons.glyphMap; key: TKey };
+  const points: Point[] = [{ icon: 'eye-off-outline', key: 'onboarding.point1' }];
+  if (support.voiceFollow().ok) points.push({ icon: 'mic-outline', key: 'onboarding.point2' });
+  if (captions) points.push({ icon: 'text-outline', key: burnIn ? 'onboarding.point3' : 'onboarding.point3Srt' });
+  const subtitle: TKey = !captions ? 'onboarding.subtitleNoCaptions' : burnIn ? 'onboarding.subtitle' : 'onboarding.subtitleSrt';
+  return { points, subtitle };
+}
 
 /** One screen, no account, no paywall: get the user to their first take. */
 export default function Onboarding() {
   const { colors } = useTheme();
+  const { points, subtitle } = welcomeCopy();
   const finish = () => {
     useSettings.getState().set({ onboardingDone: true });
     track({ name: 'onboarding_completed' });
@@ -36,9 +47,9 @@ export default function Onboarding() {
         <Text variant="display" accessibilityRole="header">
           {t('onboarding.title')}
         </Text>
-        <Text muted>{t('onboarding.subtitle')}</Text>
+        <Text muted>{t(subtitle)}</Text>
         <View style={styles.points}>
-          {POINTS.map((p) => (
+          {points.map((p) => (
             <View key={p.key} style={styles.point}>
               <View {...decorative} style={[styles.pointIcon, { backgroundColor: colors.primarySoft }]}>
                 <Ionicons name={p.icon} size={20} color={colors.primary} />

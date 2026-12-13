@@ -17,6 +17,20 @@ const mockPush = jest.fn();
 const mockParams: Record<string, string> = {};
 
 jest.mock('../../services/db', () => ({ getRepositories: () => Promise.resolve(mockRepos) }));
+// The real device support (as in the production build: burn-in off) unless a test overrides it.
+const mockSupport: { burnIn?: boolean; captions?: boolean } = {};
+jest.mock('../../services/deviceSupport', () => {
+  const actual = jest.requireActual('../../services/deviceSupport');
+  const pick = (v: boolean | undefined, real: () => unknown, reason: string) => () => (v === undefined ? real() : v ? { ok: true } : { ok: false, reason });
+  return {
+    ...actual,
+    support: {
+      ...actual.support,
+      burnIn: () => pick(mockSupport.burnIn, actual.support.burnIn, 'flag_off')(),
+      captions: () => pick(mockSupport.captions, actual.support.captions, 'os_too_old')(),
+    },
+  };
+});
 jest.mock('../../services/files', () => ({
   recordingFile: (name: string) => ({ uri: `file:///docs/${name}`, exists: true }),
   deleteRecordingFile: jest.fn(),
@@ -51,6 +65,8 @@ let events: AnalyticsEvent[] = [];
 
 beforeEach(async () => {
   useAccess.setState({ loaded: true });
+  delete mockSupport.burnIn;
+  delete mockSupport.captions;
   mockRepos = await createRepos();
   mockPush.mockClear();
   for (const k of Object.keys(mockParams)) delete mockParams[k];
@@ -228,6 +244,76 @@ describe('Take screen tip', () => {
     await renderScreen(<Take />);
     await screen.findByTestId('take-export');
     expect(screen.queryByTestId('take-tip')).toBeNull();
+  });
+});
+
+// Launch build review 2026-12-13: the production build exports captions only as an SRT file.
+describe('Take screen in the launch build', () => {
+  it('does not promise captions in the exported video when burn-in is off', async () => {
+    const take = await addTake();
+    mockParams.id = take.id;
+    const Take = require('../take/[id]').default;
+    const r = await renderScreen(<Take />);
+    const tip = await screen.findByTestId('take-tip');
+    expect(tip).toHaveTextContent(/SRT/);
+    expect(tip).not.toHaveTextContent(/sound off/);
+    await r.unmount();
+
+    await mockRepos.recordings.saveCaptions(take.id, [{ id: 'c1', startMs: 0, endMs: 1000, text: 'Hello' }] as never, 'clean');
+    await renderScreen(<Take />);
+    expect(await screen.findByTestId('take-captions-preview-only')).toHaveTextContent('Captions are a preview here. The exported video has no captions; share the SRT file from Export.');
+  });
+
+  it('keeps today\'s tip and no preview note when burn-in works', async () => {
+    mockSupport.burnIn = true;
+    const take = await addTake();
+    mockParams.id = take.id;
+    const Take = require('../take/[id]').default;
+    const r = await renderScreen(<Take />);
+    expect(await screen.findByText('Next: tap Add captions so people can follow with the sound off, then tap Export.')).toBeTruthy();
+    await r.unmount();
+    await mockRepos.recordings.saveCaptions(take.id, [{ id: 'c1', startMs: 0, endMs: 1000, text: 'Hello' }] as never, 'clean');
+    await renderScreen(<Take />);
+    await screen.findByTestId('take-export');
+    expect(screen.queryByTestId('take-captions-preview-only')).toBeNull();
+  });
+
+  it('previews a Pro style saved earlier as the neutral style when burn-in is off', async () => {
+    const take = await addTake();
+    await mockRepos.recordings.saveCaptions(take.id, [{ id: 'c1', startMs: 0, endMs: 5000, text: 'Hello' }] as never, 'bold');
+    mockParams.id = take.id;
+    const Take = require('../take/[id]').default;
+    const r = await renderScreen(<Take />);
+    expect(await screen.findByText('Hello', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByText('HELLO', { includeHiddenElements: true })).toBeNull();
+    await r.unmount();
+    // With burn-in the saved style is what the export draws, so the preview keeps it (uppercase Creator Bold).
+    mockSupport.burnIn = true;
+    await renderScreen(<Take />);
+    expect(await screen.findByText('HELLO', { includeHiddenElements: true })).toBeTruthy();
+  });
+
+  it('hides Add captions and points at Export where captions are unsupported', async () => {
+    mockSupport.captions = false;
+    const take = await addTake();
+    mockParams.id = take.id;
+    const Take = require('../take/[id]').default;
+    await renderScreen(<Take />);
+    expect(await screen.findByText('Looks good? Tap Export to save or share it.')).toBeTruthy();
+    expect(screen.queryByTestId('take-captions')).toBeNull();
+    expect(screen.getByTestId('take-export')).toBeTruthy();
+  });
+});
+
+describe('Setup screen Pro teaser', () => {
+  it('does not advertise display and recording options that no plan gates', async () => {
+    useFirstRun.getState().hydrate({ ...INITIAL_FIRST_RUN, firstScriptCreated: true, firstTakeRecorded: true });
+    const s = await mockRepos.scripts.create({ title: 'T', body: 'Hello world' });
+    mockParams.id = s.id;
+    const Prepare = require('../prepare/[id]').default;
+    await renderScreen(<Prepare />);
+    await screen.findByText('150 words/min');
+    expect(screen.queryByText('Advanced display and recording options')).toBeNull();
   });
 });
 

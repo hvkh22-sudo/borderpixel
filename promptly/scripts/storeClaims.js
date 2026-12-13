@@ -7,6 +7,9 @@
  * --site also checks the landing pages (every .html page under ../apps/promptly, text only, tags stripped),
  * except the privacy and terms pages: they describe what an optional feature does with data, not a promise.
  *
+ * It also checks the headline/subline copy of the launch screenshot manifests (shotTexts), and
+ * claims that no build backs at all (proAdvancedOptions: no display or recording option is Pro-gated).
+ *
  * Flag defaults are those in src/services/config.ts: burn-in is off unless the profile sets
  * EXPO_PUBLIC_FLAG_BURN_IN=on; the others are on unless set to "off".
  */
@@ -15,15 +18,22 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 
-/** Flag → env var, default, and the words that promise it in English and Hebrew store copy. */
+/**
+ * Flag → env var, default, and the words that promise it in English and Hebrew store copy.
+ * `never: true` marks a claim that no build backs, whatever its flags.
+ */
 const CLAIMS = {
-  burnIn: { env: 'EXPO_PUBLIC_FLAG_BURN_IN', onByDefault: false, words: /burn(ed|s)?( them| it)?[ -]in|צרוב|צריב/i },
+  // "export them as video" (captions in the video) is a burn-in promise too.
+  burnIn: { env: 'EXPO_PUBLIC_FLAG_BURN_IN', onByDefault: false, words: /burn(ed|s)?( them| it)?[ -]in|\bas (a )?video\b|צרוב|צריב|כסרטון/i },
   voiceFollow: { env: 'EXPO_PUBLIC_FLAG_VOICE_FOLLOW', onByDefault: true, words: /voice follow|מעקב קולי/i },
   captions: { env: 'EXPO_PUBLIC_FLAG_CAPTIONS', onByDefault: true, words: /caption|כתוביות/i },
   aiStudio: { env: 'EXPO_PUBLIC_FLAG_AI_STUDIO', onByDefault: true, words: /\bAI\b|בינה מלאכותית/ },
+  // entitlements.ts never checks 'advancedDisplay' / 'recording4k': nothing behind Pro to advertise.
+  proAdvancedOptions: { never: true, words: /advanced (display|recording)|אפשרויות תצוגה והקלטה מתקדמות/i },
 };
 
 function flagOn(claim, env) {
+  if (claim.never) return false;
   const v = env[claim.env];
   return claim.onByDefault ? v !== 'off' : v === 'on';
 }
@@ -52,6 +62,26 @@ function storeTexts() {
   return Object.fromEntries(files.map((f) => [path.relative(ROOT, f), fs.readFileSync(f, 'utf8')]));
 }
 
+/** Screenshot manifests framed for the launch listing (an AI-build manifest is not among them). */
+const LAUNCH_MANIFESTS = ['manifest.json', 'manifest-simulator.json'];
+
+/** The copy drawn onto the launch screenshots: tagline, headlines and sublines (not the notes). */
+function shotTexts() {
+  const dir = path.join(ROOT, 'scripts', 'store-screenshots');
+  const out = {};
+  for (const name of LAUNCH_MANIFESTS) {
+    const file = path.join(dir, name);
+    if (!fs.existsSync(file)) continue;
+    const m = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const parts = [...Object.values(m.tagline ?? {})];
+    for (const shot of m.shots ?? []) {
+      for (const [k, v] of Object.entries(shot)) if (k !== 'file' && v && typeof v === 'object') parts.push(v.headline ?? '', v.subline ?? '');
+    }
+    out[path.relative(ROOT, file)] = parts.join('\n');
+  }
+  return out;
+}
+
 /** Visible text of an HTML page: no tags, scripts, styles or comments; entities for spaces decoded. */
 function htmlText(html) {
   return html
@@ -78,7 +108,7 @@ function siteTexts() {
   return Object.fromEntries(files.map((f) => [path.relative(ROOT, f), htmlText(fs.readFileSync(f, 'utf8'))]));
 }
 
-module.exports = { conflicts, flagOn, htmlText, CLAIMS };
+module.exports = { conflicts, flagOn, htmlText, shotTexts, CLAIMS };
 
 if (require.main === module) {
   const args = process.argv.slice(2);
@@ -91,9 +121,12 @@ if (require.main === module) {
     process.exit(2);
   }
   // The AI service is off for launch (AI_ENABLED=false on the server), so AI claims always conflict.
-  const texts = withSite ? { ...storeTexts(), ...siteTexts() } : storeTexts();
+  const texts = { ...storeTexts(), ...shotTexts(), ...(withSite ? siteTexts() : {}) };
   const found = conflicts(p.env ?? {}, texts, ['aiStudio']);
-  for (const c of found) console.log(`CONFLICT ${c.flag} is off in "${profile}" but promised in ${c.file}`);
+  for (const c of found)
+    console.log(
+      CLAIMS[c.flag].never ? `CONFLICT ${c.flag} is backed by no build but promised in ${c.file}` : `CONFLICT ${c.flag} is off in "${profile}" but promised in ${c.file}`,
+    );
   console.log(found.length ? `${found.length} conflict(s)` : `no conflicts for "${profile}"`);
   process.exit(found.length ? 1 : 0);
 }

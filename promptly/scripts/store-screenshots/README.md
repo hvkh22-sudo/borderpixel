@@ -12,8 +12,10 @@ every locale and store size, plus the Google Play feature graphic. Offline, Pyth
 ## 1. Collect screenshots
 
 Name the files exactly as in `manifest.json` (`01-camera-prompter.png` … `06-export.png`, the
-6 shots planned in `docs/launch/store-listing-draft.md`) and put them in one folder per
-platform/locale, e.g. `~/promptly-shots/ios-en/`.
+5 launch shots; the AI Script Studio shot `04-ai-studio.png` is in `manifest-ai.json` and is only
+for a build with AI enabled) and put them in one folder per platform/locale, e.g.
+`~/promptly-shots/ios-en/`. `node scripts/storeClaims.js production` checks the launch manifests'
+copy against the production build (no burn-in, no AI).
 
 - **Maestro (Android, iOS Simulator):** flows save screenshots with `takeScreenshot` into
   `promptly/screenshots/` (see `.maestro/README.md`). Copy the relevant ones and rename them.

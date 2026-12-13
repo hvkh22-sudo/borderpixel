@@ -15,7 +15,10 @@ import { Text } from "../../components/Text";
 import { burnInPayload } from "../../features/captions/burnIn";
 import { toSrt } from "../../features/captions/captions";
 import { checkFeature } from "../../features/monetization/entitlements";
-import { shouldShowUpgradeMoment } from "../../features/onboarding/firstRun";
+import {
+  shouldShowUpgradeMoment,
+  upgradeMomentBody,
+} from "../../features/onboarding/firstRun";
 import { useAnnounce } from "../../hooks/useAnnounce";
 import { t } from "../../localization/i18n";
 import { track } from "../../services/analytics";
@@ -53,7 +56,13 @@ export default function ExportScreen() {
   const runningRef = useRef(false);
   const [running, setRunning] = useState(false);
   const [upgradeMoment, setUpgradeMoment] = useState(false);
-  const burnInAvailable = support.burnIn().ok;
+  const burnInSupport = support.burnIn();
+  const burnInAvailable = burnInSupport.ok;
+  // The upgrade note names only Pro benefits that work here, and is skipped when none does.
+  const upgradeBody = upgradeMomentBody({
+    voiceFollow: support.voiceFollow().ok,
+    burnIn: burnInAvailable,
+  });
   const access = useAccess((s) => s.access);
   const usage = useAccess((s) => s.usage);
   const wordHighlight = useSettings((s) => s.captionWordHighlight);
@@ -148,7 +157,10 @@ export default function ExportScreen() {
   const exported = () => {
     const before = useFirstRun.getState().flags;
     useFirstRun.getState().complete("firstExport");
-    if (shouldShowUpgradeMoment(before, useAccess.getState().access.isPro)) {
+    if (
+      upgradeBody &&
+      shouldShowUpgradeMoment(before, useAccess.getState().access.isPro)
+    ) {
       setUpgradeMoment(true);
       useFirstRun
         .getState()
@@ -264,7 +276,12 @@ export default function ExportScreen() {
           />
         ) : (
           <Text variant="caption" muted>
-            {t("export.withCaptionsUnavailable")}
+            {t(
+              // Off for the whole build (launch): not a limit of this phone, so do not say "on this device".
+              !burnInSupport.ok && burnInSupport.reason === "flag_off"
+                ? "export.withCaptionsUnavailableBuild"
+                : "export.withCaptionsUnavailable",
+            )}
           </Text>
         )
       ) : null}
@@ -345,10 +362,10 @@ export default function ExportScreen() {
           {status.message}
         </Text>
       ) : null}
-      {upgradeMoment ? (
+      {upgradeMoment && upgradeBody ? (
         <Card testID="export-upgrade-moment">
           <Text variant="headline">{t("export.upgradeTitle")}</Text>
-          <Text muted>{t(burnInAvailable ? "export.upgradeBody" : "export.upgradeBodyNoStyles")}</Text>
+          <Text muted>{t(upgradeBody)}</Text>
           <View style={styles.upgradeButtons}>
             <Button
               testID="export-upgrade-dismiss"

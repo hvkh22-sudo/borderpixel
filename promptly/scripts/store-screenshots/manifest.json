@@ -1,10 +1,10 @@
 {
-  "_note": "Copy for the 6 planned store screenshots (docs/launch/store-listing-draft.md). Honest copy only: no ratings, awards, user counts or unverified claims. 'file' is looked up in the --input folder; missing files are skipped with a warning.",
+  "_note": "Copy for the 5 launch store screenshots (docs/launch/store-listing-draft.md). Honest copy only: no ratings, awards, user counts or unverified claims. 'file' is looked up in the --input folder; missing files are skipped with a warning. The AI Script Studio shot lives in manifest-ai.json and is framed only for a build with AI enabled. scripts/storeClaims.js checks this copy against the production build.",
   "claims_to_verify_before_upload": [
     "02 'Scrolls as you speak': confirm Voice Follow on the real devices (device tests).",
     "05 'stay on your phone': true for scripts and videos; AI Studio sends the prompt to the server, so keep the wording about scripts and videos only.",
-    "04 AI Script Studio: only use this shot if AI is enabled in the shipped build (AI_ENABLED needs founder approval); otherwise drop it.",
-    "06 'no watermark': true by design; re-check an exported file before upload."
+    "06 'no watermark': true by design; re-check an exported file before upload.",
+    "03 capture: take it in the production build (no burn-in), so the captions editor shows no caption style picker or word highlighting."
   ],
   "tagline": {
     "en": "Teleprompter that follows you",
@@ -23,13 +23,8 @@
     },
     {
       "file": "03-captions.png",
-      "en": { "headline": "Captions matched to your script", "subline": "Edit, style and export them as video or SRT." },
-      "he": { "headline": "כתוביות שתואמות לתסריט", "subline": "עורכים, מעצבים ומייצאים כסרטון או כקובץ SRT." }
-    },
-    {
-      "file": "04-ai-studio.png",
-      "en": { "headline": "Draft a script with AI", "subline": "Start from an idea in AI Script Studio, then make it yours." },
-      "he": { "headline": "כותבים תסריט עם AI", "subline": "מתחילים מרעיון בסטודיו תסריטים AI, וממשיכים בעצמכם." }
+      "en": { "headline": "Captions matched to your script", "subline": "Edit them, then export an SRT file with your video." },
+      "he": { "headline": "כתוביות שתואמות לתסריט", "subline": "עורכים אותן ומייצאים קובץ SRT יחד עם הסרטון." }
     },
     {
       "file": "05-library.png",

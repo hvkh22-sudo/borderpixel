@@ -76,6 +76,9 @@ export default function CaptionsEditor() {
   const [dirty, setDirty] = useState(false);
   const wordHighlight = useSettings((s) => s.captionWordHighlight);
   const highlightAllowed = checkFeature('captionWordHighlight', access, usage).allowed;
+  // Style and word highlighting reach an exported file only through burn-in. Without it (the launch
+  // build) they would only change this preview, so they are neither offered nor sold here.
+  const burnInOk = support.burnIn().ok;
   const abortRef = useRef<AbortController | null>(null);
 
   const uri = rec ? recordingFile(rec.fileName).uri : null;
@@ -135,7 +138,7 @@ export default function CaptionsEditor() {
       const quality = assessTranscript(words);
       if (!quality.hasSpeech) throw new TranscriptionError('no_speech');
       const n: string[] = [];
-      if (!hasWordLevelTiming(words)) n.push(t('captions.estimatedTiming'));
+      if (!hasWordLevelTiming(words)) n.push(t(burnInOk ? 'captions.estimatedTiming' : 'captions.estimatedTimingNoHighlight'));
       if (quality.lowConfidenceRatio > 0.2) n.push(t('captions.lowConfidence'));
       // Missing parts are reported, never filled in.
       for (const g of result.gaps ?? []) {
@@ -242,7 +245,7 @@ export default function CaptionsEditor() {
 
   const nowMs = time.currentTime * 1000;
   const active = cueAt(cues, nowMs);
-  const highlightOn = wordHighlight && highlightAllowed;
+  const highlightOn = burnInOk && wordHighlight && highlightAllowed;
   const anyWordTiming = cues.some(cueHasWordTiming);
   const highlightHint = !CAPTION_STYLES[styleId].highlightColor
     ? t('captions.wordHighlightHint')
@@ -280,7 +283,9 @@ export default function CaptionsEditor() {
         {uri ? <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls /> : null}
         <CaptionPreview
           text={active?.text ?? null}
-          styleId={styleId}
+          // Without burn-in the style picker is hidden, so a style saved earlier (e.g. a Pro one) is not
+          // shown here either; it stays stored for a build that can burn it in.
+          styleId={burnInOk ? styleId : 'clean'}
           position={position}
           frameWidth={frameWidth}
           activeWord={highlightOn && active ? activeWordIndex(active, nowMs) : -1}
@@ -327,16 +332,20 @@ export default function CaptionsEditor() {
               {n}
             </Text>
           ))}
-          <Text variant="overline" muted accessibilityRole="header" accessibilityLabel={t('captions.style.label')}>
-            {t('captions.style.label').toUpperCase()}
-          </Text>
-          <CaptionStylePicker value={styleId} onChange={chooseStyle} showProBadge={!access.isPro} />
-          {anyWordTiming ? (
-            <ListRow
-              title={t('captions.wordHighlight')}
-              subtitle={highlightHint ?? (highlightAllowed ? undefined : t('common.pro'))}
-              toggle={{ value: highlightOn, onChange: toggleHighlight }}
-            />
+          {burnInOk ? (
+            <>
+              <Text variant="overline" muted accessibilityRole="header" accessibilityLabel={t('captions.style.label')}>
+                {t('captions.style.label').toUpperCase()}
+              </Text>
+              <CaptionStylePicker value={styleId} onChange={chooseStyle} showProBadge={!access.isPro} />
+              {anyWordTiming ? (
+                <ListRow
+                  title={t('captions.wordHighlight')}
+                  subtitle={highlightHint ?? (highlightAllowed ? undefined : t('common.pro'))}
+                  toggle={{ value: highlightOn, onChange: toggleHighlight }}
+                />
+              ) : null}
+            </>
           ) : null}
           <Segmented
             accessibilityLabel={t('captions.position')}

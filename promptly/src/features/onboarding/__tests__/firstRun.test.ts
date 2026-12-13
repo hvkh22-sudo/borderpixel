@@ -111,3 +111,29 @@ describe('shouldShowUpgradeMoment', () => {
     expect(shouldShowUpgradeMoment({ ...base, upgradeMomentSeen: true }, false)).toBe(false);
   });
 });
+
+// Launch build review 2026-12-13: the production build has no burn-in, and some phones no captions.
+describe('takeTip on what the device and build support', () => {
+  const took = completeMilestone(INITIAL_FIRST_RUN, 'firstTakeRecorded');
+  it('promises captions in the video only when burn-in works', () => {
+    expect(takeTip(took, false, { captions: true, burnIn: true })).toBe('captions');
+    expect(takeTip(took, false, { captions: true, burnIn: false })).toBe('captionsSrt');
+  });
+  it('skips the captions step where captions are unsupported', () => {
+    expect(takeTip(took, false, { captions: false, burnIn: false })).toBe('export');
+    expect(takeTip(took, false, { captions: false, burnIn: true })).toBe('export');
+    expect(takeTip({ ...took, takeTipDismissed: true }, false, { captions: false, burnIn: false })).toBeNull();
+  });
+});
+
+describe('upgradeMomentBody', () => {
+  const { upgradeMomentBody } = require('../firstRun');
+  it('names only the Pro benefits that work on this device', () => {
+    expect(upgradeMomentBody({ voiceFollow: true, burnIn: true })).toBe('export.upgradeBody');
+    expect(upgradeMomentBody({ voiceFollow: true, burnIn: false })).toBe('export.upgradeBodyNoStyles');
+    expect(upgradeMomentBody({ voiceFollow: false, burnIn: true })).toBe('export.upgradeBodyStylesOnly');
+  });
+  it('has nothing to say when no Pro benefit works here', () => {
+    expect(upgradeMomentBody({ voiceFollow: false, burnIn: false })).toBeNull();
+  });
+});

@@ -140,7 +140,7 @@ export const sample: SampleScript = {
 
 El truco es este: estoy leyendo esto ahora mismo, pero no se nota — porque las palabras están justo debajo de la cámara.
 
-Si hago una pausa, el guion me espera. Cuando sigo hablando, me sigue el ritmo.
+El guion avanza a un ritmo constante, y puedo hacerlo más rápido o más lento antes de grabar.
 
 Pruébalo tú: toca Grabar, lee esto en voz alta y verás lo natural que se siente.`,
 };

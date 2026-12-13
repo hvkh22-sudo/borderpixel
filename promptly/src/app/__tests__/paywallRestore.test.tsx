@@ -14,7 +14,7 @@ jest.mock('../../services/purchases', () => ({
   restore: () => mockRestore(),
 }));
 let mockBurnInOk = false;
-jest.mock('../../services/deviceSupport', () => ({ support: { burnIn: () => ({ ok: mockBurnInOk }) } }));
+jest.mock('../../services/deviceSupport', () => ({ support: { burnIn: () => ({ ok: mockBurnInOk }), voiceFollow: () => ({ ok: true }) } }));
 jest.mock('../../services/analytics', () => ({ track: (e: unknown) => mockTrack(e) }));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },

@@ -33,3 +33,26 @@ describe('store claims versus build flags', () => {
     expect(conflicts({}, { 'p.html': htmlText('<p class="AI">Voice Follow</p><!-- AI -->') }, ['aiStudio'])).toEqual([]);
   });
 });
+
+// Launch build review 2026-12-13.
+describe('store claims that no build backs', () => {
+  const { shotTexts } = require('../storeClaims');
+  it('flags "advanced display and recording options" as a Pro benefit in every build', () => {
+    const t = { 'en.txt': 'Pro unlocks unlimited Voice Follow and advanced display and recording options.', 'he.txt': 'Pro פותח מעקב קולי ואפשרויות תצוגה והקלטה מתקדמות.' };
+    expect(conflicts({ EXPO_PUBLIC_FLAG_BURN_IN: 'on' }, t)).toEqual([
+      { flag: 'proAdvancedOptions', file: 'en.txt' },
+      { flag: 'proAdvancedOptions', file: 'he.txt' },
+    ]);
+  });
+  it('treats captions exported "as video" as a burn-in promise', () => {
+    expect(conflicts({}, { 's.txt': 'Edit, style and export them as video or SRT.', 'h.txt': 'מייצאים כסרטון או כקובץ SRT' })).toEqual([
+      { flag: 'burnIn', file: 's.txt' },
+      { flag: 'burnIn', file: 'h.txt' },
+    ]);
+  });
+  it('reads the copy of the launch screenshot manifests, not their notes', () => {
+    const texts = shotTexts();
+    expect(Object.keys(texts).sort()).toEqual(['scripts/store-screenshots/manifest-simulator.json', 'scripts/store-screenshots/manifest.json']);
+    expect(conflicts({}, texts, ['aiStudio'])).toEqual([]);
+  });
+});

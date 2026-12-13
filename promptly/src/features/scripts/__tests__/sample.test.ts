@@ -39,3 +39,14 @@ describe('sampleScriptFor', () => {
     expect(sampleScriptFor('xx')).toBe(SAMPLE_SCRIPT);
   });
 });
+
+// Launch build review 2026-12-13: the first take runs in Timed mode, which never waits for a pause.
+describe('sample script honesty', () => {
+  const VOICE_FOLLOW_CLAIM = /waits for me|keeps up|me espera|me sigue|me acompanha|m’attend|suit mon rythme|wartet das Skript|läuft es mit|ينتظرني|يواكبني|מחכה לי|ממשיך איתי/;
+  it.each([...UI_LANGUAGES])('does not promise that the script follows the speaker (%s)', (lang) => {
+    expect(sampleScriptFor(lang).body).not.toMatch(VOICE_FOLLOW_CLAIM);
+  });
+  it('does not gender the speaker in Hebrew', () => {
+    expect(sampleScriptFor('he').body).not.toMatch(/אני (קורא|עוצר|ממשיך)\b/);
+  });
+});

@@ -139,7 +139,7 @@ export const sample: SampleScript = {
 
 Der Trick: Ich lese das hier gerade ab, aber man sieht es nicht — weil die Wörter direkt unter der Kamera stehen.
 
-Wenn ich eine Pause mache, wartet das Skript auf mich. Wenn ich weiterrede, läuft es mit.
+Das Skript läuft in gleichmäßigem Tempo, und ich kann es vor der Aufnahme schneller oder langsamer stellen.
 
 Probier es selbst aus: Tippe auf Aufnehmen, lies das hier laut vor und merk, wie natürlich es sich anfühlt.`,
 };

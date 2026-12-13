@@ -23,6 +23,7 @@ import { useSingleFlight } from "../../hooks/useSingleFlight";
 import { announce } from "../../hooks/useAnnounce";
 import { formatClock, t } from "../../localization/i18n";
 import { getRepositories } from "../../services/db";
+import { support } from "../../services/deviceSupport";
 import { logDiagnostic } from "../../services/diagnosticsLog";
 import { deleteRecordingFile, recordingFile } from "../../services/files";
 import { useAccess } from "../../state/access";
@@ -72,7 +73,12 @@ export default function Take() {
   const wordHighlight = useSettings((s) => s.captionWordHighlight);
   const access = useAccess((s) => s.access);
   const usage = useAccess((s) => s.usage);
+  // Without burn-in (the launch build) captions leave the app only as an SRT file: the overlay is a
+  // preview and says so; where captions are unsupported, Add captions is not offered at all.
+  const burnInOk = support.burnIn().ok;
+  const captionsOk = support.captions().ok;
   const highlightOn =
+    burnInOk &&
     wordHighlight &&
     checkFeature("captionWordHighlight", access, usage).allowed;
 
@@ -90,7 +96,10 @@ export default function Take() {
   }, [hasRec, firstRunHydrated]);
   const tip =
     firstRunHydrated && rec && exists
-      ? takeTip(firstRunFlags, !!rec.cues?.length)
+      ? takeTip(firstRunFlags, !!rec.cues?.length, {
+          captions: captionsOk,
+          burnIn: burnInOk,
+        })
       : null;
 
   if (!rec) {
@@ -169,19 +178,21 @@ export default function Take() {
     <Screen
       footer={
         <View style={styles.footer}>
-          <Button
-            testID="take-captions"
-            label={
-              rec.cues ? t("preview.editCaptions") : t("preview.addCaptions")
-            }
-            icon="text"
-            variant="secondary"
-            onPress={once(
-              () => (player.pause(), router.push(`/captions/${rec.id}`)),
-            )}
-            style={styles.flex}
-            disabled={!exists || restoring}
-          />
+          {captionsOk ? (
+            <Button
+              testID="take-captions"
+              label={
+                rec.cues ? t("preview.editCaptions") : t("preview.addCaptions")
+              }
+              icon="text"
+              variant="secondary"
+              onPress={once(
+                () => (player.pause(), router.push(`/captions/${rec.id}`)),
+              )}
+              style={styles.flex}
+              disabled={!exists || restoring}
+            />
+          ) : null}
           <Button
             testID="take-export"
             label={t("preview.export")}
@@ -211,7 +222,8 @@ export default function Take() {
             {rec.cues && rec.captionStyle ? (
               <CaptionPreview
                 text={activeCue?.text ?? null}
-                styleId={rec.captionStyle}
+                // A style reaches the video only through burn-in; without it the preview stays neutral.
+                styleId={burnInOk ? rec.captionStyle : "clean"}
                 position={rec.captionPosition}
                 frameWidth={frameWidth}
                 activeWord={
@@ -228,6 +240,16 @@ export default function Take() {
           </Text>
         )}
       </View>
+      {exists && !!rec.cues?.length && rec.captionStyle && !burnInOk ? (
+        <Text
+          testID="take-captions-preview-only"
+          variant="caption"
+          muted
+          center
+        >
+          {t("preview.captionsPreviewOnly")}
+        </Text>
+      ) : null}
       {(audioIssue && !restored) || rec.audioMissing ? (
         <Text variant="callout" muted center accessibilityLiveRegion="polite">
           {t("record.savedNoAudio")}
@@ -268,11 +290,13 @@ export default function Take() {
       {tip ? (
         <InlineTip
           testID="take-tip"
-          icon={tip === "captions" ? "text-outline" : "share-outline"}
+          icon={tip === "export" ? "share-outline" : "text-outline"}
           message={t(
             tip === "captions"
               ? "firstRun.takeTipCaptions"
-              : "firstRun.takeTipExport",
+              : tip === "captionsSrt"
+                ? "firstRun.takeTipCaptionsSrt"
+                : "firstRun.takeTipExport",
           )}
           onDismiss={() =>
             useFirstRun

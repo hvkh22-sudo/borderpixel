@@ -141,7 +141,7 @@ export const sample: SampleScript = {
 
 O truque é o seguinte: estou lendo isto agora mesmo, mas não parece — porque as palavras ficam logo abaixo da câmera.
 
-Se eu faço uma pausa, o roteiro me espera. Quando continuo falando, ele me acompanha.
+O roteiro rola num ritmo constante, e dá para deixar mais rápido ou mais devagar antes de gravar.
 
 Experimente você também: toque em Gravar, leia isto em voz alta e veja como fica natural.`,
 };

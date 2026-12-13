@@ -133,10 +133,34 @@ export function shouldShowUpgradeMoment(flagsBeforeExport: FirstRunFlags, isPro:
   return !isPro && !flagsBeforeExport.firstExport && !flagsBeforeExport.upgradeMomentSeen;
 }
 
-export type TakeTip = 'captions' | 'export';
+/** Which Pro benefits work in this build on this device. */
+export interface ProSupport {
+  voiceFollow: boolean;
+  burnIn: boolean;
+}
 
-/** Take screen hint after the first take: captions first, then export. */
-export function takeTip(flags: FirstRunFlags, hasCaptions: boolean): TakeTip | null {
+/**
+ * The upgrade note's text, naming only Pro benefits that work here; null when none does (then the
+ * note is not shown). Caption styles reach the video only through burn-in.
+ */
+export function upgradeMomentBody(s: ProSupport): 'export.upgradeBody' | 'export.upgradeBodyNoStyles' | 'export.upgradeBodyStylesOnly' | null {
+  if (s.voiceFollow) return s.burnIn ? 'export.upgradeBody' : 'export.upgradeBodyNoStyles';
+  return s.burnIn ? 'export.upgradeBodyStylesOnly' : null;
+}
+
+/** 'captionsSrt': the captions step when Export can only share them as an SRT file (no burn-in). */
+export type TakeTip = 'captions' | 'captionsSrt' | 'export';
+
+/**
+ * Take screen hint after the first take: captions first, then export. Where captions are
+ * unsupported it goes straight to Export; without burn-in it promises an SRT file, not a captioned video.
+ */
+export function takeTip(
+  flags: FirstRunFlags,
+  hasCaptions: boolean,
+  device: { captions: boolean; burnIn: boolean } = { captions: true, burnIn: true },
+): TakeTip | null {
   if (!flags.firstTakeRecorded || flags.firstExport || flags.takeTipDismissed) return null;
-  return hasCaptions ? 'export' : 'captions';
+  if (hasCaptions || !device.captions) return 'export';
+  return device.burnIn ? 'captions' : 'captionsSrt';
 }

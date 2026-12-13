@@ -16,7 +16,6 @@ tags:
     file: shared/record-timed-take.yaml
     env:
       SHOT_PREFIX: "03"
-- assertVisible:
-    id: take-captions
+# Add captions (take-captions) is shown only where captions are supported, so only Export is asserted.
 - assertVisible:
     id: take-export

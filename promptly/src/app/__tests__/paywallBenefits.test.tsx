@@ -1,0 +1,74 @@
+/* Paywall: sells only what works in this build and on this device (launch build review 2026-12-13). */
+import { screen } from '@testing-library/react-native';
+
+import { renderScreen } from './testUtils';
+import { FREE_ACCESS } from '../../features/monetization/entitlements';
+import { useAccess } from '../../state/access';
+
+const mockParams: { trigger?: string } = {};
+const mockSupport = { burnIn: true, voiceFollow: true };
+jest.mock('../../services/purchases', () => ({
+  fetchPackages: () => Promise.resolve({ monthly: { identifier: 'm', product: { priceString: '$4.99', price: 4.99 } }, annual: null, lifetime: null }),
+  purchase: jest.fn(),
+  restore: jest.fn(),
+}));
+jest.mock('../../services/ai', () => ({ aiAvailable: () => false }));
+jest.mock('../../services/deviceSupport', () => ({
+  support: {
+    burnIn: () => (mockSupport.burnIn ? { ok: true } : { ok: false, reason: 'flag_off' }),
+    voiceFollow: () => (mockSupport.voiceFollow ? { ok: true } : { ok: false, reason: 'os_too_old' }),
+    captions: () => ({ ok: true }),
+  },
+}));
+jest.mock('../../services/analytics', () => ({ track: jest.fn() }));
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
+  useLocalSearchParams: () => mockParams,
+}));
+
+const Paywall = require('../paywall').default;
+
+beforeEach(() => {
+  useAccess.getState().setAccess(FREE_ACCESS);
+  mockSupport.burnIn = true;
+  mockSupport.voiceFollow = true;
+  delete mockParams.trigger;
+});
+
+async function open() {
+  await renderScreen(<Paywall />);
+  await screen.findByLabelText('Monthly, $4.99/month');
+}
+
+describe('Paywall benefits', () => {
+  it('never lists "Advanced display and recording options": no option is behind Pro', async () => {
+    await open();
+    expect(screen.queryByText('Advanced display and recording options')).toBeNull();
+  });
+
+  it('lists Voice Follow and caption styles where they work', async () => {
+    await open();
+    expect(screen.getByText('Unlimited Voice Follow')).toBeTruthy();
+    expect(screen.getByText('All caption styles + word highlighting')).toBeTruthy();
+  });
+
+  it('does not sell Voice Follow on a device that cannot run it', async () => {
+    mockSupport.voiceFollow = false;
+    await open();
+    expect(screen.queryByText('Unlimited Voice Follow')).toBeNull();
+  });
+
+  it.each(['captionStyle', 'captionWordHighlight'])('drops the %s headline without burn-in', async (trigger) => {
+    mockSupport.burnIn = false;
+    mockParams.trigger = trigger;
+    await open();
+    expect(screen.queryByText(/is part of Pro/)).toBeNull();
+    expect(screen.getByText('Record with confidence, every time.')).toBeTruthy();
+  });
+
+  it('keeps the caption style headline when burn-in works', async () => {
+    mockParams.trigger = 'captionStyle';
+    await open();
+    expect(screen.getByText('This caption style is part of Pro.')).toBeTruthy();
+  });
+});

@@ -141,7 +141,7 @@ export const sample: SampleScript = {
 
 L’astuce : je lis ce texte en ce moment même, mais ça ne se voit pas — parce que les mots sont juste sous la caméra.
 
-Si je fais une pause, le script m’attend. Quand je reprends, il suit mon rythme.
+Le script défile à vitesse constante, et je peux l’accélérer ou le ralentir avant de filmer.
 
 Essayez par vous-même : touchez Filmer, lisez ce texte à voix haute et voyez à quel point c’est naturel.`,
 };

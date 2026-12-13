@@ -14,6 +14,12 @@ const mockParams: Record<string, string> = {};
 const mockTranscribe = jest.fn();
 
 jest.mock('../../services/db', () => ({ getRepositories: () => Promise.resolve(mockRepos) }));
+// Real device support (burn-in off, as in the production build) unless a test turns burn-in on.
+let mockBurnInOn = false;
+jest.mock('../../services/deviceSupport', () => {
+  const actual = jest.requireActual('../../services/deviceSupport');
+  return { ...actual, support: { ...actual.support, burnIn: () => (mockBurnInOn ? { ok: true } : actual.support.burnIn()) } };
+});
 jest.mock('../../services/transcription', () => ({
   ...jest.requireActual('../../services/transcription'),
   transcribeRecording: (...a: unknown[]) => mockTranscribe(...a),
@@ -141,6 +147,22 @@ describe('Captions editor', () => {
     expect(screen.getByLabelText('Caption 1, starts at 0:00')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Shift all captions 0.1 seconds earlier' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Merge with next' }).props.accessibilityState).toMatchObject({ disabled: true });
-    expect(screen.getAllByLabelText('Style').map((e) => e.props.accessibilityRole)).toEqual(['header', 'radiogroup']);
+  });
+
+  it('labels the style picker as a header and a radio group where burn-in can use it', async () => {
+    mockBurnInOn = true;
+    try {
+      const sc = await mockRepos.scripts.create({ title: 'T', body: 'Write your script.' });
+      const r = await mockRepos.recordings.add({ scriptId: sc.id, fileName: 'take.mp4', durationMs: 4000, width: null, height: null, status: 'ready' });
+      mockParams.id = r.id;
+      mockTranscribe.mockResolvedValue({ transcript: 'write your script', segments: [{ text: 'write', startMs: 0, endMs: 350, confidence: 0.9 }] });
+      const Captions = require('../captions/[id]').default;
+      await renderScreen(<Captions />);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Generate captions' }));
+      await screen.findByRole('button', { name: 'Play from 0:00' });
+      expect(screen.getAllByLabelText('Style').map((e) => e.props.accessibilityRole)).toEqual(['header', 'radiogroup']);
+    } finally {
+      mockBurnInOn = false;
+    }
   });
 });

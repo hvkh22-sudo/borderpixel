@@ -27,7 +27,7 @@ PRIVATE BY DESIGN
 • Analytics are off unless you turn them on
 
 FREE AND PRO
-Record and export without a watermark for free. Pro unlocks unlimited Voice Follow and advanced display and recording options. Subscriptions renew automatically unless cancelled at least 24 hours before the end of the period; manage them in your App Store account settings.
+Record and export without a watermark for free. Pro unlocks unlimited Voice Follow. Subscriptions renew automatically unless cancelled at least 24 hours before the end of the period; manage them in your App Store account settings.
 
 Terms: https://hvkh22-sudo.github.io/borderpixel/apps/promptly/terms/
 Privacy: https://hvkh22-sudo.github.io/borderpixel/apps/promptly/privacy/

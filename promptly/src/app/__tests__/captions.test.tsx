@@ -15,6 +15,12 @@ const mockPush = jest.fn();
 const mockTranscribe = jest.fn();
 
 jest.mock('../../services/db', () => ({ getRepositories: () => Promise.resolve(mockRepos) }));
+// Burn-in on (TestFlight / diagnostics override) unless a test turns it off like the production build.
+let mockBurnInOk = true;
+jest.mock('../../services/deviceSupport', () => {
+  const actual = jest.requireActual('../../services/deviceSupport');
+  return { ...actual, support: { ...actual.support, burnIn: () => (mockBurnInOk ? { ok: true } : { ok: false, reason: 'flag_off' }) } };
+});
 jest.mock('../../services/transcription', () => ({
   ...jest.requireActual('../../services/transcription'),
   transcribeRecording: (...a: unknown[]) => mockTranscribe(...a),
@@ -37,6 +43,7 @@ beforeEach(async () => {
   mockRepos = await createRepos();
   mockPush.mockClear();
   mockTranscribe.mockReset();
+  mockBurnInOk = true;
   useAccess.setState({ access: FREE_ACCESS });
   useSettings.setState({ captionWordHighlight: false });
 });
@@ -219,6 +226,63 @@ describe('Captions editor', () => {
     await fireEvent.press(await screen.findByLabelText('Generate captions'));
     expect(await screen.findByText('Timing is approximate on this device. Word highlighting is unavailable.')).toBeTruthy();
     expect(screen.queryByLabelText('Word highlighting')).toBeNull();
+  });
+
+  // Launch build review 2026-12-13: without burn-in, style and word highlight reach no exported file.
+  describe('without burn-in (production build)', () => {
+    beforeEach(() => {
+      mockBurnInOk = false;
+    });
+
+    it('hides the style picker, so nothing is sold as Pro that only changes the preview', async () => {
+      await setupTake();
+      mockTranscribe.mockResolvedValue(timedResult);
+      const Captions = require('../captions/[id]').default;
+      await renderScreen(<Captions />);
+      await fireEvent.press(await screen.findByLabelText('Generate captions'));
+      await screen.findByDisplayValue('Write your script');
+      expect(screen.queryByLabelText('Creator Bold, PRO')).toBeNull();
+      expect(screen.queryByLabelText('Soft Box')).toBeNull();
+      expect(screen.queryByText('PRO')).toBeNull();
+      expect(mockPush).not.toHaveBeenCalled();
+    });
+
+    it('hides word highlighting and its hints', async () => {
+      await setupTake();
+      useSettings.setState({ captionWordHighlight: true });
+      useAccess.setState({ access: { ...FREE_ACCESS, isPro: true, source: 'subscription' } });
+      mockTranscribe.mockResolvedValue(timedResult);
+      const Captions = require('../captions/[id]').default;
+      await renderScreen(<Captions />);
+      await fireEvent.press(await screen.findByLabelText('Generate captions'));
+      await screen.findByDisplayValue('Write your script');
+      expect(screen.queryByLabelText('Word highlighting')).toBeNull();
+      expect(screen.queryByText('Choose Soft Box, Creator Bold or Pop to see the highlight.')).toBeNull();
+      expect(screen.queryByTestId('caption-active-word', { includeHiddenElements: true })).toBeNull();
+    });
+
+    it('previews a Pro style saved earlier as the neutral style, and keeps it stored on save', async () => {
+      const r = await setupTake();
+      await mockRepos.recordings.saveCaptions(r.id, [{ id: 'c1', startMs: 0, endMs: 4000, text: 'Hello there' }] as never, 'bold');
+      const Captions = require('../captions/[id]').default;
+      await renderScreen(<Captions />);
+      await screen.findByDisplayValue('Hello there');
+      expect(screen.getByText('Hello there', { includeHiddenElements: true })).toBeTruthy();
+      expect(screen.queryByText('HELLO THERE', { includeHiddenElements: true })).toBeNull();
+      await fireEvent.changeText(screen.getByDisplayValue('Hello there'), 'Hello again');
+      await fireEvent.press(screen.getByLabelText('Save captions'));
+      expect((await mockRepos.recordings.get(r.id))?.captionStyle).toBe('bold');
+    });
+
+    it('does not mention word highlighting in the estimated-timing note', async () => {
+      await setupTake();
+      mockTranscribe.mockResolvedValue({ transcript: 'write your script', segments: [{ text: 'write your script', startMs: 0, endMs: 1200, confidence: 0.9 }] });
+      const Captions = require('../captions/[id]').default;
+      await renderScreen(<Captions />);
+      await fireEvent.press(await screen.findByLabelText('Generate captions'));
+      expect(await screen.findByText('Timing is approximate on this device.')).toBeTruthy();
+      expect(screen.queryByText(/Word highlighting/)).toBeNull();
+    });
   });
 
   it('shows part progress on long takes and can be cancelled', async () => {

@@ -7,7 +7,6 @@ import { decorative } from '../../components/a11y';
 import { Button } from '../../components/Button';
 import { InlineTip } from '../../components/InlineTip';
 import { ListRow } from '../../components/ListRow';
-import { ProBadge } from '../../components/ProBadge';
 import { Screen } from '../../components/Screen';
 import { Section } from '../../components/Section';
 import { Segmented } from '../../components/Segmented';
@@ -346,14 +345,6 @@ export default function Prepare() {
         />
       </Section>
       <MicCheckSheet visible={micOpen} onClose={() => setMicOpen(false)} onResult={setMicVerdict} />
-      {!access.isPro ? (
-        <View style={styles.proRow}>
-          <ProBadge />
-          <Text variant="caption" muted>
-            {t('paywall.benefit4')}
-          </Text>
-        </View>
-      ) : null}
     </Screen>
   );
 }
@@ -365,5 +356,4 @@ const styles = StyleSheet.create({
   presetText: { flex: 1, gap: 2 },
   paceRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingBottom: spacing.sm },
   flex: { flex: 1 },
-  proRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, justifyContent: 'center' },
 });
