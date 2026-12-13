@@ -12,11 +12,12 @@ import { createRepos, renderScreen } from './testUtils';
 let mockRepos: Awaited<ReturnType<typeof createRepos>>;
 const mockParams: Record<string, string> = {};
 const mockRunStudio = jest.fn();
+const mockAi = { on: true };
 
 jest.mock('../../services/db', () => ({ getRepositories: () => Promise.resolve(mockRepos) }));
 jest.mock('../../services/ai', () => ({
   ...jest.requireActual('../../services/ai'),
-  aiAvailable: () => true,
+  aiAvailable: () => mockAi.on,
   runStudio: (...a: unknown[]) => mockRunStudio(...a),
 }));
 jest.mock('expo-router', () => ({
@@ -29,6 +30,7 @@ beforeEach(async () => {
   mockRepos = await createRepos();
   for (const k of Object.keys(mockParams)) delete mockParams[k];
   mockRunStudio.mockReset();
+  mockAi.on = true;
   jest.mocked(router.back).mockClear();
   jest.mocked(router.push).mockClear();
   useSettings.getState().hydrate({ onboardingDone: true, aiConsent: true });
@@ -104,5 +106,29 @@ describe('Studio', () => {
     await fireEvent.changeText(screen.getByLabelText('What is the video about?'), 'Something');
     await fireEvent.press(screen.getByLabelText('Generate'));
     expect(await screen.findByText(/can’t help with this request/)).toBeTruthy();
+  });
+});
+
+describe('Version history (AI off)', () => {
+  beforeEach(() => {
+    mockAi.on = false;
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('a failed load shows the error and Retry (not "No versions"), logs it, and Retry lists the versions', async () => {
+    const s = await mockRepos.scripts.create({ title: 'T', body: 'current' });
+    await mockRepos.scripts.addVersion(s.id, 'OLDER TEXT', 'manual');
+    Object.assign(mockParams, { scriptId: s.id });
+    jest.spyOn(mockRepos.scripts, 'listVersions').mockRejectedValueOnce(new Error('SQLITE_IOERR'));
+    const Studio = require('../studio').default;
+    await renderScreen(<Studio />);
+    expect(await screen.findByText('Something went wrong. Please try again.')).toBeTruthy();
+    expect(screen.queryByText('No earlier versions of this script yet.')).toBeNull();
+    const { diagnosticsLog } = require('../../services/diagnosticsLog');
+    expect(diagnosticsLog.entries().at(-1)).toMatchObject({ source: 'storage', code: 'versions_load_failed', message: 'SQLITE_IOERR' });
+
+    await fireEvent.press(screen.getByTestId('studio-load-retry'));
+    expect(await screen.findByText('OLDER TEXT')).toBeTruthy();
+    expect(screen.queryByText('Something went wrong. Please try again.')).toBeNull();
   });
 });

@@ -166,6 +166,7 @@ export const de: Strings = {
     fitOver: '{over} s länger als 90 Sekunden',
     saved: 'Gespeichert',
     saving: 'Wird gespeichert…',
+    notSaved: 'Nicht gespeichert, neuer Versuch…',
     record: 'Aufnehmen',
     aiImprove: 'KI',
     pasteAppend: 'Einfügen',
@@ -329,7 +330,7 @@ export const de: Strings = {
   },
   record: {
     permissionTitle: 'Kamera und Mikrofon',
-    permissionBody: 'Promptly braucht Kamera und Mikrofon, um dein Video aufzunehmen. Aufnahmen bleiben auf deinem Gerät.',
+    permissionBody: 'Promptly braucht Kamera und Mikrofon, um dein Video aufzunehmen. Aufnahmen werden auf deinem Handy gespeichert.',
     permissionAllow: 'Zugriff erlauben',
     permissionSettings: 'Einstellungen öffnen',
     speechPermissionBody: 'Stimm-Tracking hört dir zu, um das Skript mitlaufen zu lassen. Wo möglich, wird der Ton auf deinem Gerät verarbeitet.',
@@ -440,9 +441,7 @@ export const de: Strings = {
   export: {
     title: 'Exportieren',
     upgradeTitle: 'Dein erstes Video ist draußen',
-    upgradeBody: 'Aufnehmen, Untertiteln und Exportieren bleibt bei Promptly kostenlos und ohne Wasserzeichen. Pro bietet unbegrenztes Stimm-Tracking und die auffälligen Untertitel-Stile.',
     upgradeBodyNoStyles: 'Aufnehmen, Untertiteln und Exportieren bleibt bei Promptly kostenlos und ohne Wasserzeichen. Pro bietet unbegrenztes Stimm-Tracking.',
-    upgradeBodyStylesOnly: 'Aufnehmen, Untertiteln und Exportieren bleibt bei Promptly kostenlos und ohne Wasserzeichen. Pro bietet die auffälligen Untertitel-Stile und Wort-Hervorhebung.',
     upgradeSee: 'Pro ansehen',
     upgradeLater: 'Jetzt nicht',
     withCaptions: 'Untertitel ins Video einbrennen',
@@ -468,7 +467,6 @@ export const de: Strings = {
     title: 'Promptly Pro',
     subtitle: 'Nimm jedes Mal selbstsicher auf.',
     benefit1: 'Unbegrenztes Stimm-Tracking',
-    benefit2: 'Alle Untertitel-Stile + Wort-Hervorhebung',
     benefit3: '150 KI-Skript-Anfragen pro Monat',
     monthly: 'Monatlich',
     annual: 'Jährlich',
@@ -503,8 +501,6 @@ export const de: Strings = {
     },
     trigger: {
       voiceFollow: 'Deine Gratis-Takes mit Stimm-Tracking sind aufgebraucht.',
-      captionStyle: 'Dieser Untertitel-Stil gehört zu Pro.',
-      captionWordHighlight: 'Wort-Hervorhebung gehört zu Pro.',
       firstExport: 'Super gemacht mit deinem ersten Video! Das bietet dir Pro zusätzlich.',
       general: '',
     },

@@ -548,6 +548,11 @@ export class RecordingRepository {
 /** Prefix of free-tier usage counters in the key/value store; they survive "Delete all my data". */
 export const USAGE_KEY_PREFIX = 'usage.';
 
+/** A usage counter read from storage: a finite non-negative integer, anything else counts as 0. */
+export function toUsageCount(value: unknown): number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : 0;
+}
+
 /** JSON key/value store for settings, usage counters and cached state. */
 export class KeyValueStore {
   constructor(private readonly db: SqlExecutor) {}
@@ -569,11 +574,22 @@ export class KeyValueStore {
     ]);
   }
 
+  /**
+   * Adds `by` to a counter in one statement, so two increments at once both count. A stored value
+   * that is not a plain non-negative integer (corrupt, negative, fractional, too large) counts as 0;
+   * the result is never below 0.
+   */
   async increment(key: string, by = 1): Promise<number> {
-    const current = await this.get<number>(key, 0);
-    const next = current + by;
-    await this.set(key, next);
-    return next;
+    const step = Number.isFinite(by) ? Math.trunc(by) : 0;
+    const row = await this.db.getFirstAsync<{ value: string }>(
+      `INSERT INTO kv (key, value) VALUES (?, CAST(MAX(0, CAST(? AS INTEGER)) AS TEXT))
+       ON CONFLICT(key) DO UPDATE SET value = CAST(MAX(0,
+         CASE WHEN value GLOB '[0-9]*' AND value NOT GLOB '*[^0-9]*' AND length(value) <= 15 THEN CAST(value AS INTEGER) ELSE 0 END
+         + CAST(? AS INTEGER)) AS TEXT)
+       RETURNING value`,
+      [key, step, step],
+    );
+    return toUsageCount(Number(row?.value ?? 0));
   }
 
   async remove(key: string): Promise<void> {

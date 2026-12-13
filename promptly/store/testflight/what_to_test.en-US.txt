@@ -7,8 +7,8 @@ Then please try:
 1. Start a script: write, paste, pick a template, or import a .txt / .md file.
 2. In the editor, add a pause mark (//) and watch the length meter (15/30/60/90 s).
 3. Record a take with Timed scrolling, then try Voice Follow: the script moves as you speak.
-4. Add captions, turn on "Burn captions into video" in Export and save to Photos. Check the captions are inside
-   the video and the teleprompter text is not.
+4. Add captions and fix a word, then in Export save the video to Photos and tap "Share captions (.srt)".
+   Check the teleprompter text is not in the video and the captions file opens in your editing app.
 5. Mark a best take and add a note.
 6. Try the app in Hebrew if your phone is set to Hebrew.
 

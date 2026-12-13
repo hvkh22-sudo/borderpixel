@@ -4,9 +4,10 @@
  * hardcoded; the only input is what the purchase SDK reports.
  *
  * Product offer (PROVISIONAL — prices and allowances need founder approval):
- *  - Free: scripts, manual + timed prompter, 1080p recording, export without
- *    watermark, captions (Clean style + SRT), Voice Follow trial, small AI quota.
- *  - Pro (monthly/annual): everything, monthly AI allowance.
+ *  - Free: everything except unlimited Voice Follow (founder decision F7, 2026-12-13: "only Voice
+ *    Follow locks"): scripts, prompter, recording, export without watermark, captions in every
+ *    style with word highlighting, SRT, a Voice Follow trial, small AI quota.
+ *  - Pro (monthly/annual): unlimited Voice Follow, monthly AI allowance.
  *  - Lifetime: every on-device Pro feature permanently + one-time AI credit
  *    grant. Cloud AI beyond that uses optional credit packs. Never "unlimited".
  */
@@ -116,7 +117,18 @@ export type GateResult =
   | { allowed: true; reason?: 'trial'; remaining?: number }
   | { allowed: false; reason: 'pro_required' | 'trial_exhausted' };
 
-const FREE_FEATURES: ReadonlySet<Feature> = new Set<Feature>(['captions', 'burnInCaptions', 'srtExport', 'aiScript']);
+/** F7: only Voice Follow locks (after its free trial); every other feature is free. */
+const FREE_FEATURES: ReadonlySet<Feature> = new Set<Feature>([
+  'captions',
+  'captionStylePremium',
+  'captionWordHighlight',
+  'burnInCaptions',
+  'srtExport',
+  'advancedDisplay',
+  'recording4k',
+  'scriptFolders',
+  'aiScript',
+]);
 
 export function checkFeature(feature: Feature, access: AccessState, usage: UsageState): GateResult {
   if (access.isPro) return { allowed: true };

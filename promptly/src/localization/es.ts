@@ -166,6 +166,7 @@ export const es: Strings = {
     fitOver: 'Supera los 90 segundos por {over} s',
     saved: 'Guardado',
     saving: 'Guardando…',
+    notSaved: 'No guardado, reintentando…',
     record: 'Grabar',
     aiImprove: 'IA',
     pasteAppend: 'Pegar',
@@ -329,7 +330,7 @@ export const es: Strings = {
   },
   record: {
     permissionTitle: 'Cámara y micrófono',
-    permissionBody: 'Promptly necesita la cámara y el micrófono para grabar tu video. Las grabaciones se quedan en tu dispositivo.',
+    permissionBody: 'Promptly necesita la cámara y el micrófono para grabar tu video. Las grabaciones se guardan en tu teléfono.',
     permissionAllow: 'Permitir acceso',
     permissionSettings: 'Abrir Configuración',
     speechPermissionBody: 'El Seguimiento de voz escucha lo que dices para mover el guion. El audio se procesa en tu dispositivo cuando es posible.',
@@ -440,9 +441,7 @@ export const es: Strings = {
   export: {
     title: 'Exportar',
     upgradeTitle: '¡Tu primer video ya salió!',
-    upgradeBody: 'Con Promptly puedes grabar, subtitular y exportar gratis y sin marca de agua. Pro agrega el Seguimiento de voz ilimitado y los estilos de subtítulos más llamativos.',
     upgradeBodyNoStyles: 'Con Promptly puedes grabar, subtitular y exportar gratis y sin marca de agua. Pro agrega el Seguimiento de voz ilimitado.',
-    upgradeBodyStylesOnly: 'Con Promptly puedes grabar, subtitular y exportar gratis y sin marca de agua. Pro agrega los estilos de subtítulos más llamativos y el resaltado de palabras.',
     upgradeSee: 'Ver Pro',
     upgradeLater: 'Ahora no',
     withCaptions: 'Incrustar subtítulos en el video',
@@ -468,7 +467,6 @@ export const es: Strings = {
     title: 'Promptly Pro',
     subtitle: 'Graba con confianza, siempre.',
     benefit1: 'Seguimiento de voz ilimitado',
-    benefit2: 'Todos los estilos de subtítulos + resaltado de palabras',
     benefit3: '150 solicitudes de guion con IA al mes',
     monthly: 'Mensual',
     annual: 'Anual',
@@ -503,8 +501,6 @@ export const es: Strings = {
     },
     trigger: {
       voiceFollow: 'Ya usaste tus tomas gratis con Seguimiento de voz.',
-      captionStyle: 'Este estilo de subtítulos es parte de Pro.',
-      captionWordHighlight: 'El resaltado de palabras es parte de Pro.',
       firstExport: 'Buen trabajo con tu primer video. Esto es lo que agrega Pro.',
       general: '',
     },

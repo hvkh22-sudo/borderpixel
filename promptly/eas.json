@@ -8,14 +8,16 @@
       "developmentClient": true,
       "distribution": "internal",
       "env": {
-        "EXPO_PUBLIC_FLAG_BURN_IN": "on"
+        "EXPO_PUBLIC_FLAG_BURN_IN": "on",
+        "EXPO_PUBLIC_DIAGNOSTICS_OVERRIDES": "on"
       }
     },
     "preview": {
       "distribution": "internal",
       "channel": "preview",
       "env": {
-        "EXPO_PUBLIC_FLAG_BURN_IN": "on"
+        "EXPO_PUBLIC_FLAG_BURN_IN": "on",
+        "EXPO_PUBLIC_DIAGNOSTICS_OVERRIDES": "on"
       }
     },
     "production": {
@@ -25,18 +27,12 @@
     "testflight": {
       "distribution": "store",
       "channel": "testflight",
-      "autoIncrement": true,
-      "env": {
-        "EXPO_PUBLIC_FLAG_BURN_IN": "on"
-      }
+      "autoIncrement": true
     },
     "play": {
       "distribution": "store",
       "channel": "play",
       "autoIncrement": true,
-      "env": {
-        "EXPO_PUBLIC_FLAG_BURN_IN": "on"
-      },
       "android": {
         "buildType": "app-bundle"
       }

@@ -128,12 +128,11 @@ describe('takeTip on what the device and build support', () => {
 
 describe('upgradeMomentBody', () => {
   const { upgradeMomentBody } = require('../firstRun');
-  it('names only the Pro benefits that work on this device', () => {
-    expect(upgradeMomentBody({ voiceFollow: true, burnIn: true })).toBe('export.upgradeBody');
-    expect(upgradeMomentBody({ voiceFollow: true, burnIn: false })).toBe('export.upgradeBodyNoStyles');
-    expect(upgradeMomentBody({ voiceFollow: false, burnIn: true })).toBe('export.upgradeBodyStylesOnly');
+  // F7: Pro is unlimited Voice Follow only; caption styles are free, with or without burn-in.
+  it('names unlimited Voice Follow, the only Pro benefit, where it works', () => {
+    expect(upgradeMomentBody({ voiceFollow: true })).toBe('export.upgradeBodyNoStyles');
   });
-  it('has nothing to say when no Pro benefit works here', () => {
-    expect(upgradeMomentBody({ voiceFollow: false, burnIn: false })).toBeNull();
+  it('has nothing to say when Voice Follow does not work here', () => {
+    expect(upgradeMomentBody({ voiceFollow: false })).toBeNull();
   });
 });

@@ -4,9 +4,22 @@ What the code and docs can't settle alone. Each is a founder decision or a check
 this cloud environment.
 
 ## Verify
-- **Legal pages are live.** The app links to `https://hvkh22-sudo.github.io/borderpixel/apps/promptly/{privacy,terms,support}/`
-  (`src/services/config.ts`). This environment cannot reach github.io, so whether GitHub Pages serves them
-  is unchecked. Open each link in a browser; App Store Connect needs the Privacy Policy URL and a Support URL.
+- **Legal pages are live: NOT YET (checked 2026-12-13, B10).** The app links to
+  `https://hvkh22-sudo.github.io/borderpixel/apps/promptly/{privacy,terms,support}/` (`src/services/config.ts`).
+  Read-only GitHub API checks today:
+  - `gh api repos/hvkh22-sudo/borderpixel/pages` and `pages/builds/latest`: refused by this environment's
+    proxy (HTTP 403, "path not permitted"), so the Pages source setting could not be read directly.
+  - The repository has Pages on (`has_pages: true`), default branch `main`. The last
+    "pages build and deployment" run is from 2026-08-07 (success, `main` @ `b4c5b02`), deployed to
+    `https://hvkh22-sudo.github.io/borderpixel/`.
+  - `main` is still `b4c5b02` ("Add BorderPixel privacy policy"): its root holds only `index.html`,
+    `privacy/` and `support/` of the BorderPixel site. `apps/promptly/` does not exist on `main` (contents
+    API 404); it exists only on the working branch `claude/youthful-volta-vdsr0x`.
+  - github.io itself cannot be reached from this environment (proxy 403), so no URL was fetched.
+  **Conclusion:** unless Pages is set to serve another branch (not visible from here), the three Promptly
+  URLs return 404 today. Fix (founder action, not autonomous): merge the Promptly branch into `main`, or
+  point Pages at a branch that has `apps/promptly/`, then open each link in a browser and expect 200.
+  App Store Connect needs the Privacy Policy URL and a Support URL; Play needs the privacy URL.
 - **Products in App Store Connect** match the app: Pro Monthly + Pro Annual in one subscription group,
   Pro Lifetime non-consumable; no AI credit pack while AI is off; no intro offer (the paywall doesn't show
   trial terms).

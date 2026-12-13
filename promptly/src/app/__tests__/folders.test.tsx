@@ -44,7 +44,7 @@ jest.mock('expo-file-system', () => ({
   Directory: class {},
   Paths: {},
 }));
-jest.mock('../../services/files', () => ({ exportsDir: () => ({}), deleteRecordingFile: jest.fn() }));
+jest.mock('../../services/files', () => ({ exportsDir: () => ({}), keepExportForSession: jest.fn(), deleteRecordingFile: jest.fn() }));
 
 beforeEach(async () => {
   mockRepos = await createRepos();
@@ -177,6 +177,36 @@ describe('Library folders', () => {
     expect(await mockRepos.folders.list()).toEqual([]);
     expect((await mockRepos.scripts.get(a.id))?.folderId).toBeNull();
     expect((await mockRepos.scripts.get(b.id))?.body).toBe('last chance');
+  });
+
+  it('says so and logs it when a script action fails (no unhandled rejection)', async () => {
+    const { diagnosticsLog } = require('../../services/diagnosticsLog');
+    await mockRepos.scripts.create({ title: 'Hook ideas', body: 'stop scrolling' });
+    jest.spyOn(mockRepos.scripts, 'update').mockRejectedValueOnce(new Error('SQLITE_FULL'));
+    const alert = jest.spyOn(Alert, 'alert');
+    await renderScreen(<Library />);
+    await fireEvent(await screen.findByLabelText(/^Hook ideas,/), 'longPress');
+    await fireEvent.press(await screen.findByLabelText('Favorite'));
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('Something went wrong. Please try again.'));
+    const last = diagnosticsLog.entries().at(-1);
+    expect(last).toMatchObject({ source: 'storage', code: 'library_action_failed', message: 'SQLITE_FULL' });
+  });
+
+  it('says so and logs it when renaming a folder fails', async () => {
+    const { diagnosticsLog } = require('../../services/diagnosticsLog');
+    const f = await mockRepos.folders.create('Drafts');
+    jest.spyOn(mockRepos.folders, 'rename').mockRejectedValueOnce(new Error('SQLITE_BUSY'));
+    const alert = jest.spyOn(Alert, 'alert');
+    await renderScreen(<Library />);
+    await fireEvent(await screen.findByLabelText('Drafts, 0 scripts'), 'longPress');
+    await fireEvent.press(await screen.findByLabelText('Rename'));
+    await fireEvent.changeText(await screen.findByDisplayValue('Drafts'), 'Final cuts');
+    await fireEvent.press(screen.getByLabelText('Save'));
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('Something went wrong. Please try again.'));
+    expect(diagnosticsLog.entries().at(-1)).toMatchObject({ source: 'storage', code: 'library_action_failed', message: 'SQLITE_BUSY' });
+    // The list is reloaded, so it shows what storage really holds.
+    expect(await screen.findByLabelText('Drafts, 0 scripts')).toBeTruthy();
+    expect((await mockRepos.folders.get(f.id))?.name).toBe('Drafts');
   });
 
   it('shows a favorites empty state', async () => {

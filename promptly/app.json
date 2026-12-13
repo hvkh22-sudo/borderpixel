@@ -11,7 +11,7 @@
       "supportsTablet": true,
       "bundleIdentifier": "app.promptly.placeholder",
       "infoPlist": {
-        "NSCameraUsageDescription": "Promptly uses the camera to record your videos. Recordings stay on your device.",
+        "NSCameraUsageDescription": "Promptly uses the camera to record your videos. Recordings are stored on your phone.",
         "NSMicrophoneUsageDescription": "Promptly records your voice with your video and can follow your speech to scroll the script.",
         "NSSpeechRecognitionUsageDescription": "Voice Follow and automatic captions use speech recognition. Promptly asks for on-device processing where available.",
         "ITSAppUsesNonExemptEncryption": false

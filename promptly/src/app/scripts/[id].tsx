@@ -11,6 +11,7 @@ import { Alert, AppState, StyleSheet, TextInput, View } from "react-native";
 import { Button } from "../../components/Button";
 import { Chip, folderChoiceActions } from "../../components/FolderChips";
 import { IconButton } from "../../components/IconButton";
+import { LoadError } from "../../components/LoadError";
 import { NameForm } from "../../components/NameForm";
 import { Screen } from "../../components/Screen";
 import { Sheet, SheetActions } from "../../components/Sheet";
@@ -31,17 +32,14 @@ import {
   estimateSpeakingSeconds,
 } from "../../features/voice-follow/text";
 import { useSingleFlight } from "../../hooks/useSingleFlight";
-import {
-  allTranslations,
-  formatDuration,
-  t,
-} from "../../localization/i18n";
+import { allTranslations, formatDuration, t } from "../../localization/i18n";
 import {
   contentDirectionStyle,
   flipInRtl,
 } from "../../localization/layoutDirection";
 import { aiAvailable } from "../../services/ai";
 import { getRepositories } from "../../services/db";
+import { logDiagnostic } from "../../services/diagnosticsLog";
 import { deriveTitle, type Folder } from "../../storage/repositories";
 import { useDurationWpm } from "../../state/speakingRate";
 import { useTheme } from "../../theme/ThemeProvider";
@@ -49,6 +47,8 @@ import { MAX_FONT_SCALE, spacing, typography } from "../../theme/tokens";
 
 const AUTOSAVE_MS = 600;
 const UNDO_SNAPSHOT_MS = 1200;
+/** After a failed save, the next attempt (unless an edit, backgrounding or leaving saves first). */
+const SAVE_RETRY_MS = 5000;
 
 export default function Editor() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -59,9 +59,20 @@ export default function Editor() {
   const [body, setBody] = useState("");
   const [loaded, setLoaded] = useState(false);
   const [missing, setMissing] = useState(false);
+  /** The first load failed (e.g. a storage error): shown with Retry instead of a disabled empty editor. */
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const aiOn = aiAvailable();
   const [hasVersions, setHasVersions] = useState(false);
-  const [saveState, setSaveState] = useState<"saved" | "saving">("saved");
+  // "failed": the last save did not reach storage; it stays until a save succeeds, so a user
+  // never leaves thinking the script was saved.
+  const [saveState, setSaveState] = useState<"saved" | "saving" | "failed">(
+    "saved",
+  );
+  const saveFailing = useRef(false);
+  /** The latest flush, for the retry timer that a failed flush sets. */
+  const flushRef = useRef<() => Promise<void>>(async () => {});
+  const mounted = useRef(true);
   const [history, setHistory] = useState<VersionHistory>(() =>
     createHistory("", Date.now()),
   );
@@ -84,88 +95,111 @@ export default function Editor() {
     useCallback(() => {
       let alive = true;
       void (async () => {
-        const repos = await getRepositories();
-        const s = await repos.scripts.get(id);
-        // Without the AI service the Studio button only opens version history: shown when there is some.
-        if (!aiOn) {
-          const versions = await repos.scripts.listVersions(id).catch(() => []);
-          if (alive) setHasVersions(versions.length > 0);
-        }
-        if (!alive) return;
-        if (loadedOnce.current) {
-          if (!s || latest.current.dirty) return;
-          if (
-            s.body === latest.current.body &&
-            s.title === latest.current.title
-          )
+        try {
+          const repos = await getRepositories();
+          const s = await repos.scripts.get(id);
+          // Without the AI service the Studio button only opens version history: shown when there is some.
+          if (!aiOn) {
+            const versions = await repos.scripts
+              .listVersions(id)
+              .catch(() => []);
+            if (alive) setHasVersions(versions.length > 0);
+          }
+          if (!alive) return;
+          if (loadedOnce.current) {
+            if (!s || latest.current.dirty) return;
+            if (
+              s.body === latest.current.body &&
+              s.title === latest.current.title
+            )
+              return;
+            // Studio writes only the body; an auto title follows its new first line.
+            const nextTitle = autoTitle.current
+              ? deriveTitle(s.body, t("common.untitled"))
+              : s.title;
+            const saved =
+              nextTitle === s.title ||
+              (await repos.scripts.update(id, { title: nextTitle }).then(
+                () => true,
+                () => false,
+              ));
+            if (!alive || latest.current.dirty) return;
+            if (snapTimer.current) clearTimeout(snapTimer.current);
+            // A failed title write stays dirty, so the next flush retries it.
+            latest.current = { title: nextTitle, body: s.body, dirty: !saved };
+            selection.current = null;
+            setTitle(nextTitle);
+            setBody(s.body);
+            // The stored text becomes the newest history version, so undo returns to the pre-AI text.
+            setHistory((h) => pushVersion(h, s.body, "manual", Date.now()));
             return;
-          // Studio writes only the body; an auto title follows its new first line.
-          const nextTitle = autoTitle.current
-            ? deriveTitle(s.body, t("common.untitled"))
-            : s.title;
-          const saved =
-            nextTitle === s.title ||
-            (await repos.scripts.update(id, { title: nextTitle }).then(
-              () => true,
-              () => false,
-            ));
-          if (!alive || latest.current.dirty) return;
-          if (snapTimer.current) clearTimeout(snapTimer.current);
-          // A failed title write stays dirty, so the next flush retries it.
-          latest.current = { title: nextTitle, body: s.body, dirty: !saved };
-          selection.current = null;
-          setTitle(nextTitle);
+          }
+          if (!s) {
+            setMissing(true);
+            return;
+          }
+          await repos.scripts.markOpened(id);
+          const allFolders = await repos.folders.list();
+          if (!alive) return;
+          loadedOnce.current = true;
+          const untitled = t("common.untitled");
+          // A blank script keeps the untitled text of the language it was created in.
+          autoTitle.current =
+            s.title === "" ||
+            allTranslations("common.untitled").includes(s.title) ||
+            s.title === deriveTitle(s.body, untitled);
+          setFolders(allFolders);
+          setFolderId(s.folderId);
+          setTitle(s.title);
           setBody(s.body);
-          // The stored text becomes the newest history version, so undo returns to the pre-AI text.
-          setHistory((h) => pushVersion(h, s.body, "manual", Date.now()));
-          return;
+          latest.current = { title: s.title, body: s.body, dirty: false };
+          setHistory(createHistory(s.body, Date.now()));
+          setLoaded(true);
+        } catch (e) {
+          logDiagnostic("storage", "editor_load_failed", e);
+          // A failed refresh keeps the loaded text (and any pending edits) on screen.
+          if (alive && !loadedOnce.current) setLoadFailed(true);
         }
-        if (!s) {
-          setMissing(true);
-          return;
-        }
-        await repos.scripts.markOpened(id);
-        const allFolders = await repos.folders.list();
-        if (!alive) return;
-        loadedOnce.current = true;
-        const untitled = t("common.untitled");
-        // A blank script keeps the untitled text of the language it was created in.
-        autoTitle.current =
-          s.title === "" ||
-          allTranslations("common.untitled").includes(s.title) ||
-          s.title === deriveTitle(s.body, untitled);
-        setFolders(allFolders);
-        setFolderId(s.folderId);
-        setTitle(s.title);
-        setBody(s.body);
-        latest.current = { title: s.title, body: s.body, dirty: false };
-        setHistory(createHistory(s.body, Date.now()));
-        setLoaded(true);
       })();
       return () => {
         alive = false;
       };
-    }, [id, aiOn]),
+      // `loadAttempt` re-runs the load when Retry is pressed.
+    }, [id, aiOn, loadAttempt]), // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   const flush = useCallback(async () => {
     if (!latest.current.dirty) return;
     const pending = latest.current;
     pending.dirty = false;
-    setSaveState("saving");
+    setSaveState((st) => (st === "failed" ? st : "saving"));
     try {
       const repos = await getRepositories();
       await repos.scripts.update(id, {
         title: pending.title,
         body: pending.body,
       });
-      if (!latest.current.dirty) setSaveState("saved");
+      saveFailing.current = false;
+      setSaveState(latest.current.dirty ? "saving" : "saved");
     } catch (e) {
-      // Not saved: stay dirty so the next change, background or leaving the screen retries.
+      // Not saved: stay dirty so a retry, the next change, background or leaving the screen saves it.
       if (latest.current === pending) pending.dirty = true;
-      if (__DEV__) console.warn("script save failed", e);
+      // Logged once per run of failures, not on every retry.
+      if (!saveFailing.current)
+        logDiagnostic("storage", "script_save_failed", e);
+      saveFailing.current = true;
+      setSaveState("failed");
+      if (mounted.current && !saveTimer.current) {
+        saveTimer.current = setTimeout(() => {
+          saveTimer.current = null;
+          void flushRef.current();
+        }, SAVE_RETRY_MS);
+      }
     }
   }, [id]);
+  useEffect(() => {
+    flushRef.current = flush;
+  }, [flush]);
 
   // Leaving the screen (it may stay mounted under the next one): save now, so the library shows
   // the new title and preview instead of waiting for the debounce or the unmount.
@@ -180,13 +214,16 @@ export default function Editor() {
 
   // Save immediately when the app backgrounds or the screen unmounts.
   useEffect(() => {
+    mounted.current = true;
     const sub = AppState.addEventListener(
       "change",
       (s) => s !== "active" && void flush(),
     );
     return () => {
       sub.remove();
+      mounted.current = false;
       if (saveTimer.current) clearTimeout(saveTimer.current);
+      saveTimer.current = null;
       if (snapTimer.current) clearTimeout(snapTimer.current);
       void flush();
     };
@@ -197,9 +234,12 @@ export default function Editor() {
     // (with an empty title and the edit alone) while the screen still shows the old text.
     if (!loadedOnce.current) return;
     latest.current = { title: nextTitle, body: nextBody, dirty: true };
-    setSaveState("saving");
+    setSaveState((st) => (st === "failed" ? st : "saving"));
     if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => void flush(), AUTOSAVE_MS);
+    saveTimer.current = setTimeout(() => {
+      saveTimer.current = null;
+      void flush();
+    }, AUTOSAVE_MS);
   };
 
   const onBody = (text: string) => {
@@ -290,6 +330,20 @@ export default function Editor() {
     await flush();
     router.push(`/prepare/${id}`);
   };
+
+  if (loadFailed) {
+    return (
+      <Screen>
+        <LoadError
+          testID="editor-load-retry"
+          onRetry={() => {
+            setLoadFailed(false);
+            setLoadAttempt((n) => n + 1);
+          }}
+        />
+      </Screen>
+    );
+  }
 
   if (missing) {
     return (
@@ -436,7 +490,12 @@ export default function Editor() {
         {blanks > 0
           ? ` · ${blanks === 1 ? t("editor.blanksOne") : t("editor.blanksMany", { n: blanks })}`
           : ""}{" "}
-        · {saveState === "saved" ? t("editor.saved") : t("editor.saving")}
+        ·{" "}
+        {saveState === "saved"
+          ? t("editor.saved")
+          : saveState === "failed"
+            ? t("editor.notSaved")
+            : t("editor.saving")}
       </Text>
       {words > 0 ? <FitMeter seconds={spokenSec} /> : null}
       <TextInput

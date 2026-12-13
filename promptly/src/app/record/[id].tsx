@@ -42,6 +42,7 @@ import { track } from '../../services/analytics';
 import { config } from '../../services/config';
 import { getRepositories } from '../../services/db';
 import { deviceFacts } from '../../services/deviceSupport';
+import { logDiagnostic } from '../../services/diagnosticsLog';
 import { useDiagnosticsOverrides } from '../../services/diagnosticsOverrides';
 import { availableBytes } from '../../services/files';
 import { PromptlyMedia } from '../../services/nativeMedia';
@@ -61,6 +62,8 @@ export default function RecordScreen() {
   const usage = useAccess((s) => s.usage);
 
   const [script, setScript] = useState<string | null>(null);
+  // Deleted script, stale link or unreadable storage: no recording under a blank prompter.
+  const [missing, setMissing] = useState(false);
   const [cameraKey, setCameraKey] = useState(0);
   const [position, setPosition] = useState(cameraSettings.position);
   const [playing, setPlaying] = useState(false);
@@ -177,11 +180,14 @@ export default function RecordScreen() {
     let alive = true;
     void getRepositories()
       .then(async (r) => {
-        const body = (await r.scripts.get(id))?.body ?? '';
-        if (alive) setScript(body);
+        const s = await r.scripts.get(id);
+        if (!alive) return;
+        if (s) setScript(s.body);
+        else setMissing(true);
       })
-      .catch(() => {
-        if (alive) setScript('');
+      .catch((e: unknown) => {
+        logDiagnostic('storage', 'record_script_load_failed', e);
+        if (alive) setMissing(true);
       });
     return () => {
       alive = false;
@@ -379,6 +385,18 @@ export default function RecordScreen() {
     });
     return () => sub.remove();
   }, [busyNow]);
+
+  // ---------- Script not found ----------
+  if (missing) {
+    return (
+      <SafeAreaView style={styles.permission}>
+        <Text color="#fff" center accessibilityLiveRegion="polite">
+          {t('errors.notFound')}
+        </Text>
+        <Button testID="record-not-found-back" label={t('common.back')} variant="secondary" onPress={() => router.back()} />
+      </SafeAreaView>
+    );
+  }
 
   // ---------- Permission gate ----------
   if (!camPerm.hasPermission || !micPerm.hasPermission) {

@@ -33,7 +33,6 @@ import {
   type Cue,
 } from '../../features/captions/captions';
 import { CAPTION_STYLES, type CaptionPosition, type CaptionStyleId } from '../../features/captions/captionStyles';
-import { checkFeature } from '../../features/monetization/entitlements';
 import { useAnnounce } from '../../hooks/useAnnounce';
 import { formatClock, t } from '../../localization/i18n';
 import { contentDirectionStyle, flipInRtl } from '../../localization/layoutDirection';
@@ -44,7 +43,6 @@ import { getRepositories } from '../../services/db';
 import { recordingFile } from '../../services/files';
 import { ensureSpeechPermission } from '../../services/speechEngine';
 import { TranscriptionError, transcribeRecording } from '../../services/transcription';
-import { useAccess } from '../../state/access';
 import { useSettings } from '../../state/settings';
 import type { Recording } from '../../storage/repositories';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -55,8 +53,6 @@ type Phase = 'idle' | 'working' | 'ready' | 'error';
 export default function CaptionsEditor() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors } = useTheme();
-  const access = useAccess((s) => s.access);
-  const usage = useAccess((s) => s.usage);
   const speechLocale = useSettings((s) => s.speechLocale);
   const [rec, setRec] = useState<Recording | null>(null);
   // The take is gone (deleted, or a stale link): say so instead of a Generate button that does nothing.
@@ -75,7 +71,6 @@ export default function CaptionsEditor() {
   /** Generated or edited captions not yet saved: leaving asks first (generation can take minutes). */
   const [dirty, setDirty] = useState(false);
   const wordHighlight = useSettings((s) => s.captionWordHighlight);
-  const highlightAllowed = checkFeature('captionWordHighlight', access, usage).allowed;
   // Style and word highlighting reach an exported file only through burn-in. Without it (the launch
   // build) they would only change this preview, so they are neither offered nor sold here.
   const burnInOk = support.burnIn().ok;
@@ -168,20 +163,13 @@ export default function CaptionsEditor() {
     }
   };
 
+  // F7: every caption style and word highlighting are free (only Voice Follow locks).
   const chooseStyle = (s: CaptionStyleId) => {
-    if (CAPTION_STYLES[s].pro && !checkFeature('captionStylePremium', access, usage).allowed) {
-      router.push('/paywall?trigger=captionStyle');
-      return;
-    }
     setStyleId(s);
     setDirty(true);
   };
 
   const toggleHighlight = (v: boolean) => {
-    if (v && !highlightAllowed) {
-      router.push('/paywall?trigger=captionWordHighlight');
-      return;
-    }
     useSettings.getState().set({ captionWordHighlight: v });
   };
 
@@ -245,7 +233,7 @@ export default function CaptionsEditor() {
 
   const nowMs = time.currentTime * 1000;
   const active = cueAt(cues, nowMs);
-  const highlightOn = burnInOk && wordHighlight && highlightAllowed;
+  const highlightOn = burnInOk && wordHighlight;
   const anyWordTiming = cues.some(cueHasWordTiming);
   const highlightHint = !CAPTION_STYLES[styleId].highlightColor
     ? t('captions.wordHighlightHint')
@@ -337,11 +325,11 @@ export default function CaptionsEditor() {
               <Text variant="overline" muted accessibilityRole="header" accessibilityLabel={t('captions.style.label')}>
                 {t('captions.style.label').toUpperCase()}
               </Text>
-              <CaptionStylePicker value={styleId} onChange={chooseStyle} showProBadge={!access.isPro} />
+              <CaptionStylePicker value={styleId} onChange={chooseStyle} showProBadge={false} />
               {anyWordTiming ? (
                 <ListRow
                   title={t('captions.wordHighlight')}
-                  subtitle={highlightHint ?? (highlightAllowed ? undefined : t('common.pro'))}
+                  subtitle={highlightHint}
                   toggle={{ value: highlightOn, onChange: toggleHighlight }}
                 />
               ) : null}

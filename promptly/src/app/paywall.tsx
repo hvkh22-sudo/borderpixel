@@ -23,7 +23,9 @@ import { radius, readable, spacing } from '../theme/tokens';
 
 type PlanKey = 'monthly' | 'annual' | 'lifetime';
 
-const KNOWN_TRIGGERS = ['voiceFollow', 'captionStyle', 'captionWordHighlight', 'firstExport'] as const;
+// F7: Voice Follow is the only Pro feature, so no caption trigger opens the paywall any more. An old
+// `captionStyle` / `captionWordHighlight` link is tracked and shown as a general visit.
+const KNOWN_TRIGGERS = ['voiceFollow', 'firstExport'] as const;
 const isKnownTrigger = (v: string | undefined): v is (typeof KNOWN_TRIGGERS)[number] => (KNOWN_TRIGGERS as readonly (string | undefined)[]).includes(v);
 
 export default function Paywall() {
@@ -122,18 +124,13 @@ export default function Paywall() {
     }
   };
 
-  // Caption styles and word highlighting only reach the saved video through burn-in; without it
-  // they would be a preview-only perk, so the paywall neither sells them nor opens with them.
-  const burnInOk = support.burnIn().ok;
-  const sellsTrigger = isKnownTrigger(trigger) && (burnInOk || (trigger !== 'captionStyle' && trigger !== 'captionWordHighlight'));
-  const triggerKey = sellsTrigger ? (`paywall.trigger.${trigger}` as TKey) : null;
+  const triggerKey = isKnownTrigger(trigger) ? (`paywall.trigger.${trigger}` as TKey) : null;
   // AI allowances are only advertised in builds where the AI service works (no promise we can't keep).
   const aiOn = aiAvailable();
-  // Only benefits that work here: Voice Follow needs a capable device. (No display or recording
-  // option is behind Pro, so none is advertised.)
+  // Only benefits that work here: Voice Follow needs a capable device. Caption styles, word
+  // highlighting and every display or recording option are free (F7), so none is advertised.
   const benefits: string[] = [
     ...(support.voiceFollow().ok ? [t('paywall.benefit1')] : []),
-    ...(burnInOk ? [t('paywall.benefit2')] : []),
     ...(aiOn ? [selected === 'lifetime' ? t('paywall.benefitLifetimeAi', { n: LIMITS.lifetimeAiCreditGrant }) : t('paywall.benefit3')] : []),
   ];
 

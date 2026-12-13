@@ -169,6 +169,7 @@ export const ar: Strings = {
     fitOver: 'أطول من 90 ثانية بمقدار {over} ث',
     saved: 'تم الحفظ',
     saving: 'جارٍ الحفظ…',
+    notSaved: 'لم يُحفظ، جارٍ إعادة المحاولة…',
     record: 'تسجيل',
     aiImprove: 'AI',
     pasteAppend: 'لصق',
@@ -331,7 +332,7 @@ export const ar: Strings = {
   },
   record: {
     permissionTitle: 'الكاميرا والميكروفون',
-    permissionBody: 'يحتاج Promptly إلى الكاميرا والميكروفون لتسجيل الفيديو. تبقى التسجيلات على الجهاز.',
+    permissionBody: 'يحتاج Promptly إلى الكاميرا والميكروفون لتسجيل الفيديو. تُحفظ التسجيلات على الهاتف.',
     permissionAllow: 'السماح بالوصول',
     permissionSettings: 'فتح الإعدادات',
     speechPermissionBody: 'تستمع المتابعة الصوتية إلى الكلام لتحريك النص. تتم معالجة الصوت على الجهاز حيثما كان ذلك مدعومًا.',
@@ -442,9 +443,7 @@ export const ar: Strings = {
   export: {
     title: 'تصدير',
     upgradeTitle: 'انطلق أول فيديو!',
-    upgradeBody: 'يبقى Promptly مجانيًا للتسجيل وإضافة التسميات التوضيحية والتصدير دون علامة مائية. يضيف Pro متابعة صوتية غير محدودة وأنماط التسميات التوضيحية البارزة.',
     upgradeBodyNoStyles: 'يبقى Promptly مجانيًا للتسجيل وإضافة التسميات التوضيحية والتصدير دون علامة مائية. يضيف Pro متابعة صوتية غير محدودة.',
-    upgradeBodyStylesOnly: 'يبقى Promptly مجانيًا للتسجيل وإضافة التسميات التوضيحية والتصدير دون علامة مائية. يضيف Pro أنماط التسميات التوضيحية البارزة وتمييز الكلمات.',
     upgradeSee: 'استكشاف Pro',
     upgradeLater: 'ليس الآن',
     withCaptions: 'طبع التسميات التوضيحية على الفيديو',
@@ -470,7 +469,6 @@ export const ar: Strings = {
     title: 'Promptly Pro',
     subtitle: 'تسجيل بثقة، في كل مرة.',
     benefit1: 'متابعة صوتية غير محدودة',
-    benefit2: 'جميع أنماط التسميات التوضيحية + تمييز الكلمات',
     benefit3: '150 طلبًا لكتابة النصوص بالذكاء الاصطناعي كل شهر',
     monthly: 'شهري',
     annual: 'سنوي',
@@ -505,8 +503,6 @@ export const ar: Strings = {
     },
     trigger: {
       voiceFollow: 'تم استخدام كل اللقطات المجانية بالمتابعة الصوتية.',
-      captionStyle: 'نمط التسميات التوضيحية هذا جزء من Pro.',
-      captionWordHighlight: 'تمييز الكلمات جزء من Pro.',
       firstExport: 'عمل رائع في أول فيديو. وهذا ما يضيفه Pro.',
       general: '',
     },

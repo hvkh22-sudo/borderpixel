@@ -11,6 +11,7 @@ import {
   deriveTitle,
   normalizeFolderName,
   normalizeTakeNote,
+  toUsageCount,
 } from '../repositories';
 import { createTestDb } from './nodeSqlite';
 
@@ -282,6 +283,42 @@ describe('KeyValueStore', () => {
     expect(await kv.increment('vf')).toBe(2);
     await kv.remove('vf');
     expect(await kv.get('vf', 0)).toBe(0);
+  });
+
+  // The free Voice Follow counter lives here: a corrupt value must never become a string or NaN.
+  it.each(['"abc"', '-3', '1e309', '2.5', 'null', '{"a":1}', 'not json', '99999999999999999999'])(
+    'increments a corrupt stored value %s from 0',
+    async (stored) => {
+      const { db, kv } = await setup();
+      await db.runAsync('INSERT INTO kv (key, value) VALUES (?, ?)', ['vf', stored]);
+      const next = await kv.increment('vf');
+      expect(next).toBe(1);
+      expect(await kv.get('vf', 0)).toBe(1);
+    },
+  );
+
+  it('keeps a valid count and adds to it', async () => {
+    const { kv } = await setup();
+    await kv.set('vf', 7);
+    expect(await kv.increment('vf')).toBe(8);
+    expect(await kv.increment('vf', 2)).toBe(10);
+    expect(await kv.get('vf', 0)).toBe(10);
+  });
+
+  it('counts two concurrent increments as two', async () => {
+    const { kv } = await setup();
+    await kv.set('vf', 3);
+    const results = await Promise.all([kv.increment('vf'), kv.increment('vf')]);
+    expect(results.sort()).toEqual([4, 5]);
+    expect(await kv.get('vf', 0)).toBe(5);
+  });
+
+  it('toUsageCount accepts only finite non-negative integers', () => {
+    expect(toUsageCount(4)).toBe(4);
+    expect(toUsageCount(0)).toBe(0);
+    for (const bad of [-3, 2.5, Infinity, NaN, '3', null, undefined, {}, Number.MAX_SAFE_INTEGER + 2]) {
+      expect(toUsageCount(bad)).toBe(0);
+    }
   });
 });
 

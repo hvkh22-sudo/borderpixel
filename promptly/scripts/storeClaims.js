@@ -2,7 +2,10 @@
  * Store text versus the build: a feature behind a flag that is off in a build profile must not be
  * promised in the store texts submitted with that build (App Review 2.3.1, Play metadata policy).
  *
- *   node scripts/storeClaims.js [profile] [--site]    (default: production; exit 1 on a conflict)
+ *   node scripts/storeClaims.js [profile] [--site]    (exit 1 on a conflict)
+ *
+ * With no profile it checks every release profile (testflight, play, production: the builds that
+ * reach the stores, see scripts/releaseProfiles.js). Name a profile to check only that one.
  *
  * --site also checks the landing pages (every .html page under ../apps/promptly, text only, tags stripped),
  * except the privacy and terms pages: they describe what an optional feature does with data, not a promise.
@@ -15,6 +18,8 @@
  */
 const fs = require('fs');
 const path = require('path');
+
+const { RELEASE_PROFILES } = require('./releaseProfiles');
 
 const ROOT = path.resolve(__dirname, '..');
 
@@ -108,25 +113,34 @@ function siteTexts() {
   return Object.fromEntries(files.map((f) => [path.relative(ROOT, f), htmlText(fs.readFileSync(f, 'utf8'))]));
 }
 
-module.exports = { conflicts, flagOn, htmlText, shotTexts, CLAIMS };
+/** Profiles the CLI checks: the one named, or every release profile. */
+function cliProfiles(args) {
+  const named = args.find((a) => !a.startsWith('--'));
+  return named ? [named] : [...RELEASE_PROFILES];
+}
+
+module.exports = { cliProfiles, conflicts, flagOn, htmlText, shotTexts, CLAIMS };
 
 if (require.main === module) {
   const args = process.argv.slice(2);
-  const profile = args.find((a) => !a.startsWith('--')) ?? 'production';
   const withSite = args.includes('--site');
   const eas = JSON.parse(fs.readFileSync(path.join(ROOT, 'eas.json'), 'utf8'));
-  const p = eas.build?.[profile];
-  if (!p) {
-    console.error(`no build profile "${profile}" in eas.json`);
-    process.exit(2);
-  }
   // The AI service is off for launch (AI_ENABLED=false on the server), so AI claims always conflict.
   const texts = { ...storeTexts(), ...shotTexts(), ...(withSite ? siteTexts() : {}) };
-  const found = conflicts(p.env ?? {}, texts, ['aiStudio']);
-  for (const c of found)
-    console.log(
-      CLAIMS[c.flag].never ? `CONFLICT ${c.flag} is backed by no build but promised in ${c.file}` : `CONFLICT ${c.flag} is off in "${profile}" but promised in ${c.file}`,
-    );
-  console.log(found.length ? `${found.length} conflict(s)` : `no conflicts for "${profile}"`);
-  process.exit(found.length ? 1 : 0);
+  let total = 0;
+  for (const profile of cliProfiles(args)) {
+    const p = eas.build?.[profile];
+    if (!p) {
+      console.error(`no build profile "${profile}" in eas.json`);
+      process.exit(2);
+    }
+    const found = conflicts(p.env ?? {}, texts, ['aiStudio']);
+    for (const c of found)
+      console.log(
+        CLAIMS[c.flag].never ? `CONFLICT ${c.flag} is backed by no build but promised in ${c.file}` : `CONFLICT ${c.flag} is off in "${profile}" but promised in ${c.file}`,
+      );
+    console.log(found.length ? `${found.length} conflict(s) for "${profile}"` : `no conflicts for "${profile}"`);
+    total += found.length;
+  }
+  process.exit(total ? 1 : 0);
 }

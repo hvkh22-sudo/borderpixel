@@ -1,7 +1,29 @@
-/* Take deletion removes the take's kept audio sidecars and nothing else. */
-import { deleteRecordingFile, findOrphanRecordings, isAudioSidecarOf, isInsideRecordings } from '../files';
+/* Take deletion removes the take's kept audio sidecars and nothing else; recovery, export clean-up
+ * and the "Delete all" wipe survive a single unreadable file; recordings are never auto-deleted. */
+import {
+  adoptRecording,
+  availableBytes,
+  cleanExports,
+  deleteRecordingFile,
+  fileSizeAt,
+  findOrphanRecordings,
+  hasRoomToRecord,
+  isAudioSidecarOf,
+  isInsideRecordings,
+  recordingNameIfInside,
+  recordingPathFor,
+  scratchFile,
+  toFsPath,
+  wipeLocalFiles,
+} from '../files';
+import { backupFileName } from '../../storage/backup';
 
 const mockFs = new Map<string, number>(); // uri -> size
+const mockMtime = new Map<string, number>(); // uri -> modificationTime
+const mockInfoThrows = new Set<string>();
+const mockDeleteThrows = new Set<string>();
+const mockCopy: { size: number | null } = { size: null }; // null = copy keeps the source size
+const mockDisk: { free: number | (() => number) } = { free: 0 };
 
 jest.mock('expo-file-system', () => {
   const join = (base: string, name: string) => `${base.replace(/\/$/, '')}/${name}`;
@@ -18,10 +40,15 @@ jest.mock('expo-file-system', () => {
       return this.uri.split('/').pop() ?? '';
     }
     info() {
-      return { size: mockFs.get(this.uri) };
+      if (mockInfoThrows.has(this.uri)) throw new Error('EACCES');
+      return { size: mockFs.get(this.uri), modificationTime: mockMtime.get(this.uri) };
     }
     delete() {
+      if (mockDeleteThrows.has(this.uri)) throw new Error('EPERM');
       mockFs.delete(this.uri);
+    }
+    async copy(dest: { uri: string }) {
+      mockFs.set(dest.uri, mockCopy.size ?? mockFs.get(this.uri) ?? 0);
     }
   }
   class Directory {
@@ -38,7 +65,14 @@ jest.mock('expo-file-system', () => {
         .map((u) => new File(u));
     }
   }
-  return { File, Directory, Paths: { document: new Directory('file:///docs'), cache: new Directory('file:///cache') } };
+  const Paths = {
+    document: new Directory('file:///docs'),
+    cache: new Directory('file:///cache'),
+    get availableDiskSpace() {
+      return typeof mockDisk.free === 'function' ? mockDisk.free() : mockDisk.free;
+    },
+  };
+  return { File, Directory, Paths };
 });
 jest.mock('../../features/recording/recordingMachine', () => ({ MIN_FREE_BYTES_TO_RECORD: 0 }));
 
@@ -47,6 +81,11 @@ const names = () => [...mockFs.keys()].map((u) => u.slice(dir.length)).sort();
 
 beforeEach(() => {
   mockFs.clear();
+  mockMtime.clear();
+  mockInfoThrows.clear();
+  mockDeleteThrows.clear();
+  mockCopy.size = null;
+  mockDisk.free = 0;
 });
 
 test('isInsideRecordings covers the folder and everything under it, with or without the file:// scheme', () => {
@@ -115,4 +154,146 @@ test('an interrupted Restore sound (X_av.mp4 next to a registered X) is not a se
   // take_5 and take_7 are listed: their _av files are restore leftovers. take_6_av has no registered
   // original: a muxed take that never reached the database, so it is recovered.
   expect(findOrphanRecordings(new Set(['take_5.mp4', 'take_7.mov'])).map((f) => f.name).sort()).toEqual(['take_6_av.mp4']);
+});
+
+test('one unreadable file does not stop every other take from being recovered', () => {
+  for (const n of ['take_1.mp4', 'take_2.mp4', 'take_3.mov']) mockFs.set(dir + n, 100);
+  mockInfoThrows.add(dir + 'take_2.mp4');
+  expect(findOrphanRecordings(new Set()).map((f) => f.name).sort()).toEqual(['take_1.mp4', 'take_3.mov']);
+  // Skipped, never deleted: the next launch tries it again.
+  expect(mockFs.has(dir + 'take_2.mp4')).toBe(true);
+});
+
+test('empty files and known takes are not offered as orphans', () => {
+  mockFs.set(dir + 'take_1.mp4', 0);
+  mockFs.set(dir + 'take_2.mp4', 100);
+  mockFs.set(dir + 'notes.txt', 100);
+  expect(findOrphanRecordings(new Set(['take_2.mp4']))).toEqual([]);
+});
+
+const exp = 'file:///cache/exports/';
+const DAY = 24 * 60 * 60 * 1000;
+const NOW = 10 * DAY;
+
+test('cleanExports deletes old export copies, keeps recent ones and never touches recordings', () => {
+  mockFs.set(exp + 'old.mp4', 10);
+  mockMtime.set(exp + 'old.mp4', NOW - 2 * DAY);
+  mockFs.set(exp + 'fresh.mp4', 10);
+  mockMtime.set(exp + 'fresh.mp4', NOW - 60_000);
+  mockFs.set(exp + 'no-mtime.mp4', 10);
+  // Recordings, however old, stay.
+  mockFs.set(dir + 'take_1.mp4', 100);
+  mockMtime.set(dir + 'take_1.mp4', 0);
+  mockFs.set(dir + 'promptly-scripts-2026-01-01.json', 100);
+  mockMtime.set(dir + 'promptly-scripts-2026-01-01.json', 0);
+  cleanExports(DAY, NOW);
+  expect([...mockFs.keys()].sort()).toEqual(
+    [exp + 'fresh.mp4', exp + 'no-mtime.mp4', dir + 'promptly-scripts-2026-01-01.json', dir + 'take_1.mp4'].sort(),
+  );
+});
+
+test('cleanExports goes on past a file it cannot read or delete', () => {
+  for (const n of ['a.mp4', 'b.mp4', 'c.mp4']) {
+    mockFs.set(exp + n, 10);
+    mockMtime.set(exp + n, NOW - 2 * DAY);
+  }
+  mockInfoThrows.add(exp + 'a.mp4');
+  mockDeleteThrows.add(exp + 'b.mp4');
+  expect(() => cleanExports(DAY, NOW)).not.toThrow();
+  expect([...mockFs.keys()].sort()).toEqual([exp + 'a.mp4', exp + 'b.mp4']);
+});
+
+test('a plain-text scripts backup from an earlier launch is removed at any age', () => {
+  const name = backupFileName(new Date(2026, 11, 13));
+  expect(name).toBe('promptly-scripts-2026-12-13.json');
+  mockFs.set(exp + name, 10);
+  mockMtime.set(exp + name, NOW - 60_000);
+  mockFs.set(exp + 'other.json', 10);
+  mockMtime.set(exp + 'other.json', NOW - 60_000);
+  // This launch started 30 s ago; the backup was written a minute ago, in the previous session.
+  cleanExports(DAY, NOW, NOW - 30_000);
+  expect([...mockFs.keys()]).toEqual([exp + 'other.json']);
+});
+
+test('a backup shared in this session is kept: its share sheet may still be reading it', () => {
+  mockFs.set(exp + 'promptly-scripts-2026-12-14.json', 10);
+  mockMtime.set(exp + 'promptly-scripts-2026-12-14.json', NOW - 60_000);
+  cleanExports(DAY, NOW, NOW - 120_000);
+  expect(mockFs.has(exp + 'promptly-scripts-2026-12-14.json')).toBe(true);
+  // Even with the default session start (module load), a file written just now stays.
+  mockMtime.set(exp + 'promptly-scripts-2026-12-14.json', Date.now());
+  cleanExports(DAY);
+  expect(mockFs.has(exp + 'promptly-scripts-2026-12-14.json')).toBe(true);
+});
+
+test('adoptRecording moves a finished take into the recordings folder', async () => {
+  mockFs.set('file:///tmp/rec.mp4', 500);
+  const dest = await adoptRecording('/tmp/rec.mp4', 'take_9.mp4');
+  expect(dest.uri).toBe(dir + 'take_9.mp4');
+  expect(mockFs.get(dir + 'take_9.mp4')).toBe(500);
+  expect(mockFs.has('file:///tmp/rec.mp4')).toBe(false);
+});
+
+test('adoptRecording keeps the source when the copy came out empty', async () => {
+  mockFs.set('file:///tmp/rec.mp4', 500);
+  mockCopy.size = 0;
+  await adoptRecording('file:///tmp/rec.mp4', 'take_9.mp4');
+  expect(mockFs.get('file:///tmp/rec.mp4')).toBe(500);
+});
+
+test('adoptRecording keeps the take when deleting the temp copy fails, and is a no-op in place', async () => {
+  mockFs.set('file:///tmp/rec.mp4', 500);
+  mockDeleteThrows.add('file:///tmp/rec.mp4');
+  await expect(adoptRecording('/tmp/rec.mp4', 'take_9.mp4')).resolves.toBeTruthy();
+  expect(mockFs.get(dir + 'take_9.mp4')).toBe(500);
+  mockFs.set(dir + 'take_8.mp4', 300);
+  const same = await adoptRecording(`${dir}take_8.mp4`, 'take_8.mp4');
+  expect(same.uri).toBe(dir + 'take_8.mp4');
+  expect(mockFs.get(dir + 'take_8.mp4')).toBe(300);
+});
+
+test('wipeLocalFiles deletes every kept file and counts the ones it could not delete', () => {
+  mockFs.set(dir + 'take_1.mp4', 100);
+  mockFs.set(dir + 'take_2.mp4', 100);
+  mockFs.set(exp + 'a.mp4', 10);
+  mockFs.set('file:///cache/scratch/x.mp4', 10);
+  mockFs.set('file:///cache/DocumentPicker/b.json', 10);
+  mockFs.set('file:///cache/other/keep.bin', 10);
+  mockDeleteThrows.add(dir + 'take_2.mp4');
+  mockDeleteThrows.add(exp + 'a.mp4');
+  expect(wipeLocalFiles()).toBe(2);
+  expect([...mockFs.keys()].sort()).toEqual([exp + 'a.mp4', 'file:///cache/other/keep.bin', dir + 'take_2.mp4'].sort());
+});
+
+test('recordingNameIfInside returns only names directly inside the recordings folder', () => {
+  expect(recordingNameIfInside('file:///docs/recordings/take_1.mp4')).toBe('take_1.mp4');
+  expect(recordingNameIfInside('/docs/recordings/take_1.mp4')).toBe('take_1.mp4');
+  expect(recordingNameIfInside('/docs/recordings/sub/take_1.mp4')).toBeNull();
+  expect(recordingNameIfInside('/docs/recordings/')).toBeNull();
+  expect(recordingNameIfInside('/docs/recordings')).toBeNull();
+  expect(recordingNameIfInside('/cache/exports/take_1.mp4')).toBeNull();
+});
+
+test('fileSizeAt reads the size and falls back to 0 for a missing or unreadable file', () => {
+  mockFs.set('file:///cache/exports/a.mp4', 42);
+  mockFs.set('file:///cache/exports/b.mp4', 7);
+  mockInfoThrows.add('file:///cache/exports/b.mp4');
+  expect(fileSizeAt('/cache/exports/a.mp4')).toBe(42);
+  expect(fileSizeAt('file:///cache/exports/a.mp4')).toBe(42);
+  expect(fileSizeAt('/cache/exports/missing.mp4')).toBe(0);
+  expect(fileSizeAt('/cache/exports/b.mp4')).toBe(0);
+});
+
+test('paths, scratch files and free space helpers', () => {
+  expect(recordingPathFor('take_1.mp4')).toBe('/docs/recordings/take_1.mp4');
+  expect(toFsPath('file:///a%20b/c.mp4')).toBe('/a b/c.mp4');
+  expect(toFsPath('/a/c.mp4')).toBe('/a/c.mp4');
+  expect(scratchFile('x.mp4').uri).toBe('file:///cache/scratch/x.mp4');
+  mockDisk.free = 123;
+  expect(availableBytes()).toBe(123);
+  expect(hasRoomToRecord()).toBe(true);
+  mockDisk.free = () => {
+    throw new Error('unsupported');
+  };
+  expect(availableBytes()).toBe(Number.POSITIVE_INFINITY);
 });

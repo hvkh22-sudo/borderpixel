@@ -11,13 +11,23 @@ Every store action here needs founder approval; nothing is submitted or released
   users) and Play Console (Android vitals). A Sentry-type service would need founder approval
   (cost and a new processor) and a privacy label change.
 - **Feature flags are build-time** (`EXPO_PUBLIC_FLAG_*` in `eas.json`). A flag cannot be switched
-  off in the field without a new build; the Diagnostics override is for testers only.
-- **Analytics is off** until a provider is approved.
+  off in the field without a new build.
+- **Store builds ship burn-in OFF and no AI URL** (founder decision 2026-12-13). The store workflows
+  build the `testflight` and `play` profiles; with `production` these are the release profiles, and
+  none sets `EXPO_PUBLIC_FLAG_BURN_IN`, `EXPO_PUBLIC_AI_BASE_URL` or `EXPO_PUBLIC_DIAGNOSTICS_OVERRIDES`
+  (`scripts/__tests__/releaseProfiles.test.js` fails otherwise). TestFlight testers therefore test
+  exactly what ships. Burn-in and the Diagnostics burn-in override exist only in the internal
+  `development` and `preview` builds.
+- **Analytics is off** until a provider is approved; Settings › Privacy hides the toggle until then.
 
 ## Before pressing release (T-1 day)
 - [ ] The device tests passed on both platforms (`iphone-first-test-he.md`,
       `device-smoke-25min-he.md`), on the exact build being released.
-- [ ] `node scripts/storeClaims.js production` reports **0 conflicts** (today: 4, burn-in).
+- [ ] `node scripts/storeClaims.js --site` reports **0 conflicts** for every release profile
+      (`testflight`, `play`, `production`; 0 on 2026-12-13).
+- [ ] `npx jest scripts/__tests__/releaseProfiles.test.js` passes: no release profile turns burn-in,
+      the AI URL or the Diagnostics overrides on. Also check EAS → Environment variables has no
+      `EXPO_PUBLIC_FLAG_BURN_IN` or `EXPO_PUBLIC_AI_BASE_URL` for those profiles (the test cannot see them).
 - [ ] `npm audit --omit=dev` re-run; results in `docs/security/dependency-audit.md`.
 - [ ] Support e-mail decided and set (`EXPO_PUBLIC_SUPPORT_EMAIL`); today it falls back to a
       personal address.
@@ -56,6 +66,8 @@ Every store action here needs founder approval; nothing is submitted or released
 2. Bump `version` (e.g. 1.0.1) in `app.json` and `package.json`; build numbers are managed by EAS.
 3. Full CI green; the device check above on the hotfix build.
 4. Build and submit through `promptly-testflight` / `promptly-play` (founder approval for submission).
+   They build the `testflight` / `play` profiles, which are release profiles: burn-in off, no AI URL.
+   Do not add `EXPO_PUBLIC_FLAG_BURN_IN` to them for a hotfix; the guard test fails on it.
 5. App Store: for S1, request an expedited review in App Store Connect (Contact us › App Review),
    one sentence on the user impact.
 6. Note the fix in `CHANGELOG.md` and reply to the users who reported it.

@@ -168,6 +168,7 @@ export const he: Strings = {
     fitOver: 'ארוך מ-90 שניות ב-{over} שנ׳',
     saved: 'נשמר',
     saving: 'שומרים…',
+    notSaved: 'לא נשמר, מנסים שוב…',
     record: 'הקלטה',
     aiImprove: 'AI',
     pasteAppend: 'הדבקה',
@@ -330,7 +331,7 @@ export const he: Strings = {
   },
   record: {
     permissionTitle: 'מצלמה ומיקרופון',
-    permissionBody: 'Promptly צריכה גישה למצלמה ולמיקרופון כדי להקליט את הסרטון. ההקלטות נשארות במכשיר.',
+    permissionBody: 'Promptly צריכה גישה למצלמה ולמיקרופון כדי להקליט את הסרטון. ההקלטות נשמרות בטלפון.',
     permissionAllow: 'אישור גישה',
     permissionSettings: 'פתיחת ההגדרות',
     speechPermissionBody: 'מעקב קולי מאזין לדיבור שלכם כדי לגלול את התסריט. האודיו מעובד במכשיר כשהדבר נתמך.',
@@ -441,9 +442,7 @@ export const he: Strings = {
   export: {
     title: 'ייצוא',
     upgradeTitle: 'הסרטון הראשון שלכם בחוץ',
-    upgradeBody: 'ב-Promptly אפשר להקליט, להוסיף כתוביות ולייצא בחינם וללא סימן מים. Pro מוסיף מעקב קולי ללא הגבלה וסגנונות כתוביות בולטים.',
     upgradeBodyNoStyles: 'ב-Promptly אפשר להקליט, להוסיף כתוביות ולייצא בחינם וללא סימן מים. Pro מוסיף מעקב קולי ללא הגבלה.',
-    upgradeBodyStylesOnly: 'ב-Promptly אפשר להקליט, להוסיף כתוביות ולייצא בחינם וללא סימן מים. Pro מוסיף סגנונות כתוביות בולטים והדגשת מילים.',
     upgradeSee: 'מה יש ב-Pro',
     upgradeLater: 'לא עכשיו',
     withCaptions: 'צריבת כתוביות בסרטון',
@@ -469,7 +468,6 @@ export const he: Strings = {
     title: 'Promptly Pro',
     subtitle: 'מקליטים בביטחון, בכל פעם.',
     benefit1: 'מעקב קולי ללא הגבלה',
-    benefit2: 'כל סגנונות הכתוביות + הדגשת מילים',
     benefit3: '150 בקשות AI לתסריטים בכל חודש',
     monthly: 'חודשי',
     annual: 'שנתי',
@@ -504,8 +502,6 @@ export const he: Strings = {
     },
     trigger: {
       voiceFollow: 'ניצלתם את הטייקים החינמיים עם מעקב קולי.',
-      captionStyle: 'סגנון הכתוביות הזה הוא חלק מ-Pro.',
-      captionWordHighlight: 'הדגשת מילים היא חלק מ-Pro.',
       firstExport: 'כל הכבוד על הסרטון הראשון. הנה מה ש-Pro מוסיף.',
       general: '',
     },

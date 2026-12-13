@@ -31,7 +31,14 @@ jest.mock('../../services/nativeMedia', () => ({
 }));
 const mockSelfTest = jest.fn();
 jest.mock('../../services/mediaSelfTest', () => ({ runMediaSelfTest: (...a: unknown[]) => mockSelfTest(...a) }));
+const prevOverridesFlag = process.env.EXPO_PUBLIC_DIAGNOSTICS_OVERRIDES;
+afterEach(() => {
+  if (prevOverridesFlag === undefined) delete process.env.EXPO_PUBLIC_DIAGNOSTICS_OVERRIDES;
+  else process.env.EXPO_PUBLIC_DIAGNOSTICS_OVERRIDES = prevOverridesFlag;
+});
 beforeEach(async () => {
+  // Internal builds (development, preview) set this; the store builds do not.
+  process.env.EXPO_PUBLIC_DIAGNOSTICS_OVERRIDES = 'on';
   mockSelfTest.mockReset();
   mockRepos = await createRepos();
   mockPush.mockReset();
@@ -76,6 +83,17 @@ describe('Diagnostics screen', () => {
       expect(await mockRepos.kv.get(OVERRIDES_KEY, null)).toEqual({ iosVoiceFollowAudio: null, burnIn: 'on', integrityHeaders: false }),
     );
     expect(useDiagnosticsOverrides.getState().burnIn).toBe('on');
+  });
+
+  it('hides the burn-in override in a build without EXPO_PUBLIC_DIAGNOSTICS_OVERRIDES=on', async () => {
+    delete process.env.EXPO_PUBLIC_DIAGNOSTICS_OVERRIDES;
+    await open();
+    expect(screen.queryByTestId('diagnostics-burnin-default')).toBeNull();
+    expect(screen.queryByTestId('diagnostics-burnin-on')).toBeNull();
+    expect(screen.queryByText('Overrides the build flag on this device only.')).toBeNull();
+    // The other test controls stay.
+    expect(screen.getByTestId('diagnostics-integrity')).toBeTruthy();
+    expect(screen.getByTestId('diagnostics-reset')).toBeTruthy();
   });
 
   it('copies a plain-text report without user content', async () => {

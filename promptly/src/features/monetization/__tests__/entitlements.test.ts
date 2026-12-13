@@ -1,6 +1,7 @@
 import {
   CustomerInfoLike,
   FREE_ACCESS,
+  type Feature,
   LIMITS,
   PRODUCT_IDS,
   annualSavingsPercent,
@@ -86,12 +87,13 @@ describe('checkFeature', () => {
     });
   });
 
-  it('premium features require Pro', () => {
-    expect(checkFeature('captionStylePremium', free, { voiceFollowSessionsUsed: 0 })).toEqual({
-      allowed: false,
-      reason: 'pro_required',
-    });
-    expect(checkFeature('captionStylePremium', pro, { voiceFollowSessionsUsed: 99 }).allowed).toBe(true);
+  // Founder decision F7 (2026-12-13): only Voice Follow locks; everything else is free.
+  it('gates only Voice Follow: every other feature is free, caption styles and word highlight included', () => {
+    const others: Feature[] = ['captions', 'captionStylePremium', 'captionWordHighlight', 'burnInCaptions', 'srtExport', 'advancedDisplay', 'recording4k', 'scriptFolders', 'aiScript'];
+    for (const f of others) {
+      expect(checkFeature(f, free, { voiceFollowSessionsUsed: 999 })).toEqual({ allowed: true });
+      expect(checkFeature(f, pro, { voiceFollowSessionsUsed: 999 })).toEqual({ allowed: true });
+    }
   });
 });
 

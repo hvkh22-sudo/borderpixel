@@ -159,7 +159,7 @@ export function findOrphanRecordings(known: ReadonlySet<string>): File[] {
   return recordingsDir()
     .list()
     .filter((e): e is File => e instanceof File)
-    .filter((f) => /\.(mov|mp4)$/i.test(f.name) && !known.has(f.name) && (f.info().size ?? 0) > 0)
+    .filter((f) => /\.(mov|mp4)$/i.test(f.name) && !known.has(f.name) && sizeOrZero(f) > 0)
     // X_av.mp4 next to a registered X.mp4/.mov is a Restore sound that was interrupted before the
     // database switched to it: the take is already listed (as X), so it is not a second take.
     .filter((f) => {
@@ -189,17 +189,35 @@ export function wipeLocalFiles(): number {
   return failed;
 }
 
-/** Only disposable export copies are cleaned; recordings are never touched. */
-export function cleanExports(olderThanMs: number, now = Date.now()): void {
+/** Size of a listed file, 0 when it cannot be read: one unreadable entry must not abort a whole scan. */
+function sizeOrZero(f: File): number {
+  try {
+    return f.info().size ?? 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** A plain-text scripts backup (`backupFileName` in storage/backup.ts): it holds every script. */
+const SCRIPTS_BACKUP_NAME = /^promptly-scripts-.*\.json$/i;
+/** When this app session started: a copy written since then may still be open in a share sheet. */
+const SESSION_START = Date.now();
+
+/**
+ * Only disposable export copies are cleaned; recordings are never touched. Copies older than
+ * `olderThanMs` go, and so does a scripts backup of any age written before this session started
+ * (one shared in this session is kept until the next launch). Best effort per file: an unreadable
+ * or locked one is skipped.
+ */
+export function cleanExports(olderThanMs: number, now = Date.now(), sessionStart = SESSION_START): void {
   for (const entry of exportsDir().list()) {
     if (!(entry instanceof File)) continue;
-    const mod = entry.info().modificationTime ?? now;
-    if (now - mod > olderThanMs) {
-      try {
-        entry.delete();
-      } catch {
-        // ignore
-      }
+    try {
+      const mod = entry.info().modificationTime ?? now;
+      const stale = now - mod > olderThanMs || (SCRIPTS_BACKUP_NAME.test(entry.name) && mod < sessionStart);
+      if (stale) entry.delete();
+    } catch {
+      // Left for the next launch.
     }
   }
 }

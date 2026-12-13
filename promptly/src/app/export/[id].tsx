@@ -61,7 +61,6 @@ export default function ExportScreen() {
   // The upgrade note names only Pro benefits that work here, and is skipped when none does.
   const upgradeBody = upgradeMomentBody({
     voiceFollow: support.voiceFollow().ok,
-    burnIn: burnInAvailable,
   });
   const access = useAccess((s) => s.access);
   const usage = useAccess((s) => s.usage);

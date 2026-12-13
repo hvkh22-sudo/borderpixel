@@ -229,9 +229,12 @@ describe('Export: upgrade moment after the first export', () => {
     await fireEvent.press(await screen.findByTestId('export-share-srt'));
   };
 
-  it('sells caption styles only when burn-in can put them in the video', async () => {
+  // F7: Pro is unlimited Voice Follow only, so the note never sells caption styles.
+  it('names only unlimited Voice Follow, even when burn-in works', async () => {
     await exportSrt();
-    expect(await screen.findByTestId('export-upgrade-moment')).toHaveTextContent(/bold caption styles/);
+    const card = await screen.findByTestId('export-upgrade-moment');
+    expect(card).toHaveTextContent(/unlimited Voice Follow\./);
+    expect(card).not.toHaveTextContent(/caption styles/);
   });
 
   it('does not sell caption styles when burn-in is off (launch build)', async () => {
@@ -246,12 +249,12 @@ describe('Export: upgrade moment after the first export', () => {
     }
   });
 
-  it('does not sell Voice Follow on a device that cannot run it', async () => {
+  it('skips the note on a device that cannot run Voice Follow, even with burn-in', async () => {
     mockVoiceFollowOk = false;
     await exportSrt();
-    const card = await screen.findByTestId('export-upgrade-moment');
-    expect(card).not.toHaveTextContent(/Voice Follow/);
-    expect(card).toHaveTextContent(/bold caption styles/);
+    await waitFor(() => expect(useFirstRun.getState().flags.firstExport).toBe(true));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByTestId('export-upgrade-moment')).toBeNull();
   });
 
   it('skips the note when no Pro benefit works on the device (launch build, no Voice Follow)', async () => {

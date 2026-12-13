@@ -58,3 +58,38 @@ describe('Google Play listing', () => {
     });
   });
 });
+
+// B7: no analytics provider ships, and Settings hides the toggle, so no listing may promise one.
+describe('no opt-in analytics promise while no provider is configured', () => {
+  const STORE = path.resolve(__dirname, '../../store');
+  const txt = [];
+  const walk = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (p.endsWith('.txt')) txt.push(p);
+    }
+  };
+  walk(STORE);
+  const eas = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../eas.json'), 'utf8'));
+
+  it('no build profile configures an analytics provider', () => {
+    for (const p of Object.values(eas.build)) expect(p.env?.EXPO_PUBLIC_ANALYTICS_PROVIDER).toBeUndefined();
+  });
+
+  it.each(txt.map((f) => path.relative(STORE, f)))('%s does not offer analytics to turn on', (rel) => {
+    const text = fs.readFileSync(path.join(STORE, rel), 'utf8');
+    expect(text).not.toMatch(/analytics are off unless|turn (them|it) on|usage statistics|אנליטיקה כבויה|אלא אם תפעילו/i);
+  });
+});
+
+// F7 / B4: TestFlight builds the testflight profile, which ships burn-in OFF like the store build.
+describe('TestFlight "What to Test" matches the store build', () => {
+  const DIR = path.resolve(__dirname, '../../store/testflight');
+  const { CLAIMS } = require('../storeClaims');
+  it.each(['en-US', 'he'])('%s asks for no burn-in step', (locale) => {
+    const text = fs.readFileSync(path.join(DIR, `what_to_test.${locale}.txt`), 'utf8');
+    expect(text).not.toMatch(CLAIMS.burnIn.words);
+    expect(text).not.toMatch(/burn|צריב|צרוב/i);
+  });
+});

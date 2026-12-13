@@ -164,6 +164,7 @@ export const pt: Strings = {
     fitOver: 'Passa de 90 segundos em {over} s',
     saved: 'Salvo',
     saving: 'Salvando…',
+    notSaved: 'Não salvo, tentando novamente…',
     record: 'Gravar',
     aiImprove: 'IA',
     pasteAppend: 'Colar',
@@ -327,7 +328,7 @@ export const pt: Strings = {
   },
   record: {
     permissionTitle: 'Câmera e microfone',
-    permissionBody: 'O Promptly precisa da câmera e do microfone para gravar seu vídeo. As gravações ficam no seu aparelho.',
+    permissionBody: 'O Promptly precisa da câmera e do microfone para gravar seu vídeo. As gravações ficam guardadas no seu celular.',
     permissionAllow: 'Permitir acesso',
     permissionSettings: 'Abrir Ajustes',
     speechPermissionBody: 'A Rolagem por voz ouve sua fala para avançar o roteiro. O áudio é processado no seu aparelho quando há suporte.',
@@ -438,9 +439,7 @@ export const pt: Strings = {
   export: {
     title: 'Exportar',
     upgradeTitle: 'Seu primeiro vídeo saiu',
-    upgradeBody: 'Gravar, legendar e exportar no Promptly continua grátis e sem marca d’água. O Pro adiciona Rolagem por voz ilimitada e os estilos de legenda mais marcantes.',
     upgradeBodyNoStyles: 'Gravar, legendar e exportar no Promptly continua grátis e sem marca d’água. O Pro adiciona Rolagem por voz ilimitada.',
-    upgradeBodyStylesOnly: 'Gravar, legendar e exportar no Promptly continua grátis e sem marca d’água. O Pro adiciona os estilos de legenda mais marcantes e o destaque de palavras.',
     upgradeSee: 'Ver o Pro',
     upgradeLater: 'Agora não',
     withCaptions: 'Embutir legendas no vídeo',
@@ -466,7 +465,6 @@ export const pt: Strings = {
     title: 'Promptly Pro',
     subtitle: 'Grave com confiança, sempre.',
     benefit1: 'Rolagem por voz ilimitada',
-    benefit2: 'Todos os estilos de legenda + destaque de palavras',
     benefit3: '150 solicitações de roteiro com IA por mês',
     monthly: 'Mensal',
     annual: 'Anual',
@@ -501,8 +499,6 @@ export const pt: Strings = {
     },
     trigger: {
       voiceFollow: 'Você usou suas tomadas grátis com Rolagem por voz.',
-      captionStyle: 'Este estilo de legenda faz parte do Pro.',
-      captionWordHighlight: 'O destaque de palavras faz parte do Pro.',
       firstExport: 'Mandou bem no seu primeiro vídeo. Veja o que o Pro adiciona.',
       general: '',
     },

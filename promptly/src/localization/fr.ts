@@ -168,6 +168,7 @@ export const fr: Strings = {
     fitOver: 'Dépasse 90 secondes de {over} s',
     saved: 'Enregistré',
     saving: 'Enregistrement…',
+    notSaved: 'Non enregistré, nouvelle tentative…',
     record: 'Filmer',
     aiImprove: 'IA',
     pasteAppend: 'Coller',
@@ -331,7 +332,7 @@ export const fr: Strings = {
   },
   record: {
     permissionTitle: 'Caméra et micro',
-    permissionBody: 'Promptly a besoin de la caméra et du micro pour filmer votre vidéo. Les enregistrements restent sur votre appareil.',
+    permissionBody: 'Promptly a besoin de la caméra et du micro pour filmer votre vidéo. Les enregistrements sont stockés sur votre téléphone.',
     permissionAllow: 'Autoriser l’accès',
     permissionSettings: 'Ouvrir les réglages',
     speechPermissionBody: 'Le Suivi vocal écoute votre voix pour faire avancer le script. L’audio est traité sur votre appareil lorsque c’est possible.',
@@ -442,9 +443,7 @@ export const fr: Strings = {
   export: {
     title: 'Exporter',
     upgradeTitle: 'Votre première vidéo est exportée',
-    upgradeBody: 'Avec Promptly, filmer, sous-titrer et exporter reste gratuit, sans filigrane. Pro ajoute le Suivi vocal illimité et les styles de sous-titres percutants.',
     upgradeBodyNoStyles: 'Avec Promptly, filmer, sous-titrer et exporter reste gratuit, sans filigrane. Pro ajoute le Suivi vocal illimité.',
-    upgradeBodyStylesOnly: 'Avec Promptly, filmer, sous-titrer et exporter reste gratuit, sans filigrane. Pro ajoute les styles de sous-titres percutants et la mise en évidence des mots.',
     upgradeSee: 'Découvrir Pro',
     upgradeLater: 'Pas maintenant',
     withCaptions: 'Incruster les sous-titres dans la vidéo',
@@ -470,7 +469,6 @@ export const fr: Strings = {
     title: 'Promptly Pro',
     subtitle: 'Filmez en toute confiance, à chaque fois.',
     benefit1: 'Suivi vocal illimité',
-    benefit2: 'Tous les styles de sous-titres + mise en évidence des mots',
     benefit3: '150 requêtes de script IA chaque mois',
     monthly: 'Mensuel',
     annual: 'Annuel',
@@ -505,8 +503,6 @@ export const fr: Strings = {
     },
     trigger: {
       voiceFollow: 'Vous avez utilisé vos prises gratuites avec le Suivi vocal.',
-      captionStyle: 'Ce style de sous-titres fait partie de Pro.',
-      captionWordHighlight: 'La mise en évidence des mots fait partie de Pro.',
       firstExport: 'Bravo pour votre première vidéo. Voici ce qu’ajoute Pro.',
       general: '',
     },

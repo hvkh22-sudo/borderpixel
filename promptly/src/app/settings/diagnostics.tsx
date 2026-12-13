@@ -34,6 +34,7 @@ import {
 } from "../../services/mediaSelfTest";
 import { diagnosticsLog } from "../../services/diagnosticsLog";
 import {
+  burnInOverrideAllowed,
   useDiagnosticsOverrides,
   type FlagOverride,
 } from "../../services/diagnosticsOverrides";
@@ -249,32 +250,37 @@ function DiagnosticsScreen() {
             </Text>
           </>
         ) : null}
-        <Text variant="callout">{t("diagnostics.burnInOverride")}</Text>
-        <Segmented<FlagOverride>
-          accessibilityLabel={t("diagnostics.burnInOverride")}
-          value={burnIn}
-          onChange={(v) => void setOverrides({ burnIn: v })}
-          options={[
-            {
-              value: "default",
-              label: t("diagnostics.overrideDefault"),
-              testID: "diagnostics-burnin-default",
-            },
-            {
-              value: "on",
-              label: t("common.on"),
-              testID: "diagnostics-burnin-on",
-            },
-            {
-              value: "off",
-              label: t("common.off"),
-              testID: "diagnostics-burnin-off",
-            },
-          ]}
-        />
-        <Text variant="caption" muted style={styles.hint}>
-          {t("diagnostics.burnInHint")}
-        </Text>
+        {/* Internal builds only (EXPO_PUBLIC_DIAGNOSTICS_OVERRIDES=on); store builds ignore the override. */}
+        {burnInOverrideAllowed() ? (
+          <>
+            <Text variant="callout">{t("diagnostics.burnInOverride")}</Text>
+            <Segmented<FlagOverride>
+              accessibilityLabel={t("diagnostics.burnInOverride")}
+              value={burnIn}
+              onChange={(v) => void setOverrides({ burnIn: v })}
+              options={[
+                {
+                  value: "default",
+                  label: t("diagnostics.overrideDefault"),
+                  testID: "diagnostics-burnin-default",
+                },
+                {
+                  value: "on",
+                  label: t("common.on"),
+                  testID: "diagnostics-burnin-on",
+                },
+                {
+                  value: "off",
+                  label: t("common.off"),
+                  testID: "diagnostics-burnin-off",
+                },
+              ]}
+            />
+            <Text variant="caption" muted style={styles.hint}>
+              {t("diagnostics.burnInHint")}
+            </Text>
+          </>
+        ) : null}
         <ListRow
           testID="diagnostics-integrity"
           title={t("diagnostics.integrity")}

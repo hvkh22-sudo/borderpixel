@@ -126,7 +126,7 @@ Send the reply after steps 3 and 4 are done. Do not ask for anything else (no na
 **Template B: server never held data**
 > Thanks for your message. AI features have not been available in your version, so our server holds
 > no data about you. We have deleted the purchase record our purchase processor (RevenueCat) held for
-> the purchase ID you sent. Your scripts and recordings stay on your phone, and you can remove them in
+> the purchase ID you sent. Your scripts and recordings are stored on your phone, and you can remove them in
 > Settings › Privacy & data › Delete all.
 
 **Template C: ID missing or unreadable**

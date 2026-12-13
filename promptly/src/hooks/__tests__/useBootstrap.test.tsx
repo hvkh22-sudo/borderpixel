@@ -26,11 +26,28 @@ const mockState: {
   fetch: () => Promise<CustomerInfoLike | null>;
   listener: ((info: CustomerInfoLike) => void) | null;
   orphans: { name: string; uri: string }[];
+  findOrphans: () => { name: string; uri: string }[];
+  cleanExports: jest.Mock;
+  logged: [string, string, unknown][];
+  subscribe: (cb: (info: CustomerInfoLike) => void) => () => void;
+  videoInfo: ((uri: string) => Promise<{ durationMs: number; width: number; height: number }>) | null;
+  transport: { onBackground(cb: () => void): () => void; onOptOut(cb: () => void): () => void } | null;
 } = {
   repos: null,
   fetch: () => Promise.resolve(null),
   listener: null,
   orphans: [],
+  findOrphans: () => mockState.orphans,
+  cleanExports: jest.fn(),
+  logged: [],
+  subscribe: (cb) => {
+    mockState.listener = cb;
+    return () => {
+      mockState.listener = null;
+    };
+  },
+  videoInfo: null,
+  transport: null,
 };
 
 jest.mock('../../services/db', () => ({
@@ -38,22 +55,32 @@ jest.mock('../../services/db', () => ({
 }));
 jest.mock('../../services/purchases', () => ({
   fetchCustomerInfo: () => mockState.fetch(),
-  subscribeCustomerInfo: (cb: (info: CustomerInfoLike) => void) => {
-    mockState.listener = cb;
-    return () => {
-      mockState.listener = null;
-    };
-  },
+  subscribeCustomerInfo: (cb: (info: CustomerInfoLike) => void) => mockState.subscribe(cb),
 }));
 jest.mock('../../services/files', () => ({
-  findOrphanRecordings: () => mockState.orphans,
-  cleanExports: jest.fn(),
+  findOrphanRecordings: () => mockState.findOrphans(),
+  cleanExports: (...args: unknown[]) => mockState.cleanExports(...args),
 }));
 jest.mock('../../services/nativeMedia', () => ({
-  PromptlyMedia: { isAvailable: () => false },
+  PromptlyMedia: {
+    isAvailable: () => mockState.videoInfo != null,
+    getVideoInfo: (uri: string) => mockState.videoInfo!(uri),
+  },
 }));
+// The real transport is a no-op without a provider; keep the callbacks bootstrap hands it.
+jest.mock('../../services/analyticsTransport', () => {
+  const actual = jest.requireActual('../../services/analyticsTransport');
+  return {
+    ...actual,
+    installAnalyticsTransport: (deps: NonNullable<typeof mockState.transport>) => {
+      mockState.transport = deps;
+      return () => {};
+    },
+  };
+});
 jest.mock('../../services/diagnosticsLog', () => ({
   diagnosticsLog: { load: () => Promise.resolve() },
+  logDiagnostic: (source: string, code: string, error?: unknown) => mockState.logged.push([source, code, error]),
 }));
 
 async function makeRepos(): Promise<Repos> {
@@ -89,6 +116,17 @@ beforeEach(() => {
   mockState.fetch = () => Promise.resolve(null);
   mockState.listener = null;
   mockState.orphans = [];
+  mockState.findOrphans = () => mockState.orphans;
+  mockState.cleanExports = jest.fn();
+  mockState.logged = [];
+  mockState.subscribe = (cb) => {
+    mockState.listener = cb;
+    return () => {
+      mockState.listener = null;
+    };
+  };
+  mockState.videoInfo = null;
+  mockState.transport = null;
   useAccess.setState({
     access: FREE_ACCESS,
     loaded: false,
@@ -208,6 +246,168 @@ describe('useBootstrap', () => {
     });
     const repos = await mockState.repos!;
     await waitFor(async () => expect((await repos.kv.get<{ onboardingDone?: boolean }>('settings.v1', {})).onboardingDone).toBe(true));
+  });
+
+  it('logs a database that cannot be opened to the diagnostics log', async () => {
+    const err = new Error('disk I/O error');
+    mockState.repos = Promise.reject(err);
+    mockState.repos.catch(() => {});
+    const { result } = await renderHook(() => useBootstrap());
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    expect(mockState.logged).toContainEqual(['storage', 'bootstrap_storage_failed', err]);
+  });
+
+  it('logs a settings save that fails, once per session', async () => {
+    const repos = await mockState.repos!;
+    const { result } = await renderHook(() => useBootstrap());
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    const err = new Error('database or disk is full');
+    jest.spyOn(repos.kv, 'set').mockRejectedValue(err);
+    for (const onboardingDone of [true, false]) {
+      await act(async () => {
+        useSettings.getState().set({ onboardingDone });
+      });
+      await act(async () => {
+        appStateListeners.forEach((l) => l('background'));
+      });
+    }
+    await waitFor(() => expect(mockState.logged).toContainEqual(['storage', 'settings_save_failed', err]));
+    expect(mockState.logged.filter((l) => l[1] === 'settings_save_failed')).toHaveLength(1);
+  });
+
+  it('logs a failed orphan recovery and still cleans exports', async () => {
+    const err = new Error('EACCES');
+    mockState.findOrphans = () => {
+      throw err;
+    };
+    await renderHook(() => useBootstrap());
+    await waitFor(() => expect(mockState.logged).toContainEqual(['storage', 'orphan_recovery_failed', err]));
+    await waitFor(() => expect(mockState.cleanExports).toHaveBeenCalled());
+  });
+
+  it('logs a failed purge of deleted scripts', async () => {
+    const repos = await mockState.repos!;
+    const err = new Error('SQLITE_BUSY');
+    jest.spyOn(repos.scripts, 'purgeDeleted').mockRejectedValue(err);
+    await renderHook(() => useBootstrap());
+    await waitFor(() => expect(mockState.logged).toContainEqual(['storage', 'purge_deleted_failed', err]));
+  });
+
+  it('cleans old exports at launch and logs a clean-up that throws', async () => {
+    const err = new Error('ENOENT');
+    mockState.cleanExports = jest.fn(() => {
+      throw err;
+    });
+    await renderHook(() => useBootstrap());
+    await waitFor(() => expect(mockState.logged).toContainEqual(['storage', 'export_cleanup_failed', err]));
+    expect(mockState.cleanExports).toHaveBeenCalledWith(24 * 60 * 60 * 1000);
+  });
+
+  it('logs nothing when every start-up step succeeds', async () => {
+    const { result } = await renderHook(() => useBootstrap());
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    await waitFor(() => expect(mockState.cleanExports).toHaveBeenCalled());
+    expect(mockState.logged).toEqual([]);
+  });
+
+  // The free Voice Follow counter: a corrupt stored value must not show a wrong trial count.
+  it.each([['abc'], [-3], [2.5], [{ n: 1 }]])('treats a corrupt usage value %p as 0', async (stored) => {
+    const repos = await mockState.repos!;
+    await repos.kv.set('usage.voiceFollowSessions', stored);
+    useAccess.setState({ usage: { voiceFollowSessionsUsed: 5 } });
+    const { result } = await renderHook(() => useBootstrap());
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    expect(useAccess.getState().usage.voiceFollowSessionsUsed).toBe(0);
+  });
+
+  it('saves quick settings changes once, after the debounce, and not on return to the foreground', async () => {
+    const repos = await mockState.repos!;
+    const setSpy = jest.spyOn(repos.kv, 'set');
+    const { result } = await renderHook(() => useBootstrap());
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    await act(async () => {
+      useSettings.getState().set({ onboardingDone: true });
+      useSettings.getState().set({ onboardingDone: false });
+      appStateListeners.forEach((l) => l('active'));
+    });
+    expect(setSpy).not.toHaveBeenCalled();
+    await waitFor(() => expect(setSpy).toHaveBeenCalledTimes(1));
+    expect((await repos.kv.get<{ onboardingDone?: boolean }>('settings.v1', {})).onboardingDone).toBe(false);
+    // Nothing pending: going to the background writes nothing more.
+    await act(async () => {
+      appStateListeners.forEach((l) => l('background'));
+    });
+    expect(setSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('defaults speech to en-US when the device reports no locale', async () => {
+    const localization = require('expo-localization') as { getLocales: () => unknown };
+    const spy = jest.spyOn(localization, 'getLocales').mockReturnValue([]);
+    try {
+      const { result } = await renderHook(() => useBootstrap());
+      await waitFor(() => expect(result.current.ready).toBe(true));
+      expect(useSettings.getState().speechLocale).toBe('en-US');
+    } finally {
+      spy.mockRestore();
+      setLanguage('en');
+    }
+  });
+
+  it('reads a recovered take\'s duration from the native module when it is available', async () => {
+    mockState.orphans = [{ name: 'take_2.mp4', uri: 'file:///rec/take_2.mp4' }];
+    mockState.videoInfo = async () => ({ durationMs: 4200, width: 1080, height: 1920 });
+    const { result } = await renderHook(() => useBootstrap());
+    await waitFor(() => expect(result.current.recovered).toBe(1));
+    const repos = await mockState.repos!;
+    const [rec] = await repos.recordings.list();
+    expect(rec).toMatchObject({ fileName: 'take_2.mp4', durationMs: 4200, width: 1080 });
+  });
+
+  it('still opens and settles access when purchases cannot be set up', async () => {
+    mockState.subscribe = () => {
+      throw new Error('not configured');
+    };
+    const { result } = await renderHook(() => useBootstrap());
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    await waitFor(() => expect(useAccess.getState().loaded).toBe(true));
+  });
+
+  it('leaves no purchase listener behind when unmounted before start-up finishes', async () => {
+    let open: (r: Repos) => void = () => {};
+    const repos = await makeRepos();
+    mockState.repos = new Promise((res) => (open = res));
+    const { result, unmount } = await renderHook(() => useBootstrap());
+    await unmount();
+    await act(async () => open(repos));
+    await waitFor(() => expect(mockState.cleanExports).toHaveBeenCalled());
+    expect(mockState.listener).toBeNull();
+    expect(result.current.ready).toBe(false);
+  });
+
+  it('flushes analytics on background only and drops them on opt-out only', async () => {
+    const { result } = await renderHook(() => useBootstrap());
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    const t = mockState.transport!;
+    const flush = jest.fn();
+    const stop = t.onBackground(flush);
+    await act(async () => {
+      appStateListeners.forEach((l) => l('inactive'));
+    });
+    expect(flush).not.toHaveBeenCalled();
+    await act(async () => {
+      appStateListeners.forEach((l) => l('background'));
+    });
+    expect(flush).toHaveBeenCalledTimes(1);
+    stop();
+    const optOut = jest.fn();
+    const unsub = t.onOptOut(optOut);
+    await act(async () => {
+      useSettings.getState().set({ analyticsEnabled: true });
+      useSettings.getState().set({ analyticsEnabled: false });
+      useSettings.getState().set({ analyticsEnabled: false });
+    });
+    expect(optOut).toHaveBeenCalledTimes(1);
+    unsub();
   });
 
   it('stops listening for purchases after unmount', async () => {

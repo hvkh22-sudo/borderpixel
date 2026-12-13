@@ -150,6 +150,7 @@ export const en = {
     fitOver: 'Longer than 90 seconds by {over} s',
     saved: 'Saved',
     saving: 'Saving…',
+    notSaved: 'Not saved, retrying…',
     record: 'Record',
     aiImprove: 'AI',
     pasteAppend: 'Paste',
@@ -314,7 +315,7 @@ export const en = {
   },
   record: {
     permissionTitle: 'Camera and microphone',
-    permissionBody: 'Promptly needs the camera and microphone to record your video. Recordings stay on your device.',
+    permissionBody: 'Promptly needs the camera and microphone to record your video. Recordings are stored on your phone.',
     permissionAllow: 'Allow access',
     permissionSettings: 'Open Settings',
     speechPermissionBody: 'Voice Follow listens to your speech to move the script. Audio is processed on your device where supported.',
@@ -425,9 +426,7 @@ export const en = {
   export: {
     title: 'Export',
     upgradeTitle: 'Your first video is out',
-    upgradeBody: 'Promptly stays free to record, caption and export with no watermark. Pro adds unlimited Voice Follow and the bold caption styles.',
     upgradeBodyNoStyles: 'Promptly stays free to record, caption and export with no watermark. Pro adds unlimited Voice Follow.',
-    upgradeBodyStylesOnly: 'Promptly stays free to record, caption and export with no watermark. Pro adds the bold caption styles and word highlighting.',
     upgradeSee: 'See Pro',
     upgradeLater: 'Not now',
     withCaptions: 'Burn captions into video',
@@ -453,7 +452,6 @@ export const en = {
     title: 'Promptly Pro',
     subtitle: 'Record with confidence, every time.',
     benefit1: 'Unlimited Voice Follow',
-    benefit2: 'All caption styles + word highlighting',
     benefit3: '150 AI script requests every month',
     monthly: 'Monthly',
     annual: 'Yearly',
@@ -488,8 +486,6 @@ export const en = {
     },
     trigger: {
       voiceFollow: 'You’ve used your free Voice Follow takes.',
-      captionStyle: 'This caption style is part of Pro.',
-      captionWordHighlight: 'Word highlighting is part of Pro.',
       firstExport: 'Nice work on your first video. Here’s what Pro adds.',
       general: '',
     },

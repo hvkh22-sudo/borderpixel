@@ -26,8 +26,10 @@ Claims to verify before use: "follows your voice" (device tests), "made on your 
 on-device recognition only; where the language has no on-device model the app says so instead; Voice
 Follow may use Apple's or Google's servers, so the listing makes no on-device claim for it), "no
 watermark" (true by design). "Stored on your phone" also covers phone backups (iCloud, Android backup),
-which the privacy policy discloses. Caption styles and word highlight show only in the in-app preview
-while burn-in is off, so the listing does not sell them.
+which the privacy policy discloses. Caption styles and word highlight are free (founder decision F7,
+2026-12-13) and, with burn-in off in every store build, show only in the in-app preview, so the
+listing does not mention them; Pro is sold as unlimited Voice Follow only. "No usage analytics": no
+analytics provider ships, and Settings hides the analytics toggle until one is configured.
 
 **Subscription disclosure:** price, period, auto-renewal, cancellation at least 24 h before renewal,
 management in account settings, links to Terms and Privacy (required by both stores).

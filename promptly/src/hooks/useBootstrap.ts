@@ -20,7 +20,7 @@ import { syncLayoutDirection } from '../localization/layoutDirection';
 import { setAnalyticsEnabled, setAnalyticsSink, track } from '../services/analytics';
 import { installAnalyticsTransport } from '../services/analyticsTransport';
 import { getRepositories } from '../services/db';
-import { diagnosticsLog } from '../services/diagnosticsLog';
+import { diagnosticsLog, logDiagnostic } from '../services/diagnosticsLog';
 import { OVERRIDES_KEY, useDiagnosticsOverrides } from '../services/diagnosticsOverrides';
 import { cleanExports, findOrphanRecordings } from '../services/files';
 import { PromptlyMedia } from '../services/nativeMedia';
@@ -30,7 +30,7 @@ import { useFirstRun } from '../state/firstRun';
 import { useSession } from '../state/session';
 import { persistableSettings, useSettings, type SettingsState } from '../state/settings';
 import { SPEAKING_RATE_KEY, useSpeakingRate } from '../state/speakingRate';
-import { USAGE_KEY_PREFIX } from '../storage/repositories';
+import { toUsageCount, USAGE_KEY_PREFIX } from '../storage/repositories';
 
 const SETTINGS_KEY = 'settings.v1';
 export const USAGE_VF_KEY = `${USAGE_KEY_PREFIX}voiceFollowSessions`;
@@ -85,16 +85,23 @@ export function useBootstrap(): { ready: boolean; recovered: number } {
         const hydrated = { speechLocale: locale?.languageTag ?? 'en-US', ...saved };
         useSettings.getState().hydrate({ ...hydrated, speechLocale: canonicalSpeechLocale(hydrated.speechLocale) });
         setAnalyticsEnabled(useSettings.getState().analyticsEnabled);
-        useAccess.getState().setUsage({ voiceFollowSessionsUsed: vfUsed });
+        // A corrupt stored counter counts as 0 rather than a string or NaN on the paywall.
+        useAccess.getState().setUsage({ voiceFollowSessionsUsed: toUsageCount(vfUsed) });
         useSpeakingRate.getState().hydrate(speakingRate);
         useFirstRun.getState().hydrate(firstRun);
 
         // Persist settings on change (debounced).
         let timer: ReturnType<typeof setTimeout> | null = null;
+        // Logged once: a full disk would otherwise push every other failure out of the log.
+        let saveFailureLogged = false;
         const save = () => {
           if (timer) clearTimeout(timer);
           timer = null;
-          void r.kv.set(SETTINGS_KEY, persistableSettings(useSettings.getState())).catch(() => {});
+          void r.kv.set(SETTINGS_KEY, persistableSettings(useSettings.getState())).catch((e: unknown) => {
+            if (saveFailureLogged) return;
+            saveFailureLogged = true;
+            logDiagnostic('storage', 'settings_save_failed', e);
+          });
         };
         flushSettings = () => {
           if (timer) save();
@@ -105,6 +112,7 @@ export function useBootstrap(): { ready: boolean; recovered: number } {
         });
       } catch (e) {
         if (__DEV__) console.warn('bootstrap storage failed', e);
+        logDiagnostic('storage', 'bootstrap_storage_failed', e);
         useSettings.getState().hydrate({});
       }
       if (alive) setReady(true);
@@ -153,13 +161,18 @@ export function useBootstrap(): { ready: boolean; recovered: number } {
           if (recoveredCount > 0) useSession.getState().setRecoveredTakes(recoveredCount);
         } catch (e) {
           if (__DEV__) console.warn('orphan recovery failed', e);
+          logDiagnostic('storage', 'orphan_recovery_failed', e);
         }
         // Deleted scripts are kept 30 days (undo, restore from a backup), then removed for good.
-        void r.scripts.purgeDeleted(Date.now() - 30 * 24 * 60 * 60 * 1000).catch(() => {});
+        void r.scripts
+          .purgeDeleted(Date.now() - 30 * 24 * 60 * 60 * 1000)
+          .catch((e: unknown) => logDiagnostic('storage', 'purge_deleted_failed', e));
+        // Export copies older than a day, and any plain-text scripts backup from an earlier launch.
         try {
           cleanExports(24 * 60 * 60 * 1000);
         } catch (e) {
           if (__DEV__) console.warn('export cleanup failed', e);
+          logDiagnostic('storage', 'export_cleanup_failed', e);
         }
       }
 

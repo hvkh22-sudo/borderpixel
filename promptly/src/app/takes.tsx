@@ -4,12 +4,15 @@ import { memo, useCallback } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 
 import { decorative } from '../components/a11y';
+import { DelayedLoading } from '../components/DelayedLoading';
 import { EmptyState } from '../components/EmptyState';
+import { LoadError } from '../components/LoadError';
 import { Text } from '../components/Text';
 import { useFocusData } from '../hooks/useAsyncData';
 import { formatClock, t } from '../localization/i18n';
 import { flipInRtl } from '../localization/layoutDirection';
 import { getRepositories } from '../services/db';
+import { logDiagnostic } from '../services/diagnosticsLog';
 import type { RecordingSummary } from '../storage/repositories';
 import { useTheme } from '../theme/ThemeProvider';
 import { radius, readable, spacing } from '../theme/tokens';
@@ -54,15 +57,32 @@ const keyOf = (r: RecordingSummary) => r.id;
 
 export default function Takes() {
   const { colors } = useTheme();
-  const { data } = useFocusData(async () => (await getRepositories()).recordings.listSummaries());
+  const { data, error, reload } = useFocusData(async () => {
+    try {
+      return await (await getRepositories()).recordings.listSummaries();
+    } catch (e) {
+      logDiagnostic('storage', 'takes_load_failed', e);
+      throw e;
+    }
+  });
   const renderItem = useCallback(({ item }: { item: RecordingSummary }) => <TakeRow item={item} colors={colors} />, [colors]);
+  // A failed read says so (an empty list would look like lost takes); a slow one shows Loading.
+  const failed = !!error;
   return (
     <FlatList
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={styles.list}
-      data={data ?? []}
+      data={failed ? [] : (data ?? [])}
       keyExtractor={keyOf}
-      ListEmptyComponent={data ? <EmptyState icon="film-outline" title={t('takes.empty')} body={t('takes.emptyBody')} /> : undefined}
+      ListEmptyComponent={
+        failed ? (
+          <LoadError testID="takes-load-retry" onRetry={reload} />
+        ) : data ? (
+          <EmptyState icon="film-outline" title={t('takes.empty')} body={t('takes.emptyBody')} />
+        ) : (
+          <DelayedLoading />
+        )
+      }
       renderItem={renderItem}
     />
   );

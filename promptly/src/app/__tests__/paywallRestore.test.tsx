@@ -114,10 +114,11 @@ describe('Paywall benefits', () => {
     expect(screen.queryByText('All caption styles + word highlighting')).toBeNull();
   });
 
-  it('lists caption styles when burn-in can put them in the video', async () => {
+  it('does not sell caption styles when burn-in works either (F7: they are free)', async () => {
     mockBurnInOk = true;
     await renderScreen(<Paywall />);
     await screen.findByLabelText('Monthly, $4.99/month');
-    expect(screen.getByText('All caption styles + word highlighting')).toBeTruthy();
+    expect(screen.getByText('Unlimited Voice Follow')).toBeTruthy();
+    expect(screen.queryByText('All caption styles + word highlighting')).toBeNull();
   });
 });

@@ -6,6 +6,7 @@ import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, TextInput, Vi
 import { decorative } from '../components/a11y';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
+import { LoadError } from '../components/LoadError';
 import { Screen } from '../components/Screen';
 import { Segmented } from '../components/Segmented';
 import { Text } from '../components/Text';
@@ -27,6 +28,7 @@ import { AiError, aiAvailable, runStudio } from '../services/ai';
 import { track } from '../services/analytics';
 import { config } from '../services/config';
 import { getRepositories } from '../services/db';
+import { logDiagnostic } from '../services/diagnosticsLog';
 import { useSettings } from '../state/settings';
 import { deriveTitle, type Script, type ScriptVersionRow } from '../storage/repositories';
 import { useTheme } from '../theme/ThemeProvider';
@@ -63,13 +65,30 @@ export default function Studio() {
   useAnnounce(result ? t('a11y.draftReady') : null, 'all');
   useAnnounce(error);
 
+  // A failed read says so with Retry: "No versions" would hide the pre-AI originals, and a draft
+  // applied without the loaded script would become a new script instead of a new version.
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   useEffect(() => {
     if (!params.scriptId) return;
-    void getRepositories().then(async (r) => {
-      setScript(await r.scripts.get(params.scriptId!));
-      setVersions(await r.scripts.listVersions(params.scriptId!));
-    });
-  }, [params.scriptId]);
+    let alive = true;
+    void (async () => {
+      try {
+        const r = await getRepositories();
+        const s = await r.scripts.get(params.scriptId!);
+        const v = await r.scripts.listVersions(params.scriptId!);
+        if (!alive) return;
+        setScript(s);
+        setVersions(v);
+      } catch (e) {
+        logDiagnostic('storage', 'versions_load_failed', e);
+        if (alive) setLoadFailed(true);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [params.scriptId, loadAttempt]);
 
   // Leaving the Studio cancels a running request (Generate has no script id, so this is separate).
   useEffect(() => () => abortRef.current?.abort(), []);
@@ -141,6 +160,21 @@ export default function Studio() {
     await repos.scripts.update(script.id, { body: v.body });
     router.back();
   };
+
+  if (loadFailed) {
+    return (
+      <Screen>
+        {aiAvailable() ? null : <Stack.Screen options={{ title: t('studio.history') }} />}
+        <LoadError
+          testID="studio-load-retry"
+          onRetry={() => {
+            setLoadFailed(false);
+            setLoadAttempt((n) => n + 1);
+          }}
+        />
+      </Screen>
+    );
+  }
 
   if (!aiAvailable()) {
     // Without the AI service this screen is version history only (opened by the editor's Versions

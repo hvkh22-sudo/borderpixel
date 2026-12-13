@@ -5,9 +5,11 @@ import { Alert, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-n
 
 import { decorative } from '../../components/a11y';
 import { Button } from '../../components/Button';
+import { DelayedLoading } from '../../components/DelayedLoading';
 import { EmptyState } from '../../components/EmptyState';
 import { folderChoiceActions, FolderChips, type LibraryFilter } from '../../components/FolderChips';
 import { IconButton } from '../../components/IconButton';
+import { LoadError } from '../../components/LoadError';
 import { NameForm } from '../../components/NameForm';
 import { Segmented } from '../../components/Segmented';
 import { Sheet, SheetActions } from '../../components/Sheet';
@@ -18,6 +20,7 @@ import { useSingleFlight } from '../../hooks/useSingleFlight';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { formatDuration, t } from '../../localization/i18n';
 import { getRepositories } from '../../services/db';
+import { logDiagnostic } from '../../services/diagnosticsLog';
 import { useAnnounce } from '../../hooks/useAnnounce';
 import { useDurationWpm } from '../../state/speakingRate';
 import type { FolderWithCount, Script, ScriptSort } from '../../storage/repositories';
@@ -115,22 +118,37 @@ export default function Library() {
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const paceWpm = useDurationWpm();
 
-  const { data, reload } = useFocusData(async () => {
-    const repos = await getRepositories();
-    const folders = await repos.folders.listWithCounts();
-    // A folder removed meanwhile falls back to All instead of an empty list.
-    const folderId = filter.kind === 'folder' && folders.some((f) => f.id === filter.id) ? filter.id : undefined;
-    const scripts = await repos.scripts.list({ query: searchQuery, favoritesOnly: filter.kind === 'favorites', sort, folderId });
-    return { folders, scripts, folderId };
+  const { data, error: loadError, reload } = useFocusData(async () => {
+    try {
+      const repos = await getRepositories();
+      const folders = await repos.folders.listWithCounts();
+      // A folder removed meanwhile falls back to All instead of an empty list.
+      const folderId = filter.kind === 'folder' && folders.some((f) => f.id === filter.id) ? filter.id : undefined;
+      const scripts = await repos.scripts.list({ query: searchQuery, favoritesOnly: filter.kind === 'favorites', sort, folderId });
+      return { folders, scripts, folderId };
+    } catch (e) {
+      logDiagnostic('storage', 'library_load_failed', e);
+      throw e;
+    }
   }, [searchQuery, filter, sort]);
+  // A failed read says so: the last list may belong to another search or filter, and an empty
+  // one would look like lost scripts.
+  const failed = !!loadError;
   const scripts = data?.scripts;
   const folders = data?.folders ?? NO_FOLDERS;
   const folderName = useMemo(() => new Map(folders.map((f) => [f.id, f.name])), [folders]);
   const activeFilter: LibraryFilter = filter.kind === 'folder' && data && !data.folderId ? { kind: 'all' } : filter;
 
+  /** Runs a folder or script action. A storage failure is said and logged, never an unhandled rejection. */
   const act = async (fn: (r: Awaited<ReturnType<typeof getRepositories>>) => Promise<unknown>) => {
     setSheet(null);
-    await fn(await getRepositories());
+    try {
+      await fn(await getRepositories());
+    } catch (e) {
+      logDiagnostic('storage', 'library_action_failed', e);
+      Alert.alert(t('errors.generic'));
+    }
+    // Reloaded either way, so the list shows what storage really holds.
     reload();
   };
 
@@ -341,10 +359,10 @@ export default function Library() {
         />
       </View>
       <FlatList
-        data={scripts ?? []}
+        data={failed ? [] : (scripts ?? [])}
         keyExtractor={(s) => s.id}
         contentContainerStyle={styles.list}
-        ListEmptyComponent={scripts ? empty : undefined}
+        ListEmptyComponent={failed ? <LoadError testID="library-load-retry" onRetry={reload} /> : scripts ? empty : <DelayedLoading />}
         renderItem={renderItem}
       />
       {undoId ? (

@@ -12,6 +12,7 @@ import { Text } from '../../components/Text';
 import { aiAvailable } from '../../services/ai';
 import { t } from '../../localization/i18n';
 import { setAnalyticsEnabled } from '../../services/analytics';
+import { resolveAdapter } from '../../services/analyticsTransport';
 import { shareScriptsBackup } from '../../services/backupExport';
 import { config } from '../../services/config';
 import { getRepositories } from '../../services/db';
@@ -30,6 +31,11 @@ import { useAnnounce } from '../../hooks/useAnnounce';
 import { spacing } from '../../theme/tokens';
 import { randomUUID } from 'expo-crypto';
 import { useSpeakingRate } from '../../state/speakingRate';
+
+/** True when this build has an analytics provider the transport can send to. */
+function analyticsConfigured(): boolean {
+  return resolveAdapter({ provider: process.env.EXPO_PUBLIC_ANALYTICS_PROVIDER, url: process.env.EXPO_PUBLIC_ANALYTICS_URL }) !== null;
+}
 
 export default function Privacy() {
   const analyticsEnabled = useSettings((s) => s.analyticsEnabled);
@@ -78,7 +84,8 @@ export default function Privacy() {
       const now = new Date();
       const result = await shareScriptsBackup(serializeBackup(data, now.getTime()), backupFileName(now), t('privacy.exportDialogTitle'));
       if (result === 'unavailable') Alert.alert(t('privacy.shareUnavailable'));
-    } catch {
+    } catch (e) {
+      logDiagnostic('export', 'backup_export_failed', e);
       Alert.alert(t('privacy.exportFailed'));
     } finally {
       exporting.current = false;
@@ -154,17 +161,21 @@ export default function Privacy() {
         <Text muted>{t('privacy.speech')}</Text>
       </Card>
       <Section>
-        <ListRow
-          title={t('privacy.analytics')}
-          subtitle={t('privacy.analyticsHint')}
-          toggle={{
-            value: analyticsEnabled,
-            onChange: (v) => {
-              useSettings.getState().set({ analyticsEnabled: v });
-              setAnalyticsEnabled(v);
-            },
-          }}
-        />
+        {/* Only when an analytics provider is configured (same config as useBootstrap): with none,
+            the toggle would do nothing and the App Privacy answers say no usage data is collected. */}
+        {analyticsConfigured() ? (
+          <ListRow
+            title={t('privacy.analytics')}
+            subtitle={t('privacy.analyticsHint')}
+            toggle={{
+              value: analyticsEnabled,
+              onChange: (v) => {
+                useSettings.getState().set({ analyticsEnabled: v });
+                setAnalyticsEnabled(v);
+              },
+            }}
+          />
+        ) : null}
         {config.privacyUrl ? <ListRow title={t('privacy.policy')} onPress={() => Linking.openURL(config.privacyUrl)} /> : null}
       </Section>
       <Section>

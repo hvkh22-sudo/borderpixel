@@ -8,6 +8,7 @@ import { flags } from '../config';
 import {
   DEFAULT_OVERRIDES,
   OVERRIDES_KEY,
+  burnInOverrideAllowed,
   effectiveFlags,
   effectiveIosVoiceFollowAudio,
   integrityHeadersEnabled,
@@ -51,10 +52,32 @@ describe('diagnostics overrides', () => {
     expect(effectiveIosVoiceFollowAudio()).toBe('shared'); // build default in tests
   });
 
-  it('applies the burn-in override on top of the build flag', () => {
-    expect(effectiveFlags().burnIn).toBe(flags.burnIn);
-    expect(effectiveFlags({ ...DEFAULT_OVERRIDES, burnIn: 'on' }).burnIn).toBe(true);
-    expect(effectiveFlags({ ...DEFAULT_OVERRIDES, burnIn: 'off' }).burnIn).toBe(false);
-    expect(effectiveFlags({ ...DEFAULT_OVERRIDES, burnIn: 'on' }).voiceFollow).toBe(flags.voiceFollow);
+  it('applies the burn-in override on top of the build flag when the build allows overrides', () => {
+    expect(effectiveFlags(DEFAULT_OVERRIDES, true).burnIn).toBe(flags.burnIn);
+    expect(effectiveFlags({ ...DEFAULT_OVERRIDES, burnIn: 'on' }, true).burnIn).toBe(true);
+    expect(effectiveFlags({ ...DEFAULT_OVERRIDES, burnIn: 'off' }, true).burnIn).toBe(false);
+    expect(effectiveFlags({ ...DEFAULT_OVERRIDES, burnIn: 'on' }, true).voiceFollow).toBe(flags.voiceFollow);
+  });
+
+  it('ignores a stored burn-in override in a build without EXPO_PUBLIC_DIAGNOSTICS_OVERRIDES=on (store builds)', () => {
+    expect(effectiveFlags({ ...DEFAULT_OVERRIDES, burnIn: 'on' }, false).burnIn).toBe(flags.burnIn);
+    expect(effectiveFlags({ ...DEFAULT_OVERRIDES, burnIn: 'off' }, false).burnIn).toBe(flags.burnIn);
+  });
+
+  it('reads the build-time override flag: only the exact value "on" allows overrides', () => {
+    const prev = process.env.EXPO_PUBLIC_DIAGNOSTICS_OVERRIDES;
+    try {
+      delete process.env.EXPO_PUBLIC_DIAGNOSTICS_OVERRIDES;
+      expect(burnInOverrideAllowed()).toBe(false);
+      expect(effectiveFlags({ ...DEFAULT_OVERRIDES, burnIn: 'on' }).burnIn).toBe(flags.burnIn);
+      process.env.EXPO_PUBLIC_DIAGNOSTICS_OVERRIDES = 'yes';
+      expect(burnInOverrideAllowed()).toBe(false);
+      process.env.EXPO_PUBLIC_DIAGNOSTICS_OVERRIDES = 'on';
+      expect(burnInOverrideAllowed()).toBe(true);
+      expect(effectiveFlags({ ...DEFAULT_OVERRIDES, burnIn: 'on' }).burnIn).toBe(true);
+    } finally {
+      if (prev === undefined) delete process.env.EXPO_PUBLIC_DIAGNOSTICS_OVERRIDES;
+      else process.env.EXPO_PUBLIC_DIAGNOSTICS_OVERRIDES = prev;
+    }
   });
 });

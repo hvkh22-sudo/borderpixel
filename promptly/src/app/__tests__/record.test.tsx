@@ -367,7 +367,7 @@ async function stopTakeAndSave() {
 describe('Record: permission gate', () => {
   it('requests the camera, then the microphone, then shows the camera', async () => {
     mockCam.perms = { camera: { has: false, canRequest: true }, mic: { has: false, canRequest: true } };
-    mockParams.id = 'missing';
+    mockParams.id = (await mockRepos.scripts.create({ title: 'T', body: SCRIPT })).id;
     await renderScreen(<RecordWithScript />);
     expect(screen.getByText('Camera and microphone')).toBeTruthy();
     expect(screen.queryByTestId('camera')).toBeNull();
@@ -379,7 +379,7 @@ describe('Record: permission gate', () => {
   it('sends the user to Settings when a permission is blocked', async () => {
     const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
     mockCam.perms = { camera: { has: true, canRequest: true }, mic: { has: false, canRequest: false } };
-    mockParams.id = 'missing';
+    mockParams.id = (await mockRepos.scripts.create({ title: 'T', body: SCRIPT })).id;
     await renderScreen(<RecordWithScript />);
     expect(screen.getByText('Open Settings')).toBeTruthy();
     await press('record-permission-allow');
@@ -391,12 +391,36 @@ describe('Record: permission gate', () => {
     const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
     openSettings.mockClear();
     mockCam.perms = { camera: { has: false, canRequest: true }, mic: { has: true, canRequest: false } };
-    mockParams.id = 'missing';
+    mockParams.id = (await mockRepos.scripts.create({ title: 'T', body: SCRIPT })).id;
     await renderScreen(<RecordWithScript />);
     expect(screen.queryByText('Open Settings')).toBeNull();
     await press('record-permission-allow');
     expect(openSettings).not.toHaveBeenCalled();
     expect(mockCam.requests).toEqual(['camera']);
+  });
+});
+
+describe('Record: script not found', () => {
+  it('a deleted script (stale link) shows not-found and Back, not the camera under a blank prompter', async () => {
+    mockParams.id = 'deleted-script';
+    await renderScreen(<RecordWithScript />);
+    expect(await screen.findByText('This item no longer exists.')).toBeTruthy();
+    expect(screen.queryByTestId('camera')).toBeNull();
+    expect(screen.queryByTestId('record-button')).toBeNull();
+    await press('record-not-found-back');
+    expect(mockRouter.back).toHaveBeenCalled();
+  });
+
+  it('a failed script read shows not-found and Back, and logs it', async () => {
+    const s = await mockRepos.scripts.create({ title: 'T', body: SCRIPT });
+    mockParams.id = s.id;
+    jest.spyOn(mockRepos.scripts, 'get').mockRejectedValueOnce(new Error('SQLITE_IOERR'));
+    await renderScreen(<RecordWithScript />);
+    expect(await screen.findByText('This item no longer exists.')).toBeTruthy();
+    expect(screen.queryByTestId('camera')).toBeNull();
+    expect(screen.getByTestId('record-not-found-back')).toBeTruthy();
+    const { diagnosticsLog } = require('../../services/diagnosticsLog');
+    expect(diagnosticsLog.entries().at(-1)).toMatchObject({ source: 'storage', code: 'record_script_load_failed', message: 'SQLITE_IOERR' });
   });
 });
 

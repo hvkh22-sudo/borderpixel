@@ -136,16 +136,14 @@ export function shouldShowUpgradeMoment(flagsBeforeExport: FirstRunFlags, isPro:
 /** Which Pro benefits work in this build on this device. */
 export interface ProSupport {
   voiceFollow: boolean;
-  burnIn: boolean;
 }
 
 /**
- * The upgrade note's text, naming only Pro benefits that work here; null when none does (then the
- * note is not shown). Caption styles reach the video only through burn-in.
+ * The upgrade note's text; null when no Pro benefit works here (then the note is not shown).
+ * Pro is unlimited Voice Follow only (F7: caption styles and word highlighting are free).
  */
-export function upgradeMomentBody(s: ProSupport): 'export.upgradeBody' | 'export.upgradeBodyNoStyles' | 'export.upgradeBodyStylesOnly' | null {
-  if (s.voiceFollow) return s.burnIn ? 'export.upgradeBody' : 'export.upgradeBodyNoStyles';
-  return s.burnIn ? 'export.upgradeBodyStylesOnly' : null;
+export function upgradeMomentBody(s: ProSupport): 'export.upgradeBodyNoStyles' | null {
+  return s.voiceFollow ? 'export.upgradeBodyNoStyles' : null;
 }
 
 /** 'captionsSrt': the captions step when Export can only share them as an SRT file (no burn-in). */

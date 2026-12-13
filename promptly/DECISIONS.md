@@ -69,9 +69,22 @@ F3 free + monthly + annual + lifetime · F4 iOS + Android from day one · F5 foc
 ### D9 — Monetization via RevenueCat
 - One entitlement `pro`; lifetime is a non-consumable; credit packs consumable. Access is always derived
   from CustomerInfo (SDK caches it for offline). Paywall hides overlapping purchases.
+- **What Pro gates (founder decision F7, 2026-12-13): only Voice Follow locks; everything else is free.**
+  Voice Follow is free for 10 takes, then Pro. Caption styles and word highlighting moved to
+  `FREE_FEATURES` in `entitlements.ts` (also for when burn-in returns); no PRO badge or paywall route
+  for them, and the paywall and the export upgrade note sell only unlimited Voice Follow
+  (`docs/business/pricing-model.md`).
 
 ### D10 — Removed nested git repo created by create-expo-app; app lives in `promptly/` of the
 existing repository (which also hosts an unrelated BorderPixel static site, left untouched).
+
+### D11 — Store builds ship burn-in OFF, no AI URL, no Diagnostics overrides (2026-12-13)
+- The release profiles in `eas.json` are `testflight`, `play` (the ones the store workflows build) and
+  `production`; none sets `EXPO_PUBLIC_FLAG_BURN_IN`, `EXPO_PUBLIC_AI_BASE_URL` or
+  `EXPO_PUBLIC_DIAGNOSTICS_OVERRIDES`. TestFlight testers test what ships.
+  `scripts/__tests__/releaseProfiles.test.js` guards this.
+- `development` and `preview` (internal) keep burn-in on and set `EXPO_PUBLIC_DIAGNOSTICS_OVERRIDES=on`.
+  Only then does the Diagnostics burn-in override show and take effect (`burnInOverrideAllowed()`).
 
 ## Business decisions pending founder approval
 - Final name (conflict: an App Store app "Promptly Pro Teleprompter" exists — see research).

@@ -46,10 +46,11 @@ describe('Paywall benefits', () => {
     expect(screen.queryByText('Advanced display and recording options')).toBeNull();
   });
 
-  it('lists Voice Follow and caption styles where they work', async () => {
+  // F7: Pro is unlimited Voice Follow everywhere; caption styles and word highlight are free.
+  it('lists Voice Follow and never caption styles, even where burn-in works', async () => {
     await open();
     expect(screen.getByText('Unlimited Voice Follow')).toBeTruthy();
-    expect(screen.getByText('All caption styles + word highlighting')).toBeTruthy();
+    expect(screen.queryByText('All caption styles + word highlighting')).toBeNull();
   });
 
   it('does not sell Voice Follow on a device that cannot run it', async () => {
@@ -58,17 +59,16 @@ describe('Paywall benefits', () => {
     expect(screen.queryByText('Unlimited Voice Follow')).toBeNull();
   });
 
-  it.each(['captionStyle', 'captionWordHighlight'])('drops the %s headline without burn-in', async (trigger) => {
-    mockSupport.burnIn = false;
+  it.each([
+    ['captionStyle', true],
+    ['captionWordHighlight', true],
+    ['captionStyle', false],
+    ['captionWordHighlight', false],
+  ])('a stale %s link (burn-in %s) opens with the general headline: nothing caption-related is Pro', async (trigger, burnIn) => {
+    mockSupport.burnIn = burnIn;
     mockParams.trigger = trigger;
     await open();
     expect(screen.queryByText(/is part of Pro/)).toBeNull();
     expect(screen.getByText('Record with confidence, every time.')).toBeTruthy();
-  });
-
-  it('keeps the caption style headline when burn-in works', async () => {
-    mockParams.trigger = 'captionStyle';
-    await open();
-    expect(screen.getByText('This caption style is part of Pro.')).toBeTruthy();
   });
 });

@@ -172,14 +172,18 @@ describe('Captions editor', () => {
     expect(screen.queryByLabelText('Save captions')).toBeNull();
   });
 
-  it('sends free users to the paywall for premium caption styles', async () => {
+  // F7: only Voice Follow locks. Every caption style is free, with no PRO badge and no paywall.
+  it('lets free users pick any caption style, with no PRO badge or paywall', async () => {
     await setupTake();
     mockTranscribe.mockResolvedValue({ transcript: 'hello', segments: [{ text: 'hello', startMs: 0, endMs: 500, confidence: 0.9 }] });
     const Captions = require('../captions/[id]').default;
     await renderScreen(<Captions />);
     await fireEvent.press(await screen.findByLabelText('Generate captions'));
-    await fireEvent.press(await screen.findByLabelText('Creator Bold, PRO'));
-    expect(mockPush).toHaveBeenCalledWith('/paywall?trigger=captionStyle');
+    expect(screen.queryByLabelText('Creator Bold, PRO')).toBeNull();
+    expect(screen.queryByText('PRO')).toBeNull();
+    await fireEvent.press(await screen.findByLabelText('Creator Bold'));
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(screen.getByText('HELLO', { includeHiddenElements: true })).toBeTruthy();
   });
 
   it('highlights the spoken word for Pro users with word-timed captions', async () => {
@@ -206,16 +210,18 @@ describe('Captions editor', () => {
     expect(screen.queryByLabelText('Word highlighting')).toBeNull();
   });
 
-  it('sends free users to the paywall for word highlight', async () => {
+  it('lets free users turn on word highlighting, with no Pro label or paywall', async () => {
     await setupTake();
     mockTranscribe.mockResolvedValue(timedResult);
     const Captions = require('../captions/[id]').default;
     await renderScreen(<Captions />);
     await fireEvent.press(await screen.findByLabelText('Generate captions'));
     await fireEvent.press(await screen.findByLabelText('Soft Box'));
+    expect(screen.getByLabelText('Word highlighting').props.accessibilityHint).not.toBe('Pro');
     await fireEvent(screen.getByLabelText('Word highlighting'), 'valueChange', true);
-    expect(mockPush).toHaveBeenCalledWith('/paywall?trigger=captionWordHighlight');
-    expect(useSettings.getState().captionWordHighlight).toBe(false);
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(useSettings.getState().captionWordHighlight).toBe(true);
+    expect(screen.getByTestId('caption-active-word', { includeHiddenElements: true })).toHaveTextContent('Write', { exact: false });
   });
 
   it('does not offer word highlight on estimated timing', async () => {

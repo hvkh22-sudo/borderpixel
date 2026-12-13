@@ -1,7 +1,9 @@
 /**
  * Writes a scripts backup to the exports cache directory and opens the system
- * share sheet (Files, Drive, AirDrop, email…). The file is a disposable copy;
- * `cleanExports` may remove it later.
+ * share sheet (Files, Drive, AirDrop, email…). The file is a disposable copy
+ * holding every script in plain text: it is kept for the rest of this session
+ * (the share sheet may still be reading it) and `cleanExports` removes it at
+ * the next launch, whatever its age.
  */
 import { File } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';

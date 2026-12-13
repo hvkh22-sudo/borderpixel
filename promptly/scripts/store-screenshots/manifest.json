@@ -2,7 +2,7 @@
   "_note": "Copy for the 5 launch store screenshots (docs/launch/store-listing-draft.md). Honest copy only: no ratings, awards, user counts or unverified claims. 'file' is looked up in the --input folder; missing files are skipped with a warning. The AI Script Studio shot lives in manifest-ai.json and is framed only for a build with AI enabled. scripts/storeClaims.js checks this copy against the production build.",
   "claims_to_verify_before_upload": [
     "02 'Scrolls as you speak': confirm Voice Follow on the real devices (device tests).",
-    "05 'stay on your phone': true for scripts and videos; AI Studio sends the prompt to the server, so keep the wording about scripts and videos only.",
+    "05 'stored on your phone' (approved wording; backups are disclosed in Settings > Privacy): true for scripts and videos; AI Studio sends the prompt to the server, so keep the wording about scripts and videos only.",
     "06 'no watermark': true by design; re-check an exported file before upload.",
     "03 capture: take it in the production build (no burn-in), so the captions editor shows no caption style picker or word highlighting."
   ],
@@ -28,8 +28,8 @@
     },
     {
       "file": "05-library.png",
-      "en": { "headline": "All your scripts in one place", "subline": "No account needed. Your scripts and videos stay on your phone." },
-      "he": { "headline": "כל התסריטים במקום אחד", "subline": "אין צורך בחשבון. התסריטים והסרטונים נשארים בטלפון." }
+      "en": { "headline": "All your scripts in one place", "subline": "No account needed. Your scripts and videos are stored on your phone." },
+      "he": { "headline": "כל התסריטים במקום אחד", "subline": "אין צורך בחשבון. התסריטים והסרטונים שלכם נשמרים בטלפון." }
     },
     {
       "file": "06-export.png",

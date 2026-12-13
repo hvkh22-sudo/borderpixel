@@ -1,8 +1,8 @@
 /**
  * Per-device test overrides set from the hidden diagnostics screen and kept
  * in KV. They exist for device testing (switch the iOS Voice Follow audio
- * strategy if VF-01 fails, try burn-in, send AI requests without integrity
- * headers) and never block recording: every value falls back to the build
+ * strategy if VF-01 fails, try burn-in in internal builds only, send AI
+ * requests without integrity headers) and never block recording: every value falls back to the build
  * default when unset or unreadable.
  */
 import { create } from 'zustand';
@@ -73,9 +73,23 @@ export function effectiveIosVoiceFollowAudio(o: DiagnosticsOverrides = useDiagno
   return o.iosVoiceFollowAudio ?? config.iosVoiceFollowAudio;
 }
 
-/** Build flags with the device overrides applied. */
-export function effectiveFlags(o: DiagnosticsOverrides = useDiagnosticsOverrides.getState()): FeatureFlags & { aiStudio: boolean } {
-  return { ...flags, burnIn: o.burnIn === 'default' ? flags.burnIn : o.burnIn === 'on' };
+/**
+ * Whether this build honours the burn-in override. Only internal builds set
+ * EXPO_PUBLIC_DIAGNOSTICS_OVERRIDES=on (eas.json development and preview); the store builds do not,
+ * so a hidden menu can never turn burn-in on in the binary that reaches the stores (founder
+ * decision 2026-12-13, App Review 2.3.1). Read directly from process.env so Expo inlines it.
+ */
+export function burnInOverrideAllowed(): boolean {
+  return process.env.EXPO_PUBLIC_DIAGNOSTICS_OVERRIDES === 'on';
+}
+
+/** Build flags with the device overrides applied (the burn-in override only where the build allows it). */
+export function effectiveFlags(
+  o: DiagnosticsOverrides = useDiagnosticsOverrides.getState(),
+  allowBurnInOverride: boolean = burnInOverrideAllowed(),
+): FeatureFlags & { aiStudio: boolean } {
+  if (!allowBurnInOverride || o.burnIn === 'default') return { ...flags };
+  return { ...flags, burnIn: o.burnIn === 'on' };
 }
 
 export function integrityHeadersEnabled(): boolean {
