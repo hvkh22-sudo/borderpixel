@@ -7,12 +7,12 @@ on:
   push:
     branches: [claude/youthful-volta-vdsr0x]
     # Docs-only changes do not need native builds.
-    paths: ['promptly/**', '!promptly/**/*.md', '!promptly/docs/**', '.github/workflows/promptly-ci.yml', '.github/scripts/**']
+    paths: ['promptly/**', '!promptly/**/*.md', '!promptly/docs/**', '.github/workflows/promptly-ci.yml', '.github/scripts/**', 'apps/promptly/**']
   workflow_dispatch:
 
-concurrency:
-  group: promptly-ci-${{ github.ref }}
-  cancel-in-progress: false
+# No run-level concurrency: js, android and android-e2e start on every push. Only the macOS jobs
+# (ios-build, ios-e2e) queue per branch, each in its own group (see the jobs). A newer push replaces
+# a queued iOS job of the same group; a running one is never cancelled.
 
 permissions:
   contents: read
@@ -38,6 +38,14 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test -- --ci
+      # Store texts, launch screenshot copy and the landing pages must promise nothing that is off in
+      # a store build profile (App Review 2.3.1). storeClaims exits 1 on a conflict; every profile
+      # runs so the log lists all conflicts, then the step fails.
+      - name: Store claims
+        run: |
+          rc=0
+          for p in production testflight play; do node scripts/storeClaims.js "$p" --site || rc=1; done
+          exit $rc
       # Size budget (scripts/bundle-budget.json): the Android JS bundle and bundled assets.
       - name: Bundle size
         run: npx expo export --platform android --output-dir dist-size && node scripts/check-bundle-size.mjs dist-size
@@ -148,9 +156,16 @@ jobs:
             promptly/screenshots
           retention-days: 7
 
-  ios:
+  # iOS is split in two jobs so each has its own timeout and diagnostics, and ios-e2e can be re-run
+  # without a rebuild. ios-build compiles the simulator app and uploads it (promptly-ios-sim-app);
+  # ios-e2e downloads that artifact from the same run and runs the flows.
+  ios-build:
     runs-on: macos-26
-    timeout-minutes: 120  # build ~35–45 min + flows ~30–40 min on a shared macOS runner
+    timeout-minutes: 75  # build ~40–45 min on a shared macOS runner
+    # Only the macOS jobs queue per branch (scarce runners); js and android never wait for them.
+    concurrency:
+      group: promptly-ci-ios-build-${{ github.ref }}
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # Expo SDK 58 Swift packages need Swift tools 6.2 (Xcode 26+): pick the newest installed Xcode.
@@ -193,8 +208,8 @@ jobs:
                  grep -n 'Build ExpoModulesJSI' -A40 build.log | grep -v '^[0-9]*-    export' | head -120;
                  tail -n 40 build.log; exit 1; }
           tail -n 20 build.log
-      # The built simulator app, for the manual iOS stress workflow (promptly-ios-stress), so it can
-      # repeat flows without rebuilding.
+      # The built simulator app, for ios-e2e below and for the manual iOS stress workflow
+      # (promptly-ios-stress), so both can run flows without rebuilding.
       - name: Keep the simulator app
         working-directory: promptly/ios
         run: ditto -c -k --keepParent build/Build/Products/Release-iphonesimulator/Promptly.app Promptly-sim.zip
@@ -203,6 +218,35 @@ jobs:
           name: promptly-ios-sim-app
           path: promptly/ios/Promptly-sim.zip
           retention-days: 7
+          if-no-files-found: error
+
+  # Runs the simulator app from ios-build with the Maestro flows in .maestro/.
+  ios-e2e:
+    needs: ios-build
+    runs-on: macos-26
+    timeout-minutes: 105  # flows ~70–75 min (core, self-test, tours, Hebrew, iPad) plus simulator boots
+    concurrency:
+      group: promptly-ci-ios-e2e-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # Same Xcode as ios-build, so the simulator runtimes match the app's SDK.
+      - name: Select Xcode
+        working-directory: .
+        run: |
+          XC=$(ls -d /Applications/Xcode_*.app | sort -V | tail -n 1)
+          sudo xcode-select -s "$XC"
+          xcodebuild -version
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: promptly-ios-sim-app
+          path: promptly/ios-sim-app
+      # Unpack to the path ios-build produced it at, so the flow step below is unchanged.
+      - name: Unpack the simulator app
+        run: |
+          mkdir -p ios/build/Build/Products/Release-iphonesimulator
+          ditto -x -k ios-sim-app/Promptly-sim.zip ios/build/Build/Products/Release-iphonesimulator
+          test -d ios/build/Build/Products/Release-iphonesimulator/Promptly.app || { echo "::error::Promptly.app missing from promptly-ios-sim-app"; exit 1; }
       # Simulator ≠ iPhone: no camera and simulated audio, so camera flows are skipped here.
       - name: Run flows on iOS Simulator
         run: |
