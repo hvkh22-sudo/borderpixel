@@ -1,5 +1,9 @@
-# Export a fresh take: save to Photos/Gallery, then open the share sheet and dismiss it.
+# Export a fresh take: save to Photos/Gallery, the one-time upgrade note, the share sheet, and the
+# captions-as-SRT button (export-share-srt), which is the launch build's only captions export (burn-in
+# is off in store builds).
 # Afterwards a human checks the saved video in Photos/Gallery (overlay must be absent).
+# Steps added on 2026-12-13 (B47: upgrade note, SRT) have not run on CI yet; this flow is camera-tagged,
+# so on Android it runs in the non-gating camera group (.github/scripts/android-e2e.sh) and not on iOS.
 appId: app.promptly.placeholder
 tags:
   - core
@@ -31,6 +35,21 @@ tags:
     timeout: 60000
 - takeScreenshot: screenshots/05-6-saved-status
 
+# --- Upgrade note (export-upgrade-moment) ---
+# Shown once ever, after the first export of a free user, and only where Voice Follow (the one Pro
+# benefit) works on this device; earlier flows or the emulator's speech support can rule it out, so
+# it is optional here. When it shows, it must dismiss and stay away.
+- runFlow:
+    when:
+      visible:
+        id: export-upgrade-moment
+    commands:
+      - takeScreenshot: screenshots/05-6b-upgrade-moment
+      - tapOn:
+          id: export-upgrade-dismiss
+      - assertNotVisible:
+          id: export-upgrade-moment
+
 # --- Share sheet: open, screenshot, dismiss ---
 - tapOn:
     id: export-share-video
@@ -57,3 +76,52 @@ tags:
       id: export-share-video
     timeout: 10000
 - takeScreenshot: screenshots/05-8-after-share
+
+# --- Captions as an SRT file (export-share-srt) ---
+# The button is always on the export screen, enabled only when the take has captions. This take has
+# none (on the CI emulator captions cannot be generated: it runs with -noaudio, see flow 04), so the
+# button is normally disabled here and only that state is recorded. Where the take has captions,
+# the file is shared and the sheet dismissed like the video share above. The back key is pressed only
+# while the sheet covers the export screen, so a tap that opened nothing cannot leave the screen.
+- assertVisible:
+    id: export-share-srt
+- runFlow:
+    when:
+      visible:
+        id: export-share-srt
+        enabled: false
+    commands:
+      - takeScreenshot: screenshots/05-9-srt-no-captions
+- runFlow:
+    when:
+      visible:
+        id: export-share-srt
+        enabled: true
+    commands:
+      - tapOn:
+          id: export-share-srt
+      - extendedWaitUntil:
+          visible:
+            id: maestro-wait-never-present
+          timeout: 3000
+          optional: true
+      - takeScreenshot: screenshots/05-9-srt-share-sheet
+      - runFlow:
+          when:
+            platform: Android
+            notVisible:
+              id: export-share-srt
+          commands:
+            - back
+      - runFlow:
+          when:
+            platform: iOS
+          commands:
+            - tapOn:
+                text: "Close"
+                optional: true
+      - extendedWaitUntil:
+          visible:
+            id: export-share-srt
+          timeout: 10000
+      - takeScreenshot: screenshots/05-10-after-srt

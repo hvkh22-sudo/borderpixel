@@ -1,0 +1,36 @@
+# Upgrade path, step 2 of 2 (B52), run on the NEWER test APK after `adb install -r` over the older
+# one (app data kept). The script made in before.yaml must still be there with its text, and
+# onboarding must not come back (settings kept). NEW, NON-GATING.
+appId: app.promptly.placeholder
+---
+- runFlow: ../shared/launch.yaml
+- assertNotVisible:
+    id: onboarding-start
+- extendedWaitUntil:
+    visible:
+      id: home-see-all-scripts
+    timeout: 10000
+- tapOn:
+    id: home-see-all-scripts
+- tapOn:
+    id: library-search
+- inputText: "Upgrade Check"
+- hideKeyboard:
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: library-script-item
+    timeout: 5000
+- assertVisible:
+    id: library-script-item
+    text: ".*Upgrade Check.*"
+- takeScreenshot: screenshots/upgrade-2-after-library
+- tapOn:
+    id: library-script-item
+- extendedWaitUntil:
+    visible:
+      id: editor-body
+    timeout: 10000
+- assertVisible:
+    text: ".*Written by the previous build.*"
+- takeScreenshot: screenshots/upgrade-3-after-editor

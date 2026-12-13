@@ -742,5 +742,7 @@ export const de: Strings = {
     screenTitle: 'Etwas ist schiefgelaufen',
     screenBody: 'Dieser Bildschirm funktioniert nicht mehr. Deine gespeicherten Skripte und Takes sind sicher.',
     goHome: 'Zur Startseite',
+    linkNotFoundTitle: 'Seite nicht gefunden',
+    linkNotFoundBody: 'Dieser Link führt nirgendwohin in der App.',
   },
 };

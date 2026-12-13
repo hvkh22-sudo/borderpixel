@@ -1,0 +1,28 @@
+# B54 (2 of 2): relaunch after the app was killed mid-recording (android-e2e-extra.sh). Orphan
+# recovery runs after the first screen, so Home must show the recovered-takes notice (home-recovered),
+# and the Takes list must list the take. Whether the recovered file plays is checked on the host with
+# ffprobe, not here. NEW, NON-GATING: never run on CI. Android emulator only.
+appId: app.promptly.placeholder
+---
+- runFlow: ../shared/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-recovered
+    timeout: 30000
+- takeScreenshot: screenshots/extra-b54-2-home-recovered
+- tapOn:
+    id: home-recovered
+- extendedWaitUntil:
+    visible:
+      id: takes-item
+    timeout: 10000
+- takeScreenshot: screenshots/extra-b54-3-takes-list
+# Open the recovered take; what it shows (player or an error) is recorded, not asserted.
+- tapOn:
+    id: takes-item
+- extendedWaitUntil:
+    visible:
+      id: maestro-wait-never-present
+    timeout: 3000
+    optional: true
+- takeScreenshot: screenshots/extra-b54-4-recovered-take

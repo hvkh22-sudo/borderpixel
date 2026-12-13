@@ -744,5 +744,7 @@ export const ar: Strings = {
     screenTitle: 'حدث خطأ ما',
     screenBody: 'توقفت هذه الشاشة عن العمل. النصوص واللقطات المحفوظة في أمان.',
     goHome: 'الانتقال إلى الرئيسية',
+    linkNotFoundTitle: 'الصفحة غير موجودة',
+    linkNotFoundBody: 'هذا الرابط لا يؤدي إلى أي مكان في التطبيق.',
   },
 };

@@ -1,0 +1,83 @@
+# B56 (3 of 3): Settings › Privacy & data › Import scripts, through the real Android file picker, with
+# the backup fixture (one script). The first import adds it; a second import of the same file must add
+# nothing; the Library must then hold exactly one copy. The result alert is matched by its English
+# text (src/localization/en.ts privacy.importDone / privacy.importNothing): English UI only, like 02.
+# NEW, NON-GATING: never run on CI. Run by .github/scripts/android-e2e-extra.sh (Android emulator only).
+appId: app.promptly.placeholder
+---
+# Cleared app data: the first import must find nothing of the fixture's.
+- runFlow:
+    file: ../shared/launch.yaml
+    env:
+      CLEAR_STATE: "true"
+- runFlow: ../shared/skip-onboarding.yaml
+- tapOn:
+    id: home-settings
+- scrollUntilVisible:
+    element:
+      id: settings-privacy
+    direction: DOWN
+- tapOn:
+    id: settings-privacy
+- scrollUntilVisible:
+    element:
+      id: privacy-import-scripts
+    direction: DOWN
+
+# --- First import: one script added ---
+- tapOn:
+    id: privacy-import-scripts
+- runFlow:
+    file: pick-download.yaml
+    env:
+      FILE: "b56-backup.json"
+      PICK_TAG: "backup-1"
+- extendedWaitUntil:
+    visible:
+      text: "Import finished\\. Scripts: 1 · Folders: 0"
+    timeout: 15000
+- takeScreenshot: screenshots/extra-b56-3-backup-first-import
+- tapOn:
+    id: "android:id/button1"
+
+# --- Second import of the same file: nothing added ---
+- tapOn:
+    id: privacy-import-scripts
+- runFlow:
+    file: pick-download.yaml
+    env:
+      FILE: "b56-backup.json"
+      PICK_TAG: "backup-2"
+- extendedWaitUntil:
+    visible:
+      text: "Everything in this file is already in Promptly\\."
+    timeout: 15000
+- takeScreenshot: screenshots/extra-b56-4-backup-second-import
+- tapOn:
+    id: "android:id/button1"
+
+# --- Library: exactly one copy ---
+- runFlow: ../shared/go-back.yaml
+- runFlow: ../shared/go-back.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-see-all-scripts
+    timeout: 10000
+- tapOn:
+    id: home-see-all-scripts
+- tapOn:
+    id: library-search
+- inputText: "B56 Backup Script"
+- hideKeyboard:
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: library-script-item
+    timeout: 5000
+- assertVisible:
+    id: library-script-item
+    text: ".*B56 Backup Script.*"
+- assertNotVisible:
+    id: library-script-item
+    index: 1
+- takeScreenshot: screenshots/extra-b56-5-library-one-copy

@@ -127,6 +127,7 @@ export default function Home() {
 
         {recoveredTakes > 0 ? (
           <Card
+            testID="home-recovered"
             onPress={() => {
               useSession.getState().dismissRecovered();
               router.push('/takes');

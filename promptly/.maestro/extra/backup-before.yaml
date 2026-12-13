@@ -1,0 +1,42 @@
+# B53 (1 of 2): Android backup round-trip, before the backup. Starts from cleared app data and creates
+# one script ("Backup Check") the same way flow 02 does. android-e2e-extra.sh then runs
+# `bmgr backupnow`, `pm clear` and `bmgr restore`, and backup-after.yaml looks for the script.
+# NEW, NON-GATING: never run on CI. Android emulator only.
+appId: app.promptly.placeholder
+---
+- runFlow:
+    file: ../shared/launch.yaml
+    env:
+      CLEAR_STATE: "true"
+- runFlow: ../shared/skip-onboarding.yaml
+- runFlow: ../shared/open-create.yaml
+- tapOn:
+    id: create-blank
+- extendedWaitUntil:
+    visible:
+      id: editor-body
+    timeout: 10000
+- tapOn:
+    id: editor-body
+- inputText: "Backup body line. Written before the backup."
+- hideKeyboard:
+    optional: true
+- tapOn:
+    id: editor-title
+- eraseText:
+    charactersToErase: 80
+- inputText: "Backup Check"
+- hideKeyboard:
+    optional: true
+# Autosave runs 0.6 s after the last keystroke.
+- extendedWaitUntil:
+    visible:
+      id: maestro-wait-never-present
+    timeout: 1500
+    optional: true
+- runFlow: ../shared/go-back.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-see-all-scripts
+    timeout: 10000
+- takeScreenshot: screenshots/extra-b53-1-before-backup

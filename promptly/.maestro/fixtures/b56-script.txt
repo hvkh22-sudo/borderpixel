@@ -1,0 +1,2 @@
+Plain text import line from a .txt file picked in the system file picker.
+Second line of the B56 text fixture.

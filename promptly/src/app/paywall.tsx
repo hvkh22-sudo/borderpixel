@@ -245,8 +245,8 @@ export default function Paywall() {
           {legal}
         </Text>
         <View style={styles.links}>
-          {config.termsUrl ? <Button label={t('paywall.terms')} variant="ghost" onPress={() => Linking.openURL(config.termsUrl)} /> : null}
-          {config.privacyUrl ? <Button label={t('paywall.privacy')} variant="ghost" onPress={() => Linking.openURL(config.privacyUrl)} /> : null}
+          {config.termsUrl ? <Button testID="paywall-terms" label={t('paywall.terms')} variant="ghost" onPress={() => Linking.openURL(config.termsUrl)} /> : null}
+          {config.privacyUrl ? <Button testID="paywall-privacy" label={t('paywall.privacy')} variant="ghost" onPress={() => Linking.openURL(config.privacyUrl)} /> : null}
         </View>
       </View>
     </SafeAreaView>

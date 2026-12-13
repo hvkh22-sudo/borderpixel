@@ -1,0 +1,42 @@
+# Upgrade path, step 1 of 2 (B52), run on the OLDER test APK by .github/scripts/upgrade-android.sh.
+# Starts from a clean install and creates one script the same way flow 02 does. Lives outside the
+# top-level flows, so `maestro test .maestro/` never picks it up. NEW, NON-GATING.
+# Uses only testIDs that older builds already had (same steps as 02's create section).
+appId: app.promptly.placeholder
+---
+- runFlow:
+    file: ../shared/launch.yaml
+    env:
+      CLEAR_STATE: "true"
+- runFlow: ../shared/skip-onboarding.yaml
+- runFlow: ../shared/open-create.yaml
+- tapOn:
+    id: create-blank
+- extendedWaitUntil:
+    visible:
+      id: editor-body
+    timeout: 10000
+- tapOn:
+    id: editor-body
+- inputText: "Upgrade body line. Written by the previous build."
+- hideKeyboard:
+    optional: true
+- tapOn:
+    id: editor-title
+- eraseText:
+    charactersToErase: 80
+- inputText: "Upgrade Check"
+- hideKeyboard:
+    optional: true
+# Autosave runs 0.6 s after the last keystroke.
+- extendedWaitUntil:
+    visible:
+      id: maestro-wait-never-present
+    timeout: 1500
+    optional: true
+- runFlow: ../shared/go-back.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-see-all-scripts
+    timeout: 10000
+- takeScreenshot: screenshots/upgrade-1-before

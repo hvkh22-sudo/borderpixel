@@ -1,0 +1,27 @@
+# B56 (2 of 3): Create › Import a text file with a Markdown (.md) file. The picker is opened with the
+# MIME filter text/*; whether Android lists a .md file under that filter is part of what this checks.
+# Markdown marks are dropped on import (src/features/scripts/textImport.ts), so the heading and the
+# words of the bold line must appear without "#" or "**".
+# NEW, NON-GATING: never run on CI. Run by .github/scripts/android-e2e-extra.sh (Android emulator only).
+appId: app.promptly.placeholder
+---
+- runFlow: ../shared/launch.yaml
+- runFlow: ../shared/skip-onboarding.yaml
+- runFlow: ../shared/open-create.yaml
+- tapOn:
+    id: create-file
+- runFlow:
+    file: pick-download.yaml
+    env:
+      FILE: "b56-script.md"
+      PICK_TAG: "md"
+- extendedWaitUntil:
+    visible:
+      id: editor-body
+    timeout: 15000
+- assertVisible:
+    text: ".*came from a Markdown file.*"
+- assertNotVisible:
+    text: ".*\\*\\*bold\\*\\*.*"
+- takeScreenshot: screenshots/extra-b56-2-md-in-editor
+- runFlow: ../shared/go-back.yaml

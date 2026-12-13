@@ -1,0 +1,63 @@
+# Paywall Terms and Privacy links actually open something (B48, Guideline 3.1.2): each tap leaves
+# the app (browser), then the app is brought back with its paywall still open. Does not check the
+# page content (the URLs being served is a separate check).
+# NEW, NON-GATING: never run on CI yet. Tag `new` runs it in the non-gating "new flows" step on
+# Android and iOS; drop the tag (and fold it into 06) only after it has passed there.
+appId: app.promptly.placeholder
+tags:
+  - new
+---
+- runFlow: shared/launch.yaml
+- runFlow: shared/skip-onboarding.yaml
+- tapOn:
+    id: home-settings
+- scrollUntilVisible:
+    element:
+      id: settings-subscription
+    direction: DOWN
+- tapOn:
+    id: settings-subscription
+- extendedWaitUntil:
+    visible:
+      id: subscription-upgrade
+    timeout: 10000
+- tapOn:
+    id: subscription-upgrade
+- extendedWaitUntil:
+    visible:
+      id: paywall-terms
+    timeout: 10000
+
+- tapOn:
+    id: paywall-terms
+- extendedWaitUntil:
+    notVisible:
+      id: paywall-title
+    timeout: 15000
+- takeScreenshot: screenshots/06-links-1-terms-opened
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible:
+      id: paywall-privacy
+    timeout: 15000
+
+- tapOn:
+    id: paywall-privacy
+- extendedWaitUntil:
+    notVisible:
+      id: paywall-title
+    timeout: 15000
+- takeScreenshot: screenshots/06-links-2-privacy-opened
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible:
+      id: paywall-title
+    timeout: 15000
+- tapOn:
+    id: paywall-close
+- extendedWaitUntil:
+    visible:
+      id: subscription-upgrade
+    timeout: 10000

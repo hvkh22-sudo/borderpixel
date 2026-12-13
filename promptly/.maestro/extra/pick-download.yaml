@@ -1,0 +1,28 @@
+# Helper (B56): in the system file picker (DocumentsUI), open the Downloads root and pick ${FILE}.
+# android-e2e-extra.sh pushes the fixtures from .maestro/fixtures/ to /sdcard/Download first.
+# System UI is matched by its English text and content description ("Show roots" is the menu button),
+# which is allowed for OS screens (see .maestro/README.md). Android emulator only.
+appId: app.promptly.placeholder
+---
+- extendedWaitUntil:
+    visible:
+      text: "${FILE}"
+    timeout: 5000
+    optional: true
+- takeScreenshot: screenshots/extra-b56-picker-${PICK_TAG}
+- runFlow:
+    when:
+      notVisible:
+        text: "${FILE}"
+    commands:
+      - tapOn:
+          text: "Show roots"
+          optional: true
+      - tapOn:
+          text: "Downloads"
+      - extendedWaitUntil:
+          visible:
+            text: "${FILE}"
+          timeout: 10000
+- tapOn:
+    text: "${FILE}"

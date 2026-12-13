@@ -1,0 +1,106 @@
+# iPad check for App Review (B49): the paths a reviewer takes on an iPad, in one orientation.
+#   1. the store path (11-store: welcome, editor, setup, Home, templates), reused as-is;
+#   2. the record entry without a camera (the iPad Simulator has none): Setup → Open camera lands
+#      on the record screen (camera-unavailable notice or the permission screen), and Back returns;
+#   3. the paywall (the same steps as 06-paywall, with iPad screenshot names, so the iPhone 06
+#      screenshots are not overwritten). Never taps Subscribe.
+# Env: ORIENT (PORTRAIT | LANDSCAPE_LEFT) and SHOT (names the screenshots, e.g. ipad-portrait).
+# CLEARS APP DATA. Not part of a full run: config.yaml only picks 0*/1* flows, and the tag keeps it
+# out if that ever changes. CI runs it on an iPad Simulator in both orientations from
+# .github/scripts/ios-e2e.sh, NON-GATING until it has a passing record (see that script):
+#   maestro test -e ORIENT=LANDSCAPE_LEFT -e SHOT=ipad-landscape .maestro/20-ipad.yaml
+appId: app.promptly.placeholder
+tags:
+  - ipad
+---
+- setOrientation: ${ORIENT}
+
+# 1. Store path (clears app data, ends on the template picker).
+- runFlow:
+    file: 11-store.yaml
+    env:
+      LANG_TAG: ${SHOT}
+      TITLE: "3 habits for better videos"
+      BODY: "Look at the lens, not the screen. Pause before the key line. Smile at the end."
+
+# 2. Record entry without a camera. Orientation set again: a relaunch must not reset it.
+- setOrientation: ${ORIENT}
+- runFlow: shared/launch.yaml
+- runFlow: shared/skip-onboarding.yaml
+- runFlow: shared/new-script-to-prepare.yaml
+- takeScreenshot: screenshots/20-${SHOT}-1-setup
+- tapOn:
+    id: prepare-start
+# The simulator has no camera: either the camera-unavailable notice (permissions granted) or the
+# permission screen. Both are the screen a reviewer sees on an iPad without camera access.
+- extendedWaitUntil:
+    visible:
+      id: "(record-notice|record-close|record-permission-allow)"
+    timeout: 20000
+- takeScreenshot: screenshots/20-${SHOT}-2-record
+- runFlow:
+    when:
+      visible:
+        id: record-permission-back
+    commands:
+      - tapOn:
+          id: record-permission-back
+- runFlow:
+    when:
+      visible:
+        id: record-close
+    commands:
+      - tapOn:
+          id: record-close
+- extendedWaitUntil:
+    visible:
+      id: prepare-start
+    timeout: 10000
+
+# 3. Paywall, as in 06-paywall.yaml.
+- setOrientation: ${ORIENT}
+- runFlow: shared/launch.yaml
+- runFlow: shared/skip-onboarding.yaml
+- tapOn:
+    id: home-settings
+- scrollUntilVisible:
+    element:
+      id: settings-subscription
+    direction: DOWN
+- tapOn:
+    id: settings-subscription
+- extendedWaitUntil:
+    visible:
+      id: subscription-upgrade
+    timeout: 10000
+- tapOn:
+    id: subscription-upgrade
+- extendedWaitUntil:
+    visible:
+      id: paywall-title
+    timeout: 10000
+# Prices load from the store; "unavailable" is acceptable in a CI build without store setup.
+- extendedWaitUntil:
+    visible:
+      id: "(paywall-subscribe|paywall-unavailable)"
+    timeout: 20000
+- takeScreenshot: screenshots/20-${SHOT}-3-paywall
+- tapOn:
+    id: paywall-restore
+# Restore may show an OS sign-in prompt; dismiss it, never sign in.
+- tapOn:
+    text: "(Cancel|Not Now)"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: paywall-message
+    timeout: 30000
+    optional: true
+- takeScreenshot: screenshots/20-${SHOT}-4-after-restore
+- tapOn:
+    id: paywall-close
+- extendedWaitUntil:
+    visible:
+      id: subscription-upgrade
+    timeout: 10000
+- takeScreenshot: screenshots/20-${SHOT}-5-closed

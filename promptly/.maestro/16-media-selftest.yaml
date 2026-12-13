@@ -1,8 +1,9 @@
 # Media self-test: opens Diagnostics (5 taps on the version) and runs the native burn-in and audio
 # merge on the bundled 2 s clip (src/services/mediaSelfTest.ts). Waits for the pass or fail line;
 # the CI script that calls this flow prints the per-check report and checks the output files.
-# Tagged `selftest` and excluded from the core run (config.yaml) while it is new: CI runs it as a
-# separate, non-gating step (.github/scripts/selftest-*.sh) until it has a record of passing.
+# Tagged `selftest` and excluded from the core run (config.yaml): CI runs it as a separate step
+# (.github/scripts/selftest-*.sh). Gating since B45: on Android the flow, the app's report and the host
+# check; on iOS the flow's exit only (docs/plans/2026-12-13-e2e-gating-tally.md).
 appId: app.promptly.placeholder
 tags:
   - selftest

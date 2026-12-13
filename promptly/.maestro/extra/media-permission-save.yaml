@@ -1,0 +1,43 @@
+# B51 (2 of 2): save to Photos/Gallery without any media-library permission (Android 13+). The test
+# APK declares no READ_MEDIA_* permission (app.json blockedPermissions) and the host script revokes
+# whatever media permission it can before this flow (see android-e2e-extra.sh). Saving a take must
+# end with a status message on the export screen (saved, or the permission message): never a crash.
+# Camera flow: records its own ~8 s take with the emulator's virtual camera.
+# NEW, NON-GATING: never run on CI. Run by .github/scripts/android-e2e-extra.sh (Android emulator only).
+appId: app.promptly.placeholder
+---
+# Not ../shared/launch.yaml: that grants every permission, media library included.
+- launchApp:
+    permissions:
+      all: allow
+      medialibrary: deny
+- extendedWaitUntil:
+    visible:
+      id: "(onboarding-start|home-create)"
+    timeout: 90000
+- runFlow: ../shared/skip-onboarding.yaml
+- runFlow: ../shared/new-script-to-prepare.yaml
+- runFlow:
+    file: ../shared/record-timed-take.yaml
+    env:
+      SHOT_PREFIX: "extra-b51-media"
+- tapOn:
+    id: take-export
+- extendedWaitUntil:
+    visible:
+      id: export-save-photos
+    timeout: 10000
+- tapOn:
+    id: export-save-photos
+# A media permission dialog, if the platform shows one, is refused (that is the case under test).
+- tapOn:
+    id: "com.android.permissioncontroller:id/permission_deny_button"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: export-status
+    timeout: 60000
+- takeScreenshot: screenshots/extra-b51-media-5-status
+# Still on the export screen and responsive.
+- assertVisible:
+    id: export-save-photos

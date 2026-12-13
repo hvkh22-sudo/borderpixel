@@ -1,0 +1,53 @@
+# Paywall with Wi-Fi and mobile data off (B48). Run by .github/scripts/offline-android.sh only:
+# it lives outside the top-level flows, so `maestro test .maestro/` never picks it up online.
+# NEW, NON-GATING: never run on CI yet.
+# Expects the "unavailable" state with Retry; a Retry while still offline must land on it again
+# (no crash, no endless spinner), and Close must still work.
+# Note: CI test builds have no RevenueCat key, so prices are unavailable online too. On CI this
+# proves the offline paywall renders and Retry works; a store-configured build offline needs a phone.
+appId: app.promptly.placeholder
+---
+- runFlow: ../shared/launch.yaml
+- runFlow: ../shared/skip-onboarding.yaml
+- tapOn:
+    id: home-settings
+- scrollUntilVisible:
+    element:
+      id: settings-subscription
+    direction: DOWN
+- tapOn:
+    id: settings-subscription
+- extendedWaitUntil:
+    visible:
+      id: subscription-upgrade
+    timeout: 10000
+- tapOn:
+    id: subscription-upgrade
+- extendedWaitUntil:
+    visible:
+      id: paywall-title
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      id: paywall-retry
+    timeout: 30000
+- assertVisible:
+    id: paywall-unavailable
+- assertVisible:
+    id: paywall-legal
+- takeScreenshot: screenshots/offline-1-paywall
+- tapOn:
+    id: paywall-retry
+- extendedWaitUntil:
+    visible:
+      id: paywall-retry
+    timeout: 30000
+- assertVisible:
+    id: paywall-unavailable
+- takeScreenshot: screenshots/offline-2-after-retry
+- tapOn:
+    id: paywall-close
+- extendedWaitUntil:
+    visible:
+      id: subscription-upgrade
+    timeout: 10000

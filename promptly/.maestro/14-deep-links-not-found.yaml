@@ -1,0 +1,90 @@
+# More stale and unknown deep links (B50), the companion of 14-deep-links.yaml: a take, its
+# captions, a script in the editor and a script to record that no longer exist each show their own
+# "no longer exists" state with a working Back; an unknown promptly:// path shows the app's
+# not-found screen (src/app/+not-found.tsx), not Expo Router's "Unmatched Route", and its Home
+# button leads home.
+# A missing id stands in for a deleted script on the record link (B14): both reach the same branch,
+# because the repository's get() returns null for a soft-deleted script (deleted_at is set).
+# NEW, NON-GATING: never run on CI yet. Tag `new` runs it in the non-gating "new flows" step on
+# Android and iOS; fold it into 14-deep-links.yaml only after it has passed there.
+# English UI only (EXPECT is matched by text).
+appId: app.promptly.placeholder
+tags:
+  - new
+# iOS asks 'Open in "Promptly"?' for a custom-scheme link: clear it even when the flow fails, so a
+# dialog left on screen cannot block the flows that run after this one (same as flow 14).
+onFlowComplete:
+  - tapOn:
+      text: "Open"
+      optional: true
+---
+- runFlow: shared/launch.yaml
+- runFlow: shared/skip-onboarding.yaml
+
+- runFlow:
+    file: shared/open-link.yaml
+    env:
+      LINK: promptly://take/does-not-exist
+      EXPECT: "This take no longer exists."
+- takeScreenshot: screenshots/14b-1-take-not-found
+- tapOn:
+    id: take-not-found-back
+- extendedWaitUntil:
+    visible:
+      id: home-create
+    timeout: 10000
+
+- runFlow:
+    file: shared/open-link.yaml
+    env:
+      LINK: promptly://captions/does-not-exist
+      EXPECT: "This take no longer exists."
+- tapOn:
+    id: captions-not-found-back
+- extendedWaitUntil:
+    visible:
+      id: home-create
+    timeout: 10000
+
+- runFlow:
+    file: shared/open-link.yaml
+    env:
+      LINK: promptly://scripts/does-not-exist
+      EXPECT: "This item no longer exists."
+- assertNotVisible:
+    id: editor-body
+- tapOn:
+    id: editor-not-found-back
+- extendedWaitUntil:
+    visible:
+      id: home-create
+    timeout: 10000
+
+- runFlow:
+    file: shared/open-link.yaml
+    env:
+      LINK: promptly://record/does-not-exist
+      EXPECT: "This item no longer exists."
+- takeScreenshot: screenshots/14b-2-record-not-found
+- tapOn:
+    id: record-not-found-back
+- extendedWaitUntil:
+    visible:
+      id: home-create
+    timeout: 10000
+
+- runFlow:
+    file: shared/open-link.yaml
+    env:
+      LINK: promptly://does-not-exist
+      EXPECT: "Page not found"
+- assertVisible:
+    id: notfound-title
+- assertNotVisible: "Unmatched Route"
+- takeScreenshot: screenshots/14b-3-unknown-link
+- tapOn:
+    id: notfound-home
+- extendedWaitUntil:
+    visible:
+      id: home-create
+    timeout: 10000

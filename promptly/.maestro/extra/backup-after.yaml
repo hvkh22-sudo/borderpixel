@@ -1,0 +1,36 @@
+# B53 (2 of 2): after `pm clear` and `bmgr restore` (android-e2e-extra.sh). The script created in
+# backup-before.yaml must be back with its text, and onboarding must not come back (settings restored).
+# NEW, NON-GATING: never run on CI. Android emulator only.
+appId: app.promptly.placeholder
+---
+- runFlow: ../shared/launch.yaml
+- takeScreenshot: screenshots/extra-b53-2-after-restore-launch
+- assertNotVisible:
+    id: onboarding-start
+- extendedWaitUntil:
+    visible:
+      id: home-see-all-scripts
+    timeout: 10000
+- tapOn:
+    id: home-see-all-scripts
+- tapOn:
+    id: library-search
+- inputText: "Backup Check"
+- hideKeyboard:
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: library-script-item
+    timeout: 5000
+- assertVisible:
+    id: library-script-item
+    text: ".*Backup Check.*"
+- tapOn:
+    id: library-script-item
+- extendedWaitUntil:
+    visible:
+      id: editor-body
+    timeout: 10000
+- assertVisible:
+    text: ".*Written before the backup.*"
+- takeScreenshot: screenshots/extra-b53-3-after-restore-editor

@@ -1,0 +1,59 @@
+# B51 (1 of 2): camera and microphone refused. Launches with every permission granted except camera and
+# microphone (Maestro revokes those two with `pm revoke`), opens the recording screen and expects the
+# in-app permission screen instead of the camera: Allow and Back are shown. Allow opens the system
+# dialog; refusing it keeps the permission screen; Back returns to the recording setup.
+# NEW, NON-GATING: never run on CI. Run by .github/scripts/android-e2e-extra.sh (Android emulator only).
+# Lives outside the top-level flows, so `maestro test .maestro/` never picks it up.
+appId: app.promptly.placeholder
+---
+- launchApp:
+    permissions:
+      all: allow
+      camera: deny
+      microphone: deny
+- extendedWaitUntil:
+    visible:
+      id: "(onboarding-start|home-create)"
+    timeout: 90000
+- runFlow: ../shared/skip-onboarding.yaml
+- runFlow: ../shared/new-script-to-prepare.yaml
+- tapOn:
+    id: prepare-start
+- extendedWaitUntil:
+    visible:
+      id: record-permission-allow
+    timeout: 15000
+- assertVisible:
+    id: record-permission-back
+- assertNotVisible:
+    id: record-button
+- takeScreenshot: screenshots/extra-b51-1-permission-screen
+
+# Allow → the system asks; refuse once. The app must stay on its permission screen (not crash, not
+# open a black camera). Android's "Don't allow" button id; skipped if no dialog came up.
+- tapOn:
+    id: record-permission-allow
+- extendedWaitUntil:
+    visible:
+      id: "com.android.permissioncontroller:id/permission_deny_button"
+    timeout: 10000
+    optional: true
+- takeScreenshot: screenshots/extra-b51-2-system-dialog
+- tapOn:
+    id: "com.android.permissioncontroller:id/permission_deny_button"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: record-permission-allow
+    timeout: 10000
+- assertNotVisible:
+    id: record-button
+- takeScreenshot: screenshots/extra-b51-3-after-refusal
+
+- tapOn:
+    id: record-permission-back
+- extendedWaitUntil:
+    visible:
+      id: prepare-start
+    timeout: 10000
+- takeScreenshot: screenshots/extra-b51-4-back-on-setup

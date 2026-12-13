@@ -1,5 +1,7 @@
 # Stale deep links: a link to a deleted take or script shows a clear "no longer exists" state
 # (not a blank screen or an empty prompter), and Back leads home.
+# Take, captions, editor, record and unknown paths (+not-found) are in 14-deep-links-not-found.yaml
+# (B50, non-gating until it has passed on CI; then its steps move here).
 appId: app.promptly.placeholder
 tags:
   - core

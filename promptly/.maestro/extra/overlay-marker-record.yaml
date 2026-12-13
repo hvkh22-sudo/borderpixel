@@ -1,0 +1,83 @@
+# B55: is the prompter overlay absent from the recorded file? Records a Timed take of a script made of
+# dense, high-contrast marker text, and takes a screenshot WHILE recording (fixed name, found by
+# android-e2e-extra.sh under screenshots/ or the test output dir). The host then decodes frames of the
+# recorded file with ffmpeg and compares their text-edge density with the screenshot's
+# (.github/scripts/overlay-check.py). EMULATOR EVIDENCE ONLY: the virtual camera is not a phone camera
+# pipeline; the real-device check stays in F12.
+# Camera flow. NEW, NON-GATING: never run on CI. Android emulator only.
+appId: app.promptly.placeholder
+---
+- runFlow:
+    file: ../shared/launch.yaml
+    env:
+      CLEAR_STATE: "true"
+- runFlow: ../shared/skip-onboarding.yaml
+- runFlow: ../shared/open-create.yaml
+- tapOn:
+    id: create-blank
+- extendedWaitUntil:
+    visible:
+      id: editor-body
+    timeout: 10000
+- tapOn:
+    id: editor-body
+- inputText: "MARKER HHHH 8888 WWWW MARKER HHHH 8888 WWWW MARKER HHHH 8888 WWWW MARKER HHHH 8888 WWWW MARKER HHHH 8888 WWWW"
+- hideKeyboard:
+    optional: true
+- tapOn:
+    id: editor-record
+- extendedWaitUntil:
+    visible:
+      id: prepare-start
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: mode-timed
+    direction: DOWN
+- tapOn:
+    id: mode-timed
+- scrollUntilVisible:
+    element:
+      text: "Countdown"
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: countdown-3
+    optional: true
+- tapOn:
+    id: prepare-start
+- runFlow: ../shared/allow-system-dialogs.yaml
+- extendedWaitUntil:
+    visible:
+      id: record-button
+    timeout: 20000
+- extendedWaitUntil:
+    visible:
+      id: maestro-wait-never-present
+    timeout: 2000
+    optional: true
+- tapOn:
+    id: record-button
+- extendedWaitUntil:
+    visible:
+      id: record-timer
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: maestro-wait-never-present
+    timeout: 2000
+    optional: true
+# The positive control: the marker text as the creator sees it, over the camera image.
+- takeScreenshot: screenshots/extra-b55-recording
+- extendedWaitUntil:
+    visible:
+      id: maestro-wait-never-present
+    timeout: 5000
+    optional: true
+- tapOn:
+    id: record-button
+- extendedWaitUntil:
+    visible:
+      id: take-video
+    timeout: 60000
+- takeScreenshot: screenshots/extra-b55-take-preview

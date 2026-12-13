@@ -744,5 +744,7 @@ export const fr: Strings = {
     screenTitle: 'Un problème est survenu',
     screenBody: 'Cet écran a cessé de fonctionner. Vos scripts et prises enregistrés sont en sécurité.',
     goHome: 'Aller à l’accueil',
+    linkNotFoundTitle: 'Page introuvable',
+    linkNotFoundBody: 'Ce lien ne mène nulle part dans l’application.',
   },
 };

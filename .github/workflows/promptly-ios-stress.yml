@@ -6,7 +6,7 @@
 name: promptly-ios-stress
 
 on:
-  # Also runs when this file or its script changes, on the newest promptly-ios-sim-app artifact.
+  # Also runs when this file or its script changes, on the newest non-expired promptly-ios-sim-app.
   push:
     branches: [claude/youthful-volta-vdsr0x]
     paths: ['.github/workflows/promptly-ios-stress.yml', '.github/scripts/ios-stress.sh', 'promptly/.maestro/diag/**']
@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: promptly-ci run id whose promptly-ios-sim-app to test (default the newest)
+        description: promptly-ci run id whose promptly-ios-sim-app to test (default the newest not expired)
         required: false
       probe_rounds:
         description: Tap-probe rounds per mode (immediate, delayed, back)
@@ -44,8 +44,10 @@ jobs:
         run: |
           RUN="$IN_RUN"
           if [ -n "$RUN" ] && ! [[ "$RUN" =~ ^[0-9]+$ ]]; then echo "::error::run_id must be a number"; exit 1; fi
-          [ -n "$RUN" ] || RUN=$(gh api "repos/${{ github.repository }}/actions/artifacts?name=promptly-ios-sim-app&per_page=1" --jq '.artifacts[0].workflow_run.id // empty')
-          if [ -z "$RUN" ]; then echo "No promptly-ios-sim-app artifact yet (a promptly-ci run makes one): nothing to test."; else echo "testing the app from promptly-ci run $RUN"; fi
+          # The newest artifact that has not expired (B57): the API also lists expired ones, which
+          # download-artifact cannot fetch (the app is kept 7 days).
+          [ -n "$RUN" ] || RUN=$(sh .github/scripts/pick-artifact-run.sh promptly-ios-sim-app)
+          if [ -z "$RUN" ]; then echo "No non-expired promptly-ios-sim-app artifact (a promptly-ci run makes one): nothing to test."; else echo "testing the app from promptly-ci run $RUN"; fi
           echo "run=$RUN" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         if: steps.pick.outputs.run != ''

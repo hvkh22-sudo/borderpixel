@@ -42,12 +42,17 @@ Maestro README). On the iPhone, follow the same steps by hand using the flow fil
   13-prepare-takes.yaml    # Takes list (empty state), setup screen modes and presets, no camera
   14-deep-links.yaml       # stale links to a deleted take / script: not-found state, Back goes home
   15-settings-persist.yaml # a setting changed in Settings survives an app restart
-  16-media-selftest.yaml   # Diagnostics › media self-test (burn-in, mux, audio timing), non-gating
+  16-media-selftest.yaml   # Diagnostics › media self-test (burn-in, mux, audio timing); gating on Android CI, flow exit gating on iOS (B45)
   17-templates-marks.yaml  # template → editor blanks + fit meter, pause mark button (gating since 2026-12-09)
-  18-best-take.yaml        # (camera, Android CI, non-gating) best take + note survive a restart
-  19-safe-zone.yaml        # (camera, Android CI, non-gating) safe-zone guide screenshot in Hebrew and English: wide band on the right
+  18-best-take.yaml        # (camera, Android CI, gating since B45) best take + note survive a restart
+  19-safe-zone.yaml        # (camera, Android CI, gating since B45) safe-zone guide screenshot in Hebrew and English: wide band on the right
   shared/                  # helpers used with runFlow (launch, onboarding, dialogs, back, record)
+  extra/                   # NEW, non-gating Android checks run by .github/scripts/android-e2e-extra.sh: permissions refused (B51),
+                           # backup round-trip (B53), killed mid-recording (B54), overlay absent from the file (B55), file-picker import (B56)
+  fixtures/                # files the extra/ import flows pick (pushed to /sdcard/Download by the script)
 ```
+
+Which groups gate CI, and the run IDs behind each promotion: `docs/plans/2026-12-13-e2e-gating-tally.md`.
 
 Elements are found by `testID` (Maestro `id:`), never by English text, except: the folder-delete
 alert's "Delete" button (02), the dev launcher, and OS dialogs. A jest test

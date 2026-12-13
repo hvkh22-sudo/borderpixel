@@ -740,5 +740,7 @@ export const pt: Strings = {
     screenTitle: 'Algo deu errado',
     screenBody: 'Esta tela parou de funcionar. Seus roteiros e tomadas salvos estão seguros.',
     goHome: 'Ir para o início',
+    linkNotFoundTitle: 'Página não encontrada',
+    linkNotFoundBody: 'Este link não leva a lugar nenhum no app.',
   },
 };

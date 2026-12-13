@@ -3,10 +3,15 @@
 # installed. Usage: selftest-ios.sh <udid>. Runs Maestro flow 16, prints the app's own report, then
 # copies the outputs out of the app's data container and checks them on the host (captions drawn,
 # audio timing: the app checks timing itself only on Android). Always exits 0.
+# B45: the flow's exit is gating on iOS (written to e2e-ios/gates/selftest-flow16, folded into the
+# exit by ios-e2e.sh). The report and the host check stay reported only: the host check needs ffmpeg
+# from Homebrew, which this runner does not always have. Evidence: docs/plans/2026-12-13-e2e-gating-tally.md.
 UDID="$1"
-echo "--- media self-test (flow 16, non-gating)"
+echo "--- media self-test (flow 16; the flow's exit is gating, report and host check are not)"
 maestro --device "$UDID" test .maestro/16-media-selftest.yaml --test-output-dir e2e-ios/out-selftest
-echo "self-test flow exit: $?"
+FLOW=$?
+echo "self-test flow exit: $FLOW"
+mkdir -p e2e-ios/gates && echo "$FLOW" > e2e-ios/gates/selftest-flow16
 # A native crash ends the flow without a result: print the crashing thread of the newest report.
 IPS=$(ls -t ~/Library/Logs/DiagnosticReports/Promptly*.ips 2>/dev/null | head -n 1)
 if [ -n "$IPS" ] && [ "$IPS" -nt .maestro/16-media-selftest.yaml ]; then

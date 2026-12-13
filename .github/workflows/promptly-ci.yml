@@ -98,8 +98,8 @@ jobs:
           retention-days: 7
 
   # Runs the test APK on an Android emulator with the Maestro flows in .maestro/.
-  # Emulator ≠ phone: the camera is a virtual scene and on-device speech may be missing, so camera
-  # flows are reported but do not fail the job.
+  # Emulator ≠ phone: the camera is a virtual scene and on-device speech may be missing. Camera flows
+  # 03, 04 and 18 gate since B45 (their CI record); 05 is reported only (android-e2e.sh header).
   android-e2e:
     needs: android
     runs-on: ubuntu-latest
@@ -138,21 +138,71 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
           disable-animations: true
           working-directory: promptly
-          script: |
-            adb install -r ../apk/*.apk
-            mkdir -p e2e && adb logcat -c
-            adb shell settings put global hide_error_dialogs 1 ; sleep 30 ; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 ; adb shell input keyevent KEYCODE_HOME
-            adb shell monkey -p app.promptly.placeholder -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 ; sleep 25 ; echo "--- smoke: process" ; adb shell pidof app.promptly.placeholder || echo "NOT RUNNING"
-            echo "--- smoke: on-screen text" ; adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 ; adb shell cat /sdcard/ui.xml | grep -o -E '(text|resource-id)="[^"]+"' | head -60 ; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 ; sleep 3 ; echo "--- smoke: after dismissing system dialogs" ; adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 ; adb shell cat /sdcard/ui.xml | grep -o -E '(text|resource-id)="[^"]+"' | head -40
-            echo "--- cold start (am start -W, emulator: relative numbers only)" ; for i in 1 2 3; do adb shell am force-stop app.promptly.placeholder ; sleep 2 ; adb shell am start -W -n app.promptly.placeholder/.MainActivity | grep -E 'TotalTime|WaitTime' ; sleep 5 ; done
-            echo "--- smoke: crashes / JS errors" ; adb logcat -d -v brief | grep -E 'FATAL|AndroidRuntime|ReactNativeJS|ReactNative|SoLoader|Expo|promptly|Unable|Exception' | grep -v -E 'GoogleApiManager|Finsky' | tail -n 150
-            (adb logcat -v time > e2e/logcat.txt &) ; maestro test .maestro/ --exclude-tags camera,hebrew,tour,store,selftest,new --format junit --output e2e/report.xml --test-output-dir e2e/out --debug-output e2e/debug ; echo $? > e2e/core-exit ; for f in 03-record-timed 04-captions 05-export 18-best-take; do maestro test .maestro/$f.yaml --test-output-dir e2e/out-camera || { echo "camera flow $f: retrying once"; maestro test .maestro/$f.yaml --test-output-dir e2e/out-camera; } || { echo "camera flow $f failed (non-gating)"; mkdir -p e2e/camera; adb exec-out screencap -p > e2e/camera/screenshot-$f-failure.png; echo "--- crash lines (logcat)"; grep -E "FATAL EXCEPTION|E/AndroidRuntime|Fatal signal|F/DEBUG|ANR in|Process app.promptly.placeholder .* has died" e2e/logcat.txt | tail -n 150 || true; }; done ; echo "--- new flows (tag new, non-gating)" ; if grep -qx '  - new' .maestro/*.yaml; then maestro test .maestro/ --include-tags new --test-output-dir e2e/out-new && echo "new flows: PASS" || echo "new flows: FAIL (non-gating)"; else echo "no flows tagged new"; fi ; adb exec-out screencap -p > e2e/last.png ; sh ../.github/scripts/play-store-android.sh ; sh ../.github/scripts/hebrew-android.sh ; sh ../.github/scripts/dark-android.sh ; echo "--- app crashes during the whole run (logcat)" ; grep -E "FATAL EXCEPTION|E/AndroidRuntime|Fatal signal|F/DEBUG|Process app.promptly.placeholder .* has died" e2e/logcat.txt | tail -n 200 || true ; sh ../.github/scripts/android-crash-report.sh ; sh ../.github/scripts/startup-android.sh ; sh ../.github/scripts/selftest-android.sh ; sh ../.github/scripts/print-failure-shots.sh e2e ; sh ../.github/scripts/print-e2e-diagnostics.sh e2e/debug e2e/out e2e/out-camera ; exit $(cat e2e/core-exit)
+          # The runner runs each script line on its own, so the whole sequence (smoke, core flows,
+          # camera, Play, Hebrew, dark, self-test, diagnostics) lives in a script; its header says
+          # what decides the exit code. Core flows, the core-suite app-crash check and the groups
+          # promoted in B45 (camera 03/04/18, Hebrew 07/01/10/15, safe-zone, self-test) gate the job.
+          script: sh ../.github/scripts/android-e2e.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: promptly-android-e2e
           path: |
             promptly/e2e
+            promptly/screenshots
+          retention-days: 7
+
+  # NEW, NON-GATING (never run on CI yet): permission refusal (B51), backup round-trip (B53), app
+  # killed mid-recording (B54), overlay absent from the recorded file (B55, emulator evidence only) and
+  # import through the system file picker (B56). A job of its own on a second emulator so the
+  # android-e2e job (about 40 of its 60 minutes used) keeps its time budget. The script always exits
+  # 0 and writes its results to the job summary; continue-on-error keeps a setup failure from failing
+  # the run. Promote a check into android-e2e.sh only after 5 consecutive passing CI runs.
+  android-e2e-extra:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: promptly-android-test-apk
+          path: apk
+      - name: Enable KVM
+        working-directory: .
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Install Maestro
+        working-directory: .
+        run: |
+          # Maestro pinned (security review: installer used to fetch the latest release); bump on purpose.
+          curl -fsSL https://get.maestro.mobile.dev | MAESTRO_VERSION=2.13.0 bash
+          "$HOME/.maestro/bin/maestro" --version 2>/dev/null | grep -qF 2.13.0 || { echo "::error::Maestro is not 2.13.0"; exit 1; }
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          # ImageMagick shrinks the screenshots printed to the log; ffmpeg/ffprobe check recorded files (B54, B55).
+          command -v convert >/dev/null || command -v magick >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick; }
+          command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
+      - name: Run extra checks on emulator (non-gating)
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          ram-size: 4096M
+          cores: 4
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+          disable-animations: true
+          working-directory: promptly
+          script: sh ../.github/scripts/android-e2e-extra.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: promptly-android-e2e-extra
+          path: |
+            promptly/e2e-extra
             promptly/screenshots
           retention-days: 7
 
@@ -312,103 +362,12 @@ jobs:
           ditto -x -k ios-sim-app/Promptly-sim.zip ios/build/Build/Products/Release-iphonesimulator
           test -d ios/build/Build/Products/Release-iphonesimulator/Promptly.app || { echo "::error::Promptly.app missing from promptly-ios-sim-app"; exit 1; }
       # Simulator ≠ iPhone: no camera and simulated audio, so camera flows are skipped here.
+      # The steps live in a script (B44): an inline step runs under `bash -e` (no shell set here), which
+      # ended it at the first failing optional command, before the diagnostics. The step fails with the
+      # core flows' result, then the B45 gates (Hebrew 01/10/15, flow 16's exit); the iPad flow 20 (B49)
+      # inside it is non-gating until it has a record.
       - name: Run flows on iOS Simulator
-        run: |
-          # Maestro pinned (security review: installer used to fetch the latest release); bump on purpose.
-          curl -fsSL https://get.maestro.mobile.dev | MAESTRO_VERSION=2.13.0 bash
-          "$HOME/.maestro/bin/maestro" --version 2>/dev/null | grep -qF 2.13.0 || { echo "::error::Maestro is not 2.13.0"; exit 1; }
-          export PATH="$HOME/.maestro/bin:$PATH"
-          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print(next(x['udid'] for k,v in sorted(d.items(),reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
-          xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl install "$UDID" ios/build/Build/Products/Release-iphonesimulator/Promptly.app
-          mkdir -p e2e-ios
-          xcrun simctl launch "$UDID" app.promptly.placeholder ; sleep 20
-          echo "--- smoke: app process" ; xcrun simctl spawn "$UDID" launchctl list | grep -i promptly || echo "NOT RUNNING"
-          xcrun simctl io "$UDID" screenshot e2e-ios/launch.png
-          # Actions runs bash with -e: capture the core result without ending the step, so the tours
-          # and the failure screenshots still run; the step fails at the end with this code.
-          # The XCTest driver sometimes needs more than Maestro's default to come up on a cold simulator.
-          export MAESTRO_DRIVER_STARTUP_TIMEOUT=240000
-          # The app's own log is read from here at the end (the whole run, not only its last minutes).
-          LOG_START=$(date '+%Y-%m-%d %H:%M:%S')
-          CODE=0 ; maestro --device "$UDID" test .maestro/ --exclude-tags camera,hebrew,tour,store,ios-flaky,selftest,new --test-output-dir e2e-ios/out --debug-output e2e-ios/debug 2>&1 | tee e2e-ios/core.log ; CODE=${PIPESTATUS[0]}
-          # One retry, only when the driver never started: an app failure is not retried.
-          if [ "$CODE" != 0 ] && grep -q "driver not ready in time" e2e-ios/core.log; then
-            echo "Core flows: driver did not start, retrying once"
-            CODE=0 ; maestro --device "$UDID" test .maestro/ --exclude-tags camera,hebrew,tour,store,ios-flaky,selftest,new --test-output-dir e2e-ios/out --debug-output e2e-ios/debug || CODE=$?
-          fi
-          # Keep whatever Maestro wrote to its default location for the core flows before the tours add more.
-          [ -d ~/.maestro/tests ] && cp -R ~/.maestro/tests e2e-ios/maestro-home || true
-          sh ../.github/scripts/selftest-ios.sh "$UDID"
-          # Flow 14 (stale deep links) is tagged ios-flaky: the system 'Open in app?' dialog failed it
-          # 3 runs of 4 on 2026-12-02. Run it here, non-gating and once (no retry), with a screenshot
-          # and the UI tree on failure, to learn why before it gates on iOS again.
-          echo "--- Deep links (14, non-gating on iOS)"
-          mkdir -p e2e-ios/deeplinks
-          if maestro --device "$UDID" test .maestro/14-deep-links.yaml --test-output-dir e2e-ios/out-deeplinks --debug-output e2e-ios/debug-deeplinks; then
-            echo "flow 14 on iOS: PASS"
-          else
-            echo "flow 14 on iOS: FAIL (non-gating)"
-            xcrun simctl io "$UDID" screenshot e2e-ios/deeplinks/screenshot-14-failure.png || true
-            find e2e-ios/debug-deeplinks -name '*.json' -path '*hierarchy*' 2>/dev/null | head -n 1 | xargs -I{} sh -c 'echo "--- UI tree at failure"; head -c 4000 "{}"; echo'
-          fi
-          echo "--- New flows (tag new, non-gating)"
-          if grep -qx '  - new' .maestro/*.yaml; then maestro --device "$UDID" test .maestro/ --include-tags new --test-output-dir e2e-ios/out-new && echo "new flows on iOS: PASS" || echo "new flows on iOS: FAIL (non-gating)"; else echo "no flows tagged new"; fi
-          echo "--- Dark mode tour (08)"
-          xcrun simctl ui "$UDID" appearance dark
-          mkdir -p e2e-ios/dark
-          maestro --device "$UDID" test -e SHOT=dark .maestro/08-tour.yaml --test-output-dir e2e-ios/out-dark || echo "Dark tour failed (non-gating)"
-          find e2e-ios/out-dark screenshots -name '08-dark-*.png' 2>/dev/null | while read -r f; do cp "$f" "e2e-ios/dark/screenshot-$(basename "$f")"; done
-          xcrun simctl ui "$UDID" appearance light
-          echo "--- Large text tour (08, accessibility-extra-large)"
-          xcrun simctl ui "$UDID" content_size accessibility-extra-large
-          mkdir -p e2e-ios/bigfont
-          maestro --device "$UDID" test -e SHOT=bigfont .maestro/08-tour.yaml --test-output-dir e2e-ios/out-bigfont || echo "Large text tour failed (non-gating)"
-          find e2e-ios/out-bigfont screenshots -name '08-bigfont-*.png' 2>/dev/null | while read -r f; do cp "$f" "e2e-ios/bigfont/screenshot-$(basename "$f")"; done
-          xcrun simctl ui "$UDID" content_size large
-          echo "--- Hebrew / RTL (07)"
-          xcrun simctl spawn "$UDID" defaults write NSGlobalDomain AppleLanguages -array he en
-          xcrun simctl spawn "$UDID" defaults write NSGlobalDomain AppleLocale he_IL
-          xcrun simctl shutdown "$UDID" && xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b >/dev/null
-          # After a reboot the XCTest driver can take longer than Maestro's default to come up.
-          export MAESTRO_DRIVER_STARTUP_TIMEOUT=240000
-          sleep 30
-          mkdir -p e2e-ios/he
-          xcrun simctl spawn "$UDID" defaults read NSGlobalDomain AppleLanguages || true
-          # One retry: the driver start-up after the reboot still times out now and then.
-          maestro --device "$UDID" test .maestro/07-hebrew-rtl.yaml --test-output-dir e2e-ios/out-he \
-            || { echo "Hebrew flow: retrying once"; maestro --device "$UDID" test .maestro/07-hebrew-rtl.yaml --test-output-dir e2e-ios/out-he; } \
-            || { echo "Hebrew flow failed (non-gating)"; xcrun simctl io "$UDID" screenshot e2e-ios/he/screenshot-he-failure.png; }
-          find e2e-ios/out-he screenshots -name '07-*.png' 2>/dev/null | while read -r f; do cp "$f" "e2e-ios/he/screenshot-$(basename "$f")"; done
-          # Core flows that select only by testID, again with the system in Hebrew (RTL layout, Hebrew
-          # strings). Non-gating until they have a passing record; no retry, so a failure shows.
-          echo "--- Core flows in Hebrew (01, 06, 10, 15; non-gating)"
-          for f in 01-first-run 06-paywall 10-ai-hidden 15-settings-persist; do
-            maestro --device "$UDID" test .maestro/$f.yaml --test-output-dir e2e-ios/out-he-core && echo "Hebrew $f on iOS: PASS" \
-              || { echo "Hebrew $f on iOS: FAIL (non-gating)"; xcrun simctl io "$UDID" screenshot "e2e-ios/he/screenshot-he-$f-failure.png" || true; }
-          done
-          sh ../.github/scripts/print-failure-shots.sh e2e-ios
-          sh ../.github/scripts/print-e2e-diagnostics.sh e2e-ios/debug e2e-ios/out e2e-ios/maestro-home
-          echo "--- iOS crash reports for Promptly (simulator)"
-          for f in $(ls -t ~/Library/Logs/DiagnosticReports/Promptly* 2>/dev/null | head -n 3); do echo "=== $f"; head -c 6000 "$f"; echo; done
-          xcrun simctl spawn "$UDID" log show --start "$LOG_START" --predicate 'process == "Promptly"' --style compact 2>/dev/null | grep -i -E 'error|fault|exception|crash' | tail -n 80 || true
-          # iPad layout (non-gating): the tour on an iPad simulator, screenshots only.
-          echo "--- iPad tour (08, non-gating)"
-          IPAD=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print(next((x['udid'] for k,v in sorted(d.items(),reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPad')),''))")
-          if [ -n "$IPAD" ]; then
-            xcrun simctl shutdown "$UDID" || true
-            xcrun simctl boot "$IPAD" && xcrun simctl bootstatus "$IPAD" -b >/dev/null
-            xcrun simctl install "$IPAD" ios/build/Build/Products/Release-iphonesimulator/Promptly.app
-            xcrun simctl launch "$IPAD" app.promptly.placeholder ; sleep 20
-            mkdir -p e2e-ios/ipad
-            maestro --device "$IPAD" test -e SHOT=ipad .maestro/08-tour.yaml --test-output-dir e2e-ios/out-ipad && echo "iPad tour: PASS" || { echo "iPad tour: FAIL (non-gating)"; xcrun simctl io "$IPAD" screenshot e2e-ios/ipad/screenshot-ipad-failure.png || true; }
-            find e2e-ios/out-ipad screenshots -name '08-ipad-*.png' 2>/dev/null | while read -r f; do cp "$f" "e2e-ios/ipad/screenshot-$(basename "$f")"; done
-            xcrun simctl shutdown "$IPAD" || true
-            sh ../.github/scripts/print-failure-shots.sh e2e-ios/ipad
-          else
-            echo "no iPad simulator on this runner: iPad tour skipped"
-          fi
-          exit $CODE
+        run: bash ../.github/scripts/ios-e2e.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:

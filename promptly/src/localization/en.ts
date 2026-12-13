@@ -728,6 +728,8 @@ export const en = {
     screenTitle: 'Something went wrong',
     screenBody: 'This screen stopped working. Your saved scripts and takes are safe.',
     goHome: 'Go to Home',
+    linkNotFoundTitle: 'Page not found',
+    linkNotFoundBody: 'This link doesn’t lead anywhere in the app.',
   },
 } as const;
 

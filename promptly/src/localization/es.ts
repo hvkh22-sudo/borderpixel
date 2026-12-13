@@ -742,5 +742,7 @@ export const es: Strings = {
     screenTitle: 'Algo salió mal',
     screenBody: 'Esta pantalla dejó de funcionar. Tus guiones y tomas guardados están a salvo.',
     goHome: 'Ir al inicio',
+    linkNotFoundTitle: 'Página no encontrada',
+    linkNotFoundBody: 'Este enlace no lleva a ninguna parte de la app.',
   },
 };

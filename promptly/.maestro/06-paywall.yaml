@@ -1,5 +1,8 @@
-# Paywall: open from Settings → Subscription, tap Restore, close.
-# Never taps Subscribe: no purchase is attempted.
+# Paywall: open from Settings → Subscription, check the legal text and the Terms and Privacy links,
+# tap Restore, close. Never taps Subscribe: no purchase is attempted.
+# Selects only by testID, so it also runs in Hebrew (hebrew-android.sh, ios-e2e.sh).
+# Tapping Terms / Privacy (leaves the app) is in 06-paywall-links.yaml; the offline state is checked
+# by .github/scripts/offline-android.sh with offline/paywall-offline.yaml.
 appId: app.promptly.placeholder
 tags:
   - core
@@ -33,6 +36,14 @@ tags:
       id: "(paywall-subscribe|paywall-unavailable)"
     timeout: 20000
 - takeScreenshot: screenshots/06-2-paywall
+# Guideline 3.1.2: price and renewal terms, plus working Terms and Privacy links, on the paywall.
+# All three sit in the fixed footer under Restore (tapped next), so they are on screen without scrolling.
+- assertVisible:
+    id: paywall-legal
+- assertVisible:
+    id: paywall-terms
+- assertVisible:
+    id: paywall-privacy
 
 - tapOn:
     id: paywall-restore
@@ -54,3 +65,20 @@ tags:
       id: subscription-upgrade
     timeout: 10000
 - takeScreenshot: screenshots/06-4-closed
+
+# Manage subscription is shown only with an active subscription, so on CI (no purchase, no store
+# key) this block is skipped. On a test phone with a sandbox subscription it opens the store's
+# subscription page and comes back to the app.
+- runFlow:
+    when:
+      visible:
+        id: subscription-manage
+    commands:
+      - tapOn:
+          id: subscription-manage
+      - launchApp:
+          stopApp: false
+      - extendedWaitUntil:
+          visible:
+            id: subscription-manage
+          timeout: 15000

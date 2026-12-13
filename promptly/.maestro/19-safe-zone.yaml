@@ -1,7 +1,8 @@
 # Safe-zone guide side check: turn the guide on and open the camera, then take a screenshot. Run with
 # the system in Hebrew (hebrew-android.sh) and in English, so the two screenshots can be compared:
 # the wide band (the other apps' button column) must be on the physical RIGHT in both
-# (code review 2026-12-09 #2). Needs a camera, so Android only, non-gating; leaves the setting on
+# (code review 2026-12-09 #2). Needs a camera, so Android only; gating since B45 (it must reach the camera
+# with the guide on; the side itself is judged from the screenshots); leaves the setting on
 # only for this run's app data.
 appId: app.promptly.placeholder
 tags:

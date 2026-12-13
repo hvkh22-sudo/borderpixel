@@ -180,7 +180,7 @@ export default function Privacy() {
       </Section>
       <Section>
         <ListRow title={t('privacy.exportScripts')} subtitle={t('privacy.exportHint')} icon="share-outline" onPress={() => void exportScripts()} />
-        <ListRow title={t('privacy.importScripts')} subtitle={t('privacy.importHint')} icon="download-outline" onPress={() => void importScripts()} />
+        <ListRow testID="privacy-import-scripts" title={t('privacy.importScripts')} subtitle={t('privacy.importHint')} icon="download-outline" onPress={() => void importScripts()} />
       </Section>
       {purchaseId ? (
         <Section>

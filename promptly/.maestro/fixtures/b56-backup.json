@@ -1,0 +1,19 @@
+{
+  "format": "promptly.scripts-backup",
+  "version": 1,
+  "exportedAt": 1765584000000,
+  "folders": [],
+  "scripts": [
+    {
+      "id": "b56-fixture-script-1",
+      "title": "B56 Backup Script",
+      "body": "This script came from a Promptly backup file picked in the system file picker.",
+      "favorite": false,
+      "createdAt": 1765584000000,
+      "updatedAt": 1765584000000,
+      "lastOpenedAt": null,
+      "folderId": null
+    }
+  ],
+  "versions": []
+}

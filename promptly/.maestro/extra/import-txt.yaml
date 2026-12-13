@@ -1,0 +1,23 @@
+# B56 (1 of 3): Create › Import a text file, through the real Android file picker, with a .txt file.
+# The new script must open in the editor with the file's text.
+# NEW, NON-GATING: never run on CI. Run by .github/scripts/android-e2e-extra.sh (Android emulator only).
+appId: app.promptly.placeholder
+---
+- runFlow: ../shared/launch.yaml
+- runFlow: ../shared/skip-onboarding.yaml
+- runFlow: ../shared/open-create.yaml
+- tapOn:
+    id: create-file
+- runFlow:
+    file: pick-download.yaml
+    env:
+      FILE: "b56-script.txt"
+      PICK_TAG: "txt"
+- extendedWaitUntil:
+    visible:
+      id: editor-body
+    timeout: 15000
+- assertVisible:
+    text: ".*Plain text import line from a .txt file.*"
+- takeScreenshot: screenshots/extra-b56-1-txt-in-editor
+- runFlow: ../shared/go-back.yaml

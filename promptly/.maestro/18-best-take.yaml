@@ -1,7 +1,7 @@
 # Best take and take note survive a restart: record a Timed take, mark it as the best take, write a
 # note, relaunch the app, and find both in the Takes list.
 # Needs a camera (the Android emulator's virtual one is enough), so it runs with the other camera
-# flows on Android only, non-gating.
+# flows on Android only; gating since B45 (docs/plans/2026-12-13-e2e-gating-tally.md).
 appId: app.promptly.placeholder
 tags:
   - camera

@@ -743,5 +743,7 @@ export const he: Strings = {
     screenTitle: 'משהו השתבש',
     screenBody: 'המסך הזה הפסיק לעבוד. התסריטים וההקלטות שנשמרו לא נפגעו.',
     goHome: 'למסך הבית',
+    linkNotFoundTitle: 'הדף לא נמצא',
+    linkNotFoundBody: 'הקישור הזה לא מוביל לשום מקום באפליקציה.',
   },
 };
