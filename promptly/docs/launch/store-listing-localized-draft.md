@@ -33,7 +33,7 @@ y nunca aparecen en tu video.
 • Graba en 1080p con cuenta atrás, modo espejo y texto ajustable
 • Subtítulos creados en tu dispositivo y ajustados a tu guion: edítalos y expórtalos como archivo SRT junto al video
 • No necesitas una cuenta. Tus guiones y videos se guardan en tu teléfono.
-• Graba y exporta gratis, sin marca de agua. Pro desbloquea Seguimiento de voz ilimitado y opciones avanzadas de visualización y grabación.
+• Graba y exporta gratis, sin marca de agua. El Seguimiento de voz es gratis en tus primeras 10 tomas; Pro lo desbloquea sin límites.
 
 **Subscription disclosure (es):** precio, periodo, renovación automática, cancelación al menos 24 horas
 antes de la renovación, gestión en los ajustes de la cuenta de la tienda, enlaces a los Términos y a la
@@ -55,7 +55,7 @@ câmera, e elas nunca aparecem no vídeo.
 • Grave em 1080p com contagem regressiva, modo espelho e texto ajustável
 • Legendas feitas no seu dispositivo e alinhadas ao roteiro: edite e exporte como arquivo SRT junto com o vídeo
 • Não precisa de conta. Seus roteiros e vídeos ficam guardados no seu celular.
-• Grave e exporte de graça, sem marca d'água. O Pro libera Rolagem por voz ilimitada e opções avançadas de exibição e gravação.
+• Grave e exporte de graça, sem marca d'água. A Rolagem por voz é grátis nas suas primeiras 10 tomadas; o Pro libera sem limites.
 
 **Subscription disclosure (pt-BR):** preço, período, renovação automática, cancelamento até 24 horas
 antes da renovação, gerenciamento nas configurações da conta da loja, links para os Termos e a
@@ -77,7 +77,7 @@ Kamera – und sie landen nie im Video.
 • Aufnahme in 1080p mit Vorlauf, Spiegelmodus und anpassbarem Text
 • Untertitel, die auf deinem Gerät entstehen und zu deinem Skript passen: bearbeiten und als SRT-Datei zusammen mit dem Video exportieren
 • Kein Konto nötig. Deine Skripte und Videos werden auf deinem Handy gespeichert.
-• Kostenlos aufnehmen und exportieren, ohne Wasserzeichen. Pro schaltet unbegrenztes Stimm-Tracking und erweiterte Anzeige- und Aufnahmeoptionen frei.
+• Kostenlos aufnehmen und exportieren, ohne Wasserzeichen. Stimm-Tracking ist für deine ersten 10 Aufnahmen kostenlos; Pro schaltet es unbegrenzt frei.
 
 **Subscription disclosure (de):** Preis, Laufzeit, automatische Verlängerung, Kündigung mindestens
 24 Stunden vor der Verlängerung, Verwaltung in den Kontoeinstellungen des Stores, Links zu den
@@ -99,7 +99,7 @@ caméra, et ils n’apparaissent jamais dans la vidéo.
 • Filmez en 1080p avec compte à rebours, mode miroir et texte réglable
 • Sous-titres créés sur votre appareil et calés sur votre script : modifiez-les et exportez-les en fichier SRT avec la vidéo
 • Aucun compte requis. Vos scripts et vos vidéos sont stockés sur votre téléphone.
-• Filmez et exportez gratuitement, sans filigrane. Pro débloque le Suivi vocal illimité et des options avancées d’affichage et d’enregistrement.
+• Filmez et exportez gratuitement, sans filigrane. Le Suivi vocal est gratuit pour vos 10 premières prises ; Pro le débloque sans limite.
 
 **Subscription disclosure (fr):** prix, durée, renouvellement automatique, résiliation au moins
 24 heures avant le renouvellement, gestion dans les réglages du compte de la boutique, liens vers les
@@ -124,7 +124,7 @@ whether that rule is kept here.
 • تسجيل بدقة 1080p مع عدّ تنازلي ووضع المرآة ونص قابل للتعديل
 • تسميات توضيحية تُنشأ على الجهاز وتُطابَق مع النص: تعديلها وتصديرها كملف SRT مع الفيديو
 • لا حاجة إلى حساب. تُحفظ النصوص والفيديوهات على الهاتف.
-• تسجيل وتصدير مجانًا بلا علامة مائية. يفتح Pro المتابعة الصوتية بلا حدود وخيارات متقدمة للعرض والتسجيل.
+• تسجيل وتصدير مجانًا بلا علامة مائية. المتابعة الصوتية مجانية في أول 10 لقطات، ويفتحها Pro بلا حدود.
 
 **Subscription disclosure (ar):** السعر، والمدة، والتجديد التلقائي، وإمكانية الإلغاء قبل 24 ساعة على
 الأقل من موعد التجديد، والإدارة من إعدادات الحساب في المتجر، وروابط إلى شروط الاستخدام وسياسة الخصوصية.

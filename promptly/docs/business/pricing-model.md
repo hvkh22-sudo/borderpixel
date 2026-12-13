@@ -12,7 +12,7 @@
 | Manual + timed prompter, display settings | ✓ | ✓ | ✓ | ✓ |
 | 1080p recording, export, **no watermark** | ✓ | ✓ | ✓ | ✓ |
 | On-device captions, Clean style, SRT, burn-in | ✓ | ✓ | ✓ | ✓ |
-| Voice Follow | 3 free takes | ✓ | ✓ | ✓ (on-device, permanent) |
+| Voice Follow | 10 free takes (founder decision 2026-12-13; was 3) | ✓ | ✓ | ✓ (on-device, permanent) |
 | Premium caption styles (Creator Bold, High Contrast) | — | ✓ | ✓ | ✓ |
 | AI Script Studio | 5 / month | 150 / month* | 150 / month* | 300 one-time credits + optional packs |
 | Future on-device Pro features | — | ✓ | ✓ | ✓ |

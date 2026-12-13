@@ -20,7 +20,7 @@ keeps them out of your video.
 • Captions made on your device, matched to your script — edit them, then export them as an SRT file
   alongside the video
 • No account needed. Your scripts and videos are stored on your phone.
-• Free to record and export without a watermark. Pro unlocks unlimited Voice Follow.
+• Free to record and export without a watermark. Voice Follow is free for your first 10 takes; Pro unlocks it without limits.
 
 Claims to verify before use: "follows your voice" (device tests), "made on your device" (captions use
 on-device recognition only; where the language has no on-device model the app says so instead; Voice
@@ -74,7 +74,7 @@ Terms follow the in-app glossary in `src/localization/he.ts` (תסריט, טיי
 • הקלטה ב-1080p עם ספירה לאחור, מצב מראה וטקסט מתכוונן
 • כתוביות שנוצרות במכשיר ומותאמות לתסריט — עריכה וייצוא כקובץ SRT לצד הסרטון
 • בלי חשבון. התסריטים והסרטונים שלכם נשמרים בטלפון.
-• הקלטה וייצוא בחינם בלי סימן מים. Pro פותח מעקב קולי ללא הגבלה.
+• הקלטה וייצוא בחינם בלי סימן מים. מעקב קולי חינם ל-10 הטייקים הראשונים, ו-Pro פותח אותו ללא הגבלה.
 
 Claims to verify before use (Hebrew-specific): Hebrew speech recognition for מעקב קולי and כתוביות
 works on the device and language combinations we state ("נוצרות במכשיר" depends on platform and

@@ -101,7 +101,7 @@ export type Feature =
 
 /** PROVISIONAL limits — see docs/business/pricing-model.md. */
 export const LIMITS = {
-  freeVoiceFollowSessions: 3,
+  freeVoiceFollowSessions: 10,
   freeAiRequestsPerMonth: 5,
   proAiRequestsPerMonth: 150,
   lifetimeAiCreditGrant: 300,

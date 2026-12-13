@@ -186,7 +186,7 @@ describe('Prepare', () => {
     const Prepare = require('../prepare/[id]').default;
     await renderScreen(<Prepare />);
     await fireEvent.press(await screen.findByLabelText('Voice Follow, PRO'));
-    expect(screen.getByText('3 free Voice Follow takes left')).toBeTruthy();
+    expect(screen.getByText('10 free Voice Follow takes left')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Open camera'));
     expect(mockPush).toHaveBeenCalledWith(`/record/${s.id}?mode=voice`);
   });
