@@ -156,6 +156,70 @@ jobs:
             promptly/screenshots
           retention-days: 7
 
+  # Frames the raw Google Play captures that android-e2e takes (play-store-android.sh, en and he)
+  # at frame.py's play-phone size, plus the feature graphic, and checks Play's screenshot rules
+  # (scripts/store-screenshots/checkShots.js): at least 2 shots per language (5 expected), each
+  # side 320–3840 px, at most 2:1, no alpha in the framed files. Linux only, no emulator.
+  frame-play:
+    needs: android-e2e
+    # android-e2e fails when a core flow fails; its Play captures are still worth framing then.
+    if: ${{ !cancelled() && needs.android-e2e.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: promptly-android-e2e
+          path: promptly/android-e2e
+      # The welcome shot is checked raw but not framed: the CI test APK is built with burn-in on
+      # (android job), so its welcome copy promises captions in the video, which the store build
+      # does not do. The other four store-flow screens do not depend on burn-in.
+      - name: Frame the Play captures (EN + HE, play-phone)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-dejavu-core fonts-freefont-ttf >/dev/null
+          python3 -m pip install --quiet Pillow==12.0.0
+          for lang in en he; do
+            mkdir -p "play-raw-$lang" "play-input-$lang"
+            # Found by name, wherever the artifact's root put e2e/play/.
+            for f in $(find android-e2e -name "screenshot-store-play-$lang-*.png" | sort); do
+              name="${f##*/screenshot-store-play-$lang-}"
+              cp "$f" "play-raw-$lang/$name"
+              case "$name" in 1-welcome.png) continue ;; esac
+              cp "$f" "play-input-$lang/$name"
+            done
+            python3 scripts/store-screenshots/frame.py --input "play-input-$lang" --manifest scripts/store-screenshots/manifest-simulator.json \
+              --locales "$lang" --sizes play-phone --out play-framed
+          done
+          python3 - <<'PY'
+          import base64, glob, io
+          from PIL import Image
+          for f in sorted(glob.glob("play-framed/*/play-phone/*.png")):
+              im = Image.open(f).convert("RGB")
+              im.thumbnail((540, 960))
+              buf = io.BytesIO(); im.save(buf, "JPEG", quality=50)
+              print(f"=== SHOT-BEGIN {f[:-4]}.preview.jpg")
+              b = base64.b64encode(buf.getvalue()).decode()
+              print("\n".join(b[i:i + 76] for i in range(0, len(b), 76)))
+              print("=== SHOT-END")
+          PY
+      - name: Check Play's screenshot rules
+        run: |
+          RC=0
+          for lang in en he; do
+            raw="play-raw-$lang"
+            node scripts/store-screenshots/checkShots.js --dir "$raw" --rule play-raw --min 2 --expect 5 --label "$lang raw" || RC=1
+            node scripts/store-screenshots/checkShots.js --dir "play-framed/$lang/play-phone" --rule play-phone --min 2 --expect 4 --label "$lang play-phone" || RC=1
+            node scripts/store-screenshots/checkShots.js --dir "play-framed/$lang/play-feature" --rule play-feature --count 1 --label "$lang feature graphic" || RC=1
+          done
+          exit $RC
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: promptly-play-screenshots-framed
+          path: promptly/play-framed
+          retention-days: 30
+
   # iOS is split in two jobs so each has its own timeout and diagnostics, and ios-e2e can be re-run
   # without a rebuild. ios-build compiles the simulator app and uploads it (promptly-ios-sim-app);
   # ios-e2e downloads that artifact from the same run and runs the flows.

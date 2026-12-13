@@ -1,5 +1,6 @@
 import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import { ActivityIndicator, Platform, useWindowDimensions, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -8,11 +9,16 @@ import { AppErrorScreen } from '../components/AppErrorScreen';
 import { createSheetDetents } from '../components/sheetDetents';
 import { useBootstrap } from '../hooks/useBootstrap';
 import { t } from '../localization/i18n';
+import { installGlobalErrorHandler, logDiagnostic } from '../services/diagnosticsLog';
 import { ThemeProvider, useTheme } from '../theme/ThemeProvider';
 
 // A deep link opened with the app closed (promptly://paywall, …/record/<id>) still gets Home under it,
 // so Back / Close always has somewhere to go (several screens have no header and no back gesture).
 export const unstable_settings = { initialRouteName: 'index' };
+
+// There is no crash reporter: uncaught JS errors go to the local diagnostics log (B35), which the user
+// can copy from Help. Installed when the app's JS loads, before any screen can throw.
+installGlobalErrorHandler();
 
 function Navigator() {
   const { colors, dark } = useTheme();
@@ -63,8 +69,10 @@ function Navigator() {
 }
 
 /** A screen that throws while rendering shows a recoverable error screen, not a white one. */
-export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   if (__DEV__) console.warn('screen error caught by the root ErrorBoundary');
+  // Logged once per error, sanitized (paths and quoted text removed); never shown on screen.
+  useEffect(() => logDiagnostic('render', 'render_error', error), [error]);
   return <AppErrorScreen onRetry={() => void retry()} />;
 }
 

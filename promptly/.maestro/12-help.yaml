@@ -16,6 +16,27 @@ tags:
 - extendedWaitUntil:
     visible: "Is the script visible in my video\\?"
     timeout: 10000
+# B41: the launch FAQ topics (SRT use, the free takes, Restore, a new phone, mics) are all reachable.
+- scrollUntilVisible:
+    element: "What can I do with the SRT captions file\\?"
+    direction: DOWN
+- scrollUntilVisible:
+    element: "How many free Voice Follow takes do I get\\?"
+    direction: DOWN
+- scrollUntilVisible:
+    element: "I reinstalled Promptly\\. How do I get Pro back\\?"
+    direction: DOWN
+- scrollUntilVisible:
+    element: "How do I move my scripts to a new phone\\?"
+    direction: DOWN
+- scrollUntilVisible:
+    element: "Can I use an external or Bluetooth mic\\?"
+    direction: DOWN
+# B36: the technical report is copyable from Help, without the hidden Diagnostics screen.
+- scrollUntilVisible:
+    element:
+      id: help-copy-report
+    direction: DOWN
 - scrollUntilVisible:
     element: "Contact support"
     direction: DOWN

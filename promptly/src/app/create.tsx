@@ -59,13 +59,13 @@ export default function Create() {
   };
 
   const options = [
-    { testID: 'create-paste', icon: 'clipboard-outline', title: t('create.paste'), hint: t('create.pasteHint'), onPress: once(paste) },
-    { testID: 'create-file', icon: 'document-text-outline', title: t('create.file'), hint: t('create.fileHint'), onPress: once(importFile) },
-    { testID: 'create-template', icon: 'albums-outline', title: t('create.template'), hint: t('create.templateHint'), onPress: once(() => router.replace('/templates')) },
-    { testID: 'create-blank', icon: 'create-outline', title: t('create.blank'), hint: '', onPress: once(() => createAndOpen('', 'blank')) },
+    { testID: 'create-paste', icon: 'clipboard-outline', title: t('create.paste'), hint: t('create.pasteHint'), onPress: once(paste, 'create_from_paste') },
+    { testID: 'create-file', icon: 'document-text-outline', title: t('create.file'), hint: t('create.fileHint'), onPress: once(importFile, 'import_file') },
+    { testID: 'create-template', icon: 'albums-outline', title: t('create.template'), hint: t('create.templateHint'), onPress: once(() => router.replace('/templates'), 'open_templates') },
+    { testID: 'create-blank', icon: 'create-outline', title: t('create.blank'), hint: '', onPress: once(() => createAndOpen('', 'blank'), 'create_script') },
     // Offered only in builds with the AI service (App Review: no features that say "not available").
     ...(aiAvailable()
-      ? [{ testID: 'create-ai', icon: 'sparkles-outline' as const, title: t('create.ai'), hint: t('create.aiHint'), onPress: once(() => router.replace('/studio?tool=generate')) }]
+      ? [{ testID: 'create-ai', icon: 'sparkles-outline' as const, title: t('create.ai'), hint: t('create.aiHint'), onPress: once(() => router.replace('/studio?tool=generate'), 'open_studio') }]
       : []),
   ] as const;
 

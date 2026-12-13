@@ -1,1 +1,1 @@
-teleprompter,prompter,script,captions,subtitles,video,creator,reels,tiktok,shorts,voice,autocue
+prompter,script,captions,subtitles,video,creator,reels,shorts,voice,autocue,scroll,speech,srt,vlog

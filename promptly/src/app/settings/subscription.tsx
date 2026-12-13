@@ -1,18 +1,59 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { Screen } from '../../components/Screen';
 import { Text } from '../../components/Text';
+import { deriveAccess, LIMITS } from '../../features/monetization/entitlements';
+import { useAnnounce } from '../../hooks/useAnnounce';
 import { t } from '../../localization/i18n';
-import { openManageSubscriptions } from '../../services/purchases';
+import { track } from '../../services/analytics';
+import { support } from '../../services/deviceSupport';
+import { logDiagnostic } from '../../services/diagnosticsLog';
+import { openManageSubscriptions, restore } from '../../services/purchases';
 import { useAccess } from '../../state/access';
 import { useTheme } from '../../theme/ThemeProvider';
 
 export default function Subscription() {
   const { colors } = useTheme();
   const access = useAccess((s) => s.access);
+  const used = useAccess((s) => s.usage.voiceFollowSessionsUsed);
+  const loaded = useAccess((s) => s.loaded);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  useAnnounce(message);
   const date = access.expiresAt ? new Date(access.expiresAt).toLocaleDateString() : null;
+
+  // Free users see what is left of the Voice Follow trial (only where Voice Follow can run at all).
+  // Not before purchases have loaded: until then a Pro user still looks free.
+  const total = LIMITS.freeVoiceFollowSessions;
+  const left = Math.max(0, Math.min(total, total - used));
+  const showFreeTakes = loaded && !access.isPro && support.voiceFollow().ok;
+
+  // After a reinstall Pro is only back once restored; offered here so nobody has to find it in the paywall.
+  const doRestore = async () => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const info = await restore();
+      // null: purchases are not set up in this build or on this device. "Nothing found" would mislead.
+      if (!info) {
+        setMessage(t('paywall.unavailable'));
+        return;
+      }
+      const a = deriveAccess(info);
+      useAccess.getState().setAccess(a);
+      track({ name: 'purchase_restored', found: a.isPro });
+      setMessage(a.isPro ? t('paywall.restored') : t('paywall.nothingToRestore'));
+    } catch (e) {
+      logDiagnostic('purchase', 'restore_failed', e);
+      setMessage(t('paywall.unavailable'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <Screen>
       <Card>
@@ -23,9 +64,22 @@ export default function Subscription() {
           <Text muted>{access.willRenew ? t('subscription.renews', { date }) : t('subscription.expires', { date })}</Text>
         ) : null}
         {access.billingIssue ? <Text color={colors.warning}>{t('subscription.billingIssue')}</Text> : null}
+        {showFreeTakes ? (
+          <Text testID="subscription-free-takes" muted>
+            {left > 0 ? t('subscription.freeTakesLeft', { n: left, total }) : t('subscription.freeTakesUsed', { total })}
+          </Text>
+        ) : null}
       </Card>
       {access.source === 'subscription' ? <Button testID="subscription-manage" label={t('subscription.manage')} variant="secondary" onPress={() => void openManageSubscriptions()} /> : null}
       {access.source !== 'lifetime' ? <Button testID="subscription-upgrade" label={t('subscription.upgrade')} onPress={() => router.push('/paywall')} /> : null}
+      {access.source !== 'lifetime' ? (
+        <Button testID="subscription-restore" label={t('paywall.restore')} variant="ghost" onPress={() => void doRestore()} loading={busy} disabled={busy} />
+      ) : null}
+      {message ? (
+        <Text testID="subscription-message" center accessibilityLiveRegion="polite">
+          {message}
+        </Text>
+      ) : null}
     </Screen>
   );
 }

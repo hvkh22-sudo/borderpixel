@@ -89,7 +89,7 @@ export default function Home() {
           accessibilityRole="button"
           accessibilityLabel={t('home.create')}
           accessibilityHint={t('home.createHint')}
-          onPress={once(() => router.push('/create'))}
+          onPress={once(() => router.push('/create'), 'open_create')}
           style={({ pressed }) => [styles.hero, { backgroundColor: colors.primary, opacity: pressed ? 0.9 : 1 }]}
         >
           <View style={styles.heroIcon} {...decorative}>
@@ -110,7 +110,7 @@ export default function Home() {
         {checklist ? (
           <FirstRunChecklist
             view={checklist}
-            onAction={once(checklistAction)}
+            onAction={once(checklistAction, 'checklist_action')}
             onHide={() => useFirstRun.getState().dismiss('checklistHidden', 'checklist_hidden')}
           />
         ) : null}
@@ -146,13 +146,13 @@ export default function Home() {
         {/* With the 3-step card on screen, a second "your first video" block only repeats it: keep the
             sample as a quiet alternative to writing a script. */}
         {empty && checklist ? (
-          <Button testID="home-try-sample" label={t('home.trySample')} variant="ghost" icon="play" onPress={once(trySample)} />
+          <Button testID="home-try-sample" label={t('home.trySample')} variant="ghost" icon="play" onPress={once(trySample, 'create_sample')} />
         ) : empty ? (
           <EmptyState
             icon="sparkles-outline"
             title={t('home.emptyTitle')}
             body={t('home.emptyBody')}
-            action={<Button testID="home-try-sample" label={t('home.trySample')} variant="secondary" icon="play" onPress={once(trySample)} />}
+            action={<Button testID="home-try-sample" label={t('home.trySample')} variant="secondary" icon="play" onPress={once(trySample, 'create_sample')} />}
           />
         ) : null}
 

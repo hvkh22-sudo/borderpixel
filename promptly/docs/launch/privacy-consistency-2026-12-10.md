@@ -55,7 +55,15 @@ Store claims for the launch build (AI and caption burn-in off): the store descri
 burned-in captions (captions are made on the phone and exported as an SRT file) and the listing drafts no
 longer promise AI Script Studio, which is planned for a later version. `node scripts/storeClaims.js
 production` reports no conflicts. Still open: entering the answers in App Store Connect and Play Console
-(founder, at submission) and a written support procedure for deletion requests.
+(founder, at submission).
+
+**Update 2026-12-13 (B39):** the written support procedure for deletion requests now exists:
+`data-deletion-runbook.md` (check whether the server holds anything, delete the Worker counters and
+device-check records by purchase ID, delete the RevenueCat customer, reply with template A, B or C,
+within 30 days). The matching user-facing texts are the support FAQ entry "How do I ask you to delete
+data linked to my purchases?" (`apps/promptly/support/`, `apps/promptly/he/support/`) and reply 12 in
+`support-replies.md`. All use the approved wording of `apps/promptly/privacy/index.html:67`: stored on the
+device, and in the phone's backups if they are turned on.
 
 Rejected after the second check (for the record): analytics wording (off by default, stated), the
 "not linked" AI row (the Worker stores no text), the fraud-prevention purpose (covered by "App

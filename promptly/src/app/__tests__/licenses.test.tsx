@@ -42,3 +42,22 @@ describe('Licenses screen', () => {
     expect(unnamedControls()).toEqual([]);
   });
 });
+
+// B26: native libraries linked by CocoaPods / Gradle are listed too, with their copyright line.
+describe('Licenses screen, native libraries', () => {
+  it('lists RevenueCat, React Native\'s C++ libraries, Media3 and CameraX', async () => {
+    const Licenses = require('../settings/licenses').default;
+    await renderScreen(<Licenses />);
+    for (const name of ['RevenueCat iOS SDK', 'RevenueCat Android SDK', 'Folly', 'Boost', 'glog', '{fmt}', 'AndroidX Media3', 'AndroidX CameraX'])
+      expect(screen.getByTestId(`license-${name}`)).toBeTruthy();
+  });
+
+  it('shows the copyright line with a shared license text', async () => {
+    const Licenses = require('../settings/licenses').default;
+    await renderScreen(<Licenses />);
+    await fireEvent.press(screen.getByTestId('license-AndroidX Media3'));
+    expect(screen.getByTestId('license-copyright')).toHaveTextContent('Copyright (C) The Android Open Source Project');
+    expect(screen.getByTestId('license-text')).toHaveTextContent(/Apache License/);
+    expect(unnamedControls()).toEqual([]);
+  });
+});

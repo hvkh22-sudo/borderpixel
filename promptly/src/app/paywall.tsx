@@ -10,12 +10,13 @@ import { Button } from '../components/Button';
 import { IconButton } from '../components/IconButton';
 import { Text } from '../components/Text';
 import { LIMITS, annualSavingsPercent, deriveAccess, paywallPlan } from '../features/monetization/entitlements';
-import { useAnnounce } from '../hooks/useAnnounce';
+import { announce, useAnnounce } from '../hooks/useAnnounce';
 import { t, type TKey } from '../localization/i18n';
 import { aiAvailable } from '../services/ai';
 import { track } from '../services/analytics';
 import { config } from '../services/config';
 import { support } from '../services/deviceSupport';
+import { logDiagnostic } from '../services/diagnosticsLog';
 import { fetchPackages, purchase, restore, type PaywallPackages } from '../services/purchases';
 import { useAccess } from '../state/access';
 import { useTheme } from '../theme/ThemeProvider';
@@ -46,7 +47,10 @@ export default function Paywall() {
         setPackages(p);
         if (!p.monthly && !p.annual && !p.lifetime) setLoadFailed(true);
       })
-      .catch(() => setLoadFailed(true));
+      .catch((e: unknown) => {
+        logDiagnostic('purchase', 'offerings_failed', e);
+        setLoadFailed(true);
+      });
   const retryLoad = () => {
     setLoadFailed(false);
     setPackages(null);
@@ -101,7 +105,11 @@ export default function Paywall() {
       track({ name: 'purchase_completed', product: selected });
       router.back();
     } else if (res.status === 'pending') setMessage(t('paywall.pending'));
-    else if (res.status === 'error') setMessage(t('paywall.failed'));
+    else if (res.status === 'error') {
+      // Local log only (no crash reporter). A cancelled purchase is the user's choice, not a failure.
+      logDiagnostic('purchase', 'purchase_failed', res.message);
+      setMessage(t('paywall.failed'));
+    }
   };
 
   const doRestore = async () => {
@@ -116,8 +124,16 @@ export default function Paywall() {
       const a = deriveAccess(info);
       useAccess.getState().setAccess(a);
       track({ name: 'purchase_restored', found: a.isPro });
-      setMessage(a.isPro ? t('paywall.restored') : t('paywall.nothingToRestore'));
-    } catch {
+      if (a.isPro) {
+        // Pro is back: this paywall would only sell what the user owns. Announced here because the
+        // screen closes before a message on it could be read (TalkBack has no live region left).
+        announce(t('paywall.restored'), 'all');
+        router.back();
+        return;
+      }
+      setMessage(t('paywall.nothingToRestore'));
+    } catch (e) {
+      logDiagnostic('purchase', 'restore_failed', e);
       setMessage(t('paywall.unavailable'));
     } finally {
       setBusy(false);

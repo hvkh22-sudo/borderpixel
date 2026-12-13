@@ -1,5 +1,6 @@
 /* Paywall: restore purchases and the "already Pro" states (purchases service mocked). */
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
 
 import { renderScreen } from './testUtils';
 import { FREE_ACCESS } from '../../features/monetization/entitlements';
@@ -41,10 +42,35 @@ describe('Paywall restore', () => {
     mockRestore.mockResolvedValue(info({ pro: { isActive: true, productIdentifier: 'promptly_pro_monthly', willRenew: true, expirationDate: null } }));
     await renderScreen(<Paywall />);
     await screen.findByLabelText('Monthly, $4.99/month');
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
     await fireEvent.press(screen.getByTestId('paywall-restore'));
-    expect(await screen.findByTestId('paywall-message')).toHaveTextContent('Purchases restored');
+    // The paywall closes on success, so the result is announced rather than shown on it.
+    await waitFor(() => expect(announce).toHaveBeenCalledWith('Purchases restored'));
     expect(useAccess.getState().access).toMatchObject({ isPro: true, source: 'subscription' });
     expect(mockTrack).toHaveBeenCalledWith({ name: 'purchase_restored', found: true });
+  });
+
+  it('closes the paywall after announcing a restore that found Pro', async () => {
+    const { router } = require('expo-router');
+    const order: string[] = [];
+    jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation((m: string) => void order.push(`announce:${m}`));
+    (router.back as jest.Mock).mockImplementation(() => void order.push('back'));
+    mockRestore.mockResolvedValue(info({ pro: { isActive: true, productIdentifier: 'promptly_lifetime' } }, ['promptly_lifetime']));
+    await renderScreen(<Paywall />);
+    await screen.findByLabelText('Monthly, $4.99/month');
+    await fireEvent.press(screen.getByTestId('paywall-restore'));
+    await waitFor(() => expect(order).toEqual(['announce:Purchases restored', 'back']));
+    expect(useAccess.getState().access).toMatchObject({ isPro: true, source: 'lifetime' });
+  });
+
+  it('stays open when the restore found nothing', async () => {
+    const { router } = require('expo-router');
+    mockRestore.mockResolvedValue(info({}));
+    await renderScreen(<Paywall />);
+    await screen.findByLabelText('Monthly, $4.99/month');
+    await fireEvent.press(screen.getByTestId('paywall-restore'));
+    await screen.findByTestId('paywall-message');
+    expect(router.back).not.toHaveBeenCalled();
   });
 
   it('says nothing was found when the store has no purchases', async () => {

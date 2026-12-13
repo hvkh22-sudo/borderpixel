@@ -172,7 +172,7 @@ describe('Setup first-visit tip', () => {
     const tip = await screen.findByTestId('setup-tip');
     expect(tip).toBeTruthy();
     expect(screen.getByText(/Read from the highlighted line/)).toBeTruthy();
-    expect(screen.getByText('Prefer hands-free? Try Voice Follow free for a few takes.')).toBeTruthy();
+    expect(screen.getByText('Prefer hands-free? Try Voice Follow free for 10 takes.')).toBeTruthy();
     expect(useSettings.getState().prompter.mode).toBe('timed');
     await waitFor(async () => expect((await persisted()).setupTipSeen).toBe(true));
     // The camera stays one tap away; the tip does not block it.

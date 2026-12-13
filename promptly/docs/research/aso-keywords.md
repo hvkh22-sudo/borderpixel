@@ -42,9 +42,22 @@ Results: Teleprompter – AI Captions App (iOS, 4.9★ / 475 ratings) · Telepro
 4. **Platform trademarks.** Competitors avoid "TikTok"/"Instagram" in titles and use "Reels" and "Shorts" (generic words) instead.
 
 ## Candidate metadata to test (hypotheses, not recommendations of volume)
-- Title (30 chars): "[Brand]: AI Teleprompter" or "[Brand] Teleprompter & Captions".
-- Subtitle (30 chars): "Voice-Follow Script, Captions" or "Voice Teleprompter for Reels".
-- iOS keyword field ideas: voice,follow,tracking,scroll,captions,subtitles,srt,script,hook,reels,shorts,creator,autocue,prompter,ai,writer.
+**Updated 2026-12-13 (B29):** the launch build ships with the AI service off, so no "AI" in the title,
+subtitle or keyword field (the earlier "[Brand]: AI Teleprompter" title and the `ai,writer` keywords are
+withdrawn until a build turns AI on). Third-party trademarks such as TikTok, Instagram and YouTube stay
+out of the name, subtitle and keywords. Apple's App Review Guideline 2.3.7 (read 2026-12-13 on
+developer.apple.com/app-store/review/guidelines): *"Choose a unique app name, assign keywords that
+accurately describe your app, and don't try to pack any of your metadata with trademarked terms,
+popular app names, pricing information, or other irrelevant phrases just to game the system."*
+"Reels" and "Shorts" are ordinary words and stay allowed. Words already in the name or subtitle are
+indexed by Apple, so repeating them in the keyword field wastes characters.
+
+- Title (30 chars): "[Brand] Teleprompter" (current draft) or "[Brand] Teleprompter & Captions".
+- Subtitle (30 chars): "Teleprompter that follows you" (current draft), "Voice-Follow Script, Captions" or "Voice Teleprompter for Reels".
+- iOS keyword field ideas: voice,tracking,scroll,captions,subtitles,srt,script,hook,reels,shorts,creator,autocue,prompter,speech,vlog.
+  The current fields are in `store/metadata/<locale>/keywords.txt`; `scripts/__tests__/storeMetadata.test.js` checks
+  the 100-character limit, no repeat of a name or subtitle word, no trademark and no "AI", and
+  `node scripts/storeClaims.js` applies the trademark and "AI" rule to every name, subtitle and keyword field.
 - Play: put "voice tracking teleprompter with captions for Reels and Shorts" naturally in the short description.
 
 ## Sources (search result listings observed 2026-10-20)

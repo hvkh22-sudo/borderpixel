@@ -56,11 +56,22 @@ checking on devices.
 | `ios-6.9` | 1320 × 2868 | Apple "Screenshot specifications" (App Store Connect help): iPhone Dynamic Island large display; also accepts 1290 × 2796, 1260 × 2736 |
 | `ios-6.5` | 1284 × 2778 | Same page, iPhone Face ID large display (also 1242 × 2688). "Required if app runs on iPhone and screenshots for [6.9"] aren't provided" |
 | `ios-6.1` | 1206 × 2622 | Same page. Its summary of required sizes now reads "iPhone: At least one screenshot for iPhone with Dynamic Island (medium display)"; also accepts 1179 × 2556. Generated so this is covered either way |
+| `ios-13` | 2064 × 2752 | Same page (re-read 2026-12-13), iPad 13" display; also accepts 2048 × 2732. Required because the app runs on iPad (`ios.supportsTablet`). Frame iPad captures with `--sizes ios-13` |
 | `play-phone` | 1080 × 1920 | Google Play phone screenshots, 9:16. Google's help page (support.google.com) was **not reachable** from the authoring environment; secondary sources give 320–3840 px per side, aspect between 1:1 and 2:1 (16:9/9:16 recommended, ≥ 1080 px for promotion), up to 8 per device type. Re-check in Play Console when uploading |
 | feature graphic | 1024 × 500 | Google Play feature graphic (same caveat; JPEG or 24-bit PNG, no alpha) |
 
 Apple: PNG/JPEG, no alpha channel, up to 10 per size. All outputs are RGB PNG (no alpha).
-iPad sizes are not generated (the app is iPhone-first); add an entry to `SIZES` if needed.
+A tablet-shaped capture (about 4:3) gets smaller frame corners than a phone capture.
+
+## Checks (`checkShots.js`)
+
+`node scripts/store-screenshots/checkShots.js --dir DIR [--prefix P] --rule RULE [--count N | --min N --expect N]`
+counts the PNGs of one set and checks each size against the store's list for that device class
+(`apple-iphone`, `apple-ipad` for raw captures; `ios-6.9`, `ios-6.5`, `ios-6.1`, `ios-13`,
+`play-phone`, `play-feature` for framed output, exact size and no alpha; `play-raw` for Play's
+320–3840 px and 2:1 limits). It prints `::error::` lines and exits 1 on a problem. CI runs it in
+`promptly-store-screenshots` (jobs `screenshots` and `frame`) and in `promptly-ci` (job
+`frame-play`). Its tests are in `__tests__/`.
 
 ## Hebrew / RTL
 

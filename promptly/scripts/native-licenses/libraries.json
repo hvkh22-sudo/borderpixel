@@ -1,0 +1,317 @@
+{
+  "_note": "Native libraries the app links through CocoaPods and Gradle (B26). Every pod or Gradle artifact that scripts/licenses.js finds in node_modules must match one entry (pods: exact pod names; maven: a 'group:' or 'group.' prefix, or an exact 'group:artifact'). 'via' marks a library pulled in one level further down, which node_modules does not show. 'show: false' keeps an entry off the screen and needs a 'reason'. License files in texts/ are copied verbatim from upstream at the pinned version ('source'); Apache-2.0 entries share the Apache text and carry their copyright or NOTICE line in 'copyright'. After an edit run: node scripts/licenses.js --native",
+  "libraries": [
+    {
+      "name": "RevenueCat PurchasesHybridCommon",
+      "version": "19.12.0",
+      "license": "MIT",
+      "platforms": ["ios", "android"],
+      "pods": ["PurchasesHybridCommon"],
+      "maven": ["com.revenuecat.purchases:purchases-hybrid-common"],
+      "text": "revenuecat-purchases-hybrid-common.txt",
+      "source": "https://github.com/RevenueCat/purchases-hybrid-common/blob/19.12.0/LICENSE"
+    },
+    {
+      "name": "RevenueCat iOS SDK",
+      "version": "5.95.0",
+      "license": "MIT",
+      "platforms": ["ios"],
+      "pods": ["RevenueCat"],
+      "via": "PurchasesHybridCommon 19.12.0 (s.dependency 'RevenueCat', '5.95.0')",
+      "text": "revenuecat-purchases-ios.txt",
+      "source": "https://github.com/RevenueCat/purchases-ios/blob/5.95.0/LICENSE"
+    },
+    {
+      "name": "RevenueCat Android SDK",
+      "version": "10.27.0",
+      "license": "MIT",
+      "platforms": ["android"],
+      "maven": ["com.revenuecat.purchases:purchases"],
+      "via": "purchases-hybrid-common 19.12.0 (android/gradle/libs.versions.toml: purchases = 10.27.0)",
+      "text": "revenuecat-purchases-android.txt",
+      "source": "https://github.com/RevenueCat/purchases-android/blob/10.27.0/LICENSE"
+    },
+    {
+      "name": "Google Play Billing Library",
+      "license": "Android Software Development Kit License",
+      "platforms": ["android"],
+      "maven": ["com.android.billingclient:"],
+      "via": "RevenueCat Android SDK",
+      "show": false,
+      "reason": "Google's proprietary SDK under Google's own terms, not open-source software; it has no notice to reproduce."
+    },
+    {
+      "name": "Folly",
+      "version": "2024.11.18.00",
+      "license": "Apache-2.0",
+      "platforms": ["ios"],
+      "pods": ["RCT-Folly"],
+      "text": "folly.txt",
+      "source": "https://github.com/facebook/folly/blob/v2024.11.18.00/LICENSE"
+    },
+    {
+      "name": "Boost",
+      "version": "1.84.0",
+      "license": "BSL-1.0",
+      "platforms": ["ios"],
+      "pods": ["boost"],
+      "text": "boost.txt",
+      "source": "https://github.com/boostorg/boost/blob/boost-1.84.0/LICENSE_1_0.txt"
+    },
+    {
+      "name": "double-conversion",
+      "version": "1.1.6",
+      "license": "BSD-3-Clause",
+      "platforms": ["ios"],
+      "pods": ["DoubleConversion"],
+      "text": "double-conversion.txt",
+      "source": "https://github.com/google/double-conversion/blob/v1.1.6/LICENSE"
+    },
+    {
+      "name": "glog",
+      "version": "0.3.5",
+      "license": "BSD-3-Clause",
+      "platforms": ["ios"],
+      "pods": ["glog"],
+      "text": "glog.txt",
+      "source": "https://github.com/google/glog/blob/v0.3.5/COPYING"
+    },
+    {
+      "name": "{fmt}",
+      "version": "12.1.0",
+      "license": "MIT",
+      "platforms": ["ios"],
+      "pods": ["fmt"],
+      "text": "fmt.txt",
+      "source": "https://github.com/fmtlib/fmt/blob/12.1.0/LICENSE"
+    },
+    {
+      "name": "fast_float",
+      "version": "8.0.0",
+      "license": "MIT",
+      "platforms": ["ios"],
+      "pods": ["fast_float"],
+      "text": "fast_float.txt",
+      "source": "https://github.com/fastfloat/fast_float/blob/v8.0.0/LICENSE-MIT (fast_float is offered under MIT, Apache-2.0 or BSL-1.0; MIT is used)"
+    },
+    {
+      "name": "SocketRocket",
+      "version": "0.7.1",
+      "license": "BSD-3-Clause",
+      "platforms": ["ios"],
+      "pods": ["SocketRocket"],
+      "text": "socketrocket.txt",
+      "source": "https://github.com/facebookincubator/SocketRocket/blob/0.7.1/LICENSE"
+    },
+    {
+      "name": "Hermes",
+      "license": "MIT",
+      "platforms": ["ios", "android"],
+      "pods": ["hermes-engine"],
+      "maven": ["com.facebook.hermes:"],
+      "text": "hermes.txt",
+      "source": "https://github.com/facebook/hermes/blob/main/LICENSE"
+    },
+    {
+      "name": "React-jsc (JavaScriptCore runtime)",
+      "license": "MIT",
+      "platforms": ["ios"],
+      "pods": ["React-jsc"],
+      "show": false,
+      "reason": "expo-modules-core depends on it only when Hermes is turned off; Promptly builds with Hermes, so it is not linked."
+    },
+    {
+      "name": "AndroidX Media3",
+      "license": "Apache-2.0",
+      "platforms": ["android"],
+      "maven": ["androidx.media3:"],
+      "copyright": "Copyright (C) The Android Open Source Project",
+      "text": "apache-2.0.txt",
+      "source": "https://github.com/androidx/media/blob/release/LICENSE"
+    },
+    {
+      "name": "AndroidX CameraX",
+      "license": "Apache-2.0",
+      "platforms": ["android"],
+      "maven": ["androidx.camera:"],
+      "copyright": "Copyright (C) The Android Open Source Project",
+      "text": "apache-2.0.txt",
+      "source": "https://android.googlesource.com/platform/frameworks/support/+/androidx-main/LICENSE.txt"
+    },
+    {
+      "name": "AndroidX (Jetpack) libraries",
+      "license": "Apache-2.0",
+      "platforms": ["android"],
+      "maven": ["androidx."],
+      "copyright": "Copyright (C) The Android Open Source Project",
+      "text": "apache-2.0.txt",
+      "source": "https://android.googlesource.com/platform/frameworks/support/+/androidx-main/LICENSE.txt"
+    },
+    {
+      "name": "Material Components for Android",
+      "license": "Apache-2.0",
+      "platforms": ["android"],
+      "maven": ["com.google.android.material:"],
+      "copyright": "Copyright (C) The Android Open Source Project",
+      "text": "apache-2.0.txt",
+      "source": "https://github.com/material-components/material-components-android/blob/master/LICENSE"
+    },
+    {
+      "name": "Google Play services and Play libraries (Integrity, In-App Review, Install Referrer)",
+      "license": "Android Software Development Kit License",
+      "platforms": ["android"],
+      "maven": ["com.google.android.play:", "com.google.android.gms:", "com.android.installreferrer:"],
+      "show": false,
+      "reason": "Google's proprietary SDKs under Google's own terms, not open-source software; they have no notice to reproduce."
+    },
+    {
+      "name": "OkHttp",
+      "license": "Apache-2.0",
+      "platforms": ["android"],
+      "maven": ["com.squareup.okhttp3:"],
+      "copyright": "Copyright Square, Inc.",
+      "text": "apache-2.0.txt",
+      "source": "https://github.com/square/okhttp/blob/master/LICENSE.txt"
+    },
+    {
+      "name": "Okio",
+      "license": "Apache-2.0",
+      "platforms": ["android"],
+      "maven": ["com.squareup.okio:"],
+      "copyright": "Copyright Square, Inc.",
+      "text": "apache-2.0.txt",
+      "source": "https://github.com/square/okio/blob/master/LICENSE.txt"
+    },
+    {
+      "name": "zstd-kmp",
+      "license": "Apache-2.0",
+      "platforms": ["android"],
+      "maven": ["com.squareup.zstd:"],
+      "copyright": "Copyright Square, Inc.",
+      "text": "apache-2.0.txt",
+      "source": "https://github.com/square/zstd-kmp (POM: The Apache Software License, Version 2.0)"
+    },
+    {
+      "name": "Zstandard",
+      "license": "BSD-3-Clause",
+      "platforms": ["android"],
+      "via": "zstd-kmp (bundles the Zstandard C library)",
+      "text": "zstd.txt",
+      "source": "https://github.com/facebook/zstd/blob/dev/LICENSE"
+    },
+    {
+      "name": "Brotli decoder",
+      "version": "0.1.2",
+      "license": "MIT",
+      "platforms": ["android"],
+      "maven": ["org.brotli:"],
+      "text": "brotli.txt",
+      "source": "https://github.com/google/brotli/blob/master/LICENSE"
+    },
+    {
+      "name": "Gson",
+      "license": "Apache-2.0",
+      "platforms": ["android"],
+      "maven": ["com.google.code.gson:"],
+      "copyright": "Copyright Google Inc.",
+      "text": "apache-2.0.txt",
+      "source": "https://github.com/google/gson/blob/main/LICENSE"
+    },
+    {
+      "name": "Kotlin standard library and kotlinx.coroutines",
+      "license": "Apache-2.0",
+      "platforms": ["android"],
+      "maven": ["org.jetbrains.kotlin:", "org.jetbrains.kotlinx:"],
+      "copyright": "Copyright JetBrains s.r.o. and Kotlin Programming Language contributors",
+      "text": "apache-2.0.txt",
+      "source": "https://github.com/JetBrains/kotlin/blob/master/license/LICENSE.txt"
+    },
+    {
+      "name": "Apache Commons IO",
+      "license": "Apache-2.0",
+      "platforms": ["android"],
+      "maven": ["commons-io:"],
+      "copyright": "Copyright The Apache Software Foundation. This product includes software developed at The Apache Software Foundation (https://www.apache.org/).",
+      "text": "apache-2.0.txt",
+      "source": "https://github.com/apache/commons-io/blob/master/NOTICE.txt"
+    },
+    {
+      "name": "Apache Commons Codec",
+      "license": "Apache-2.0",
+      "platforms": ["android"],
+      "maven": ["commons-codec:"],
+      "copyright": "Copyright The Apache Software Foundation. This product includes software developed at The Apache Software Foundation (https://www.apache.org/).",
+      "text": "apache-2.0.txt",
+      "source": "https://github.com/apache/commons-codec/blob/master/NOTICE.txt"
+    },
+    {
+      "name": "Fresco",
+      "license": "MIT",
+      "platforms": ["android"],
+      "maven": ["com.facebook.fresco:"],
+      "text": "fresco.txt",
+      "source": "https://github.com/facebook/fresco/blob/main/LICENSE"
+    },
+    {
+      "name": "fbjni",
+      "license": "Apache-2.0",
+      "platforms": ["android"],
+      "maven": ["com.facebook.fbjni:"],
+      "copyright": "Copyright (c) Meta Platforms, Inc. and affiliates.",
+      "text": "apache-2.0.txt",
+      "source": "https://github.com/facebookincubator/fbjni/blob/main/LICENSE"
+    },
+    {
+      "name": "SoLoader",
+      "license": "Apache-2.0",
+      "platforms": ["android"],
+      "maven": ["com.facebook.soloader:"],
+      "copyright": "Copyright (c) Meta Platforms, Inc. and affiliates.",
+      "text": "apache-2.0.txt",
+      "source": "https://github.com/facebook/SoLoader/blob/main/LICENSE"
+    },
+    {
+      "name": "Infer annotations",
+      "license": "MIT",
+      "platforms": ["android"],
+      "maven": ["com.facebook.infer.annotation:"],
+      "text": "infer.txt",
+      "source": "https://github.com/facebook/infer/blob/main/LICENSE"
+    },
+    {
+      "name": "Yoga",
+      "license": "MIT",
+      "platforms": ["android"],
+      "maven": ["com.facebook.yoga:"],
+      "text": "yoga.txt",
+      "source": "https://github.com/facebook/yoga/blob/main/LICENSE"
+    },
+    {
+      "name": "JSR 305 annotations",
+      "version": "3.0.2",
+      "license": "Apache-2.0",
+      "platforms": ["android"],
+      "maven": ["com.google.code.findbugs:jsr305"],
+      "text": "apache-2.0.txt",
+      "source": "https://repo1.maven.org/maven2/com/google/code/findbugs/jsr305/3.0.2/jsr305-3.0.2.pom (The Apache Software License, Version 2.0)"
+    },
+    {
+      "name": "javax.inject",
+      "version": "1",
+      "license": "Apache-2.0",
+      "platforms": ["android"],
+      "maven": ["javax.inject:"],
+      "copyright": "Copyright (C) 2009 The JSR-330 Expert Group",
+      "text": "apache-2.0.txt",
+      "source": "https://repo1.maven.org/maven2/javax/inject/javax.inject/1/javax.inject-1.pom (The Apache Software License, Version 2.0)"
+    },
+    {
+      "name": "Expo Android runtime artifacts (kolibri, pika, expo-modules-v2)",
+      "license": "MIT",
+      "platforms": ["android"],
+      "maven": ["io.github.expo:", "io.github.expo."],
+      "show": false,
+      "reason": "Expo's own Maven artifacts behind expo-modules-core, covered by its MIT notice in the package list. kolibri-android's POM says MIT (Expo), checked 2026-12-13; the pika-api and expo-modules-v2-react POMs were not checked (Maven Central rate-limited the lookup): confirm before release."
+    }
+  ]
+}

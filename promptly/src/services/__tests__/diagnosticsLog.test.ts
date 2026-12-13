@@ -1,4 +1,4 @@
-import { createDiagnosticsLog, sanitizeMessage, type DiagnosticsEntry } from '../diagnosticsLog';
+import { createDiagnosticsLog, installGlobalErrorHandler, sanitizeMessage, type DiagnosticsEntry } from '../diagnosticsLog';
 
 jest.mock('../db', () => ({ getRepositories: () => Promise.reject(new Error('no db in this test')) }));
 
@@ -85,5 +85,70 @@ describe('diagnosticsLog', () => {
     await log.clear();
     expect(log.entries()).toEqual([]);
     expect(store.value).toEqual([]);
+  });
+});
+
+describe('crash and purchase sources (B35)', () => {
+  it('keeps render, js and purchase entries saved by an earlier launch', async () => {
+    const earlier = [
+      { at: 1, source: 'render', code: 'render_error' },
+      { at: 2, source: 'js', code: 'js_fatal' },
+      { at: 3, source: 'purchase', code: 'purchase_failed' },
+    ];
+    const { storage } = memoryStorage(earlier);
+    const log = createDiagnosticsLog(storage);
+    await log.load();
+    expect(log.entries().map((e) => e.source)).toEqual(['render', 'js', 'purchase']);
+  });
+
+  it('redacts script text quoted in an error message, and keeps the error type', () => {
+    const { storage } = memoryStorage();
+    const log = createDiagnosticsLog(storage, { now: () => 1 });
+    const secret = 'Our launch is on Friday';
+    for (const quoted of [`"${secret}"`, `“${secret}”`, `'${secret}'`, `«${secret}»`, `„${secret}“`, `\`${secret}\``]) {
+      log.record('render', 'render_error', new TypeError(`Cannot render ${quoted} here`));
+    }
+    for (const e of log.entries()) {
+      expect(e.message).not.toContain('Friday');
+      expect(e.message).toBe('TypeError: Cannot render <name> here');
+    }
+  });
+
+  it('records uncaught JS errors and still hands them to the previous handler', () => {
+    const record = jest.fn();
+    const previous = jest.fn();
+    let handler: ((e: unknown, fatal?: boolean) => void) | null = previous;
+    const utils = { getGlobalHandler: () => handler!, setGlobalHandler: (h: (e: unknown, fatal?: boolean) => void) => (handler = h) };
+    const uninstall = installGlobalErrorHandler(record, utils);
+    const err = new Error('boom');
+    handler!(err, true);
+    handler!(err, false);
+    expect(record.mock.calls).toEqual([
+      ['js', 'js_fatal', err],
+      ['js', 'js_error', err],
+    ]);
+    expect(previous).toHaveBeenCalledWith(err, true);
+    expect(previous).toHaveBeenCalledTimes(2);
+    // Installing twice does not record twice.
+    installGlobalErrorHandler(record, utils);
+    handler!(err, false);
+    expect(record).toHaveBeenCalledTimes(3);
+    uninstall();
+    expect(handler).toBe(previous);
+  });
+
+  it('does nothing where the runtime has no global error handler', () => {
+    expect(() => installGlobalErrorHandler(jest.fn(), undefined)()).not.toThrow();
+  });
+
+  it('never lets a logging failure hide the original error from the previous handler', () => {
+    const previous = jest.fn();
+    let handler: (e: unknown, fatal?: boolean) => void = previous;
+    const utils = { getGlobalHandler: () => handler, setGlobalHandler: (h: (e: unknown, fatal?: boolean) => void) => (handler = h) };
+    installGlobalErrorHandler(() => {
+      throw new Error('log broke');
+    }, utils);
+    handler(new Error('boom'), true);
+    expect(previous).toHaveBeenCalledTimes(1);
   });
 });

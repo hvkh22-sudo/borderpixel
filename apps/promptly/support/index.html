@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Support — Promptly</title>
 <meta name="description" content="Help and contact for the Promptly teleprompter app.">
+<link rel="alternate" hreflang="en" href="./">
+<link rel="alternate" hreflang="he" href="../he/support/">
 <style>
 :root{
   --bg:#ffffff; --surface:#f6f7fa; --border:#e2e6ee;
@@ -55,7 +57,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em;bac
 <main>
   <header class="nav">
     <a class="brand" href="../"><span class="mark" aria-hidden="true">▤</span><span>Promptly</span></a>
-    <nav aria-label="Primary"><a href="../">Home</a><a href="../support/" aria-current="page">Support</a><a href="../privacy/">Privacy</a><a href="../terms/">Terms</a></nav>
+    <nav aria-label="Primary"><a href="../">Home</a><a href="../support/" aria-current="page">Support</a><a href="../privacy/">Privacy</a><a href="../terms/">Terms</a><a href="../he/support/" hreflang="he" lang="he">עברית</a></nav>
   </header>
 
   <section class="hero">
@@ -64,45 +66,63 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em;bac
   </section>
 
   <div class="summary">
-    <h2>Contact</h2>
+    <h2 id="contact">Contact</h2>
     <ul>
       <li>Email: <a href="mailto:hvkh22@gmail.com?subject=Promptly%20support">hvkh22@gmail.com</a></li>
-      <li>Please include your device model, system version and what happened. Don't send scripts or videos unless you want us to see them.</li>
+      <li>Please include your device model, system version, the app version (shown at the bottom of Settings) and what happened. Don't send scripts or videos unless you want us to see them.</li>
     </ul>
   </div>
 
-  <h2>Is the script visible in my video?</h2>
+  <h2 id="script-in-video">Is the script visible in my video?</h2>
   <p>No. The script is shown on your screen only. The camera records the scene without it.</p>
 
-  <h2>Voice Follow lost my place</h2>
+  <h2 id="voice-follow-lost">Voice Follow lost my place</h2>
   <p>Tap the line you are reading to jump there, or read a few words from the script so it can find you again. Voice Follow needs iOS speech recognition or Android 13 or newer.</p>
 
-  <h2>Where are my recordings?</h2>
+  <h2 id="free-takes">How many Voice Follow takes are free?</h2>
+  <p>Your first 10 takes with Voice Follow are free. Each recording you start with Voice Follow uses one, and the Set up screen shows how many are left before you start. After that, Voice Follow needs Promptly Pro. Everything else stays free: Manual and Timed scrolling, recording, captions, caption styles and export. Deleting your data does not reset the count.</p>
+
+  <h2 id="recordings">Where are my recordings?</h2>
   <p>In Takes, inside Promptly. Use Export to save them to Photos or share them.</p>
 
-  <h2>How do I mark a pause or a word to stress?</h2>
+  <h2 id="srt">How do I get captions into my video?</h2>
+  <p>Videos are exported without captions drawn on them. Add captions to a take, open Export and tap “Share captions (.srt)” to share the SRT caption file. Then add that file in an editing or posting app that accepts subtitle files (look for an option such as “import captions” or “upload subtitles”), together with the same video, so the timings match.</p>
+
+  <h2 id="pause-stress">How do I mark a pause or a word to stress?</h2>
   <p>Type <code>//</code> where you want to pause (or tap the pause button above the editor), and put a word between asterisks, like <code>*this*</code>, to stress it. The prompter shows both clearly. They never appear in your video.</p>
 
-  <h2>Can I start from a template or a text file?</h2>
+  <h2 id="templates">Can I start from a template or a text file?</h2>
   <p>Yes. On the Create screen choose “Start from a template” for a ready structure with [blanks] to fill in, or “Import a text file” for a .txt or .md file from Files or Drive. The editor shows how many blanks are left and whether the script fits a 15, 30, 60 or 90-second video.</p>
 
-  <h2>How do I keep track of my best take?</h2>
+  <h2 id="best-take">How do I keep track of my best take?</h2>
   <p>Open a take and tap “Mark as best take”. You can also add a short note to any take. Notes are stored on your phone.</p>
 
-  <h2>Voice Follow is slow with Bluetooth headphones</h2>
+  <h2 id="bluetooth">Voice Follow is slow with Bluetooth headphones</h2>
   <p>Some Bluetooth headsets add a delay or lower the sound quality the speech recognizer hears. If Voice Follow lags or skips words, disconnect them and use the phone's microphone.</p>
 
-  <h2>Which languages does the app speak?</h2>
+  <h2 id="languages">Which languages does the app speak?</h2>
   <p>Promptly follows your phone's language: English, Hebrew, Spanish, Portuguese (Brazil), French, German and Arabic. Voice Follow and captions use the speech language set in Settings, which can differ from the app's language.</p>
 
-  <h2>How do I cancel my subscription?</h2>
+  <h2 id="ipad">Does Promptly work on iPad?</h2>
+  <p>Yes. Promptly runs on iPhone and on iPad. Scripts and takes are not synced between devices: each one keeps its own. To copy your scripts to another device, use Export my scripts and Import scripts (see “Moving to a new phone” below).</p>
+
+  <h2 id="cancel">How do I cancel my subscription?</h2>
   <p>Open Settings › Subscription › Manage subscription in the app, or your App Store / Google Play account settings. Deleting the app does not cancel a subscription.</p>
 
-  <h2>How do I restore purchases?</h2>
+  <h2 id="restore">How do I restore purchases?</h2>
   <p>Open the Promptly Pro screen and tap Restore purchases, signed in with the same Apple ID or Google account you used to buy.</p>
 
-  <h2>How do I delete my data?</h2>
+  <h2 id="new-phone">Moving to a new phone</h2>
+  <p>Restoring your old phone’s backup onto the new one (iCloud or a computer backup on iPhone, Google backup or device transfer on Android) can bring Promptly’s data with it. To be sure your scripts come along, open Settings › Privacy &amp; data › Export my scripts on the old phone and keep the file, then use Import scripts on the new phone. Nothing is overwritten. Videos are not in that file, so first export the takes you want to keep to Photos or your gallery. Your purchases come back with Restore purchases.</p>
+
+  <h2 id="backups">What do phone backups include?</h2>
+  <p>Promptly has no account and keeps no copy of your data on our servers. If iCloud Backup, a computer backup, or Android backup or device transfer is turned on, your phone’s backups may include Promptly’s data: scripts and their earlier versions, takes, captions, settings and the free-take counter. Backups are kept by Apple, by Google or on your computer, under your backup settings. Android’s backup to Google holds up to 25 MB per app, so with recordings Android may skip Promptly’s backup: export the videos you want to keep. You can turn backups off in your phone’s settings.</p>
+
+  <h2 id="delete-data">How do I delete my data?</h2>
   <p>Settings › Privacy &amp; data › Delete all my data removes your scripts, takes, captions and settings from the device. It keeps the free Voice Follow trial counter, so the free trial can't be restarted, and the anonymous purchase ID, so your purchases keep working and can be restored. Videos you saved to Photos and your phone's existing backups are not affected.</p>
+
+  <h2 id="delete-server-data">How do I ask you to delete data linked to my purchases?</h2>
+  <p>Open Settings › Privacy &amp; data and tap “Anonymous purchase ID” to copy it. E-mail it to us at the address above. Within 30 days we delete any data our server holds for that ID, and the purchase record our purchase processor (RevenueCat) holds for it. In this version of Promptly our server holds no data about you; your scripts and recordings are never sent to us. Details are in the <a href="../privacy/">privacy policy</a>.</p>
 
   <footer>
     <div><strong>Promptly</strong> — © 2026 Yeheli Barkat</div>

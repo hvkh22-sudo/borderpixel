@@ -4,6 +4,12 @@ import { AppErrorScreen } from '../AppErrorScreen';
 
 const mockReplace = jest.fn();
 jest.mock('expo-router', () => ({ router: { replace: (...a: unknown[]) => mockReplace(...a) } }));
+const mockLog = jest.fn();
+const mockInstall = jest.fn(() => () => {});
+jest.mock('../../services/diagnosticsLog', () => ({
+  logDiagnostic: (...a: unknown[]) => mockLog(...a),
+  installGlobalErrorHandler: () => mockInstall(),
+}));
 
 describe('AppErrorScreen', () => {
   beforeEach(() => mockReplace.mockReset());
@@ -52,4 +58,22 @@ describe('root ErrorBoundary', () => {
     await fireEvent.press(screen.getByTestId('app-error-retry'));
     expect(retry).toHaveBeenCalledTimes(1);
   });
+});
+
+describe('root ErrorBoundary diagnostics (B35)', () => {
+  beforeEach(() => mockLog.mockReset());
+
+  it('records the render crash in the local log once per error', async () => {
+    const { ErrorBoundary } = require('../../app/_layout');
+    const error = new Error('secret script text');
+    const retry = jest.fn(async () => {});
+    const r = await render(<ErrorBoundary error={error} retry={retry} />);
+    await r.rerender(<ErrorBoundary error={error} retry={retry} />);
+    expect(mockLog.mock.calls).toEqual([['render', 'render_error', error]]);
+  });
+});
+
+it('the root layout installs the global JS error handler when it loads', () => {
+  require('../../app/_layout');
+  expect(mockInstall).toHaveBeenCalled();
 });

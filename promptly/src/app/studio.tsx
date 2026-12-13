@@ -183,7 +183,7 @@ export default function Studio() {
       <Screen>
         <Stack.Screen options={{ title: t('studio.history') }} />
         {versions.length > 0 ? (
-          <VersionList versions={versions} onRestore={once(restoreVersion)} />
+          <VersionList versions={versions} onRestore={once(restoreVersion, 'restore_version')} />
         ) : (
           <Text muted center>
             {t('studio.noVersions')}
@@ -203,7 +203,7 @@ export default function Studio() {
           <Button label={t('studio.consentAllow')} onPress={() => useSettings.getState().set({ aiConsent: true })} />
           <Button label={t('studio.consentNotNow')} variant="ghost" onPress={() => router.back()} />
         </Card>
-        {versions.length > 0 ? <VersionList versions={versions} onRestore={once(restoreVersion)} /> : null}
+        {versions.length > 0 ? <VersionList versions={versions} onRestore={once(restoreVersion, 'restore_version')} /> : null}
       </Screen>
     );
   }
@@ -234,7 +234,7 @@ export default function Studio() {
               </Text>
             </Card>
           ))}
-          {versions.length > 0 ? <VersionList versions={versions} onRestore={once(restoreVersion)} /> : null}
+          {versions.length > 0 ? <VersionList versions={versions} onRestore={once(restoreVersion, 'restore_version')} /> : null}
         </View>
       ) : (
         <View style={styles.form}>

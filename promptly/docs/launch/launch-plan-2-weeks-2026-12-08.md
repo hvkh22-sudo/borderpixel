@@ -14,7 +14,7 @@ G1–G8); testers = `docs/launch/beta-kit-2026-12-08.md`; listing = `docs/launch
   open S1 bugs. Voice Follow claims limited to the phones and languages that passed.
 - Final name, icon, prices and launch price set entered in RevenueCat and both stores — **needs founder approval**.
 - Store submission (iOS + Play), set to **manual release** so the founder picks the launch day — **needs founder approval**.
-- Support email decided (the default is a personal address); legal pages reachable.
+- Support email: decided 2026-12-13, the founder's address (`src/services/config.ts:36` default); legal pages reachable (GitHub Pages serves `apps/promptly/` only after the branch is merged to `main`, see `submission-open-items.md`).
 - Social handles reserved for the final name; 6+ videos pre-recorded whose gates have passed.
 
 ## Channels
@@ -149,6 +149,6 @@ baseline; there is no real data yet, so no targets are written here.
 | Awkward machine translations | medium | low–medium | no marketing in es/pt-BR/fr/de/ar until native review |
 | Billing or trial complaints | low–medium | high (trust) | clear paywall text; fast replies; restore instructions in help |
 | Community posts removed or seen as spam | medium | low | read each community's rules; one post per place; maker disclosure |
-| Support volume to a personal inbox | medium | medium | decide support email before Day 0 |
+| Support volume to a personal inbox | medium | medium | support address decided 2026-12-13 (the founder's); reply templates in `support-replies.md`, FAQ on the EN and HE support pages |
 | Free alternatives (CapCut, Instagram Edits) | high | medium | lead with Voice Follow, captions matched to the script, no account |
 | Update rejected or slow review during a hotfix | low–medium | high | keep fixes small; submission needs founder approval |

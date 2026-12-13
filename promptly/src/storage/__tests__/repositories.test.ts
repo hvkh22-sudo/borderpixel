@@ -14,6 +14,9 @@ import {
   toUsageCount,
 } from '../repositories';
 import { createTestDb } from './nodeSqlite';
+import { diagnosticsLog } from '../../services/diagnosticsLog';
+
+jest.mock('../../services/db', () => ({ getRepositories: () => Promise.reject(new Error('no app db in this test')) }));
 
 async function setup() {
   const db = createTestDb();
@@ -493,5 +496,35 @@ describe('normalizeTakeNote', () => {
     // Leading whitespace does not use up the cap.
     expect(normalizeTakeNote(`  ${'b'.repeat(300)}`)).toBe('b'.repeat(TAKE_NOTE_MAX));
     expect(normalizeTakeNote('\n\t ')).toBeNull();
+  });
+});
+
+describe('corrupt captions JSON (B35)', () => {
+  it('reads as no captions and leaves a local log entry without the caption text', async () => {
+    const { db, recordings } = await setup();
+    const r = await recordings.add({ scriptId: null, fileName: 'take.mp4', durationMs: 1000, width: null, height: null, status: 'ready' });
+    await db.runAsync('UPDATE recordings SET captions_json = ? WHERE id = ?', ['[{"id":"c1","text":"Our secret launch line"', r.id]);
+    await diagnosticsLog.clear();
+    expect((await recordings.get(r.id))?.cues).toBeNull();
+    const entries = diagnosticsLog.entries();
+    expect(entries).toEqual([expect.objectContaining({ source: 'storage', code: 'captions_json_invalid' })]);
+    expect(JSON.stringify(entries)).not.toContain('secret');
+  });
+
+  it('logs captions JSON that parses but is not a list', async () => {
+    const { db, recordings } = await setup();
+    const r = await recordings.add({ scriptId: null, fileName: 'take.mp4', durationMs: 1000, width: null, height: null, status: 'ready' });
+    await db.runAsync('UPDATE recordings SET captions_json = ? WHERE id = ?', ['{"text":"x"}', r.id]);
+    await diagnosticsLog.clear();
+    expect((await recordings.get(r.id))?.cues).toBeNull();
+    expect(diagnosticsLog.entries().map((e) => e.code)).toEqual(['captions_json_invalid']);
+  });
+
+  it('does not log takes that simply have no captions', async () => {
+    const { recordings } = await setup();
+    const r = await recordings.add({ scriptId: null, fileName: 'take.mp4', durationMs: 1000, width: null, height: null, status: 'ready' });
+    await diagnosticsLog.clear();
+    expect((await recordings.get(r.id))?.cues).toBeNull();
+    expect(diagnosticsLog.entries()).toEqual([]);
   });
 });

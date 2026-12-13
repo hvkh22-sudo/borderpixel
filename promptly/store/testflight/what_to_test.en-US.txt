@@ -1,16 +1,15 @@
-Thanks for testing Promptly!
+Thanks for testing Promptly! This build is the one we plan to ship: captions are exported as a separate subtitle file (.srt) next to the video.
 
-Most important (needs a real iPhone): Settings > tap the version number 5 times > Diagnostics >
-Run self-test. Tell us whether it passed, and paste the copied report (it holds no scripts or recordings).
+Most important (needs a real iPhone or iPad): Settings > tap the version number 5 times > Diagnostics > "Run media self-test". Tell us whether it passed, and paste the copied report (it holds no scripts or recordings).
 
 Then please try:
 1. Start a script: write, paste, pick a template, or import a .txt / .md file.
 2. In the editor, add a pause mark (//) and watch the length meter (15/30/60/90 s).
 3. Record a take with Timed scrolling, then try Voice Follow: the script moves as you speak.
-4. Add captions and fix a word, then in Export save the video to Photos and tap "Share captions (.srt)".
-   Check the teleprompter text is not in the video and the captions file opens in your editing app.
+4. Add captions and fix a word, then in Export save the video to Photos and tap "Share captions (.srt)". Check the teleprompter text is not in the video and the captions file opens in your editing app.
 5. Mark a best take and add a note.
-6. Try the app in Hebrew if your phone is set to Hebrew.
+6. Voice Follow is free for 10 takes. Record short Voice Follow takes until all 10 are used: does the app count them down, and what does it show when you start take 11? Does the Pro screen show the price, period and renewal terms? In Settings > "Subscription", try "Restore purchases" (TestFlight purchases are free and never charged).
+7. If you have an iPad, try the app there too, in portrait and landscape: setup, recording and export.
+8. Try the app in Hebrew if your phone is set to Hebrew.
 
-Tell us: anything that crashed, froze or looked wrong; whether the sound and captions were in sync;
-and which phone and iOS version you used. Screenshots help (TestFlight: take a screenshot, then Share Beta Feedback).
+Tell us: anything that crashed, froze or looked wrong; whether the sound and captions were in sync; and which iPhone or iPad and iOS version you used. Screenshots help (TestFlight: take a screenshot, then Share Beta Feedback).

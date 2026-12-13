@@ -188,6 +188,7 @@ export default function Take() {
               variant="secondary"
               onPress={once(
                 () => (player.pause(), router.push(`/captions/${rec.id}`)),
+                'open_captions',
               )}
               style={styles.flex}
               disabled={!exists || restoring}
@@ -199,6 +200,7 @@ export default function Take() {
             icon="share-outline"
             onPress={once(
               () => (player.pause(), router.push(`/export/${rec.id}`)),
+              'open_export',
             )}
             style={styles.flex}
             disabled={!exists || restoring}
@@ -323,7 +325,7 @@ export default function Take() {
             label={t("preview.retake")}
             icon="refresh"
             variant="ghost"
-            onPress={once(() => router.dismissTo(`/prepare/${rec.scriptId}`))}
+            onPress={once(() => router.dismissTo(`/prepare/${rec.scriptId}`), 'retake')}
           />
         ) : null}
         <Button

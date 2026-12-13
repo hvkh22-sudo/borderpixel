@@ -87,5 +87,5 @@ teleprompter category), and **SpeakLine** and **Voxo** (established apps or bran
   searches on a device.
 - Check .com and other domains, and social handles, manually. None were checked here.
 - Have a native speaker check the Hebrew notes, and say the names aloud with a few English-speaking creators.
-- ASO fit: whichever name is chosen, the title pattern "[Name]: AI Teleprompter" fits within the 30-character title
+- ASO fit: whichever name is chosen, the title pattern "[Name]: Teleprompter" (no "AI" while AI is off in the launch build) fits within the 30-character title
   limit (see `docs/research/aso-keywords.md`).

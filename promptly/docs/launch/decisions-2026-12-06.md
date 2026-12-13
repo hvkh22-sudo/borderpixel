@@ -57,6 +57,10 @@ device-tested.
   - run a small paid eval (≤ $1.46 budgeted earlier; needs approval);
   - re-answer the privacy and age-rating forms.
 - **Working default:** `AI_ENABLED=false`.
+- **Decided 2026-12-13:** v1 ships without AI. The release profiles (`testflight`, `play`, `production`
+  in `eas.json`) set no `EXPO_PUBLIC_AI_BASE_URL`, guarded by `scripts/__tests__/releaseProfiles.test.js`;
+  the Worker stays `AI_ENABLED=false`. Caption burn-in is also off in those builds (captions leave the
+  app as an SRT file).
 
 ## 5. iPad
 - **Recommendation: iPhone-only for v1** (`ios.supportsTablet: false`). The founder decides; it is
@@ -70,10 +74,14 @@ device-tested.
 - **Working default:** unchanged in code (`supportsTablet: true`) until the founder answers,
   because changing it affects the bundle submitted to Apple.
 - **Before submission:** either test on an iPad or set `supportsTablet: false`.
+- **Decided 2026-12-13:** iPad is supported; `supportsTablet` stays `true` (`app.json:11`). The founder
+  tests on an iPad before submission (`docs/testing/test-plan.md` IPAD-01 to IPAD-03), and the store
+  needs the 13-inch iPad screenshots.
 
 ## 6. Pricing
 - **Recommendation for launch:**
-  - free tier as built (3 Voice Follow takes, core recording and captions free, no watermark);
+  - free tier as built at the time (a small number of free Voice Follow takes, core recording and
+    captions free, no watermark; the number is now 10, see the decision below);
   - Pro monthly $6.99, annual $34.99, lifetime $59.99 (the proposal in
     `docs/business/pricing-model.md`);
   - no free trial at launch (the paywall shows no trial terms);
@@ -87,6 +95,11 @@ device-tested.
 - **Re-check before deciding:** the competitor scan (`docs/research/2026-12-competitor-scan.md`)
   saw Teleprompter for Video's US annual at $29.99, below the proposed $34.99. Teleprompter.com puts
   voice scrolling on its free plan, with watermarked exports. Promptly is the reverse: no watermark,
-  but 3 free Voice Follow takes. Both points bear on the annual price and the free Voice Follow
-  limit. These come from search snippets; the store pages could not be fetched.
+  but a limited number of free Voice Follow takes (10 since 2026-12-13). Both points bear on the annual
+  price and the free Voice Follow limit. These come from search snippets; the store pages could not be
+  fetched.
 - **Working default:** none configured.
+- **Decided 2026-12-13 (free tier only):** Voice Follow is free for 10 takes and then Pro
+  (`LIMITS.freeVoiceFollowSessions` in `src/features/monetization/entitlements.ts:105`); every other
+  feature, caption styles and word highlight included, is free. No watermark. **Price levels are still
+  the founder's open decision**, and no products are configured yet.

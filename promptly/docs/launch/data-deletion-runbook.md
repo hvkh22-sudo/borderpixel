@@ -119,15 +119,17 @@ Send the reply after steps 3 and 4 are done. Do not ask for anything else (no na
 **Template A: data deleted**
 > Thanks for your message. We have deleted the data our server held for the purchase ID you sent
 > (AI usage counters and device-check records), and the purchase record our purchase processor
-> (RevenueCat) held for it. Your scripts and recordings were never on our server; they stay on your
-> phone, and you can remove them in Settings › Privacy & data › Delete all. If you keep using AI
+> (RevenueCat) held for it. Your scripts and recordings were never on our server; they are stored on
+> your phone, and in your phone's backups if you have them turned on, and you can remove them from the
+> phone in Settings › Privacy & data › Delete all. If you keep using AI
 > features in the same app install, new usage counters start again under the same ID.
 
 **Template B: server never held data**
 > Thanks for your message. AI features have not been available in your version, so our server holds
 > no data about you. We have deleted the purchase record our purchase processor (RevenueCat) held for
-> the purchase ID you sent. Your scripts and recordings are stored on your phone, and you can remove them in
-> Settings › Privacy & data › Delete all.
+> the purchase ID you sent. Your scripts and recordings are stored on your phone, and in your phone's
+> backups if you have them turned on, and you can remove them from the phone in Settings › Privacy & data ›
+> Delete all.
 
 **Template C: ID missing or unreadable**
 > Thanks for your message. To find the data, we need the anonymous purchase ID: open Promptly, go to

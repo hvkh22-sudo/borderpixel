@@ -317,7 +317,7 @@ export default function Library() {
                 const folderId = activeFilter.kind === 'folder' ? activeFilter.id : null;
                 const s = await (await getRepositories()).scripts.create({ title: t('common.untitled'), body: '', folderId });
                 router.push(`/scripts/${s.id}`);
-              })}
+              }, 'create_script')}
             />
           ),
         }}

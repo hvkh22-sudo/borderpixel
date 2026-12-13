@@ -14,9 +14,11 @@
   - **Done the same night:** Settings › Open-source licenses lists the 82 packages in the JS bundle
     plus every direct dependency, each with its own license text (`src/generated/licenses.json`, made
     by `scripts/licenses.js` from the bundle's source map; a unit test fails when a dependency changes
-    without regenerating). All 82 are MIT or ISC. **Not listed yet:** native libraries pulled in by
-    CocoaPods / Gradle (RevenueCat native SDKs, React Native's bundled C++ libraries such as folly,
-    boost, glog, fmt); add them before the public release.
+    without regenerating). All 82 are MIT or ISC. Native libraries pulled in by CocoaPods /
+    Gradle (RevenueCat native SDKs, React Native's bundled C++ libraries such as folly, boost, glog,
+    fmt) are listed too since 2026-12-14 (`nativeDependencies()` in `scripts/licenses.js`, from a
+    curated table checked against podspec/Gradle declarations; not yet generated from the resolved
+    Podfile.lock / Gradle graph).
 
 ## 2026-12-07
 - **server/**: `npm audit` found 4 (3 high, 1 moderate), all in `wrangler` and its local simulator

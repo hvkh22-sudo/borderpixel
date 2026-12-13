@@ -1,4 +1,4 @@
-# Open items before App Store submission (2026-11-28)
+# Open items before App Store submission (2026-11-28, refreshed 2026-12-13)
 
 What the code and docs can't settle alone. Each is a founder decision or a check only possible outside
 this cloud environment.
@@ -25,17 +25,27 @@ this cloud environment.
   trial terms).
 
 ## Decide
-- **Legal page wording** (legal representation): the privacy page doesn't mention the optional analytics
-  (fine while no provider is wired); the terms page mentions free AI requests, which a build with AI off
-  doesn't offer; contact is a personal Gmail address on all three pages and in the app
-  (`EXPO_PUBLIC_SUPPORT_EMAIL` default).
-- **Support ID for deletion requests** (checklist C12): the only identifier is the RevenueCat anonymous ID,
-  which also authorizes AI quota (security review 2026-11-01). Showing it for copy-paste is safe only with
-  `PAID_REQUIRES_INTEGRITY=true`; otherwise prefer handling deletion requests by purchase receipt.
-- **Name, prices, bundle id**; age rating questionnaire answers (draft in `age-rating.md`).
-- **iPad.** `ios.supportsTablet` is true, so App Store Connect asks for 13-inch iPad screenshots and
-  App Review also tries the app on an iPad. Keep it (the screenshot workflow makes iPad shots too) or
-  set it to false for v1 (iPhone only; iPads still run the iPhone version). Founder's call.
+- **Name, prices, bundle id**; age rating questionnaire answers (draft in `age-rating.md`). Still open.
+- **Legal page wording** (legal representation). The pages were reworded with the approved privacy
+  wording and dated December 13, 2026 (`privacy-consistency-2026-12-10.md`, "Founder decision
+  2026-12-13"): the privacy page says this version collects no usage statistics, and the terms page
+  limits the AI paragraphs to "if and when AI features are available in your version"
+  (`apps/promptly/terms/index.html:68,74,77`). A legal review of the published pages is still open.
+  Decided 2026-12-13 (wording); legal review open.
+- **Support e-mail.** The founder's address is the support address: `src/services/config.ts:36`
+  (`EXPO_PUBLIC_SUPPORT_EMAIL` default), the three site pages and the Hebrew support page. No role address
+  is needed for launch. Decided 2026-12-13.
+- **Support ID for deletion requests** (checklist C12). The anonymous purchase ID is shown in
+  Settings › Privacy & data with tap-to-copy (`src/localization/en.ts` `privacy.purchaseId`), and the
+  procedure is `data-deletion-runbook.md`. With AI off the ID authorizes no AI quota, so showing it is
+  safe for launch; before AI is turned on, set `PAID_REQUIRES_INTEGRITY=true` (security review
+  2026-11-01). Decided 2026-12-13.
+- **iPad.** Supported: `ios.supportsTablet` stays `true` (`app.json:11`). App Store Connect therefore
+  needs 13-inch iPad screenshots (the screenshot workflow makes them), and App Review may try the app
+  on an iPad, so the iPad rows in `docs/testing/test-plan.md` (IPAD-01 to IPAD-03) must pass on a real
+  iPad before submission. Decided 2026-12-13.
+- **Free tier.** Voice Follow is free for 10 takes (`src/features/monetization/entitlements.ts:105`,
+  `LIMITS.freeVoiceFollowSessions`) and then Pro; every other feature is free. Decided 2026-12-13.
 
 ## Done in code (2026-11-28)
 - No AI entry points or AI promises when the AI service is off (create sheet, editor, paywall, listing).
@@ -49,11 +59,13 @@ this cloud environment.
   builds at a Worker with `ALLOW_SANDBOX_PURCHASES=true`, or reviewers will hit the free AI limit
   after 5 requests despite "Pro".
 
-## From the English copy review (2026-12-02) — founder's call
+## From the English copy review (2026-12-02) — open for the founder
 - **Headline** "Speak naturally. Never lose your place." is an absolute promise (the app itself has a
   "lost your place" state). Alternative: "Keep your place." Shown on the welcome screen and in the
   first store screenshot.
 - **"Photos"** is used for saving on both platforms. On Android many phones call it Gallery; a
   per-platform wording ("Save to Gallery") is a small change if wanted.
 - **Support contact**: if `EXPO_PUBLIC_SUPPORT_EMAIL` is ever empty the Help screen says "Support
-  contact will be available at launch" — never ship that state.
+  contact will be available at launch" — never ship that state. The default in `src/services/config.ts:36`
+  is the founder's address, so the release profiles (which set no `EXPO_PUBLIC_SUPPORT_EMAIL`) ship with it.
+  Decided 2026-12-13.

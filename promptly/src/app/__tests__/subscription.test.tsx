@@ -1,0 +1,99 @@
+/* B33: Settings › Subscription offers Restore without opening the paywall, and free users see how many
+ * free Voice Follow takes are left. B35: a failed restore reaches the local diagnostics log. */
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+
+import { renderScreen } from './testUtils';
+import { FREE_ACCESS } from '../../features/monetization/entitlements';
+import { useAccess } from '../../state/access';
+
+const mockRestore = jest.fn();
+const mockLog = jest.fn();
+const mockTrack = jest.fn();
+jest.mock('../../services/purchases', () => ({
+  restore: () => mockRestore(),
+  openManageSubscriptions: jest.fn(),
+}));
+jest.mock('../../services/diagnosticsLog', () => ({ logDiagnostic: (...a: unknown[]) => mockLog(...a) }));
+jest.mock('../../services/analytics', () => ({ track: (e: unknown) => mockTrack(e) }));
+let mockVoiceFollowOk = true;
+jest.mock('../../services/deviceSupport', () => ({ support: { voiceFollow: () => (mockVoiceFollowOk ? { ok: true } : { ok: false, reason: 'no_recognizer' }) } }));
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() } }));
+
+const Subscription = require('../settings/subscription').default;
+const proInfo = { entitlements: { active: { pro: { isActive: true, productIdentifier: 'promptly_pro_annual', willRenew: true, expirationDate: null, billingIssueDetectedAt: null } } }, nonSubscriptionProductIds: [] };
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockVoiceFollowOk = true;
+  useAccess.setState({ access: FREE_ACCESS, loaded: true, usage: { voiceFollowSessionsUsed: 3 } });
+});
+
+describe('Subscription screen', () => {
+  it('shows a free user how many free Voice Follow takes are left', async () => {
+    await renderScreen(<Subscription />);
+    expect(screen.getByTestId('subscription-free-takes')).toHaveTextContent('7 of 10 free Voice Follow takes left');
+  });
+
+  it('says when the free takes are used up', async () => {
+    useAccess.setState({ usage: { voiceFollowSessionsUsed: 12 } });
+    await renderScreen(<Subscription />);
+    expect(screen.getByTestId('subscription-free-takes')).toHaveTextContent('You’ve used all 10 free Voice Follow takes');
+  });
+
+  it('shows no free-take count to Pro users or where Voice Follow cannot run', async () => {
+    useAccess.setState({ access: { ...FREE_ACCESS, isPro: true, source: 'subscription' } });
+    const r = await renderScreen(<Subscription />);
+    expect(screen.queryByTestId('subscription-free-takes')).toBeNull();
+    await r.unmount();
+    useAccess.setState({ access: FREE_ACCESS });
+    mockVoiceFollowOk = false;
+    await renderScreen(<Subscription />);
+    expect(screen.queryByTestId('subscription-free-takes')).toBeNull();
+  });
+
+  it('shows no free-take count before purchases have loaded (a Pro user still looks free then)', async () => {
+    useAccess.setState({ loaded: false });
+    await renderScreen(<Subscription />);
+    expect(screen.queryByTestId('subscription-free-takes')).toBeNull();
+  });
+
+  it('restores purchases from the screen and updates the plan', async () => {
+    mockRestore.mockResolvedValue(proInfo);
+    await renderScreen(<Subscription />);
+    expect(screen.getByText('Free plan')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('subscription-restore'));
+    expect(await screen.findByTestId('subscription-message')).toHaveTextContent('Purchases restored');
+    expect(useAccess.getState().access).toMatchObject({ isPro: true, source: 'subscription' });
+    expect(screen.getByText('Pro')).toBeTruthy();
+    expect(mockTrack).toHaveBeenCalledWith({ name: 'purchase_restored', found: true });
+  });
+
+  it('says nothing was found, and that purchases are unavailable when the store fails', async () => {
+    mockRestore.mockResolvedValue({ entitlements: { active: {} }, nonSubscriptionProductIds: [] });
+    await renderScreen(<Subscription />);
+    await fireEvent.press(screen.getByTestId('subscription-restore'));
+    expect(await screen.findByTestId('subscription-message')).toHaveTextContent('No previous purchases found');
+
+    const err = new Error('network');
+    mockRestore.mockRejectedValue(err);
+    await waitFor(() => expect(screen.getByTestId('subscription-restore')).not.toBeDisabled());
+    await fireEvent.press(screen.getByTestId('subscription-restore'));
+    await waitFor(() => expect(screen.getByTestId('subscription-message')).toHaveTextContent(/^Purchases aren’t available right now/));
+    expect(mockLog).toHaveBeenCalledWith('purchase', 'restore_failed', err);
+  });
+
+  it('keeps Pro when the store cannot be reached', async () => {
+    useAccess.setState({ access: { ...FREE_ACCESS, isPro: true, source: 'subscription' } });
+    mockRestore.mockRejectedValue(new Error('network'));
+    await renderScreen(<Subscription />);
+    await fireEvent.press(screen.getByTestId('subscription-restore'));
+    await screen.findByTestId('subscription-message');
+    expect(useAccess.getState().access.isPro).toBe(true);
+  });
+
+  it('offers no Restore to lifetime owners (nothing more to restore)', async () => {
+    useAccess.setState({ access: { ...FREE_ACCESS, isPro: true, source: 'lifetime' } });
+    await renderScreen(<Subscription />);
+    expect(screen.queryByTestId('subscription-restore')).toBeNull();
+  });
+});

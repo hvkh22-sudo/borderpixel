@@ -1,6 +1,11 @@
 # App Store screenshot drafts from the iOS Simulator (non-camera screens), English and Hebrew,
-# on the largest iPhone simulator available (and the largest iPad, English), with a clean status bar. Manual, or when this file or
-# the store flow changes. Full-size PNGs go to the artifact; small JPEG previews are printed to the log.
+# on the largest iPhone and the largest iPad simulator available, with a clean status bar. Manual
+# (Actions > promptly-store-screenshots > Run workflow, or `gh workflow run promptly-store-screenshots.yml
+# --ref <branch>`), or on a push to the branch below that changes this file or the store flow.
+# The app is built with no EXPO_PUBLIC_* flags, i.e. the production flag set (captions leave the app
+# as an SRT file, no AI service). Full-size PNGs go to the artifact; small JPEG previews are printed
+# to the log. The job fails unless each set (en, he, ipad-en, ipad-he) has 5 shots of an accepted
+# Apple size, and the frame job fails unless every framed set has 5 shots of the exact store size.
 name: promptly-store-screenshots
 
 on:
@@ -22,7 +27,7 @@ permissions:
 jobs:
   screenshots:
     runs-on: macos-26
-    timeout-minutes: 120
+    timeout-minutes: 150  # build ~45 min, then four capture sets with two simulator reboots
     defaults:
       run:
         working-directory: promptly
@@ -43,7 +48,15 @@ jobs:
       - run: npx expo prebuild --platform ios --no-install --clean
       - name: Pod install
         working-directory: promptly/ios
-        run: pod install
+        # Same workaround as promptly-ci (ios-build): since 2026-12-06 GitHub answers CocoaPods'
+        # anonymous clone of RevenueCat's PurchasesHybridCommon with an auth prompt ("could not read
+        # Username"). Clone with the job's read-only token instead. The token is masked in logs and
+        # the runner is discarded after the job.
+        env:
+          GH_READ_TOKEN: ${{ github.token }}
+        run: |
+          git config --global url."https://x-access-token:${GH_READ_TOKEN}@github.com/".insteadOf "https://github.com/"
+          pod install
       - name: Build for simulator (unsigned)
         working-directory: promptly/ios
         run: |
@@ -81,7 +94,8 @@ jobs:
           xcrun simctl shutdown "$UDID" && xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
           xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
           run_lang he "3 הרגלים לסרטונים טובים יותר" "היי לכולם! היום אני רוצה לשתף שלושה הרגלים פשוטים ששינו את הדרך שבה אני מקליט סרטונים. ראשית, כתבו את התסריט לפני שלוחצים על הקלטה. שנית, קראו אותו בקול פעם אחת. ושלישית, שמרו על טייקים קצרים."
-          # iPad (ios.supportsTablet is true, so App Store Connect asks for 13-inch iPad shots too).
+          # iPad (ios.supportsTablet is true, so App Store Connect asks for 13-inch iPad shots in every
+          # listed language: English, then Hebrew).
           xcrun simctl shutdown "$UDID"
           IPAD=$(xcrun simctl list devices available -j | python3 -c "
           import json,sys
@@ -96,18 +110,33 @@ jobs:
             xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiBars 3 --batteryState charged --batteryLevel 100
             xcrun simctl install "$UDID" ios/build/Build/Products/Release-iphonesimulator/Promptly.app
             run_lang ipad-en "3 habits for better videos" "Hey everyone! Today I want to share three simple habits that changed the way I record videos. First, write your script before you hit record. Second, read it out loud once. Third, keep your takes short and easy to fix."
+            xcrun simctl spawn "$UDID" defaults write NSGlobalDomain AppleLanguages -array he en
+            xcrun simctl spawn "$UDID" defaults write NSGlobalDomain AppleLocale he_IL
+            xcrun simctl shutdown "$UDID" && xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
+            xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiBars 3 --batteryState charged --batteryLevel 100
+            run_lang ipad-he "3 הרגלים לסרטונים טובים יותר" "היי לכולם! היום אני רוצה לשתף שלושה הרגלים פשוטים ששינו את הדרך שבה אני מקליט סרטונים. ראשית, כתבו את התסריט לפני שלוחצים על הקלטה. שנית, קראו אותו בקול פעם אחת. ושלישית, שמרו על טייקים קצרים."
           else
-            echo "::warning::No iPad simulator available; iPad screenshots skipped"
+            # The set checks below then fail the job: App Store Connect needs the iPad sets.
+            echo "::error::No iPad simulator available; iPad screenshots skipped"
           fi
           find screenshots store -name 'store-*.png' -exec cp {} store/ \; 2>/dev/null || true
           ls store/store-*.png >/dev/null 2>&1 || { echo "::error::No store screenshots were produced"; exit 1; }
           ls -la store/*.png
           for f in store/store-*.png; do
             [ -f "$f" ] || continue
-            echo "$f: $(sips -g pixelWidth -g pixelHeight "$f" | tail -2 | awk '{print $2}' | xargs)"
             sips -s format jpeg -s formatOptions 45 -Z 700 "$f" --out "${f%.png}.preview.jpg" >/dev/null
             echo "=== SHOT-BEGIN ${f%.png}.preview.jpg"; base64 -i "${f%.png}.preview.jpg" | fold -w 76; echo "=== SHOT-END"
           done
+          # A failed capture above only prints "failed": fail here unless every set has its 5 shots
+          # (flow 11) at a size App Store Connect accepts for that device class. After the previews,
+          # so a partial set can still be looked at; the artifact is uploaded either way.
+          RC=0
+          check() { node scripts/store-screenshots/checkShots.js --dir store --prefix "store-$1-" --rule "$2" --count 5 --label "$1" || RC=1; }
+          check en apple-iphone
+          check he apple-iphone
+          check ipad-en apple-ipad
+          check ipad-he apple-ipad
+          exit $RC
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
@@ -130,20 +159,23 @@ jobs:
         with:
           name: promptly-store-screenshots
           path: promptly/store-shots
-      - name: Frame the captures with captions (EN + HE, iPhone 6.9" and 6.5")
+      - name: Frame the captures with captions (EN + HE, iPhone 6.9", 6.5" and 6.1", iPad 13")
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq fonts-dejavu-core fonts-freefont-ttf >/dev/null
           python3 -m pip install --quiet Pillow==12.0.0
           for lang in en he; do
-            mkdir -p "store-shots/raw-$lang"
+            mkdir -p "store-shots/raw-$lang" "store-shots/raw-ipad-$lang"
             for f in store-shots/store-$lang-*.png; do [ -f "$f" ] && cp "$f" "store-shots/raw-$lang/${f#store-shots/store-$lang-}"; done
+            for f in store-shots/store-ipad-$lang-*.png; do [ -f "$f" ] && cp "$f" "store-shots/raw-ipad-$lang/${f#store-shots/store-ipad-$lang-}"; done
             python3 scripts/store-screenshots/frame.py --input "store-shots/raw-$lang" --manifest scripts/store-screenshots/manifest-simulator.json \
-              --locales "$lang" --sizes ios-6.9 ios-6.5 --no-feature --out store-framed
+              --locales "$lang" --sizes ios-6.9 ios-6.5 ios-6.1 --no-feature --out store-framed
+            python3 scripts/store-screenshots/frame.py --input "store-shots/raw-ipad-$lang" --manifest scripts/store-screenshots/manifest-simulator.json \
+              --locales "$lang" --sizes ios-13 --no-feature --out store-framed
           done
           python3 - <<'PY'
           import base64, glob, io
           from PIL import Image
-          for f in sorted(glob.glob("store-framed/*/ios-6.9/*.png")):
+          for f in sorted(glob.glob("store-framed/*/ios-6.9/*.png") + glob.glob("store-framed/*/ios-13/*.png")):
               im = Image.open(f).convert("RGB")
               im.thumbnail((600, 1300))
               buf = io.BytesIO(); im.save(buf, "JPEG", quality=50)
@@ -152,7 +184,19 @@ jobs:
               print("\n".join(b[i:i + 76] for i in range(0, len(b), 76)))
               print("=== SHOT-END")
           PY
+      # Every framed set: 5 shots at exactly the store size, no alpha channel. Before the upload
+      # step's own check, so a missing iPad or Hebrew set fails the run instead of shipping short.
+      - name: Check the framed sets
+        run: |
+          RC=0
+          for lang in en he; do
+            for size in ios-6.9 ios-6.5 ios-6.1 ios-13; do
+              node scripts/store-screenshots/checkShots.js --dir "store-framed/$lang/$size" --rule "$size" --count 5 --label "$lang/$size" || RC=1
+            done
+          done
+          exit $RC
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
         with:
           name: promptly-store-screenshots-framed
           path: promptly/store-framed

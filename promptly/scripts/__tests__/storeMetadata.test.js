@@ -93,3 +93,109 @@ describe('TestFlight "What to Test" matches the store build', () => {
     expect(text).not.toMatch(/burn|צריב|צרוב/i);
   });
 });
+
+// B29: the keyword field only adds words. Apple already indexes the name and subtitle, so repeating
+// them wastes characters; guideline 2.3.7 bars packing metadata with trademarked terms.
+describe('App Store keywords add new words only', () => {
+  const { metadataProblems } = require('../storeClaims');
+  const tokens = (s) => s.toLocaleLowerCase().split(/[\s,:–—-]+/).filter(Boolean);
+
+  describe.each(locales)('%s', (locale) => {
+    const read = (f) => fs.readFileSync(path.join(ROOT, locale, f), 'utf8').trim();
+    const keywords = read('keywords.txt').split(',');
+
+    it('repeats no whole word of the name or subtitle', () => {
+      const taken = new Set([...tokens(read('name.txt')), ...tokens(read('subtitle.txt'))]);
+      expect(keywords.filter((k) => taken.has(k.toLocaleLowerCase()))).toEqual([]);
+    });
+
+    it('has no trademark and no "AI"', () => {
+      const rel = `store/metadata/${locale}/keywords.txt`;
+      expect(metadataProblems({ [rel]: read('keywords.txt') })).toEqual([]);
+    });
+  });
+});
+
+// B30: the remaining App Store Connect and Play Console fields, paste-ready, equal to what the app links to.
+describe('store URLs, copyright and contact', () => {
+  const config = fs.readFileSync(path.resolve(__dirname, '../../src/services/config.ts'), 'utf8');
+  const site = /EXPO_PUBLIC_SITE_URL \|\| '([^']+)'/.exec(config)[1];
+  const fallback = (name) => {
+    const m = new RegExp(`${name} \\|\\| \`\\$\\{SITE\\}([^\`]+)\``).exec(config);
+    return `${site}${m[1]}`;
+  };
+  const { supportEmailFallback } = require('../releaseProfiles');
+  const footer = /©\s*(\d{4})\s+([^<]+?)\s*</.exec(fs.readFileSync(path.resolve(__dirname, '../../../apps/promptly/index.html'), 'utf8'));
+  const MARKETING = { 'en-US': `${site}/`, he: `${site}/he/` };
+
+  it('reads the defaults from config.ts and the site footer', () => {
+    expect(site).toMatch(/^https:\/\//);
+    expect(footer).not.toBeNull();
+  });
+
+  describe.each(locales)('App Store %s', (locale) => {
+    const read = (f) => fs.readFileSync(path.join(ROOT, locale, f), 'utf8').trim();
+    it('support and privacy URLs are the ones the app opens', () => {
+      expect(read('support_url.txt')).toBe(fallback('EXPO_PUBLIC_SUPPORT_URL'));
+      expect(read('privacy_url.txt')).toBe(fallback('EXPO_PUBLIC_PRIVACY_URL'));
+    });
+    it('marketing URL is the landing page in that language', () => {
+      expect(read('marketing_url.txt')).toBe(MARKETING[locale]);
+    });
+    it('copyright is "<year> <name>" as in the site footer, without a URL', () => {
+      expect(read('copyright.txt')).toBe(`${footer[1]} ${footer[2]}`);
+    });
+  });
+
+  it('Play contact details: support e-mail, website and privacy policy', () => {
+    const DIR = path.resolve(__dirname, '../../store/play');
+    const read = (f) => fs.readFileSync(path.join(DIR, f), 'utf8').trim();
+    expect(read('contact_email.txt')).toBe(supportEmailFallback(config));
+    expect(read('website.txt')).toBe(`${site}/`);
+    expect(read('privacy_policy_url.txt')).toBe(fallback('EXPO_PUBLIC_PRIVACY_URL'));
+  });
+
+  it('the category recommendation names a category for each store', () => {
+    const md = fs.readFileSync(path.resolve(__dirname, '../../store/categories.md'), 'utf8');
+    expect(md).toMatch(/App Store.*primary/is);
+    expect(md).toMatch(/Google Play/);
+    expect(md).toMatch(/recommendation/i);
+  });
+});
+
+// B31: "What to Test" is for the build TestFlight testers get: the testflight profile, which has the
+// production flags (burn-in off, no AI). It asks testers to use up the free Voice Follow takes and to
+// try an iPad, and it quotes only labels the app shows.
+describe('TestFlight "What to Test" fits the distributed build', () => {
+  const DIR = path.resolve(__dirname, '../../store/testflight');
+  const { LIMITS } = require('../../src/features/monetization/entitlements');
+  const eas = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../eas.json'), 'utf8'));
+  const flags = (env = {}) => Object.fromEntries(Object.entries(env).filter(([k]) => k.startsWith('EXPO_PUBLIC_FLAG_') || k === 'EXPO_PUBLIC_AI_BASE_URL'));
+  const leaves = (o, out = new Set()) => {
+    if (typeof o === 'string') out.add(o.replace(/[‎‏]/g, ''));
+    else if (o && typeof o === 'object') for (const v of Object.values(o)) leaves(v, out);
+    return out;
+  };
+  const DICTS = { 'en-US': require('../../src/localization/en').en, he: require('../../src/localization/he').he };
+  const IPAD = { 'en-US': /\biPad\b/, he: /אייפד|iPad/ };
+
+  it('the testflight build has the same feature flags as the production build', () => {
+    expect(flags(eas.build.testflight.env)).toEqual(flags(eas.build.production.env));
+  });
+
+  describe.each(Object.keys(DICTS))('%s', (locale) => {
+    const text = fs.readFileSync(path.join(DIR, `what_to_test.${locale}.txt`), 'utf8');
+    it(`asks testers to use up the ${LIMITS.freeVoiceFollowSessions} free Voice Follow takes and see what follows`, () => {
+      expect(text).toMatch(new RegExp(`\\b${LIMITS.freeVoiceFollowSessions}\\b`));
+    });
+    it('asks for a check on an iPad', () => {
+      expect(text).toMatch(IPAD[locale]);
+    });
+    it('quotes only labels that exist in the app', () => {
+      const ui = leaves(DICTS[locale]);
+      const quoted = [...text.matchAll(/"([^"\n]+)"/g)].map((m) => m[1].replace(/[‎‏]/g, ''));
+      expect(quoted.length).toBeGreaterThan(0);
+      expect(quoted.filter((q) => !ui.has(q))).toEqual([]);
+    });
+  });
+});

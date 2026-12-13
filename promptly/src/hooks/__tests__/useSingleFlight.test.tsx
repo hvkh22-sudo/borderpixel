@@ -3,6 +3,9 @@ import { Alert } from 'react-native';
 
 import { SINGLE_FLIGHT_HOLD_MS, useSingleFlight } from '../useSingleFlight';
 
+const mockLog = jest.fn();
+jest.mock('../../services/diagnosticsLog', () => ({ logDiagnostic: (...a: unknown[]) => mockLog(...a) }));
+
 jest.useFakeTimers();
 
 const flush = () => act(async () => {
@@ -55,4 +58,24 @@ it('reports a failure instead of failing silently, and frees the screen', async 
   result.current(next)();
   await flush();
   expect(next).toHaveBeenCalled();
+});
+
+it('logs a failure under the action code it was given, or a generic code', async () => {
+  jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  mockLog.mockReset();
+  const { result } = await renderHook(() => useSingleFlight());
+  const err = new Error('disk full');
+  result.current(async () => {
+    throw err;
+  }, 'create_script')();
+  await flush();
+  await act(async () => jest.advanceTimersByTime(SINGLE_FLIGHT_HOLD_MS));
+  result.current(() => {
+    throw err;
+  })();
+  await flush();
+  expect(mockLog.mock.calls).toEqual([
+    ['storage', 'create_script', err],
+    ['storage', 'action_failed', err],
+  ]);
 });

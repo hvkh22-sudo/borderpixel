@@ -1,8 +1,11 @@
-# Support reply templates (draft 2026-12-09)
+# Support reply templates (draft 2026-12-09, updated 2026-12-13)
 
 Short, ready-to-send answers for the most likely messages after launch, in English and Hebrew. Fill in
 the `[brackets]`. The Hebrew addresses the user in plural forms so it never assumes a gender. Each
-answer matches what the app does today (1.0.0, AI off); update it when the app changes.
+answer matches what the app does today (1.0.0 store build: AI off, captions exported as an SRT file, Voice
+Follow free for 10 takes and then Pro, everything else free); update it when the app changes. Data
+wording follows the privacy page (`apps/promptly/privacy/index.html:67`): data is stored on the phone,
+and in the phone's backups if they are turned on.
 
 Before replying: ask for the phone model, OS version and app version (Settings shows it) if the
 message does not say. Never ask for a script, a recording or a password. If a user sends a recording,
@@ -52,11 +55,11 @@ Voice Follow).
 ובאיזה מצב הקלטתם: בקצב קבוע, ידני או מעקב קולי.
 
 ## 5. "I paid but I don't have Pro"
-**EN:** Sorry for the trouble. Please open Settings › Subscription and tap "Restore purchases", signed
+**EN:** Sorry for the trouble. Please open Settings › Subscription › "See Pro plans" and, on the Promptly Pro screen, tap "Restore purchases", signed
 in with the same Apple ID / Google account you paid with. If Pro still doesn't show, reply with the
 date of purchase and the plan; no card details are needed. I can see purchases by date and plan.
 
-**HE:** מצטער על התקלה. פתחו הגדרות › מינוי והקישו "שחזור רכישות", כשאתם מחוברים לאותו חשבון Apple /
+**HE:** מצטער על התקלה. פתחו הגדרות › מינוי › "לתוכניות Pro", ובמסך Promptly Pro הקישו "שחזור רכישות", כשאתם מחוברים לאותו חשבון Apple /
 Google ששילמתם ממנו. אם Pro עדיין לא מופיע, כתבו לי את תאריך הרכישה ואת סוג התוכנית. לא צריך פרטי
 כרטיס.
 
@@ -77,13 +80,20 @@ the store: on iPhone at reportaproblem.apple.com, on Android in Google Play › 
 "התחלה מתבנית" נותן 8 מבנים מוכנים למילוי.
 
 ## 8. "I lost my scripts" / moving to a new phone
-**EN:** Scripts are stored only on your phone; there is no account or cloud copy. To move them, use
-Settings › Privacy & data › "Export my scripts", and "Import scripts" on the new phone. Recordings stay in
-the app until you export them to Photos/Gallery.
+**EN:** Sorry to hear that. Promptly has no account, so your scripts are stored on your phone, and in
+your phone's backups if you have them turned on (iCloud or a computer backup on iPhone, Google backup or
+device transfer on Android). If the scripts disappeared after a reset or on a new phone, restoring that
+backup can bring them back. To move them yourself, use Settings › Privacy & data › "Export my scripts" on
+the old phone and "Import scripts" on the new one; nothing is overwritten. Recordings are not in that
+file: export the takes you want to keep to Photos/Gallery first. On Android, the Google backup holds up
+to 25 MB per app, so with recordings it may skip Promptly's data.
 
-**HE:** התסריטים שמורים רק בטלפון, ואין חשבון או עותק בענן. כדי להעביר אותם: הגדרות › פרטיות ונתונים ›
-"ייצוא התסריטים שלי", ואז "ייבוא תסריטים" בטלפון החדש. ההקלטות נשארות באפליקציה עד שמייצאים אותן לתמונות או
-לגלריה.
+**HE:** מצטער לשמוע. ל-Promptly אין חשבון, ולכן התסריטים נשמרים בטלפון, ובגיבויים של הטלפון אם הם
+מופעלים אצלכם (גיבוי iCloud או גיבוי למחשב באייפון, גיבוי Google או העברה ממכשיר למכשיר באנדרואיד). אם
+התסריטים נעלמו אחרי איפוס או בטלפון חדש, שחזור הגיבוי הזה יכול להחזיר אותם. כדי להעביר אותם בעצמכם:
+הגדרות › פרטיות ונתונים › "ייצוא התסריטים שלי" בטלפון הישן, ואז "ייבוא תסריטים" בטלפון החדש. שום דבר
+לא נדרס. ההקלטות לא נכללות בקובץ, אז קודם ייצאו לתמונות או לגלריה את הטייקים שרוצים לשמור. באנדרואיד,
+הגיבוי ל-Google מוגבל ל-25MB לכל אפליקציה, כך שעם הקלטות הוא עשוי לדלג על הנתונים של Promptly.
 
 ## 9. Bug report thanks (generic)
 **EN:** Thank you, this helps a lot. I've reproduced it [/ I'm looking into it] and the fix will come in
@@ -91,3 +101,54 @@ the next update. I'll write back when it's out.
 
 **HE:** תודה רבה, זה עוזר מאוד. הצלחתי לשחזר את זה [/ אני בודק את זה], והתיקון יגיע בעדכון הבא. אכתוב
 לכם כשהוא ייצא.
+
+## 10. "My free Voice Follow takes ran out"
+**EN:** Thanks for trying Voice Follow! The first 10 takes with Voice Follow are free; each recording
+started with Voice Follow uses one. After that, Voice Follow is part of Promptly Pro. Everything else
+stays free: Manual and Timed scrolling, recording, captions, caption styles and export. Deleting your data
+doesn't reset the count. If you already bought Pro, open the Promptly Pro screen and tap "Restore
+purchases".
+
+**HE:** תודה שניסיתם את המעקב הקולי! 10 הטייקים הראשונים עם מעקב קולי הם בחינם, וכל הקלטה שמתחילה עם
+מעקב קולי סופרת טייק אחד. אחרי זה, מעקב קולי הוא חלק מ-Promptly Pro. כל השאר נשאר בחינם: גלילה ידנית
+ובקצב קבוע, הקלטה, כתוביות, סגנונות כתוביות וייצוא. מחיקת הנתונים לא מאפסת את הספירה. אם כבר קניתם
+Pro, פתחו את מסך Promptly Pro והקישו "שחזור רכישות".
+
+Before sending: the count lives in the app's key-value store and survives "Delete all my data" by
+design (`src/app/record/[id].tsx` increments it when a Voice Follow take starts). Do not mention
+reinstalling either way: the count is in the app's local database, so a reinstall without a backup
+restore starts it again from zero. Do not offer extra free takes; there is no way to grant them.
+
+## 11. "How do I get the captions into my video?"
+**EN:** In this version, videos are exported without captions drawn on them, and the captions come as a
+separate SRT file. Add captions to the take, open Export and tap "Share captions (.srt)". Then add that
+file, with the same video, in an editing or posting app that accepts subtitle files (look for "import
+captions" or "upload subtitles"). The timings match the exported video. Which app do you post with? I
+can check whether it takes SRT files.
+
+**HE:** בגרסה הזו הסרטונים מיוצאים בלי כתוביות עליהם, והכתוביות מגיעות בקובץ SRT נפרד. מוסיפים כתוביות
+לטייק, פותחים "ייצוא" ומקישים "שיתוף הכתוביות (‎.srt)". אחר כך מוסיפים את הקובץ, יחד עם אותו סרטון,
+באפליקציית עריכה או פרסום שתומכת בקובצי כתוביות (חפשו "ייבוא כתוביות" או "העלאת כתוביות"). התזמון
+מתאים לסרטון שיוצא. באיזו אפליקציה אתם מפרסמים? אבדוק אם היא מקבלת קובצי SRT.
+
+Before sending: do not promise captions inside the video in a later version; that is a founder decision
+(burn-in is off in the store builds). Only name an app as accepting SRT after checking its current help
+page.
+
+## 12. "Delete my data"
+**EN:** Thanks for asking. Your scripts, recordings and captions are stored on your phone, and in your
+phone's backups if you have them turned on; we never receive them. To delete them, open Settings ›
+Privacy & data › "Delete all my data". It keeps two things on purpose: the count of free Voice Follow
+takes and the anonymous purchase ID, so purchases keep working. Videos you saved to Photos and existing
+phone backups are not affected; you can delete those in Photos and in your phone's backup settings. For
+anything held outside your phone, please reply with the anonymous purchase ID (Settings › Privacy & data
+› "Anonymous purchase ID", tap to copy) and we will delete it within 30 days.
+
+**HE:** תודה שפניתם. התסריטים, ההקלטות והכתוביות שלכם נשמרים בטלפון, ובגיבויים של הטלפון אם הם מופעלים
+אצלכם; הם אף פעם לא מגיעים אלינו. כדי למחוק אותם: הגדרות › פרטיות ונתונים › "מחיקת כל הנתונים שלי". שני
+דברים נשמרים בכוונה: מונה הטייקים החינמיים עם מעקב קולי ומזהה הרכישה האנונימי, כדי שהרכישות ימשיכו
+לעבוד. סרטונים ששמרתם בתמונות וגיבויים קיימים של הטלפון לא מושפעים; אפשר למחוק אותם בתמונות ובהגדרות
+הגיבוי של הטלפון. כדי למחוק נתונים שנשמרים מחוץ לטלפון, שלחו לנו בתשובה את מזהה הרכישה האנונימי (הגדרות ›
+פרטיות ונתונים › "מזהה רכישה אנונימי", הקשה מעתיקה אותו) ונמחק אותם תוך 30 יום.
+
+When the ID arrives, follow `data-deletion-runbook.md` (steps and templates A to C).

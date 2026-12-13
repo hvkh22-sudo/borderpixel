@@ -5,7 +5,7 @@ are none yet). Prices, trial length and the analytics provider are founder decis
 sets them. Related: `pricing-model.md`, `ai-unit-economics.md`, `../research/pricing-research.md`.
 
 ## What the app does today
-- Free tier: scripts, manual and timed prompter, recording, export; **3 Voice Follow sessions**;
+- Free tier: scripts, manual and timed prompter, recording, export; **10 Voice Follow takes** (founder decision 2026-12-13; was 3);
   basic caption style (`LIMITS` in `src/features/monetization/entitlements.ts`).
 - The paywall opens only when a free user hits a gate: Voice Follow used up (prepare, record),
   a premium caption style or word highlighting (captions), the AI quota (studio, AI off today), or

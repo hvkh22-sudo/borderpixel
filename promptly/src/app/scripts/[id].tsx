@@ -396,7 +396,7 @@ export default function Editor() {
             label={t("editor.record")}
             icon="videocam"
             variant="record"
-            onPress={() => once(startRecording)()}
+            onPress={() => once(startRecording, 'start_recording')()}
             style={styles.flex}
           />
         </View>

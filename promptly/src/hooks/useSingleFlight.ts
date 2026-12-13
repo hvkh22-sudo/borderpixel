@@ -11,19 +11,20 @@ export const SINGLE_FLIGHT_HOLD_MS = 800;
  * One action at a time per screen: `const once = useSingleFlight()` then `onPress={once(save)}`.
  * While an action runs, and for a short hold after it (navigation is animating), further taps on
  * any button wrapped by the same hook are ignored. A double tap therefore creates one script, opens
- * one screen and writes one version. A failure is logged and reported instead of failing silently.
+ * one screen and writes one version. A failure is logged and reported instead of failing silently:
+ * `once(save, 'save_script')` logs under that code (snake_case, no user content), else `action_failed`.
  */
 export function useSingleFlight(holdMs = SINGLE_FLIGHT_HOLD_MS) {
   const busy = useRef(false);
   return useCallback(
-    <A extends unknown[]>(action: (...args: A) => unknown) =>
+    <A extends unknown[]>(action: (...args: A) => unknown, code = 'action_failed') =>
       (...args: A): void => {
         if (busy.current) return;
         busy.current = true;
         Promise.resolve()
           .then(() => action(...args))
           .catch((e: unknown) => {
-            logDiagnostic('storage', 'action_failed', e);
+            logDiagnostic('storage', code, e);
             Alert.alert(t('errors.generic'));
           })
           .finally(() => {

@@ -43,11 +43,13 @@ REC_500 = (255, 77, 90)
 WHITE = (255, 255, 255)
 
 # Store sizes (portrait). Verified 2026-10-21 against Apple's "Screenshot specifications"
-# page; Google's help page was unreachable from the authoring environment (see README).
+# page (13" iPad added and re-read 2026-12-13); Google's help page was unreachable from the
+# authoring environment (see README). checkShots.js holds the same sizes (a test keeps them in step).
 SIZES = {
     "ios-6.9": (1320, 2868),  # iPhone, Dynamic Island large display
     "ios-6.5": (1284, 2778),  # iPhone, Face ID large display (also accepts 1242x2688)
     "ios-6.1": (1206, 2622),  # iPhone, Dynamic Island medium display ("required" per Apple)
+    "ios-13": (2064, 2752),  # iPad 13" display (also accepts 2048x2732); required when the app runs on iPad
     "play-phone": (1080, 1920),  # Google Play phone, 9:16
 }
 FEATURE_GRAPHIC = (1024, 500)
@@ -232,7 +234,8 @@ def device(shot: Image.Image, screen_w: int) -> Image.Image:
     screen_h = round(shot.height * screen_w / shot.width)
     screen = shot.resize((screen_w, screen_h), Image.LANCZOS)
     bezel = max(8, round(screen_w * 0.028))
-    radius = round(screen_w * 0.12)
+    # A tablet capture (iPad, about 4:3) has much smaller corners relative to its width than a phone.
+    radius = round(screen_w * (0.12 if screen_h / screen_w > 1.6 else 0.045))
     W, H = screen_w + 2 * bezel, screen_h + 2 * bezel
     dev = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     body = Image.new("RGBA", (W, H), INK_950 + (255,))

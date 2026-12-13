@@ -399,14 +399,30 @@ interface RecordingRow {
   note?: string | null;
 }
 
+/**
+ * Where the storage layer reports a corrupt row it had to read around (codes only, never content).
+ * The diagnostics log registers itself here, so storage does not depend on the services layer.
+ */
+let reportStorageIssue: (code: string) => void = () => {};
+export function setStorageIssueReporter(report: (code: string) => void): void {
+  reportStorageIssue = report;
+}
+
 function parseCues(json: string | null): Cue[] | null {
   if (!json) return null;
   try {
     const v = JSON.parse(json) as unknown;
-    return Array.isArray(v) ? (v as Cue[]).map(sanitizeCue) : null;
+    if (Array.isArray(v)) return (v as Cue[]).map(sanitizeCue);
   } catch {
-    return null;
+    // Falls through: the parse error quotes part of the caption text, so it is not logged.
   }
+  // Unreadable captions show as "no captions"; the log says why instead of failing silently.
+  try {
+    reportStorageIssue('captions_json_invalid');
+  } catch {
+    // Reporting must never break reading the take.
+  }
+  return null;
 }
 
 const toRecording = (r: RecordingRow): Recording => ({

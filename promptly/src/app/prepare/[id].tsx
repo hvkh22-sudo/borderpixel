@@ -12,7 +12,7 @@ import { Section } from '../../components/Section';
 import { Segmented } from '../../components/Segmented';
 import { Stepper } from '../../components/Stepper';
 import { Text } from '../../components/Text';
-import { checkFeature } from '../../features/monetization/entitlements';
+import { checkFeature, LIMITS } from '../../features/monetization/entitlements';
 import { shouldShowSetupTip } from '../../features/onboarding/firstRun';
 import { MicCheckSheet, VERDICT_SHORT } from '../../features/recording/MicCheckSheet';
 import type { MicVerdict } from '../../features/recording/micCheck';
@@ -162,7 +162,7 @@ export default function Prepare() {
           </Text>
           {voiceSupported && voiceGate.allowed && voiceGate.reason === 'trial' ? (
             <Text variant="caption" muted>
-              {t('firstRun.setupVoiceTrial')}
+              {t('firstRun.setupVoiceTrial', { n: LIMITS.freeVoiceFollowSessions })}
             </Text>
           ) : null}
         </InlineTip>
@@ -218,13 +218,18 @@ export default function Prepare() {
           <Text variant="caption" muted>
             {modeHint}
           </Text>
-          {!voiceSupported ? (
+          {!vfSupport.ok ? (
             <Text variant="caption" muted>
-              {vfSupport.ok ? '' : `${t('prepare.voiceUnavailable')} ${t(`support.${vfSupport.reason}`)}`}
+              {`${t('prepare.voiceUnavailable')} ${t(`support.${vfSupport.reason}`)}`}
             </Text>
           ) : voiceGate.allowed && voiceGate.reason === 'trial' ? (
             <Text variant="caption" muted>
               {t('prepare.voiceTrial', { n: voiceGate.remaining ?? 0 })}
+            </Text>
+          ) : !voiceGate.allowed ? (
+            // Says why Voice Follow is back to Timed once the free takes are used up.
+            <Text testID="prepare-voice-trial-used" variant="caption" muted>
+              {t('prepare.voiceTrialUsed', { n: LIMITS.freeVoiceFollowSessions })}
             </Text>
           ) : null}
         </View>

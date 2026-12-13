@@ -2,7 +2,9 @@
 # Google Play screenshot drafts from the emulator with the store flow (11), a clean status bar (demo
 # mode) and the system bars cropped so the shot is within Play's 2:1 aspect limit.
 # Usage: play-store-android.sh [en|he]   (he: call while the system language is Hebrew)
-# Copies them under e2e/play/ (artifact; previews printed by print-failure-shots.sh). Non-gating.
+# Copies them under e2e/play/ (artifact; previews printed by print-failure-shots.sh). Non-gating here:
+# the frame-play job in promptly-ci.yml frames them (play-phone) and fails when a language has fewer
+# than 2 shots or a size breaks Play's rules (scripts/store-screenshots/checkShots.js).
 L="${1:-en}"
 echo "--- Play store screenshots (11, $L)"
 if [ "$L" = "he" ]; then

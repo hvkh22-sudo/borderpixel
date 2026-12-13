@@ -34,7 +34,7 @@ export default function Templates() {
           testID={`template-${tpl.id}`}
           accessibilityLabel={`${tpl.title}, ${t('templates.length', { n: tpl.targetSec })}`}
           accessibilityHint={tpl.description}
-          onPress={once(() => use(tpl))}
+          onPress={once(() => use(tpl), 'create_from_template')}
         >
           <View style={styles.row}>
             <Text variant="headline" style={styles.flex}>

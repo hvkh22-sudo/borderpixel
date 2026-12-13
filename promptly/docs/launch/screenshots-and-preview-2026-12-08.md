@@ -1,9 +1,12 @@
-# Store screenshots with captions, and the preview video (v2, 2026-12-08)
+# Store screenshots with captions, and the preview video (v3, 2026-12-13)
 
 Updates `store-listing-draft.md` (screenshot plan) and `docs/marketing/launch-kit.md` §1 (preview
-video) with what was added on 2026-12-08: templates, pause/emphasis marks, the fit meter, best take
-and notes. Same approvals as the listing (name, claims). Captures must come from the real app;
-device frames and caption bands are added around the capture, never inside it.
+video). v3 (2026-12-13) makes the plan match `scripts/store-screenshots/manifest.json` one to one
+(the 5 launch shots, same files and headlines) and the production build: captions leave the app as
+an SRT file next to the video, and the AI Studio is off. Same approvals as the listing (name,
+claims). Captures must come from the real app, taken in the production build (or a TestFlight
+build, which has the same flags); device frames and caption bands are added around the capture,
+never inside it.
 
 **Claims rule:** "on your phone" for captions holds where on-device recognition exists (enforced for
 iPhone captions; not for every Android device or language). Voice Follow: say "on supported
@@ -11,31 +14,56 @@ phones" if space allows. No AI wording while the AI Studio is off.
 
 ## 1. Screenshots: order, source and caption
 
-Headline ≤ 30 characters (checked by script), shown above the capture. Hebrew captions follow the
+The launch set is `manifest.json`: file names, EN/HE headlines and sublines live there and
+`frame.py` draws them (a test keeps this table equal to the manifest). `frame.py` wraps a headline
+to at most 2 lines and shrinks it to fit; there is no character limit. Hebrew captions follow the
 in-app glossary and never gender the reader. Other languages: translate from the EN column during
-the native review (see `store-listing-localized-draft.md`).
+the native review (see `store-listing-localized-draft.md`). The AI Script Studio shot is kept
+apart in `manifest-ai.json` and is framed only for a build with AI enabled.
 
-| # | Screen (real app) | Headline EN | Headline HE | Source |
-|---|---|---|---|---|
-| 1 | Record screen, prompter over the camera, a person speaking | Your script, right by the lens | התסריט ממש ליד העדשה | Phone only (simulators show a test pattern) |
-| 2 | Voice Follow running: spoken words dimmed, the next line highlighted | Scrolls as you speak | גולל בקצב הדיבור | Phone only (needs real speech) |
-| 3 | Editor opened from a template: blank counter + fit meter ("Fits 30 s") | Start from a template | מתחילים מתבנית | CI capture possible (flow 17 screenshot `17-2-editor-blanks`) |
-| 4 | Prompter showing `//` pauses and an `*emphasised*` word | Mark pauses and key words | מסמנים הפסקות ומילים חשובות | Phone, or simulator with a sample script (no camera needed for the prompter text) |
-| 5 | Captions editor with a styled caption on the video | Captions made on your phone | כתוביות שנוצרות בטלפון | Phone (emulator video is a test pattern) |
-| 6 | Takes list: one take starred as best, with a short note | Keep your best take | שומרים את הטייק הכי טוב | Phone (needs takes) |
-| 7 | Export screen after "Saved" | No watermark. Ready to post. | בלי סימן מים. מוכן לפרסום. | Phone |
+| # | File | Screen (real app, production build) | Headline EN | Headline HE | Source |
+|---|---|---|---|---|---|
+| 1 | `01-camera-prompter.png` | Record screen, prompter over the camera, a person speaking | Your script, right under the camera | התסריט שלכם, ממש מתחת למצלמה | Phone only (the simulator has no camera, the emulator shows a test scene) |
+| 2 | `02-voice-follow.png` | Voice Follow running: spoken words dimmed, the script moving with the voice | Scrolls as you speak | התסריט זז כשאתם מדברים | Phone only (needs real speech) |
+| 3 | `03-captions.png` | Captions editor of a take: the cues matched to the script, one being edited | Captions matched to your script | כתוביות שתואמות לתסריט | Phone (needs a real take); production build, whose captions editor has text and timing only |
+| 4 | `05-library.png` | Home with the sample script and a few others listed | All your scripts in one place | כל התסריטים במקום אחד | CI capture possible (flow 11 screenshot `4-home`) |
+| 5 | `06-export.png` | Export screen after "Saved", with the SRT file offered next to the video | Export without a watermark | ייצוא בלי סימן מים | Phone |
 
-Sizes: App Store needs the largest current iPhone set (verify the required size at submission);
-Google Play phone screenshots 9:16, at least 320 px. CI captures are for layout review only.
+Sizes (Apple's "Screenshot specifications" page, re-read 2026-12-13): iPhone 6.9" 1320×2868,
+6.5" 1284×2778, and 6.3"/6.1" 1206×2622 (Apple asks for at least one shot of this medium group);
+iPad 13" 2064×2752, required because the app runs on iPad. Google Play phone: framed at 1080×1920
+from 1080×2160 captures; Play's limits as noted in `scripts/store-screenshots/README.md` (2 to 8
+per device type, 320–3840 px per side, at most 2:1; Google's help page was not reachable from
+the authoring environment, re-check in Play Console). `frame.py` makes every size; the CI jobs
+run `scripts/store-screenshots/checkShots.js`, which fails on a short set or a wrong size.
 
 Sample content for captures (no real names, nothing personal): the store sample script
 "3 habits for better videos", a template filled in with neutral text, and a take note like
 "Best energy, slight stumble at the end".
 
-## 2. Preview video v2 (25–28 s, portrait, no voice-over)
+### CI-captured drafts (simulator and emulator, for layout review)
+
+Flow 11 (`.maestro/11-store.yaml`) captures the 5 screens that need no camera: welcome, editor,
+setup, home and templates. Their captions are in `manifest-simulator.json`. Only `4-home` is also
+a launch shot (row 4 above); the others are drafts until the founder picks the final set.
+
+| Set | Where | Framed sizes | Check |
+|---|---|---|---|
+| en, he (iPhone) | `promptly-store-screenshots`, job `screenshots` (largest iPhone simulator) | ios-6.9, ios-6.5, ios-6.1 (job `frame`) | 5 raw shots per set at an Apple iPhone size; 5 framed per size, exact size, no alpha |
+| ipad-en, ipad-he | same job, largest iPad simulator (13-inch preferred) | ios-13 (job `frame`) | 5 raw shots per set at an Apple 13" iPad size; 5 framed, exact size, no alpha |
+| play-en, play-he | `promptly-ci`, job `android-e2e` (`play-store-android.sh`), framed by job `frame-play` | play-phone, plus the feature graphic | at least 2 raw shots per language (5 expected) within Play's limits; framed 1080×1920, no alpha |
+
+The iOS screenshots workflow builds the app with no `EXPO_PUBLIC_*` flags, which is the production
+flag set. The Android CI test APK is built with the internal preview flags (captions rendered into
+the video), so its welcome screen promises more than the store build: `frame-play` checks that
+shot raw but does not frame it. Start the iOS workflow by hand: Actions > promptly-store-screenshots >
+Run workflow (choose the branch), or `gh workflow run promptly-store-screenshots.yml --ref <branch>`.
+
+## 2. Preview video v3 (25–28 s, portrait, no voice-over)
 
 Apple: captured from the app itself on a real iPhone, 15–30 s, no device frames or footage that is
-not the app. Play: a YouTube link; the same footage works.
+not the app. Play: a YouTube link; the same footage works. Record it from a TestFlight build, so
+every screen is the one that ships.
 
 | Time | On screen (real app) | Text overlay EN / HE |
 |---|---|---|
@@ -43,9 +71,9 @@ not the app. Play: a YouTube link; the same footage works.
 | 3–6 s | Editor: fill one blank, the fit meter turns to "Fits 30 s"; tap the pause button, `//` appears | Know it fits before you record / יודעים שזה נכנס עוד לפני ההקלטה |
 | 6–13 s | Record with Voice Follow: the script moves with the voice; the `//` pause holds | It follows your voice / עוקב אחרי הקול שלכם |
 | 13–16 s | Speaker stops mid-sentence: the prompter waits; resumes | Pause anytime. It waits. / עוצרים, והוא מחכה |
-| 16–21 s | Take screen: star the take as best → Add captions → pick a style | Captions made on your phone / כתוביות שנוצרות בטלפון |
-| 21–25 s | Export → Save to Photos → "Saved" | No watermark / בלי סימן מים |
-| 25–28 s | App icon + working name | Teleprompter that follows you / טלפרומפטר שעוקב אחרי הקול |
+| 16–21 s | Take screen: star the take as best → Captions → fix one word in the captions editor | Captions matched to your script / כתוביות שתואמות לתסריט |
+| 21–25 s | Export → Save to Photos → "Saved", the SRT file offered next to the video | Export without a watermark / ייצוא בלי סימן מים |
+| 25–28 s | App icon + working name | Teleprompter that follows you / טלפרומפטר שעוקב אחריכם |
 
 Before recording: verify on the same phone that Voice Follow holds at `//` and that the prompter
 waits when the speaker stops (both are claims in the overlay). Clean status bar, native resolution,
@@ -53,11 +81,15 @@ Do Not Disturb on.
 
 ## 3. What is blocked or untested
 
-- Captures 1, 2, 5, 6 and 7 and the whole preview video need a real phone and a person on camera.
-- Capture 3 can come from CI once flow 17 has run (it is new and non-gating).
+- Launch shots 1, 2, 3 and 5 and the whole preview video need a real phone and a person on camera.
+- Launch shot 4 (`05-library.png`) can come from the CI capture `4-home` (iPhone, iPad, Play).
 - No screenshot shows the AI Studio while it is off (founder approval needed to turn it on).
+- The framed Play welcome shot waits for a CI APK with the production flag set.
 
 ## 4. Review of the CI-framed set (2026-12-10)
+
+Kept for the record. The welcome shot (`1-welcome`) predates the 2026-12-13 welcome copy change,
+so this review is superseded once the re-run on the current commit has been reviewed (§5).
 
 Run `promptly-store-screenshots` 48418593763 (commit dda57bb). Reviewed by eye from the
 JPEG previews the frame job prints into its log: EN and HE, iPhone 6.9", shots 01–05.
