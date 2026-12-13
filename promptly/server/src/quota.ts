@@ -19,6 +19,15 @@ export interface QuotaStore {
   cacheTake<T>(scope: string, key: string, now: number): Promise<T | null>;
   /** Atomically sets counter `key` to `value` iff value > current; returns whether it advanced. */
   advance(scope: string, key: string, value: number): Promise<boolean>;
+  /** Deletes a cache entry iff its stored value is exactly `value`, expired or not; returns whether it did. */
+  cacheDeleteIf(scope: string, key: string, value: string): Promise<boolean>;
+  /**
+   * Deletes everything stored in `scope` (counters, cache, pending alarm) in one atomic step, and
+   * returns the names of the cache entries it deleted (expired ones included). Idempotent. Atomic:
+   * no other write to the scope can land between the listing and the deletion, so what the caller
+   * learns is exactly what was erased.
+   */
+  eraseScope(scope: string): Promise<string[]>;
 }
 
 export class MemoryQuotaStore implements QuotaStore {
@@ -71,6 +80,28 @@ export class MemoryQuotaStore implements QuotaStore {
     if (value <= (this.counters.get(id) ?? 0)) return false;
     this.counters.set(id, value);
     return true;
+  }
+  /** Test helper: names of cache entries in `scope` starting with `prefix`, expired ones included. */
+  async cacheKeys(scope: string, prefix: string) {
+    const start = this.k(scope, prefix);
+    return [...this.cache.keys()].filter((id) => id.startsWith(start)).map((id) => id.slice(scope.length + 1)).sort();
+  }
+  async cacheDeleteIf(scope: string, key: string, value: string) {
+    const id = this.k(scope, key);
+    if (this.cache.get(id)?.value !== value) return false;
+    this.cache.delete(id);
+    return true;
+  }
+  async eraseScope(scope: string) {
+    const start = this.k(scope, '');
+    const erased = [...this.cache.keys()].filter((id) => id.startsWith(start)).map((id) => id.slice(start.length));
+    for (const m of [this.counters, this.cache]) for (const id of [...m.keys()]) if (id.startsWith(start)) m.delete(id);
+    return erased.sort();
+  }
+  /** Test helper: how many entries of any kind `scope` holds. */
+  scopeSize(scope: string): number {
+    const start = this.k(scope, '');
+    return [this.counters, this.cache].reduce((n, m) => n + [...m.keys()].filter((id) => id.startsWith(start)).length, 0);
   }
 }
 

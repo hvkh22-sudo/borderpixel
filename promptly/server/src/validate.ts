@@ -12,6 +12,10 @@ export const LIMITS = {
   maxBodyBytes: 64_000,
 } as const;
 
+/** App user id (the anonymous RevenueCat ID, sent as `x-app-user-id`). One rule for every route that takes one. */
+const APP_USER_ID_RE = /^[A-Za-z0-9$:_\-.]{8,128}$/;
+export const isValidAppUserId = (v: unknown): v is string => typeof v === 'string' && APP_USER_ID_RE.test(v);
+
 const TOOLS = new Set(['generate', 'improve', 'shorten', 'conversational', 'hook', 'tone', 'platform']);
 const PLATFORMS = new Set(['tiktok', 'reels', 'shorts', 'youtube']);
 const TONES = new Set(['professional', 'friendly', 'energetic', 'educational', 'persuasive', 'humorous']);

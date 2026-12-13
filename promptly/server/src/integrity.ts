@@ -49,7 +49,7 @@ export const INTEGRITY_DEFAULTS = {
   unverifiedPaidPerDay: 30,
 } as const;
 
-const ATTESTED_KEY_TTL_MS = 400 * 24 * 60 * 60 * 1000;
+export const ATTESTED_KEY_TTL_MS = 400 * 24 * 60 * 60 * 1000;
 const NONCE_RE = /^[A-Za-z0-9_-]{43}$/;
 const KEY_ID_RE = /^[A-Za-z0-9+/]{43}=$/;
 
@@ -72,6 +72,19 @@ export interface Ctx {
 }
 
 const userScope = (userId: string) => `user:${userId}`;
+
+/** Shared scope holding App Attest key ownership (`aakey_owner:<keyId>` → user id). */
+const INTEGRITY_SCOPE = 'integrity';
+const ownerKey = (keyId: string) => `aakey_owner:${keyId}`;
+/**
+ * Per-user index (cache entries `aakey_idx:<keyId>` in the user's own scope) of the key ids whose
+ * ownership record names this user, so a deletion request can find them: the shared records are keyed
+ * by key id, not by user id. Each entry expires with its binding plus a grace period, so the cache
+ * pruner removes it, but only after the shared record it points to has expired and had time to be pruned.
+ */
+export const APP_ATTEST_INDEX_PREFIX = 'aakey_idx:';
+export const APP_ATTEST_INDEX_GRACE_MS = 30 * 24 * 60 * 60 * 1000;
+const indexKey = (keyId: string) => `${APP_ATTEST_INDEX_PREFIX}${keyId}`;
 
 /** Issues a single-use, short-lived server nonce scoped to the user (stored in the Durable Object). */
 export async function issueChallenge(ctx: Ctx, userId: string, day: string): Promise<{ challenge: string; expiresAt: number } | null> {
@@ -123,16 +136,60 @@ export async function registerAppAttestKey(
       rootCaDer: ctx.integrity.appAttestRootCa,
     });
     // A key may only ever belong to one app user id (replay of a stolen attestation).
-    const owner = await ctx.store.cacheGet<string>('integrity', `aakey_owner:${input.keyId}`, ctx.now());
+    const owner = await ctx.store.cacheGet<string>(INTEGRITY_SCOPE, ownerKey(input.keyId), ctx.now());
     if (owner && owner !== userId) return { ok: false, reason: 'key_bound_to_other_user' };
     const expiresAt = ctx.now() + ATTESTED_KEY_TTL_MS;
-    await ctx.store.cachePut('integrity', `aakey_owner:${input.keyId}`, userId, expiresAt);
+    const scope = userScope(userId);
+    // Index first: a failure between the two writes must never leave a binding erasure cannot find.
+    await ctx.store.cachePut(scope, indexKey(input.keyId), 1, expiresAt + APP_ATTEST_INDEX_GRACE_MS);
+    await ctx.store.cachePut(INTEGRITY_SCOPE, ownerKey(input.keyId), userId, expiresAt);
     const stored: StoredKey = { publicKeySpki: key.publicKeySpki, environment: key.environment };
-    await ctx.store.cachePut(userScope(userId), `aakey:${input.keyId}`, stored, expiresAt);
+    await ctx.store.cachePut(scope, `aakey:${input.keyId}`, stored, expiresAt);
+    // A deletion request may have erased the user's scope after the index write. Erasure removes the
+    // shared records it finds in the erased scope, but one written after that would be orphaned:
+    // the index is gone, so undo the registration (the app sets up a key again when asked to).
+    if ((await ctx.store.cacheGet(scope, indexKey(input.keyId), ctx.now())) === null) {
+      await ctx.store.cacheDeleteIf(INTEGRITY_SCOPE, ownerKey(input.keyId), userId);
+      await ctx.store.cacheTake(scope, `aakey:${input.keyId}`, ctx.now());
+      return { ok: false, reason: 'erased_during_registration' };
+    }
     return { ok: true };
   } catch (e) {
     return { ok: false, reason: e instanceof AppAttestError ? e.reason : 'verify_error' };
   }
+}
+
+/**
+ * Deletion request, after the user's scope was erased: removes every shared App Attest ownership
+ * record that names `userId`, expired or not. `keyIds` come from what `eraseScope` reported deleting
+ * from the user's scope (`appAttestKeyIds`: its index entries plus its `aakey:` records, for keys
+ * registered before the index existed). Taking them from the atomic erase leaves no window in which a concurrent
+ * registration is missed (registerAppAttestKey undoes one whose index was erased under it). A record
+ * now naming another user is left alone. Returns how many records were deleted.
+ */
+export async function forgetAppAttestOwnership(store: QuotaStore, userId: string, keyIds: string[]): Promise<number> {
+  let deleted = 0;
+  for (const keyId of keyIds) if (await store.cacheDeleteIf(INTEGRITY_SCOPE, ownerKey(keyId), userId)) deleted++;
+  return deleted;
+}
+
+/** Key ids named by the cache entries an erased user scope held (index entries and `aakey:` records). */
+export function appAttestKeyIds(erasedCacheKeys: string[]): string[] {
+  const keyIds = new Set<string>();
+  for (const k of erasedCacheKeys) {
+    if (k.startsWith(APP_ATTEST_INDEX_PREFIX)) keyIds.add(k.slice(APP_ATTEST_INDEX_PREFIX.length));
+    else if (k.startsWith('aakey:')) keyIds.add(k.slice('aakey:'.length));
+  }
+  return [...keyIds];
+}
+
+/**
+ * Erasure failed after the user's scope was erased: writes the index entries back (nothing else), so a
+ * repeated deletion request can still find the shared ownership records.
+ */
+export async function reindexAppAttestKeys(store: QuotaStore, userId: string, keyIds: string[], now: number): Promise<void> {
+  const expiresAt = now + ATTESTED_KEY_TTL_MS + APP_ATTEST_INDEX_GRACE_MS;
+  for (const keyId of keyIds) await store.cachePut(userScope(userId), indexKey(keyId), 1, expiresAt);
 }
 
 export type IntegrityOutcome =

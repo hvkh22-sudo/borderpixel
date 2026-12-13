@@ -5,6 +5,7 @@ compatibility_flags = ["nodejs_compat"]
 
 # Deploying this creates billable infrastructure — founder approval required.
 # Secrets: wrangler secret put ANTHROPIC_API_KEY / REVENUECAT_SECRET_KEY / PLAY_INTEGRITY_SA_JSON
+# Optional secret: ADMIN_TOKEN (>= 32 chars, enables POST /admin/delete-user; docs/launch/data-deletion-runbook.md)
 
 [vars]
 AI_ENABLED = "false"           # kill switch; set "true" only after approval

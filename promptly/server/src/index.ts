@@ -4,6 +4,7 @@
  */
 import { DurableObject } from 'cloudflare:workers';
 
+import { handleAdmin } from './admin';
 import { fetchEntitlement } from './entitlements';
 import { handle, type HandlerConfig } from './handler';
 import { aiGate } from './gate';
@@ -11,6 +12,8 @@ import { INTEGRITY_DEFAULTS, parseIntegrityMode, type IntegrityDeps } from './in
 import { AnthropicLlm } from './llm';
 import { decodeIntegrityToken, parseServiceAccount } from './playIntegrity';
 import {
+  CACHE_PREFIX,
+  PRUNE_BATCH,
   dayCounterPrefix,
   nextDayPruneAt,
   pruneCacheBatch,
@@ -56,6 +59,11 @@ export interface Env {
   PAID_REQUIRES_INTEGRITY?: string;
   /** 'true' lets sandbox (test) purchases grant paid AI allowances. Off in production. */
   ALLOW_SANDBOX_PURCHASES?: string;
+  /**
+   * Secret (optional): bearer token for POST /admin/delete-user (data deletion requests). Unset or
+   * shorter than 32 characters → the route does not exist. See docs/launch/data-deletion-runbook.md.
+   */
+  ADMIN_TOKEN?: string;
   COUNTERS: DurableObjectNamespace<Counters>;
 }
 
@@ -140,6 +148,36 @@ export class Counters extends DurableObject {
     await this.ctx.storage.put(key, value);
     return true;
   }
+  /** All keys under `prefix`, a page at a time (a user's cache entries stay few). */
+  private async keysWithPrefix(prefix: string): Promise<string[]> {
+    const out: string[] = [];
+    let startAfter: string | undefined;
+    for (;;) {
+      const page = await this.ctx.storage.list({ prefix, startAfter, limit: PRUNE_BATCH });
+      const keys = [...page.keys()];
+      out.push(...keys.map((k) => k.slice(prefix.length)));
+      if (keys.length < PRUNE_BATCH) return out;
+      startAfter = keys[keys.length - 1];
+    }
+  }
+  async cacheDeleteIf(key: string, value: string): Promise<boolean> {
+    const e = await this.ctx.storage.get<{ value: unknown }>(`${CACHE_PREFIX}${key}`);
+    if (e?.value !== value) return false;
+    await this.ctx.storage.delete(`${CACHE_PREFIX}${key}`);
+    return true;
+  }
+  /**
+   * Data deletion request: the whole object's storage, and the day-counter alarm, are removed.
+   * Returns the names of the cache entries that were deleted. Atomic: the object's input gate holds
+   * other requests back while this method awaits only its own storage, so no write lands between
+   * the listing and deleteAll().
+   */
+  async eraseScope(): Promise<string[]> {
+    const erased = await this.keysWithPrefix(CACHE_PREFIX);
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
+    return erased;
+  }
 }
 
 class DurableQuotaStore implements QuotaStore {
@@ -174,6 +212,12 @@ class DurableQuotaStore implements QuotaStore {
   advance(scope: string, key: string, value: number) {
     return this.stub(scope).advance(key, value);
   }
+  cacheDeleteIf(scope: string, key: string, value: string) {
+    return this.stub(scope).cacheDeleteIf(key, value);
+  }
+  eraseScope(scope: string) {
+    return this.stub(scope).eraseScope();
+  }
 }
 
 const num = (v: string | undefined, fallback: number) => {
@@ -200,6 +244,11 @@ function integrityDeps(env: Env): IntegrityDeps {
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
+    const log = (entry: Record<string, string | number>) => console.log(JSON.stringify(entry));
+    // Before the AI gate: deletion requests must work while AI is switched off. Disabled or not an
+    // admin request → null, and the request continues exactly like any other path.
+    const admin = await handleAdmin(req, { store: new DurableQuotaStore(env.COUNTERS), adminToken: env.ADMIN_TOKEN, log });
+    if (admin) return admin;
     const gate = aiGate(env);
     if (!gate.open) {
       return new Response(JSON.stringify({ error: gate.error }), { status: gate.status, headers: { 'content-type': 'application/json' } });
@@ -222,7 +271,7 @@ export default {
       entitlement: (id) => fetchEntitlement(id, env.REVENUECAT_SECRET_KEY, Date.now(), env.ALLOW_SANDBOX_PURCHASES === 'true'),
       now: Date.now,
       config,
-      log: (entry) => console.log(JSON.stringify(entry)),
+      log,
       integrity: integrityDeps(env),
     });
   },

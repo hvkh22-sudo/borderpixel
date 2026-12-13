@@ -15,7 +15,7 @@ import { LlmError, type LlmUsage } from './llm';
 import { SYSTEM_PROMPT, buildUserPrompt } from './prompts';
 import type { QuotaStore } from './quota';
 import type { Entitlement, LlmClient, StudioResponse } from './types';
-import { LIMITS, parseStudioRequest } from './validate';
+import { LIMITS, isValidAppUserId, parseStudioRequest } from './validate';
 
 export interface HandlerConfig {
   freePerMonth: number;
@@ -54,10 +54,9 @@ const INTEGRITY_OFF: IntegrityDeps = {
   },
 };
 
-const json = (status: number, body: unknown) =>
+export const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
-const USER_ID_RE = /^[A-Za-z0-9$:_\-.]{8,128}$/;
 const ENTITLEMENT_TTL_MS = 10 * 60 * 1000;
 const MICRO = 1_000_000;
 /** Three one- or two-sentence openings fit comfortably. */
@@ -147,7 +146,8 @@ export function ipKey(ip: string | null): string {
   return `ip6:${prefix.map((g) => g.toLowerCase().replace(/^0+(?=.)/, '')).join(':')}::/64`;
 }
 
-async function readJson(req: Request): Promise<{ raw: string; body: unknown } | { error: Response }> {
+/** Reads a JSON body capped at LIMITS.maxBodyBytes (413 above it, 400 when not JSON). */
+export async function readJson(req: Request): Promise<{ raw: string; body: unknown } | { error: Response }> {
   const length = Number(req.headers.get('content-length') ?? '0');
   if (length > LIMITS.maxBodyBytes) return { error: json(413, { error: 'too_large' }) };
   const raw = await readCapped(req, LIMITS.maxBodyBytes);
@@ -162,7 +162,7 @@ async function readJson(req: Request): Promise<{ raw: string; body: unknown } | 
 export async function handle(req: Request, deps: Deps): Promise<Response> {
   const url = new URL(req.url);
   const userId = req.headers.get('x-app-user-id') ?? '';
-  if (!USER_ID_RE.test(userId)) return json(401, { error: 'unauthorized' });
+  if (!isValidAppUserId(userId)) return json(401, { error: 'unauthorized' });
   const { month, day, monthResetsAt } = periodKeys(deps.now());
 
   const ip = ipKey(req.headers.get('cf-connecting-ip'));

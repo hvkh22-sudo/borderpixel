@@ -113,8 +113,77 @@ deleted when the same counter is first written on a later day, and (since 2026-1
 Object alarm a few minutes after the next UTC midnight, so the last counter of an IP address that
 never returns is gone within about 24 hours too (`pruneDayCounters` in `server/src/quota.ts`). Expired
 cache entries (unredeemed integrity challenges) are removed on the next cache write. Monthly and lifetime counters are kept.
+App Attest key records (`aakey:`) and ownership records (`aakey_owner:`) expire after 400 days; the
+per-user ownership index entry (`aakey_idx:`, since 2026-12-13) expires 30 days after its key, so the
+same pruner removes it once the shared record it points to has had time to be pruned.
 Challenges per user per day: 60 (was 300). The budget reservation assumes up to 3 input tokens per
 character plus 2,000 tokens for the schema.
+
+### Deletion requests (2026-12-13, `server/src/admin.ts`)
+The privacy policy promises: email support with the anonymous purchase ID from Settings › Privacy &
+data, and the server's data for it is deleted within 30 days. Operator steps:
+`docs/launch/data-deletion-runbook.md`.
+
+`POST /admin/delete-user`, header `Authorization: Bearer <ADMIN_TOKEN>`, body `{"userId": "<id>"}`.
+- **Off unless configured:** with the `ADMIN_TOKEN` secret unset or shorter than 32 characters the
+  route does not exist; the request continues to the public API like any unknown path (404 with an
+  app user id header, the usual 401 without one, 503 while the AI gate is closed).
+- Wrong or missing token: 401 `{"error":"unauthorized"}`, compared in constant time (SHA-256 of both
+  sides, then a byte-wise XOR compare). The user id must pass the same validator as `x-app-user-id`
+  (`isValidAppUserId` in `validate.ts`), otherwise 400 `invalid_user_id`.
+- Runs **before** the AI kill switch and the public routes: works while `AI_ENABLED` is off, consumes
+  no IP, quota or budget counter, needs no integrity token. It sends no CORS headers, so a browser
+  page cannot call it (the `Authorization` header forces a preflight, which gets no grant).
+- Answers 200 `{"erased": true}` whether or not anything was stored (repeatable; does not reveal
+  whether the ID was known). Logs `admin_user_erased` with a count of shared records, never the ID.
+
+**What it erases**
+- The user's whole Durable Object (`user:<id>`, `ctx.storage.deleteAll()` plus `deleteAlarm()`):
+  monthly / lifetime / credit-pack counters, the cached RevenueCat entitlement, App Attest key records
+  (`aakey:`) and assertion counters (`aactr:`), unredeemed challenges, `chal_issued:` / `unverified:`
+  day counters, the pruning bookkeeping, and the ownership index below. The erase is one atomic
+  Durable Object call that also reports which cache entries it deleted.
+- App Attest key ownership records in the shared `integrity` scope (`aakey_owner:<keyId>` → user id),
+  expired ones included (they stay stored until the rolling pruner reaches them). They are keyed by
+  key id, so since 2026-12-13 each registration first records the key id in an index entry inside the
+  user's own scope (`aakey_idx:<keyId>`, a cache entry that expires 30 days after the key); keys
+  registered earlier are found through the user's `aakey:` records. Key ids come from what the atomic
+  erase reported, and the shared records are deleted **after** it. A record that now names another
+  user is never deleted.
+- **Racing a key registration:** the user's app may attest a key while the request runs. Because the
+  key ids come from the atomic erase, a registration whose index entry was written before the erase
+  is found; one whose index entry was erased under it checks for that entry after writing, and undoes
+  its shared record and key record (answers 400 `attestation_failed`; the app sets up a key again on
+  its next `integrity_required`). Covered by tests that inject the registration at each step.
+- **Failures:** if deleting the shared records fails (after one in-request retry), the index entries
+  are written back into the user's scope before answering 503 `erase_failed`, so repeating the request
+  still finds them. Not covered: a failure in which the erase commits but its answer is lost on the way
+  back to the Worker (the key ids are then unknown); the shared records expire after 400 days.
+- **Requests in flight:** a studio or balance request already running for the user can write a counter
+  (a refund, an entitlement cache entry) into the freshly erased scope. Ask the user to stop using AI
+  features before the request if that matters; the runbook says what to tell them.
+
+**What remains, and why**
+- Per-IP day counters (`d:` / `b:` / `i:` in `ip:` / `ip6:` scopes): contain no user ID, cannot be
+  linked to it, and are deleted within about 24 hours anyway (alarm after UTC midnight).
+- Global spend totals (`spend:` / `spend_free:` in `global`): aggregate micro-dollar sums with no ID,
+  pruned daily.
+- Cloudflare's own request logs / observability (if enabled in the dashboard): the ID travels in the
+  `x-app-user-id` header of normal API calls and in the deletion request body; the Worker never logs it,
+  but Cloudflare's platform logs are governed by the account's log settings and retention.
+- RevenueCat's customer record for the ID (purchases, entitlement history): held by RevenueCat, not by
+  the Worker. Delete the customer in RevenueCat as part of the same request (see the runbook).
+- Anthropic: the ID is never sent there. Script text sent for AI requests is kept by Anthropic under
+  its own retention terms and is not linked to the ID by the Worker.
+- If the same app install calls the API again after deletion, new counters start from zero under the
+  same ID (the ID lives on the device).
+
+Not unit-testable in Node: the Durable Object methods (`eraseScope`, prefix listing, and the
+input-gate atomicity the race handling relies on). Checked on
+2026-12-13 against a local `wrangler dev` (workerd, local state only): a user's 60 daily challenges
+were used up, the deletion route answered 200, the same user could then get a challenge again while a
+second user's exhausted counter stayed at its limit; a second deletion answered 200; no log line held
+the ID. Not run against a deployed Worker.
 
 ## Before production (required)
 - Device integrity: configure Team ID / package / cert digests / service account, verify on real
