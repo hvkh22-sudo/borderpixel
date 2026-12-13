@@ -1,0 +1,1012 @@
+# Autonomous backlog for overnight work (2026-12-13)
+
+One merged backlog built from 278 raw items from six scouts (plans, code, docs, ci-e2e, product-ux, launch-ops).
+Duplicates are merged and each merged item names the scouts it came from. Items that are already done or too vague were dropped (see the end of this file).
+Doubtful evidence was spot-checked in the repo before an item was kept. "Checked:" in an item means the claim was re-read in code, config or CI today.
+
+## Rules for whoever picks these up
+
+**Hard limits.** Work that needs any of the following is not autonomous and is listed under "Founder-blocked":
+spend or paid infrastructure (including `AI_ENABLED=true`), the final app name, final prices, store submission, publishing or TestFlight upload, production credentials or secrets, sending private content to a new processor or SDK, material scope changes, legal representations, destructive git, editing `ios/` or `android/`, and anything that needs a real phone.
+
+- `ios/` and `android/` mean the generated prebuild folders `promptly/ios` and `promptly/android`, which are git-ignored (`promptly/.gitignore:44-45`). Native module source under `modules/promptly-media/{ios,android}` counts as source code. Changes to native module behaviour that only a phone can confirm are still deferred to Wave 6. If the founder reads the limit more strictly, move B117 and B118 to the founder-blocked list.
+- **Founder decisions already made, which these items apply:** Voice Follow is free for 10 takes and then Pro. Everything else is free. Burn-in and AI stay OFF in the production build. The support e-mail is the founder's. Android backup is on and disclosed. iPad is supported.
+
+**Verification standard.**
+1. Test first: write a failing test (Jest, Vitest, a Maestro flow or a script check) that shows the problem, then fix it.
+2. Run local checks: `npm run typecheck && npm run lint && npm test` in `promptly/`, plus `cd server && npm run typecheck && npm test` when server code changes.
+3. CI must be green for the pushed commit, with run IDs written in `QUALITY_CHECKLIST.md`. An e2e flow counts only after it has passed on the CI emulator or simulator, not by assuming it would.
+4. Report honestly in three parts: **Implemented** (what changed), **Tested** (which tests or CI runs prove it), and **Not tested** (what still needs a phone, a store, a secret or a founder decision). Never write "verified" for something that was only compiled.
+5. Do not run git commands that rewrite history or delete work. Do not deploy server code. Do not dispatch release or upload workflows.
+
+**Reading an item.** Size: S is under 2 h, M is half a day, L is a day or more. "Parallel" lists the files or folders the item touches and the items it conflicts with. Items in the same wave that touch different files can run at the same time. Within a wave, items are listed in dependency order.
+
+**Counts.** 142 items: 122 autonomous in six waves and 20 founder-blocked.
+
+---
+
+## Wave 1: release configuration, CI evidence and silent data-loss paths
+
+The highest-risk gaps for launch. Today the binary sent to the stores would have burn-in ON. A hidden menu can turn burn-in on in production. The review notes misstate the app. Several storage failures are silent. CI is also cancelling runs, so the 12-13 commits have no CI evidence.
+
+### B1. Confirm CI on HEAD (0b45ee4, which contains 8523b6b to 0b45ee4) and fix any red job
+- Area: ci · Size: S · Scouts: plans
+- Why: The 2026-12-13 checklist row says "CI on 8523b6b: pending". Commits 8523b6b, eabfecc and ee97b25 have **no check runs at all** (checked today with `gh api …/commits/<sha>/check-runs`), probably because of the run-level concurrency cancellations in B2. At the time of writing, HEAD 0b45ee4 had js passed, and android and ios still running.
+- Evidence: `QUALITY_CHECKLIST.md:37`; `gh api` check-runs output for 8523b6b, eabfecc, ee97b25 (empty) and 0b45ee4 (js success, android and ios in progress).
+- Verify: js, android, android-e2e and ios all green on 0b45ee4 or a later commit. Fix any red job test-first. Update `QUALITY_CHECKLIST.md:37` with the run ID.
+- Parallel: read-only until a failure needs a fix. Run it first.
+
+### B2. Move CI concurrency from the whole run to the iOS job
+- Area: ci-throughput · Size: S · Scouts: ci-e2e
+- Why: `group: promptly-ci-<ref>` with `cancel-in-progress: false` queues whole runs, and a newer push cancels the queued one. 11 of the 15 runs listed were cancelled, and three 12-13 commits got no CI result (B1). The JS and Android feedback waits behind a 2 h iOS job.
+- Evidence: `.github/workflows/promptly-ci.yml:13-15` (checked).
+- Verify: push twice in a row. The second run's js and android jobs start at once and only its iOS job waits.
+- Parallel: touches `.github/workflows/promptly-ci.yml`, so it conflicts with B3 and B5. Do B2 before B3.
+
+### B3. Split the iOS CI job into ios-build and ios-e2e
+- Area: ci-perf · Size: M · Scouts: ci-e2e
+- Why: The iOS job ran for 112, 115 and 119 min against a 120 min timeout (build about 43 min, flows about 71 min). One slow runner means a timeout with no diagnostics. A separate e2e job could also be re-run without a rebuild.
+- Evidence: `promptly-ci.yml:151-153` (`timeout-minutes: 120`, checked), `:186-195`, `:207-303`; job timings in run 48420218949.
+- Verify: on push, both jobs finish well under their own timeouts, and ios-e2e downloads `promptly-ios-sim-app` from the same run.
+- Parallel: `promptly-ci.yml`. Do it after B2. It conflicts with B5, B26, B27 and B58.
+
+### B4. Store release builds must build with burn-in OFF and no AI URL, with a guard test on eas.json
+- Area: release-config · Size: M · Scouts: docs, ci-e2e (×2), launch-ops, plans (support e-mail guard)
+- Why: The only routes to the stores (`promptly-testflight.yml --profile testflight` and `promptly-play.yml --profile play`) build with profiles that set `EXPO_PUBLIC_FLAG_BURN_IN=on`. No workflow builds the `production` profile. The public binary would therefore have burn-in and the caption-style Pro perks, against the founder's decision. `storeClaims` checks `production` by default, which is not the profile that gets submitted. The Data safety and App Privacy answers also depend on no store profile setting `EXPO_PUBLIC_AI_BASE_URL`.
+- Evidence: checked `eas.json`: development, preview, testflight and play all set `EXPO_PUBLIC_FLAG_BURN_IN: on`, and production has no env. `promptly-testflight.yml:187,202`; `promptly-play.yml:153,161`; `scripts/storeClaims.js:5`; `docs/launch/data-safety-android.md:8-16`; `release-day-runbook.md` hotfix step 4.
+- Do: add release profiles (or a workflow input) that build with burn-in off and no AI URL. Keep a beta profile with burn-in on for testers if wanted. Make the workflows take the profile as an input that defaults to release. Add a Jest guard in `scripts/__tests__/` that parses eas.json and fails when a release profile sets burn-in on or `EXPO_PUBLIC_AI_BASE_URL`, or resolves an empty support e-mail (the `config.ts:36` fallback already gives the founder's address, so this guard only catches a regression). Update the runbook and beta-kit.
+- Verify: the guard test fails on the current eas.json (seen red), then passes. `node scripts/storeClaims.js <release-profile> --site` gives 0 conflicts. CI green. **Not autonomous:** dispatching the build or upload.
+- Parallel: `eas.json`, `.github/workflows/promptly-{testflight,play}.yml`, `scripts/__tests__/`, `docs/launch/release-day-runbook.md`. Coordinate with B6 (eas.json env).
+
+### B5. Make storeClaims a gating CI check (a Jest test over the real texts plus a js-job step)
+- Area: ci-checks · Size: S · Scouts: plans, ci-e2e, launch-ops
+- Why: The "0 conflicts" result is only produced by hand (runbook T-1). `storeClaims.test.js` unit-tests `conflicts()` but never checks the real `store/` texts, site pages or screenshot captions. One copy edit could bring back burn-in or AI promises (App Review 2.3.1).
+- Evidence: checked that no workflow and no package.json script references storeClaims; `scripts/__tests__/storeClaims.test.js:53-57`; `QUALITY_CHECKLIST.md:37`.
+- Verify: a new Jest test loads the env of the production and release profiles (from B4) and expects `[]` from storeTexts, site and shot texts. A js-job step runs the CLI for each store profile. Add a deliberate burn-in phrase, see the job go red, then revert it.
+- Parallel: `scripts/__tests__/storeClaims.test.js`, `promptly-ci.yml` (js job). Do it after B4 and after B3, which touches the same file.
+
+### B6. Compile the hidden Diagnostics burn-in override out of production builds
+- Area: app-review risk / founder decision · Size: S · Scouts: launch-ops
+- Why: Five taps on the version open Diagnostics, where any user can set burn-in to "on". `effectiveFlags()` then turns burn-in on in the production build. This breaks the founder's decision and is an undisclosed hidden feature (guideline 2.3.1).
+- Evidence: checked `src/services/diagnosticsOverrides.ts:77-78` (`effectiveFlags` applies `o.burnIn`); `src/app/settings/index.tsx:91-92` (5-tap entry, checked); `src/app/settings/diagnostics.tsx:252-256`.
+- Verify: a unit test shows `effectiveFlags()` ignores a stored `burnIn:'on'` when the build-time override flag is unset. A render test shows no override control on Diagnostics when the flag is off. Set the override flag only in the development, preview and beta profiles.
+- Parallel: `src/services/diagnosticsOverrides.ts`, `src/app/settings/diagnostics.tsx`, `eas.json` (coordinate with B4).
+
+### B7. Hide the analytics toggle while no provider is configured, and stop store copy from promising opt-in analytics
+- Area: privacy consistency (5.1.1) · Size: S · Scouts: launch-ops
+- Why: Settings › Privacy always shows "Share anonymous usage statistics", but no provider exists, so the toggle does nothing. The App Privacy answers say no analytics data is collected. On 12-13 every other production-off feature was hidden, and this one was missed.
+- Evidence: checked `src/app/settings/privacy.tsx:156-166` (toggle rendered unconditionally); `src/services/analyticsTransport.ts:4`; `store/metadata/en-US/description.txt:27` and the other descriptions; `docs/launch/app-review-notes.md:39-40`.
+- Verify: the toggle renders only when `resolveAdapter()` returns an adapter (render test). Update the 4 store descriptions, `storeMetadata.test.js` and storeClaims.
+- Parallel: `src/app/settings/privacy.tsx` (conflicts with B19), `store/**/description.txt`, `docs/launch/app-review-notes.md` (conflicts with B8, so do B7 first).
+
+### B8. Rewrite the App Review notes to match the launch build, with a test
+- Area: store-copy · Size: S · Scouts: docs, launch-ops
+- Why: The paste block says "Delete all my data removes everything", but the approved policy keeps the trial counter and the anonymous purchase ID. It says "a few" free takes instead of 10. It omits the anonymous purchase ID row, iPad support, the fact that Pro unlocks only unlimited Voice Follow in this build, and the Diagnostics screen (if any part of it stays reachable after B6).
+- Evidence: `docs/launch/app-review-notes.md:26-27,39-41`; `src/localization/en.ts:562` (deleteAllConfirm); `entitlements.ts:104` (`freeVoiceFollowSessions: 10`).
+- Verify: a Jest test reads the notes block and checks it is ≤ 4000 chars, that every quoted UI label exists in `en.ts`, and that the free-take number equals `LIMITS.freeVoiceFollowSessions`.
+- Parallel: `docs/launch/app-review-notes.md`, `scripts/__tests__/`. Do it after B6 and B7.
+
+### B9. Apply the approved "stored on your phone" wording everywhere it is still "stays on your device"
+- Area: privacy wording · Size: S · Scouts: launch-ops
+- Why: The founder approved "stored on your phone" (with the backups disclosure). Screenshot captions, the iOS camera permission text, the review notes and the support page still say the old claim, which is inaccurate now that Android backup is on.
+- Evidence: `scripts/store-screenshots/manifest.json:31-32`, `manifest-simulator.json:25-26`; `app.json` `NSCameraUsageDescription`; `locales/en.json:4` (and the other 6 locales); `apps/promptly/support/index.html:90`.
+- Verify: a test greps that no `stay(s)? on your (device|phone)` (or the Hebrew equivalent) is left in `store/`, `scripts/store-screenshots/*.json`, `locales/` or `apps/promptly`. Strings are updated in all 7 locales. B23 re-shoots the screenshots.
+- Parallel: `locales/*.json`, `app.json` (not `ios/`), `scripts/store-screenshots/*.json`, `apps/promptly/support/`. Conflicts with B8 on the review notes, so do it after B8.
+
+### B10. Check that the privacy, terms and support URLs are actually served
+- Area: store-readiness · Size: S · Scouts: plans
+- Why: The app and App Store Connect need live legal URLs. This was never checked, because github.io cannot be reached from the container.
+- Evidence: `docs/launch/submission-open-items.md` ("Verify: Legal pages are live"); `src/services/config.ts:36-39`.
+- Verify: `gh api repos/{owner}/{repo}/pages` and `pages/builds/latest` report status `built`, or a small CI job curls the three URLs and expects 200. Record the result in submission-open-items.
+- Parallel: read-only, or a new tiny workflow file.
+
+### B11. Library: catch errors from folder and script actions
+- Area: client/error-handling · Size: S · Scouts: code, product-ux
+- Why: `act()` has no try/catch. If favorite, duplicate, move, rename, delete or create-folder fails, the promise rejection goes unhandled: the sheet closes, nothing changes, no message is shown and nothing is logged.
+- Evidence: checked `src/app/scripts/index.tsx:131-135`.
+- Verify: in `src/app/__tests__/folders.test.tsx`, a rejecting `scripts.update` or `folders.rename` gives `Alert.alert(t('errors.generic'))` and a `logDiagnostic('storage', …)` entry.
+- Parallel: `src/app/scripts/index.tsx`. Conflicts with B12, so do it before B12.
+
+### B12. Takes list and Library: show loading and error states instead of an empty list
+- Area: client/error-handling · Size: S · Scouts: code, product-ux
+- Why: Both screens drop `error` from `useFocusData`. A SQLite failure shows "No takes yet" or an empty library, which looks like data loss. A slow device shows a blank list. Home already handles this.
+- Evidence: checked `src/app/takes.tsx:57`; `src/app/scripts/index.tsx:118`; compare `src/app/index.tsx:36,119`.
+- Verify: Jest tests where a rejecting `listSummaries()` or `scripts.list()` shows the error text plus a Retry button (not `takes.empty`), and a pending one shows DelayedLoading. CI Maestro flows 02 and 13 stay green.
+- Parallel: `src/app/takes.tsx`, `src/app/scripts/index.tsx`. Do it after B11.
+
+### B13. Script editor: handle a failed load, and say "Not saved" when autosave keeps failing
+- Area: client/error-handling · Size: M · Scouts: code (×2), product-ux (×2)
+- Why: The loader is a `void (async…)()` with no catch. If it throws, `loaded` stays false and the inputs stay disabled and empty forever. When `flush()` fails, the indicator stays on "Saving…" forever and the failure reaches only the `__DEV__` console, so a user can leave thinking the script was saved.
+- Evidence: `src/app/scripts/[id].tsx:83-149` (no catch; `editable={loaded}` at :414,:460), `:150-168` (catch only re-marks dirty), `:439` (saved and saving states only).
+- Verify: Jest: a rejecting `scripts.get` shows an error and Retry, and logs `editor_load_failed`. A rejecting `scripts.update` shows the new "Not saved, retrying" label (all 7 locales, enforced by i18n key parity) and logs `script_save_failed`. A later success shows "Saved".
+- Parallel: `src/app/scripts/[id].tsx`, `src/localization/*.ts`. Conflicts with B36 and B42 on locale files, so merge carefully.
+
+### B14. Record screen: show not-found instead of recording under a blank prompter
+- Area: client/error-handling · Size: S · Scouts: code, product-ux
+- Why: If the script read fails or the script was deleted (deep link or stale route), the screen sets the script to `''` and still lets the user record. Prepare already shows "missing" in this case.
+- Evidence: `src/app/record/[id].tsx:176-189` (`.catch(() => setScript(''))`), `:306`; compare `src/app/prepare/[id].tsx:56-61,124-133`.
+- Verify: `record.test.tsx`: rejecting or missing script shows the notFound state and Back, and logs `record_script_load_failed`. B33 adds a deleted-ID case to flow 14.
+- Parallel: `src/app/record/[id].tsx`.
+
+### B15. Version history (Studio screen while AI is off): handle a failed load
+- Area: client/error-handling · Size: S · Scouts: code
+- Why: With AI off, `studio.tsx` is the editor's Versions screen. Its loader has no catch, so a storage error gives an unhandled rejection and a misleading "No versions".
+- Evidence: `src/app/studio.tsx:66-72`, production branch `:145-158`.
+- Verify: `studioScreen.test.tsx`: a rejecting `listVersions` shows an error, not `studio.noVersions`, and logs a diagnostics entry.
+- Parallel: `src/app/studio.tsx`.
+
+### B16. Bootstrap: write start-up failures to the diagnostics log
+- Area: client/error-handling · Size: S · Scouts: code
+- Why: Failures in settings persistence, storage open, orphan recovery, purge of deleted scripts and export cleanup are swallowed, so neither the support report nor the diagnostics screen shows them. Branch coverage of `useBootstrap` is 56.9%.
+- Evidence: `src/hooks/useBootstrap.ts:97` (`kv.set(...).catch(() => {})`), `:106-108`, `:152-153`, `:158`, `:161-163`.
+- Verify: extend `useBootstrap.test.tsx` so each dependency rejects and the log entry is asserted. Branch coverage goes above 75%.
+- Parallel: `src/hooks/useBootstrap.ts`. Conflicts with B18 and B19, so do B16, then B18, then B19.
+
+### B17. Orphan recovery: one unreadable file must not abort recovery of every take (plus files.ts tests)
+- Area: client/data-safety · Size: S · Scouts: code (×2)
+- Why: `f.info()` runs inside a filter with no per-entry try. One entry that throws makes `findOrphanRecordings` throw, and then zero takes are recovered. `cleanExports` has the same pattern. `adoptRecording` (copy then delete of a finished take), `wipeLocalFiles`, `cleanExports`, `recordingNameIfInside` and `fileSizeAt` have no direct tests.
+- Evidence: checked `src/services/files.ts:158-169` (`f.info()` at :162 not guarded), `:193-204`; `files.test.ts:2` imports only 4 functions.
+- Verify: `files.test.ts`: when one fake File's `info()` throws, the other orphans are still returned and the other old exports are still deleted. `adoptRecording` keeps the source when the copy is 0 bytes. `wipeLocalFiles` counts failures. `cleanExports` never touches recordings. Coverage of files.ts goes above 90%.
+- Parallel: `src/services/files.ts`, `src/services/__tests__/files.test.ts`. B19 also edits `cleanExports`, so do B17 first.
+
+### B18. Make kv.increment atomic and type-safe (it holds the free Voice Follow counter)
+- Area: client/data-safety · Size: S · Scouts: code
+- Why: `increment()` reads, adds and writes in separate steps. A corrupt stored value becomes a string (`'x' + 1`). Bootstrap passes the unvalidated value to `setUsage`, so the 10-take trial can show wrong counts.
+- Evidence: checked `src/storage/repositories.ts:572-577`; `src/hooks/useBootstrap.ts:78,89`.
+- Verify: `repositories.test.ts`: with stored `'"abc"'`, `-3` and `1e309`, increment returns a finite non-negative integer. Two concurrent increments give +2 (a single UPSERT with CAST). A bootstrap test treats a corrupt value as 0.
+- Parallel: `src/storage/repositories.ts`, `src/hooks/useBootstrap.ts`. Do it after B16.
+
+### B19. Backup export: log failures, and delete the plain-text backup at the next launch
+- Area: client/privacy · Size: S · Scouts: code
+- Why: Export failures show an alert but are not logged. The backup JSON, which holds every script in plain text, stays in `cache/exports` until a launch at which it is more than 24 h old.
+- Evidence: `src/app/settings/privacy.tsx:81-83`; `src/services/backupExport.ts:15-19`; `src/hooks/useBootstrap.ts:160`.
+- Verify: test that the failure logs `backup_export_failed`, and that `cleanExports` removes `backup_*.json` of any age at the next launch but not during the session (a share sheet may still be using it).
+- Parallel: `privacy.tsx` (after B7), `files.ts` (after B17), `useBootstrap.ts` (after B18).
+
+---
+
+## Wave 2: store assets, App-Review-facing copy and support readiness
+
+### B20. Store screenshots workflow: apply the CocoaPods GitHub-token workaround
+- Area: ci-robustness · Size: S · Scouts: ci-e2e
+- Why: Since 2026-12-06, anonymous clones of PurchasesHybridCommon get an auth prompt. promptly-ci works around it with a token. The screenshots workflow still runs a plain `pod install` and will fail the same way.
+- Evidence: checked `promptly-ci.yml:180-181` vs `promptly-store-screenshots.yml:46` (plain `pod install`).
+- Verify: dispatch the workflow (not a release workflow) and check that Pod install succeeds.
+- Parallel: `.github/workflows/promptly-store-screenshots.yml`. Conflicts with B21 to B23, so do them in sequence.
+
+### B21. Frame 13-inch iPad screenshots and capture a Hebrew iPad set
+- Area: store-assets · Size: M · Scouts: plans, docs, ci-e2e, launch-ops
+- Why: iPad is supported, so App Store Connect needs 13" iPad shots in every listed language. CI captures iPad raws in English only. `frame.py` has no iPad size, and the frame job passes only `ios-6.9 ios-6.5`. An earlier iPad run also timed out once.
+- Evidence: checked `scripts/store-screenshots/frame.py:47-52` (SIZES has no iPad); `promptly-store-screenshots.yml:98` (`run_lang ipad-en` only), `:141`; `scripts/store-screenshots/README.md:63`.
+- Verify: confirm the 13" size (2064×2752) on Apple's public "Screenshot specifications" page and add `ios-13` to SIZES. Add `run_lang ipad-he` and frame the iPad raws. The framed artifact contains `*/ios-13/*.png` at the exact pixel size for en and he, and the iPad job finishes within its timeout.
+- Parallel: `frame.py`, `promptly-store-screenshots.yml`. Do it after B20.
+
+### B22. Store screenshots: assert 5 files per set and exact Apple sizes
+- Area: artifact-checks · Size: S · Scouts: ci-e2e
+- Why: The job passes if any `store-*.png` exists. A failed Hebrew or iPad run only prints "failed", so a partial set can ship. Sizes are printed but never compared.
+- Evidence: `promptly-store-screenshots.yml:229-233,259,263` (line numbers per the scout).
+- Verify: the job fails when en, he, ipad-en or ipad-he does not have 5 files, or a size is not on the allowed list for its device class. A normal dispatch stays green.
+- Parallel: `promptly-store-screenshots.yml`. Do it after B21.
+
+### B23. Re-run the store screenshots for the changed welcome screen and review the framed set
+- Area: store-assets · Size: S · Scouts: plans, docs, launch-ops
+- Why: Shot 1 (welcome) is stale after the 12-13 copy change. The last reviewed run (48418593763, commit dda57bb) predates it. B9 also changes caption wording.
+- Evidence: `docs/launch/report-2026-12-13-he.md:72`; `docs/launch/screenshots-and-preview-2026-12-08.md` §4.
+- Verify: dispatch on the current commit. The welcome previews match the `en.ts` and `he.ts` onboarding strings. Add a §5 review table (EN and HE, 6.9", 6.5" and 13" iPad; check RTL and truncation).
+- Parallel: doc plus a workflow dispatch. Do it after B9 and B20 to B22.
+
+### B24. Frame the Play phone screenshots in CI and assert Play's rules
+- Area: store-assets · Size: S · Scouts: plans, docs, ci-e2e (×2), launch-ops
+- Why: promptly-ci already captures raw Play shots in en and he (`hebrew-android.sh:39` calls `play-store-android.sh he`, checked), but nothing frames them with `play-phone`. The 2:1 maximum ratio, the 320 to 3840 px side limits and the minimum count are only echoed, never asserted.
+- Evidence: `.github/scripts/play-store-android.sh:25-43`; `frame.py` `play-phone` (checked); no framing job for Play.
+- Verify: a frame-play job (after android-e2e) uploads `promptly-play-screenshots-framed`. A check script counts at least 2 files per language (expect 5) and checks W/H, emitting `::error::` on a violation. Current runs pass.
+- Parallel: `.github/scripts/play-store-android.sh`, a new job in `promptly-ci.yml`. Do it after B3.
+
+### B25. Update the screenshot and preview plan to match the production build and manifest.json
+- Area: docs/launch · Size: S · Scouts: docs, launch-ops
+- Why: Shot 5 ("styled caption on the video") and the preview at 16-21 s ("pick a style") cannot be captured from the production build, and would mislead if taken from a burn-in build. The doc lists 7 shots while the manifest has 5, and the shot-1 headline differs.
+- Evidence: `docs/launch/screenshots-and-preview-2026-12-08.md:24,46`; `scripts/store-screenshots/manifest.json`.
+- Verify: the doc matches the manifest one to one, and storeClaims (B43) finds no style or burn-in words in it.
+- Parallel: the doc only.
+
+### B26. Native-only libraries in the open-source licenses screen
+- Area: compliance · Size: M · Scouts: plans, docs
+- Why: `licenses.json` lists 82 npm packages. Native SDKs (RevenueCat native, Media3, CameraX, folly, boost, glog, fmt) are missing, and the dependency audit says to add them before public release.
+- Evidence: `docs/security/dependency-audit.md:19-21`; `scripts/licenses.js:9-10`; `src/generated/licenses.json`.
+- Verify: a CI step after prebuild (inside the runner, not committed) collects Podfile.lock and Gradle dependency licenses into a generated file that the screen shows. `licenses.test.tsx` asserts that a few known native names are present.
+- Parallel: `scripts/licenses.js`, `src/generated/`, `src/app/settings/licenses.tsx`, a CI step.
+
+### B27. CI check that the iOS privacy manifest matches app.json and the App Privacy answers
+- Area: privacy manifest · Size: S · Scouts: launch-ops
+- Why: Nothing in CI or the tests references PrivacyInfo or NSPrivacy. App Privacy Note L asks that the label and `NSPrivacyCollectedDataTypes` stay in sync.
+- Evidence: `docs/launch/app-privacy-ios.md:70` and §3; `app.json` `ios.privacyManifests`.
+- Verify: a Jest test compares `app.json` privacyManifests with the §3 JSON and the "Collected? Yes" rows. A CI step after prebuild runs `plutil` on the generated `PrivacyInfo.xcprivacy` (read-only) and diffs it.
+- Parallel: `scripts/__tests__/`, an iOS CI step (after B3).
+
+### B28. Extend storeClaims to the review notes, TestFlight notes, localized drafts and five more languages, and flag "AI" and trademarks
+- Area: store metadata QA · Size: M · Scouts: launch-ops, docs (ASO rule)
+- Why: `storeTexts()` skips `store/testflight/` and `docs/`, so the review notes and the es/pt/fr/de/ar drafts are never checked. The burn-in and AI regexes know only English and Hebrew words.
+- Evidence: `scripts/storeClaims.js:27,29,58`; `docs/launch/store-listing-localized-draft.md`.
+- Verify: per-language positive and negative unit samples. Running against the production or release profile gives 0 conflicts. what_to_test is checked against the beta profile env.
+- Parallel: `scripts/storeClaims.js` and its test. Do it after B5.
+
+### B29. Keywords: stop repeating name and subtitle words, remove trademarks, drop "AI" from the ASO docs
+- Area: store-copy · Size: S · Scouts: docs, launch-ops
+- Why: The EN keywords start with "teleprompter", which is already in the name and subtitle (13 wasted characters). The HE keywords repeat "טלפרומפטר". `tiktok` is a third-party trademark (guideline 2.3.7). The ASO docs recommend "AI Teleprompter" while AI is off.
+- Evidence: checked `store/metadata/en-US/keywords.txt` (`teleprompter,…,tiktok,…`); `store/metadata/he/keywords.txt`; `docs/research/aso-keywords.md:45,47`; `docs/business/name-candidates-2026-12-08.md:90-91`.
+- Verify: quote the 2.3.7 wording from Apple's public guidelines page. A `storeMetadata.test.js` case checks that no keyword appears as a whole word in the same locale's name or subtitle, that length is ≤ 100, and that there is no `ai` or known trademark (rule added in B28).
+- Parallel: `store/metadata/*/keywords.txt`, `docs/research/aso-keywords.md`, `scripts/__tests__/storeMetadata.test.js`.
+
+### B30. Paste-ready files for the missing store fields: URLs, copyright, categories, Play contact
+- Area: store metadata · Size: S · Scouts: launch-ops
+- Why: App Store Connect requires a Support URL and Privacy URL per locale, a category and copyright. Play needs a category, contact e-mail, website and privacy URL. None of these is drafted, so they would be improvised on submission day.
+- Evidence: `store/metadata/en-US` has 5 files; `src/services/config.ts:36-39`.
+- Verify: add `support_url.txt`, `marketing_url.txt`, `privacy_url.txt` and `copyright.txt` per locale, plus a categories note marked as a recommendation. A test checks the URLs equal the `config.ts` defaults. Copyright uses the name already in the site footer, not a new legal entity.
+- Parallel: `store/metadata/*`, `store/play/*`, `storeMetadata.test.js` (conflicts with B29, so do them in sequence).
+
+### B31. TestFlight "What to Test" for the build actually distributed
+- Area: beta copy · Size: S · Scouts: launch-ops, docs (B4 follow-up)
+- Why: Step 4 tells testers to turn on "Burn captions into video", which does not exist in a production-profile build. The notes never ask testers to count the 10 free takes or to check an iPad.
+- Evidence: `store/testflight/what_to_test.en-US.txt:10-11` (and `he`).
+- Verify: add a production-profile variant (EN and HE). `storeMetadata.test.js` checks length, and storeClaims (B28) checks the variant against the release env.
+- Parallel: `store/testflight/`. Do it after B4.
+
+### B32. Voice Follow trial copy: the exact count, and an explanation when the 10 takes are used up
+- Area: copy / monetization UI · Size: S · Scouts: product-ux (×2)
+- Why: The setup tip says "free for a few takes", but the founder fixed the number at 10. When the trial runs out, nothing explains why the mode is back to Timed. A branch at `prepare/[id].tsx:223` is dead code.
+- Evidence: checked `src/localization/en.ts:78` (`setupVoiceTrial: '…free for a few takes.'`); `src/app/prepare/[id].tsx:99,221-229`; `entitlements.ts:104`.
+- Verify: the tip interpolates `{n}` from LIMITS. With usage = 10, a Jest test shows the new `prepare.voiceTrialUsed` caption. The dead ternary is removed. i18n parity holds across 7 locales.
+- Parallel: `src/localization/*.ts` (conflicts with B13 and B42), `src/app/prepare/[id].tsx`.
+
+### B33. Paywall closes after a successful restore; the Subscription screen shows Restore and free usage
+- Area: monetization UI · Size: S · Scouts: product-ux (×2)
+- Why: After a restore that finds Pro, the user stays on a paywall that still sells the plan they own. After a reinstall, Settings › Subscription shows only "Upgrade". Restore is hidden inside the paywall, and free users cannot see how many Voice Follow takes are left.
+- Evidence: `src/app/paywall.tsx:105-123`; `src/app/settings/subscription.tsx:147-160`.
+- Verify: in `paywallRestore` tests, isPro true leads to `router.back()` after the announcement. A subscription render test shows "n of 10 free Voice Follow takes left" and a Restore button that reuses `purchases.restore`.
+- Parallel: `src/app/paywall.tsx`, `src/app/settings/subscription.tsx`, locales.
+
+### B34. Prefill the support e-mail with the app version and OS, and handle a missing mail app
+- Area: support · Size: S · Scouts: product-ux, launch-ops
+- Why: `mailto:` opens with no subject or body. If no mail client is set up, as on many App Review devices, `openURL` rejects silently and nothing happens.
+- Evidence: checked `src/app/settings/help.tsx:22`.
+- Verify: Jest: `Linking.openURL` is called with an encoded subject and version, OS and locale lines, and no script text. On rejection, the screen shows the address with a Copy button. The user sends the e-mail themselves, so no new processor is involved.
+- Parallel: `src/app/settings/help.tsx` (conflicts with B36 and B41).
+
+### B35. Local diagnostics: record render crashes, global JS errors, purchase failures, per-action codes and corrupt captions JSON
+- Area: diagnostics (local only) · Size: M · Scouts: launch-ops (×2), code (×2)
+- Why: There is no crash reporter. The root ErrorBoundary writes nothing to `diagnosticsLog`. There is no global error handler. Purchase failures go only to the no-op analytics sink. `useSingleFlight` logs every failure as `action_failed`. Corrupt `captions_json` silently looks like "no captions".
+- Evidence: `src/app/_layout.tsx:66-69`; `src/services/diagnosticsLog.ts:10`; `src/app/paywall.tsx:93-116`; `src/hooks/useSingleFlight.ts:26`; `src/storage/repositories.ts:402-409`.
+- Verify: add the sources `render`, `js` and `purchase`. Messages go through `sanitizeMessage`, and a test shows script text in an error is redacted. A cancelled purchase is not logged. `once(fn, 'create_script')` codes are asserted in `useSingleFlight.test.tsx`. A corrupt captions row gives a log entry and `cues === null`.
+- Parallel: `src/services/diagnosticsLog.ts`, `_layout.tsx`, `paywall.tsx` (do it after B33), `useSingleFlight.ts` and its call sites, `repositories.ts` (do it after B18).
+
+### B36. A copyable technical report in Help that does not need the hidden menu
+- Area: support · Size: S · Scouts: launch-ops
+- Why: The report with the local error log is reachable only through the hidden Diagnostics screen. After launch, support depends on it, because there is no crash reporter.
+- Evidence: `src/app/settings/index.tsx:91-92`; `store/testflight/what_to_test.en-US.txt:3-4`.
+- Verify: Help gets a "Copy technical report" row (the same sanitized report, without override controls), with a render test. The support FAQ (B40) mentions it.
+- Parallel: `src/app/settings/help.tsx`. Do it after B34 and B35.
+
+### B37. Launch docs refresh, part 1: make the docs agree with the 12-13 decisions
+- Area: docs/launch · Size: M · Scouts: docs (×6), launch-ops, plans
+- Why: Release-day documents contradict decisions already made, and anyone following them would be misled:
+  - the runbook says storeClaims shows "today: 4" conflicts (it is 0) and that the support e-mail is open;
+  - `release-checklist-he.md` dates from 28.11;
+  - `submission-open-items.md` and `decisions-2026-12-06.md` §5 and §6 list iPad, the support e-mail and "3 free takes" as open;
+  - the compliance checklist cites the removed `benefit4` and an empty support e-mail;
+  - security review rows L6 and I2 are still open;
+  - the store-readiness row in `QUALITY_CHECKLIST` is stale;
+  - "3 free takes" also survives in `revenue-levers`, `launch-plan` and `competitor-scan`.
+- Evidence: checked that `grep "3 free|3 Voice Follow|of 3 free"` hits `docs/launch/decisions-2026-12-06.md`, `docs/business/revenue-levers-2026-12-07.md` and `docs/research/2026-12-competitor-scan.md`. Also `release-day-runbook.md:19-23`; `store-compliance-checklist.md:20-25,51,58-59,79-80`; `docs/security/review-2026-12-09.md:38,40`; `QUALITY_CHECKLIST.md:83-84`.
+- Verify: no doc left says "3 free", "today: 4" or "supportsTablet … founder's call", except historical notes marked as such. Every DONE row in the compliance checklist cites a file:line. Each decided section ends with a dated "Decided 2026-12-13" line.
+- Parallel: `docs/launch/*`, `docs/security/review-2026-12-09.md`, `QUALITY_CHECKLIST.md` (conflicts with B1, so do B1 first).
+
+### B38. Fill the gaps in the release-day runbook
+- Area: release-day runbook · Size: S · Scouts: launch-ops
+- Why: The runbook has none of the following:
+  - a checklist of App Store Connect and Play fields;
+  - an iPad check on day 0;
+  - a step confirming the submitted build came from the release profile (burn-in off);
+  - numeric Play vitals thresholds for the 20 → 50 → 100% rollout;
+  - a monitoring routine for days 1-7.
+- Evidence: `docs/launch/release-day-runbook.md:17-44`.
+- Verify: add the sections, with thresholds cited from Google's public Android vitals page. Every field in the checklist points to a paste-ready file (B30).
+- Parallel: `docs/launch/release-day-runbook.md`. Do it after B4 and B37.
+
+### B39. Support reply templates: fix #8 and add free-takes, captions-in-video and deletion replies
+- Area: support · Size: S · Scouts: docs, launch-ops
+- Why: Reply #8 ("no account or cloud copy") contradicts the disclosed iCloud and Android backups, and misses restore-from-backup as a recovery route. There are no templates for "my free takes ran out", "how do I get captions into the video" (SRT) or "delete my data". `privacy-consistency` still calls the deletion procedure open.
+- Evidence: `docs/launch/support-replies.md:79-86`; `docs/launch/data-deletion-runbook.md:133`; `docs/launch/privacy-consistency-2026-12-10.md:57-58`.
+- Verify: new EN and HE sections in the existing format, with gender-neutral Hebrew. The wording matches `apps/promptly/privacy/index.html:67`.
+- Parallel: `docs/launch/support-replies.md`, `privacy-consistency-2026-12-10.md`.
+
+### B40. Support site: Hebrew support page and the missing FAQ topics
+- Area: support site · Size: M · Scouts: launch-ops
+- Why: Hebrew is the primary market, but there is no Hebrew support page. The English FAQ does not answer the most likely launch questions: SRT into an editor, the 10 free takes, server-side deletion using the purchase ID, iPad, and what backups contain.
+- Evidence: `apps/promptly/` (only `he/index.html`); `apps/promptly/support/index.html`; `apps/promptly/privacy/index.html:99`.
+- Verify: add `apps/promptly/he/support/index.html` (RTL, hreflang pair) and the new entries in both languages. `storeClaims --site` gives 0 conflicts. A link check or test shows the hreflang links resolve. Nothing is deployed beyond the normal Pages build.
+- Parallel: `apps/promptly/support/`, `apps/promptly/he/`. Conflicts with B9 on the support page, so do it after B9.
+
+### B41. In-app Help FAQ: SRT use, the 10 free takes, Restore, moving to a new phone, Bluetooth mics
+- Area: help / copy · Size: M · Scouts: product-ux
+- Why: In production, captions leave the app only as SRT, and the FAQ never says where an SRT works. It also omits the free allowance, Restore, backup export and import, and external mics.
+- Evidence: `src/localization/en.ts:588-596` (7 FAQ items).
+- Verify: cite which platforms accept SRT uploads, from public docs, in `docs/research/`. Add strings in 7 locales. CI flow 12 scrolls to the new items.
+- Parallel: `src/localization/*.ts` (conflicts with B13 and B32), `.maestro/12-help.yaml`.
+
+### B42. Test plan and device matrix: the 10-take limit, iPad, production flags, purchase-ID copy
+- Area: docs/testing · Size: S · Scouts: docs (×2)
+- Why: There is no test-plan row for the counter reaching 10 and opening the paywall, none for iPad, none for the burn-in-off export or the device with no Voice Follow benefit, and none for copying the anonymous purchase ID. CAP-07 assumes word highlight is on sale. The device matrix has no tablet row.
+- Evidence: `docs/testing/test-plan.md` (no iPad or trial rows; CAP-07 at line 34); `docs/testing/device-matrix.md:5-12`.
+- Verify: new rows with IDs and pass criteria, cross-referenced from `iphone-first-test-he` and `device-smoke`.
+- Parallel: `docs/testing/*`.
+
+---
+
+## Wave 3: CI gating and e2e coverage of the launch paths
+
+### B43. Move the 1748-character android-e2e one-liner into `.github/scripts/android-e2e.sh`
+- Area: ci-maintainability · Size: S · Scouts: ci-e2e
+- Why: The whole Android e2e sequence is on one line, because the emulator runner executes each line separately. All the gating changes below are error-prone there.
+- Evidence: checked `promptly-ci.yml:141`.
+- Verify: the step becomes `sh ../.github/scripts/android-e2e.sh`. A CI run shows the same log sections and the same exit behaviour.
+- Parallel: `promptly-ci.yml`, `.github/scripts/`. Do it after B3 and B24. It must come before B45 to B47.
+
+### B44. Move the iOS e2e block into a script, and stop `bash -e` from aborting before diagnostics
+- Area: ci-robustness · Size: S · Scouts: ci-e2e
+- Why: Under `bash -e`, a failing optional command (`simctl ui appearance`, `defaults write`, `bootstatus`) ends the step before the failure screenshots, crash reports and `exit $CODE`.
+- Evidence: `promptly-ci.yml:207-303` (lines 250, 256, 262-264, 291-292).
+- Verify: `.github/scripts/ios-e2e.sh` uses `set +e` after the core result and `|| true` on optional steps. A forced failing simctl call still prints the diagnostics. The CI run is green.
+- Parallel: `promptly-ci.yml` iOS e2e job. Do it after B3.
+
+### B45. Promote the flows that have proved stable to gating
+- Area: e2e-gating · Size: S · Scouts: plans, docs, ci-e2e (×5)
+- Why: Several flows have passed in every sampled run but stay non-gating, so regressions in them stay green:
+  - Android camera flows 03, 04 and 05 (11 of 11 runs);
+  - Hebrew core flows 01, 06, 10 and 15 on both platforms;
+  - Hebrew flow 07 on Android;
+  - the Android media self-test, flow 16 plus the host check (11 of 11). `selftest-android.sh` always exits 0;
+  - on iOS, only the flow 16 exit (one host check failed for missing files);
+  - flows 18 and 19 after 5 consecutive passes.
+- Evidence: `promptly-ci.yml:141`, `:275-281`; `.github/scripts/hebrew-android.sh:19-32`; `.github/scripts/selftest-android.sh:5,21`; `.maestro/README.md:45-48`; run logs 48206732908 to 49151135913.
+- Verify: per-group exit files folded into the final exit. A deliberately broken testID in flow 05 fails android-e2e, which is then reverted. One full green run follows. Keep a tally in `docs/plans`.
+- Parallel: `.github/scripts/*.sh`. Do it after B43 and B44.
+
+### B46. Fail the Android job when our app process dies during the core suite
+- Area: e2e-gating · Size: S · Scouts: ci-e2e
+- Why: The suite can pass while logcat shows our process dying. Crash lines are only printed (`|| true`). `stress-camera.sh` already separates our package from system apps.
+- Evidence: `promptly-ci.yml:141`; `.github/scripts/stress-camera.sh:26-30`.
+- Verify: fail when there is more than 0 crash lines for our package in `e2e/logcat.txt`. Current runs stay green.
+- Parallel: `.github/scripts/android-e2e.sh`. Do it after B43.
+
+### B47. CI exercises the production flag set: same burn-in flag on Android and iOS, plus the SRT export path in e2e
+- Area: coverage-asymmetry · Size: S · Scouts: ci-e2e (×2)
+- Why: The Android CI build sets burn-in on and iOS does not, so the two platforms test different products. No flow touches `export-share-srt` or `export-upgrade-moment`, which are the launch export path.
+- Evidence: checked `promptly-ci.yml:53` (`EXPO_PUBLIC_FLAG_BURN_IN: 'on'` on Android only); `.maestro/05-export.yaml:17-59`.
+- Verify: Android CI builds without the flag (or a flow forces the override off, if B6 keeps overrides in CI builds). Flow 05 asserts `export-share-srt` is visible and `export-burn-in` is not, taps SRT, dismisses the share sheet and takes a screenshot.
+- Parallel: `promptly-ci.yml` env, `.maestro/05-export.yaml`. Do it after B6 and B43.
+
+### B48. Paywall e2e: Terms and Privacy links, Manage subscription, and the offline state
+- Area: coverage-gap · Size: S · Scouts: ci-e2e (×2)
+- Why: Guideline 3.1.2 requires working Terms and Privacy links on the paywall. Flow 06 taps only Restore and Close. `paywall-legal`, `subscription-manage` and `paywall-retry` are not used by any flow, and no flow runs offline.
+- Evidence: `.maestro/06-paywall.yaml:10-56`.
+- Verify: flow 06 (and its Hebrew run) asserts `paywall-legal`, and taps `subscription-manage` optionally and returns. An offline pass (`svc wifi disable; svc data disable`) runs 01, 06 and 13, asserts `paywall-unavailable` or `paywall-retry`, then re-enables the network.
+- Parallel: `.maestro/06-paywall.yaml`, a new offline script.
+
+### B49. A gating iPad flow: setup, record entry and paywall, in portrait and landscape
+- Area: app-review risk / iPad · Size: M · Scouts: launch-ops
+- Why: App Review runs the app on an iPad. The only iPad coverage is the non-gating tour, which takes screenshots only.
+- Evidence: `promptly-ci.yml:287-297`; `app.json` (`supportsTablet` true, orientation `default`).
+- Verify: an iPad run of 06-paywall, 11-store and the record entry (camera-unavailable path) in both orientations, gating, with failure screenshots in the artifact.
+- Parallel: `.github/scripts/ios-e2e.sh`. Do it after B44.
+
+### B50. Deep links: cover every not-found screen and add a `+not-found` route
+- Area: coverage-gap · Size: S · Scouts: ci-e2e (×2)
+- Why: Flow 14 covers only export and prepare. The take, captions and editor not-found states are untested. An unknown `promptly://` path shows expo-router's default "Unmatched Route" screen.
+- Evidence: `.maestro/14-deep-links.yaml:19-43`; checked that there is no `+not-found.tsx` in `src/app`.
+- Verify: add `src/app/+not-found.tsx` with a Home button (`notfound-home`). Flow 14 opens take, captions and scripts with missing IDs, a deleted script for record (B14), and `promptly://does-not-exist`. The Jest testID check and the Android run pass.
+- Parallel: `src/app/+not-found.tsx`, `.maestro/14-deep-links.yaml` (conflicts with B62).
+
+### B51. Permission-denied flows: camera or mic refused, and Android 13+ media permission refused
+- Area: coverage-gap · Size: M · Scouts: ci-e2e, plans
+- Why: `launch.yaml` always grants every permission, so the record permission screen and the media-library denial path on API 33+ are never seen in CI.
+- Evidence: `.maestro/shared/launch.yaml:12-22`; `QUALITY_CHECKLIST.md:77`; `src/app/record/[id].tsx:395-406`.
+- Verify: one flow launches with camera and mic denied, asserts `record-permission-allow` and `record-permission-back`, and taps back to prepare. Another flow runs `adb pm revoke` on the READ_MEDIA permissions, saves to Photos, and asserts a graceful message with no crash. Both run on the emulator, non-gating at first.
+- Parallel: new `.maestro` flows, `.github/scripts/android-e2e.sh`.
+
+### B52. Upgrade-path e2e: install the previous CI APK, create data, then install the new APK over it
+- Area: data safety · Size: M · Scouts: ci-e2e
+- Why: Migrations (schema 1 to 8) are unit-tested only. A broken migration or a changed storage key would wipe users' scripts on update.
+- Evidence: `docs/plans/2026-12-09-night.md:47-48`; `promptly-stress.yml:117-122` (download pattern).
+- Verify: download the newest non-expired `promptly-android-test-apk` from an earlier successful run, run 02's create steps, `adb install -r` the new APK, and assert the script is still there. Non-gating at first.
+- Parallel: a new script or job. Uses the expiry filter from B57.
+
+### B53. Android backup round-trip on the emulator (bmgr)
+- Area: data / founder decision · Size: M · Scouts: ci-e2e
+- Why: Backup is on and disclosed, but nothing checks that data survives backup and restore, or that excluded files stay excluded.
+- Evidence: no backup step in `.github/scripts` or `promptly-ci.yml`.
+- Verify: create a script, run `bmgr backupnow`, `pm clear`, `bmgr restore`, relaunch, and assert the item is back. Print the output. Non-gating.
+- Parallel: a new script.
+
+### B54. Recovery after the app is killed mid-recording (emulator)
+- Area: recording · Size: M · Scouts: plans
+- Why: Whether a partial file plays, and whether the recovered-takes notice appears, has never been exercised end to end.
+- Evidence: `QUALITY_CHECKLIST.md:64`.
+- Verify: Maestro starts recording, kills the app after N seconds and relaunches. It asserts the Home recovered-takes notice, and the host runs `ffprobe` on the recovered file. Camera flow, non-gating.
+- Parallel: a new `.maestro` flow.
+
+### B55. Emulator evidence that the prompter overlay is absent from the recorded file
+- Area: recording (REC-02) · Size: M · Scouts: plans
+- Why: This is a release blocker that has never been checked. The emulator's virtual camera can at least show whether prompter text leaks into the file.
+- Evidence: `QUALITY_CHECKLIST.md:54`; `DEVELOPMENT_PLAN.md:62`.
+- Verify: record with a high-contrast marker script. The host decodes frames with ffmpeg and asserts the marker is absent. Report it as emulator evidence only. The real-device check stays in F12.
+- Parallel: a new flow plus a host Python script.
+
+### B56. Backup import and .txt/.md import through the real Android document picker
+- Area: data · Size: M · Scouts: plans
+- Why: The share sheet, document picker and file hand-off have never run outside Jest.
+- Evidence: `QUALITY_CHECKLIST.md:34,47-48`.
+- Verify: `adb push` fixture files, then Maestro drives DocumentsUI to pick them. The imported scripts appear, and a second import of the same backup adds nothing.
+- Parallel: a new flow plus fixtures.
+
+### B57. Stress workflow: stop using the hard-coded APK run ID that expires on 2026-12-16
+- Area: ci-robustness · Size: S · Scouts: ci-e2e, plans (SIGSEGV monitoring)
+- Why: `STRESS_RUN_ID 48242486044` points to a 7-day artifact from 2026-12-09. The next stress run after the 16th fails at download. `ios-stress` does not filter out expired artifacts either. The stress runs are also how the GWP-ASan SIGSEGV fix is being watched.
+- Evidence: checked `promptly-stress.yml:26,38`; `promptly-ci.yml:90` (retention 7 days); `promptly-ios-stress.yml:47`.
+- Verify: default to `gh api …/artifacts?name=…` with `select(.expired==false)` in both workflows. A dispatch picks the newest valid run. Record the crash-line tally (expected 0) in `docs/plans`.
+- Parallel: `promptly-stress.yml`, `promptly-ios-stress.yml`.
+
+---
+
+## Wave 4: CI speed and determinism, and test hardening
+
+### B58. Cache the iOS build: Pods, SwiftPM and ccache
+- Area: ci-perf · Size: M · Scouts: ci-e2e
+- Why: Every run rebuilds from scratch, with about 2.5 min of pod install and about 43 min of xcodebuild.
+- Evidence: `promptly-ci.yml:168-195` (no actions/cache).
+- Verify: a second push with no native changes shows a clearly shorter build step, and the flows still pass.
+- Parallel: `promptly-ci.yml` ios-build. Do it after B3.
+
+### B59. Skip the dev-launcher taps in launch.yaml for release builds
+- Area: ci-perf · Size: S · Scouts: ci-e2e
+- Why: The release build has no dev launcher, yet each launch waits about 7.5 s on optional taps. That happens about 22 times per Android run.
+- Evidence: `.maestro/shared/launch.yaml:31-44`; run 49151135913.
+- Verify: guard the taps with `DEV_CLIENT == 'true'` and keep the ANR "Wait" tap. The "Flows Passed in" time drops. The README tells local dev users to pass `-e DEV_CLIENT=true`.
+- Parallel: `.maestro/shared/launch.yaml`, `.maestro/README.md` (conflicts with B64).
+
+### B60. Remove the duplicated Android smoke sleeps and the second cold-start measurement
+- Area: ci-perf · Size: S · Scouts: ci-e2e
+- Why: The smoke step sleeps 30 s, then 25 s, then measures cold start 3 times. `startup-android.sh` measures it again 5 times, so about 80 s per run is wasted.
+- Evidence: checked `promptly-ci.yml:136-139`; `.github/scripts/startup-android.sh:6-17`.
+- Verify: replace the sleeps with a wait on `sys.boot_completed` and `pidof`. The cold-start median line is still printed.
+- Parallel: `.github/scripts/android-e2e.sh`. Do it after B43.
+
+### B61. Retry the iOS dark and large-text tours once, as Android does
+- Area: flaky · Size: S · Scouts: ci-e2e
+- Why: Both tours failed at launch right after `simctl ui` changed the appearance in run 48443929958. Android retries once.
+- Evidence: `promptly-ci.yml:252,258`; `.github/scripts/dark-android.sh:7-18`.
+- Verify: the next run shows 7 screenshots for each tour.
+- Parallel: `.github/scripts/ios-e2e.sh`. Do it after B44.
+
+### B62. Fix the iOS flow 14 race with the "Open in app?" dialog, so it can leave ios-flaky
+- Area: flaky · Size: M · Scouts: plans, ci-e2e
+- Why: It fails about once in 11 runs. `open-link.yaml` taps "Open" by English text with an 8 s optional wait, which can expire before the dialog appears.
+- Evidence: `.maestro/14-deep-links.yaml:5-15`; `.maestro/shared/open-link.yaml:91-104`; run 48443929958.
+- Verify: open the URL with `xcrun simctl openurl` from the host, or wait for the dialog button's ID. Flow 14 passes 20 of 20 times in `promptly-ios-stress` before the tag is removed.
+- Parallel: `.maestro/shared/open-link.yaml`, `14-deep-links.yaml`. Do it after B50.
+
+### B63. Per-flow results table in the job summary, and warnings for missing screenshots
+- Area: ci-reporting · Size: S · Scouts: ci-e2e (×2)
+- Why: Android writes `e2e/report.xml`, but nothing reads it. iOS writes no JUnit at all. Non-gating tours can fail and produce no screenshots while the run stays green (run 48443929958).
+- Evidence: `promptly-ci.yml:141,226,253,259,297`; `.github/scripts/ios-stress.sh:44-51`.
+- Verify: the run page shows a Flow / Platform / Result / Gating table. `check-shots.sh` expects N files per folder and emits `::warning::`, checked against the artifacts of run 48443929958.
+- Parallel: `.github/scripts/`. Do it after B43 and B44.
+
+### B64. Every top-level flow has a CI path; complete flowsOrder; refresh the Maestro README
+- Area: ci-checks / docs · Size: S · Scouts: ci-e2e (×2)
+- Why: Non-core flows run only when named in shell lines, so a new or misspelled flow could silently never run. `flowsOrder` lists only 01-06, so the order differs between platforms, and flow 13 depends on state from earlier flows. The README still says "never executed" and its table stops at 07.
+- Evidence: `src/__tests__/maestroTestIds.test.ts:63-80`; `.maestro/config.yaml:141-149`; `.maestro/README.md:8-23,120-124`.
+- Verify: a Jest test fails when a flow is neither core nor named in CI, and passes today. Both platforms log the same order. The README table lists 01-19 with platform, gating status and CI step.
+- Parallel: `src/__tests__/`, `.maestro/config.yaml`, `.maestro/README.md`.
+
+### B65. Pin Xcode and the simulator model
+- Area: ci-determinism · Size: S · Scouts: ci-e2e
+- Why: `ls Xcode_* | sort -V | tail -1` can pick a beta Xcode. "First iPhone of the newest runtime" changes the device model and screenshot size when the runner image changes.
+- Evidence: `promptly-ci.yml:160,213`; `promptly-ios-stress.yml:69-70`; `promptly-store-screenshots.yml:190`.
+- Verify: select Xcode 26.x excluding betas, with a fallback, and the simulator by name. The log prints the same Xcode and device on consecutive runs.
+- Parallel: the three workflow files (conflicts with B3, B20 and B58, so do it last of these).
+
+### B66. Upload the native build logs when a build fails
+- Area: artifact-checks · Size: S · Scouts: ci-e2e
+- Why: Only the first 200-250 grep hits are printed. Swift or Kotlin errors beyond that are lost with the runner.
+- Evidence: `promptly-ci.yml:82-84,189-195`.
+- Verify: `upload-artifact` with `if: failure()` for `gradle.log` and `build.log`. Check it with a deliberate compile error on a scratch branch.
+- Parallel: `promptly-ci.yml`.
+
+### B67. Non-gating Android API 35 run (targetSdk is 36; CI tests only API 34)
+- Area: platform coverage · Size: M · Scouts: ci-e2e
+- Why: Edge-to-edge, insets and predictive back are enforced only on Android 15 and later.
+- Evidence: `react-native/gradle/libs.versions.toml` (`targetSdk = "36"`); checked `promptly-ci.yml:124` (`api-level: 34`).
+- Verify: a matrix entry for API 35 runs the core suite and the tour. Compare screenshots for header and status-bar overlap.
+- Parallel: `promptly-ci.yml`.
+
+### B68. Add e2e coverage for licenses, editor undo/redo/paste, the first-run checklist and the diagnostics deep link
+- Area: coverage-gap · Size: M · Scouts: ci-e2e (×3), plans
+- Why: These testIDs are referenced by no flow: `settings-licenses`, `license-text`, `editor-undo`, `editor-redo`, `editor-paste`, `editor-stats`, `first-run-checklist` and `first-run-hide`. Undo is a guard against data loss. The diagnostics deep link and Copy report have never run outside Node.
+- Evidence: grep of `src` against `.maestro`; `QUALITY_CHECKLIST.md:71`.
+- Verify: new or extended core flows pass on both platforms. Open the licenses screen and an item. Type, erase, undo and redo. Hide the checklist and check it stays hidden after a relaunch. Run `openLink promptly://settings/diagnostics`, tap Copy report, and paste the result.
+- Parallel: `.maestro/` (01, 02 and new flows).
+
+### B69. Record and take e2e: delete and retake, Voice Follow mode visibility, iOS without a camera
+- Area: coverage-gap · Size: M · Scouts: ci-e2e (×3)
+- Why: No flow uses `take-delete`, `take-retake` or `mode-voice`, and the free-take gate is only unit-tested. On iOS the record screen never runs in CI. The simulator has no camera, which makes it a good test of the camera-unavailable path.
+- Evidence: `src/app/prepare/[id].tsx:83-99,215`; `src/app/record/[id].tsx:531-545`; `promptly-ci.yml:206`.
+- Verify: on Android (camera, non-gating), record, retake, delete with a confirm, and check the count drops. If `mode-voice` is visible, select it and assert its state. Record whether the emulator and simulator expose it. On iOS, `prepare-start` shows `record-notice` or `record-camera-retry`, and `record-close` returns to prepare.
+- Parallel: new `.maestro` flows.
+
+### B70. Check flow 19's safe-zone band side automatically
+- Area: artifact-checks · Size: S · Scouts: ci-e2e
+- Why: Flow 19 exists to prove the wide band is on the physical right in both Hebrew and English, but nothing checks its screenshots.
+- Evidence: `.maestro/19-safe-zone.yaml:1-5,45`; `.github/scripts/hebrew-android.sh:33-48`.
+- Verify: a Python check compares the brightness of the right and left edge bands. It passes on the current artifacts and fails on a mirrored image.
+- Parallel: `.github/scripts/`.
+
+### B71. Tests for db.ts open retry and migration rollback or downgrade
+- Area: tests/data-safety · Size: S · Scouts: code (×2)
+- Why: `db.ts` has 38.9% line coverage, and its "retry after a failed open" behaviour is untested. In `migrate()`, the ROLLBACK path and the user_version > MIGRATIONS.length case are not pinned by tests.
+- Evidence: `src/services/db.ts:29-48`; `src/storage/migrations.ts:62-78`.
+- Verify: a mocked `openDatabaseAsync` rejects and then resolves, and the second call succeeds with one migrate. With `nodeSqlite.ts`, a broken migration leaves user_version and rows unchanged, and `user_version=99` opens without throwing. db.ts coverage goes above 90%.
+- Parallel: `src/services/__tests__/`, `src/storage/__tests__/`.
+
+### B72. Teleprompter tests: imperative handle, tap-to-jump, drag and reflow
+- Area: tests · Size: M · Scouts: code
+- Why: The core screen has 50.6% branch coverage. restart and nudgeLines, handleTap, the pan gesture and the remap after rotation or a font change are untested.
+- Evidence: `src/features/teleprompter/Teleprompter.tsx` (uncovered 114-115, 238-283).
+- Verify: extend `Teleprompter.render.test.tsx`. Branch coverage goes above 75%.
+- Parallel: the teleprompter tests only. Coordinate with B80.
+
+### B73. Coverage pack: nativeMedia wrapper, Settings remote and unlock, client AI error mapping
+- Area: tests · Size: S · Scouts: code (×3)
+- Why: nativeMedia has 65% function coverage: listener removal, `cancel()` and remote-key errors are untested. `settings/index.tsx` has 63% branch coverage. `ai.ts` retry and error-code mapping are untested (AI stays off, and fetch is mocked).
+- Evidence: `src/services/nativeMedia.ts:36-41,58-80`; `src/app/settings/index.tsx:65-92`; `src/services/ai.ts:44,56,139`.
+- Verify: mocked native module and mocked fetch for 401, 403, 429, 503, bad JSON and abort. No network access and no `AI_ENABLED` change. Function coverage goes above 85%.
+- Parallel: test files only.
+
+### B74. Server: blank env vars must fall back to the default, not become 0
+- Area: server/correctness · Size: S · Scouts: code
+- Why: `Number('')` is 0, so a var left blank in the dashboard turns limits such as `PRO_PER_MONTH` or `MAX_OUTPUT_TOKENS` into 0.
+- Evidence: checked `server/src/index.ts:223-226` (`num`).
+- Verify: a pure `configFromEnv(env)` module with Vitest cases for `''`, `' '`, `'-1'`, `'abc'` and `'7'`. `cd server && npm run typecheck && npm test`. No deploy.
+- Parallel: `server/src/`. Conflicts with B76 on index.ts, so do it first.
+
+### B75. Server: a timeout and an injectable fetcher for the RevenueCat call
+- Area: server/correctness · Size: S · Scouts: code
+- Why: The fetch has no timeout, so a hanging upstream holds the Worker request. Non-2xx responses and the 503 mapping are untested.
+- Evidence: checked `server/src/entitlements.ts:53` (plain fetch); `handler.ts:183-187`.
+- Verify: `AbortSignal.timeout(~5s)` and a fetcher parameter. Vitest covers a 500 that throws, a hang that aborts, and a 200 that parses. `/v1/balance` returns 503 when the call throws.
+- Parallel: `server/src/entitlements.ts`, `handler.ts`.
+
+### B76. Server: tests for the Durable Object Counters, and a coverage script
+- Area: server/tests · Size: M · Scouts: code (×2)
+- Why: No test imports `index.ts`, which holds the quota primitives, `eraseScope` (behind the 12-13 deletion route) and the day-pruning alarm (behind the retention claim). The server has no coverage tool.
+- Evidence: `server/src/index.ts:70-183`; `server/package.json`.
+- Verify: add `@cloudflare/vitest-pool-workers` or a fake DurableObjectState, plus `@vitest/coverage-v8` (free dev dependencies). Tests show reserve refused at the limit, `eraseScope` removing every key, and the alarm deleting older day keys. Add a `test:coverage` script. No deploy.
+- Parallel: `server/`. Do it after B74.
+
+### B77. Dead code and stale comments in the monetization code
+- Area: cleanup · Size: S · Scouts: code (×2)
+- Why: `ProBadge`, `hasRoomToRecord`, the `motion` token and unused Feature values are never referenced. The entitlements header still marks the 10-take limit as "PROVISIONAL" and describes AI and caption-style Pro perks.
+- Evidence: `src/components/ProBadge.tsx`; `src/services/files.ts:89`; `src/theme/tokens.ts`; `entitlements.ts:6-12,97-99,102-108`.
+- Verify: typecheck, lint and test pass, and grep finds no remaining references. Comments mark the free Voice Follow limit as decided on 2026-12-13 and keep the AI allowances marked provisional.
+- Parallel: `entitlements.ts`, `files.ts` (do it after B17), components, tokens.
+
+---
+
+## Wave 5: product hardening (data, captions, a11y, docs, locales)
+
+### B78. UNIQUE index on recordings.file_name, with a dedupe migration
+- Area: data · Size: M · Scouts: plans
+- Why: Orphan recovery re-reads the DB before registering a file, but a race can still register the same file twice.
+- Evidence: `DEVELOPMENT_PLAN.md:145`; `src/features/recording/orphanRecovery.ts:106`.
+- Verify: a migration that dedupes existing rows and adds the index. Upgrade tests from every shipped schema on real SQLite. A concurrent recovery test.
+- Parallel: `src/storage/migrations.ts`, `orphanRecovery.ts`. Do it after B71.
+
+### B79. A length and line cap for very long caption cues
+- Area: captions · Size: S · Scouts: plans
+- Why: Very long cues have no cap and overflow the preview and the SRT.
+- Evidence: `DEVELOPMENT_PLAN.md:126`.
+- Verify: unit and fast-check tests show no cue exceeds N characters or 2 lines after the split, and timing is preserved.
+- Parallel: `src/features/captions/captions.ts` (conflicts with B80 and B88).
+
+### B80. Fix the two caption and pace edge cases left after the bug hunt
+- Area: captions / prompter · Size: M · Scouts: plans, docs
+- Why: (a) Dedupe across mixed timed and estimated transcript parts compares only the last segment. (b) An aligner jump and the next advance batched into one render can count skipped words in the learned pace.
+- Evidence: `docs/testing/bug-hunt-2026-12-10.md:34-36`.
+- Verify: a failing test first for each, then the fix. Full Jest green.
+- Parallel: `src/services/transcription.ts`, `src/app/record/[id].tsx` (do it after B14).
+
+### B81. Split scripts without line breaks into render chunks for Voice Follow
+- Area: performance · Size: M · Scouts: plans
+- Why: A single-paragraph script renders as one Text block, so every recognized word re-measures the whole script.
+- Evidence: `DEVELOPMENT_PLAN.md:114-115`.
+- Verify: a render-count test with a 3000-word single paragraph, plus the existing character-to-scroll mapping tests.
+- Parallel: `src/features/teleprompter/`. Do it after B72.
+
+### B82. Android Voice Follow: warn when the recognizer fails mid-take (JS side)
+- Area: recording · Size: M · Scouts: plans
+- Why: After a recognizer "network" error, the rest of the take records video only, and the take silently counts as a success.
+- Evidence: `DEVELOPMENT_PLAN.md:75-77`.
+- Verify: `recordingSession.test.ts`: a Voice Follow error mid-take flags the take and notifies the user. It stays non-destructive (no auto-stop). Whether to stop or keep recording is still a device choice, part of F12.
+- Parallel: `src/features/recording/`.
+
+### B83. Keep the free Voice Follow counter across reinstall (iOS Keychain through expo-secure-store)
+- Area: monetization · Size: M · Scouts: plans
+- Why: The 10-take trial resets on reinstall. expo-secure-store is already a dependency (checked, `package.json:25`), so no new native dependency is needed.
+- Evidence: `DEVELOPMENT_PLAN.md:94`; `entitlements.ts:104`.
+- Verify: Jest with a mocked SecureStore: the counter is read back when SQLite is empty, and "Delete all my data" keeps it, as `privacy-policy-draft.md:15` already says. Document that the Android Keystore value does not survive uninstall. If any privacy text would need to change, stop and add it to the founder list.
+- Parallel: `src/features/monetization/`, `useBootstrap.ts` (do it after B18).
+
+### B84. Text-field outlines reach 3:1 contrast (WCAG 1.4.11)
+- Area: accessibility · Size: S · Scouts: docs, product-ux
+- Why: Field borders are about 1.2:1 against the background.
+- Evidence: `docs/design/accessibility-audit.md:127-129`.
+- Verify: an `inputBorder` token at 3:1 or more in light and dark, checked by `contrast.test.ts`. Render tests and CI screenshots.
+- Parallel: `src/theme/`, the input components.
+
+### B85. Record screen: a readable backing for the Voice Follow status and footnotes over the camera
+- Area: accessibility · Size: S · Scouts: docs, product-ux
+- Why: These texts sit directly on the live camera, so their contrast depends on the scene.
+- Evidence: `accessibility-audit.md:129-131`; `record/[id].tsx:427-429,476-480,551-553`.
+- Verify: a pill or scrim like the timer's, a render style test, emulator screenshots, and an update to the audit doc.
+- Parallel: `src/app/record/[id].tsx`.
+
+### B86. Large text (AX5 / 200%) checks in CI, including the paywall's fixed purchase area
+- Area: accessibility · Size: M · Scouts: plans, docs
+- Why: Audit check 7 (Prepare, the paywall footer, the record controls in landscape) has not been done. At large text sizes the paywall's fixed purchase area takes about half the screen.
+- Evidence: `accessibility-audit.md:121`; `QUALITY_CHECKLIST.md:67`.
+- Verify: Maestro runs with `font_scale 2.0` on Android and the largest content size on iOS. Clipping fixed with fontScale render tests. Screenshots reviewed.
+- Parallel: `src/app/paywall.tsx` (do it after B33 and B35), tour scripts.
+
+### B87. Extend the a11y audit to the Teleprompter and Voice Follow screens, and add a hierarchy check in CI
+- Area: accessibility · Size: M · Scouts: launch-ops, ci-e2e
+- Why: The audit left out the core-task screens. Nothing in CI flags tappable elements without a label.
+- Evidence: `accessibility-audit.md:5-6`; `.github/scripts/print-e2e-diagnostics.sh:49-74`.
+- Verify: code audit plus render tests for labels, roles and live regions. A script lists unlabeled clickables from the Maestro hierarchy on the main screens (non-gating at first). Findings go into the audit doc.
+- Parallel: `docs/design/accessibility-audit.md`, `.github/scripts/`.
+
+### B88. Draft the Accessibility Nutrition Label answers (iPhone and iPad) with evidence
+- Area: store-readiness (draft only) · Size: M · Scouts: launch-ops
+- Why: App Store Connect asks which accessibility features each device supports. No doc covers this.
+- Evidence: no "nutrition" doc in `docs/`; `contrast.test.ts:30`; `Teleprompter.tsx:79`.
+- Verify: `docs/launch/accessibility-labels.md` with a claim, evidence and how-verified for each feature. Anything without simulator or Maestro evidence is marked "do not claim". Entering the answers stays with the founder (F8).
+- Parallel: a new doc. Do it after B86 and B87.
+
+### B89. Landscape takes: save orientation and size, use 16:9 frames and landscape segmentation
+- Area: recording / captions · Size: M · Scouts: product-ux (×3)
+- Why: Every take is saved with width and height null. The take preview and captions editor use fixed 9:16 frames. `LANDSCAPE_SEGMENTATION` is never used by the app.
+- Evidence: checked `finalizeTake.ts:165-166` (`width: null, height: null`); checked `LANDSCAPE_SEGMENTATION` is referenced only in tests; `take/[id].tsx:344-347`; `captions/[id].tsx:152,444`.
+- Verify: a finalizeTake unit test stores the orientation. Render tests show the frame aspect ratio. The captions screen passes landscape segmentation for landscape takes. CI flow 03 with landscape checks the DB row.
+- Parallel: `finalizeTake.ts`, `take/[id].tsx`, `captions/[id].tsx` (conflicts with B79 and B99).
+
+### B90. Format dates in the app language
+- Area: i18n · Size: S · Scouts: product-ux
+- Why: Nine calls to `toLocale*` pass no locale, so dates can appear in a language different from the UI.
+- Evidence: `src/app/index.tsx:206,212`; `takes.tsx:23`; `take/[id].tsx:310`; `scripts/index.tsx:59,91`.
+- Verify: `formatDateTime(ms)` in `i18n.ts` with tests for he, ar and en. All 9 calls replaced.
+- Parallel: `src/localization/i18n.ts` and the screens above. Do it after B12.
+
+### B91. Launch docs refresh, part 2: architecture, product and research docs
+- Area: docs · Size: M · Scouts: plans, docs (×6)
+- Why: These docs are stale:
+  - DEVELOPMENT_PLAN (last updated 2026-10-23);
+  - PROJECT_SUMMARY (test counts that disagree, an import feature called "no UI", "7 conflicts");
+  - PRD statuses;
+  - the architecture overview, which is missing modules and the iOS audio strategy;
+  - native-module-review, which lists fixed items as risks;
+  - device-poc-runbook ("never compiled");
+  - feature-parity and competitor-scan, which miss the shipped SRT export and file import.
+- Evidence: `DEVELOPMENT_PLAN.md:3,6-17,55-67,143-144`; `docs/PROJECT_SUMMARY.md:12-20,123,169-184,264-304`; `docs/product/prd.md:19,28,33`; `docs/architecture/overview.md`; `docs/architecture/native-module-review.md:77,105,107`; `docs/testing/device-poc-runbook.md:21`; `docs/research/2026-12-08-feature-parity.md:66-67`.
+- Verify: there is one current test count that matches `npx jest` and server Vitest output. Every status cites a file:line or a QUALITY_CHECKLIST row. No item is listed as open when the 12-13 report marks it decided.
+- Parallel: the docs above. Do it after B37.
+
+### B92. Business and marketing docs: describe the launch build (burn-in, caption styles and AI off)
+- Area: docs/business · Size: S · Scouts: docs (×5)
+- Why: The following docs overstate what Pro gives in the launch build:
+  - `pricing-model.md` lists caption styles and AI under Pro;
+  - the paywall variants use a benefit that has been removed;
+  - `revenue-levers` claims "code reads introPrice" (grep finds none), and levers 3 and 4 are not marked done;
+  - the launch kit and video scripts #11 and #23 promote burn-in.
+- Evidence: `docs/business/pricing-model.md:14-17`; `paywall-variants-2026-12-09.md:8-38`; `revenue-levers-2026-12-07.md:8-12,28-30`; `docs/marketing/launch-kit.md:33`; `video-scripts-30-2026-12-08.md:114-118,202`.
+- Verify: a "Launch build 1.0" column or note, where every ✓ traces to an active gate. Videos #11 and #23 are tagged "burn-in build only". The intro-offer claim is corrected. storeClaims (B28) runs over the docs if they are in scope.
+- Parallel: `docs/business/`, `docs/marketing/`.
+
+### B93. Store metadata files for es, pt-BR, fr, de and ar
+- Area: store-copy · Size: L · Scouts: docs, launch-ops
+- Why: The app ships 7 languages, but only en-US and he have paste-ready files covered by the limit tests. The localized draft also wrongly says the templates and sample are English-only.
+- Evidence: `store/metadata/{en-US,he}`, `store/play/{en-US,he-IL}`; `scripts/__tests__/storeMetadata.test.js:43`; `docs/launch/store-listing-localized-draft.md:12` vs `src/features/scripts/templateLocales/`.
+- Verify: folders per locale with name, subtitle, keywords, promo and description. `storeMetadata.test.js` limits pass, and the extended storeClaims shows 0 conflicts. Each file is marked as a machine translation awaiting native review (F15).
+- Parallel: `store/`, `storeMetadata.test.js`. Do it after B28 to B30.
+
+### B94. "What's New" and release-notes templates per locale
+- Area: store metadata · Size: S · Scouts: launch-ops
+- Why: Play needs notes on every release, and the App Store needs them from 1.0.1 onward. The hotfix path has no release-notes step.
+- Evidence: no release notes under `store/`; `release-day-runbook.md:53-61`.
+- Verify: templates of 500 characters or fewer, length and no-AI tests, and a runbook step.
+- Parallel: `store/`, the runbook (do it after B38).
+
+### B95. Note Play's Hebrew locale code (iw-IL)
+- Area: store metadata · Size: S · Scouts: launch-ops
+- Why: Play tools use `iw-IL`, but the folder is `he-IL`.
+- Evidence: `store/play/he-IL/`; `storeMetadata.test.js:43`.
+- Verify: confirm the code on Google's public supported-languages page. Add a README line, or rename the folder and update the test.
+- Parallel: `store/README.md`.
+
+### B96. Extend the simulated Voice Follow benchmark to es, pt, fr, de and ar
+- Area: voice-follow · Size: M · Scouts: docs
+- Why: Only EN and HE are covered, so aligner regressions in the other 5 languages would go unnoticed.
+- Evidence: `docs/testing/voice-follow-benchmark.md:3,104`.
+- Verify: sentence banks and confusion sets per language. Thresholds set from the measured values. A table from `VF_BENCH_PRINT=1` added to the doc.
+- Parallel: `src/features/voice-follow/benchmark/`.
+
+### B97. Funnel spec and enum-only funnel events (the provider stays off)
+- Area: analytics · Size: M · Scouts: launch-ops (×2)
+- Why: No doc maps the funnel steps to events. There are no events for permission results, consumption of the Voice Follow trial or its gate, paywall closed without purchase, or export destination.
+- Evidence: `src/services/analytics.ts:26-45`; `docs/business/revenue-levers-2026-12-07.md:14-15`.
+- Verify: `docs/business/funnel-events.md`. Enum-only events, each emitted once per action and carrying no free text (tests). A grep-based test fails if a funnel event is missing from `src`. No provider is configured.
+- Parallel: `src/services/analytics.ts`, the screens' track calls (do it after B32 and B33).
+
+### B98. Small UX fixes in Library and editor
+- Area: library / editor · Size: S · Scouts: product-ux (×5)
+- Why: Several small gaps:
+  - the library + button skips `script_created` and the first-run step;
+  - Paste with an empty clipboard gives no feedback;
+  - the empty library has no body text and no action;
+  - there is no search clear button on Android;
+  - duplicate folder names are allowed.
+- Evidence: `scripts/index.tsx:285,297-301,320`; `scripts/[id].tsx:232-234`; `repositories.ts:303-310`.
+- Verify: Jest for each: source `library`, the `create.clipboardEmpty` announcement, the empty-state button, `library-search-clear`, and a case-insensitive duplicate name rejected with an inline message. Strings in 7 locales.
+- Parallel: `scripts/index.tsx` (do it after B12), `scripts/[id].tsx` (do it after B13), `repositories.ts`.
+
+### B99. Small UX fixes in Settings, record and captions
+- Area: settings / record / captions · Size: S · Scouts: product-ux (×5)
+- Why: Several small gaps:
+  - Reset teleprompter has no confirmation and no feedback;
+  - the permission screen does not say which permission is missing;
+  - speed changes made during a take are lost;
+  - Regenerate discards hand edits without asking;
+  - the captions screen shows a dead "Generate" button before the take loads.
+- Evidence: `settings/index.tsx:119`; `record/[id].tsx:69,384-407,563-567`; `captions/[id].tsx:61,84,115,152,368`.
+- Verify: Jest: a confirm alert and an announcement on reset; a mic-only body text when the camera is granted; `setPrompter({wpm})` on stop; a confirm when dirty; DelayedLoading while pending.
+- Parallel: `settings/index.tsx`, `record/[id].tsx` (do it after B14 and B85), `captions/[id].tsx` (do it after B89).
+
+### B100. Don't leave empty "Untitled" scripts behind
+- Area: editor · Size: S · Scouts: product-ux
+- Why: Create › Blank, then Back, leaves an empty row in the library.
+- Evidence: `src/app/create.tsx:386`; `scripts/index.tsx:297-301`.
+- Verify: an editor unmount test: an untouched empty script is soft-deleted (restorable, `scripts.remove`), and a script with any text is never removed. Extend flow 02.
+- Parallel: `scripts/[id].tsx`. Do it after B13 and B98.
+
+---
+
+## Wave 6: lower priority, burn-in-only checks, small feature additions, refactors
+
+### B101. Store screenshots: reuse the CI simulator app instead of rebuilding
+- Area: ci-perf · Size: M · Scouts: ci-e2e
+- Why: Each run spends about 45 min on a duplicate macOS build.
+- Evidence: `promptly-store-screenshots.yml:186-208`; `promptly-ios-stress.yml:39-56`.
+- Verify: capture starts within minutes and the PNGs match those from the rebuilt app.
+- Parallel: `promptly-store-screenshots.yml`. Do it after B20 to B23.
+
+### B102. A shared, checksum-verified, cached setup-maestro action
+- Area: ci-security / perf · Size: S · Scouts: ci-e2e
+- Why: Four jobs run `curl | bash`, and each install takes 35-45 s.
+- Evidence: `promptly-ci.yml:113-116,209-212`; the stress and store workflows.
+- Verify: `.github/actions/setup-maestro` downloads the 2.13.0 zip, checks its sha256 and caches it. `maestro --version` prints 2.13.0.
+- Parallel: all workflows (do it last).
+
+### B103. Report the APK size, with a per-ABI budget
+- Area: artifact-checks · Size: S · Scouts: ci-e2e
+- Why: The JS bundle has a budget but the APK does not. Night-plan item 12 asks for this.
+- Evidence: `promptly-ci.yml:41-43,85-90`.
+- Verify: sizes in the summary, and the job fails above budget plus 10%.
+- Parallel: `promptly-ci.yml` android job.
+
+### B104. Measure iOS cold start
+- Area: platform parity · Size: S · Scouts: ci-e2e
+- Why: Startup regressions are tracked on Android only.
+- Evidence: `.github/scripts/startup-android.sh`; `promptly-ci.yml:217`.
+- Verify: `startup-ios.sh` prints the median of 5 launches (report only).
+- Parallel: `.github/scripts/ios-e2e.sh`.
+
+### B105. Re-run once when macOS runner capacity drops the iOS job
+- Area: ci-robustness · Size: S · Scouts: ci-e2e
+- Why: Run 48584434097 had no iOS result only because no runner was acquired.
+- Evidence: the check-run annotation of that run.
+- Verify: a `workflow_run` workflow with `actions: write` reruns failed jobs at most once, only when that annotation matches.
+- Parallel: a new workflow file.
+
+### B106. Run the screen tour on an Android tablet emulator
+- Area: platform coverage · Size: M · Scouts: ci-e2e
+- Why: Large-screen layout is checked only on iPad, but Play lists the app on tablets.
+- Evidence: `promptly-ci.yml:127` (pixel_6 only).
+- Verify: a non-gating `pixel_tablet` run of 08-tour, with screenshots reviewed.
+- Parallel: `promptly-ci.yml`.
+
+### B107. Dark-mode screenshots of the record and take screens on Android
+- Area: ui · Size: M · Scouts: plans
+- Why: The dark-mode tour skipped the camera screens.
+- Evidence: `QUALITY_CHECKLIST.md:66`.
+- Verify: flow 08 extended on Android (virtual camera), with screenshots reviewed.
+- Parallel: `.maestro/08-tour.yaml`.
+
+### B108. App icon on a home screen (CI launcher screenshots)
+- Area: store-assets · Size: S · Scouts: plans
+- Why: The icon has never been reviewed on a home screen.
+- Evidence: `QUALITY_CHECKLIST.md:83`.
+- Verify: adb and simctl home-screen screenshots in light and dark, reviewed.
+- Parallel: a script only.
+
+### B109. Find the cause of the intermittent iOS "tap accepted, screen unchanged" failures (flows 01, 02, 10, 12)
+- Area: ci-e2e · Size: L · Scouts: plans
+- Why: Single failures remain unexplained.
+- Evidence: `QUALITY_CHECKLIST.md:32`.
+- Verify: repeated `promptly-ios-stress` runs with debug output, then a fix or a documented cause with evidence.
+- Parallel: read-heavy, plus `.maestro/shared/`.
+
+### B110. Store screenshots for es, pt, fr, de and ar
+- Area: store-assets · Size: L · Scouts: launch-ops
+- Why: The localized listings would otherwise show English images.
+- Evidence: `manifest*.json` (en and he only); `frame.py:53` (RTL includes ar).
+- Verify: 5 framed PNGs per locale, headlines of 30 characters or fewer, marked as awaiting native review.
+- Parallel: manifests and the store workflow. Do it after B93 and B101.
+
+### B111. Open Graph and Twitter card meta on the landing and support pages
+- Area: site · Size: S · Scouts: launch-ops
+- Why: Launch posts would link to pages with no preview card.
+- Evidence: `apps/promptly/index.html:4-14` (no `og:` tags).
+- Verify: the tags on the EN and HE pages, with a 1200×630 image in the feature-graphic style. A local HTML parse test.
+- Parallel: `apps/promptly/`.
+
+### B112. Check the App Attest entitlement after prebuild in CI (AI readiness)
+- Area: ai-readiness · Size: S · Scouts: docs
+- Why: It is unverified whether the `appattest-environment` entitlement ends up in the app. This only matters once AI is turned on.
+- Evidence: `docs/architecture/ai-proxy.md:97-101`.
+- Verify: a CI step greps the prebuilt entitlements file (in the runner) and records the result in `ai-proxy.md`. If it is missing, the founder must enable the App ID capability (F2).
+- Parallel: an iOS CI step.
+
+### B113. Small feature additions: takes and export
+- Area: takes / export · Size: M · Scouts: product-ux (×6)
+- Why: Several small additions:
+  - script titles on take rows;
+  - the editor lists its own takes;
+  - a "saved to Photos" badge;
+  - a readable SRT file name;
+  - copy the caption text for a post description;
+  - a takes storage and cleanup view, with user-initiated deletes only.
+- Evidence: `takes.tsx:23-40`; `index.tsx:206-219`; `repositories.ts:371,473-485`; `export/[id].tsx:199-202,242-263,248`.
+- Verify: repository tests (a LEFT JOIN for the title, a `scriptId` filter), RTL tests, Maestro flow 13. Each addition gets its own commit and can be dropped if the founder wants a scope freeze.
+- Parallel: `takes.tsx`, `export/[id].tsx`, `repositories.ts`, `scripts/[id].tsx`.
+
+### B114. Small feature additions: record and prepare
+- Area: record / prepare · Size: M · Scouts: product-ux (×3)
+- Why: Three small additions:
+  - remaining time or progress through the script during a take;
+  - A-/A+ text size buttons on the record screen before a take;
+  - remember the last mic-check result for each input.
+- Evidence: `record/[id].tsx:468-475,559-604`; `prepare/[id].tsx:52,240,254,343`.
+- Verify: a pure remaining-time helper with tests, RTL tests, and a kv round-trip for the mic check.
+- Parallel: `record/[id].tsx` (do it after B99), `prepare/[id].tsx`.
+
+### B115. Captions editor tools
+- Area: captions · Size: L · Scouts: product-ux (×5)
+- Why: Several editing tools are missing:
+  - per-cue start and end nudge (`retimeCue` exists but is unused);
+  - a readout of the total shift;
+  - undo;
+  - find and replace;
+  - split at the cursor.
+- Evidence: `captions.ts:182,387`; `captions/[id].tsx:204-207,363-367,414-426`.
+- Verify: pure helpers with unit tests (overlaps fixed, RTL safe), RTL tests, a11y labels, flow 04.
+- Parallel: `captions/[id].tsx` (do it after B99), `captions.ts` (do it after B79).
+
+### B116. Template preview before a script is created
+- Area: templates · Size: M · Scouts: product-ux
+- Why: Tapping a card creates a script immediately.
+- Evidence: `templates.tsx:96-113`.
+- Verify: a sheet with the body and a "Use template" button. `script_created` fires only on Use. Flow 17 updated.
+- Parallel: `templates.tsx`.
+
+### B117. Native media fixes that can be verified on the emulator or simulator (Wave 6 because a phone must confirm them before release)
+- Area: native-media · Size: L · Scouts: plans (×4)
+- Why: Four fixes:
+  - iOS mux re-encodes the video, which is slow and loses quality; use passthrough;
+  - Android audio extraction ignores the AAC start offset, shifting captions by 20-50 ms;
+  - Cancel does not stop the native decode;
+  - on Android, Enter or Space can press a focused button after keyboard or remote use.
+- Evidence: `DEVELOPMENT_PLAN.md:124-127,141-142`.
+- Verify: changes only under `modules/promptly-media/` (not `ios/` or `android/`) and JS. A CI build plus media self-test flow 16 for duration, kept audio and beep timing. An emulator beep-onset measurement. Logcat timing for cancel. An adb keyevent flow for the focus issue. Report as Not tested on a device.
+- Parallel: `modules/promptly-media/`, `.maestro/16-media-selftest.yaml`.
+
+### B118. Verification for burn-in only (burn-in is OFF in production)
+- Area: captions / native-media · Size: M · Scouts: plans (×4)
+- Why: Four items that matter only when burn-in comes back:
+  - the RLM rendering of mixed Hebrew and English has never been checked;
+  - word-highlight burn-in has never run;
+  - the burn-in crash in the iOS Simulator is unexplained;
+  - iOS inserts every track with the file's length instead of its own.
+- Evidence: `DEVELOPMENT_PLAN.md:94,125`; `QUALITY_CHECKLIST.md:34,59`.
+- Verify: add mixed and highlight cases to the Android media self-test, with frame decode checks. A research note on the simulator crash citing public Apple sources. Compile-only for the iOS track fix, labelled as such.
+- Parallel: `modules/promptly-media/`, `src/services/mediaSelfTest.ts`.
+
+### B119. Behaviour-preserving refactors (after launch)
+- Area: refactor · Size: L · Scouts: code (×4)
+- Why: Several components are too large to review and test well:
+  - the 441-line editor (extract `useScriptAutosave`);
+  - the 575-line RecordScreen;
+  - Diagnostics, Captions, Export, Prepare and Take screens, each over 300 lines;
+  - the server's 171-line `handle()`.
+- Evidence: `scripts/[id].tsx:53`; `record/[id].tsx:53,255`; `server/src/handler.ts:162-333`.
+- Verify: one screen per commit. Existing tests and CI flows stay green, and coverage per file does not drop.
+- Parallel: conflicts with almost every screen item, so run it alone and last.
+
+### B120. Research note: segmented recording for crash safety
+- Area: research · Size: S · Scouts: plans
+- Why: A P1 candidate awaiting evaluation. Implementing it would be a founder-prioritized scope change (F19).
+- Evidence: `DEVELOPMENT_PLAN.md:159`.
+- Verify: a doc in `docs/architecture/` citing public VisionCamera docs and issues, with risks and effort.
+- Parallel: a doc only.
+
+### B121. Compare the generated Android manifest after prebuild with the backup disclosure (read-only)
+- Area: privacy consistency · Size: S · Scouts: derived from ci-e2e (B53) and docs (data-safety)
+- Why: Backup is on and disclosed. The Data safety answers depend on `allowBackup` and the backup rules in the generated manifest. Today nothing reads them.
+- Evidence: `docs/launch/data-safety-android.md:33-38`; `app.json`; no manifest check in CI.
+- Verify: a CI step after `expo prebuild --platform android` (in the runner, not committed) prints `allowBackup` and `fullBackupContent`/`dataExtractionRules`, and a Jest test compares them with app.json. Results are recorded in `data-safety-android.md`.
+- Parallel: an Android CI step.
+
+### B122. Remove the stale "native review pending" status from store files that a reviewer has signed off (bookkeeping)
+- Area: docs · Size: S · Scouts: plans
+- Why: Once F15 returns, translated files must be marked as reviewed per language, or the machine-translation warning stays forever. This is the autonomous follow-up to F15.
+- Evidence: `QUALITY_CHECKLIST.md:34,36,69`.
+- Verify: when a reviewer sign-off exists, remove the per-language flag in `store/README.md` and the checklist. Skip this item while no sign-off exists.
+- Parallel: `store/README.md`, `QUALITY_CHECKLIST.md`.
+
+---
+
+## Founder-blocked
+
+Each entry says exactly what unblocks it. Where code can be prepared on an unmerged branch with tests, the entry says so. Merging that branch is still the founder's call.
+
+| ID | Item | Unblocked by | Raw items merged |
+|---|---|---|---|
+| F1 | Final app name, bundle ID and package. Replace "Promptly" in store files, the feature graphic and screenshot taglines (`scripts/rename.js`). Server `IOS_BUNDLE_ID`/`ANDROID_PACKAGE` (`server/wrangler.toml`). Store badges and the Smart App Banner on the site. | The founder picks the final name and bundle ID. After that, rename, re-render and CI are autonomous. | plans, docs, code, launch-ops (×3) |
+| F2 | Production credentials: the 5 GitHub secrets (EXPO_TOKEN, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8, APPLE_TEAM_ID), `APPLE_TEAM_ID`/`ANDROID_CERT_SHA256` for integrity, the App ID capabilities, then the TestFlight and Play internal workflow runs. | The founder adds the secrets and approves each upload run. `node scripts/ascCheck.js` then reports all ok. | plans, docs, code |
+| F3 | RevenueCat project, store products and final prices. Lifetime attached to the `pro` entitlement. A sandbox purchase, restore and refund matrix (PUR-\*). A check that a purchase survives an app update. Trial or intro-offer paywall terms, only if a trial is configured. | The founder sets the prices and store products and runs the sandbox matrix on a phone. If a trial is configured, the intro-offer UI becomes autonomous work. | plans, product-ux, docs (introPrice) |
+| F4 | What Pro contains in v1: only unlimited Voice Follow, or also burn-in (which contradicts "burn-in OFF in production"). | A founder answer recorded in `DECISIONS.md`. | plans, docs |
+| F5 | The paywall on devices without Voice Follow sells nothing (a 3.1.1/3.1.2 risk). The proposal is to hide "View Pro plans" there. | Founder decision 2 in `report-2026-12-13-he.md`. After that, the change is S and autonomous (render tests with Voice Follow unsupported, plus a Maestro check). It can be prepared on a branch now. | plans, code, docs, launch-ops |
+| F6 | What uses up a free Voice Follow take: counted when Voice Follow starts (abuse-proof, as coded at `record/[id].tsx:129-134`) or when a take is saved (matches the "first 10 takes" copy). | A founder choice. After that, moving the increment and updating the tests and copy is autonomous. | code |
+| F7 | Whether "everything else free" covers premium caption styles and word highlight when burn-in returns (`entitlements.ts:119-131` still gates them). | A founder pricing and scope decision. After that, FREE_FEATURES, the tests and `pricing-model.md` are autonomous. | code |
+| F8 | Entering the store console forms: App Privacy, Data safety, Accessibility Nutrition Labels (draft B88), age rating, export compliance, review contact. Then submission. | The founder's store accounts, legal representation and the decision to submit. All drafts are ready. | plans, launch-ops |
+| F9 | A crash reporter (Sentry type) and an analytics provider (the privacy draft says "[provider TBD]"). | Founder approval of a new processor, an account and possible spend. After that: wire it through `analyticsTransport`, update the privacy manifest and labels in one change, and pass B27. | plans, docs (×2), launch-ops |
+| F10 | AI enablement: the deletion-resets-quota loophole (policy plus privacy text), INTEGRITY_MODE enforce, the paid prompt-quality eval (up to $1.46) and the Opus vs Haiku model choice. | The founder decides to turn AI on and approves the spend, credentials and the privacy text change. | plans, code, docs |
+| F11 | Copy decisions: the absolute "Never lose your place" headline, and "Photos" vs "Gallery" on Android. | A founder call on marketing-adjacent wording. A per-platform "Gallery" string can be prepared on a branch. | plans |
+| F12 | Real-phone test pass, covering: REC-02 overlay absent on device; A/V sync clap test; Voice Follow latency and accuracy (VF-04/05); HDR or 10-bit input, Media3 gap at start, iOS caption layer width, stroke parity and front-camera mirroring; long-take captions and recognizer restart (CAP-05/06); iOS separate-audio Voice Follow fallback (VF-01/01b); Bluetooth remote and iOS key repeat (RC-01); VoiceOver and TalkBack; camera, captions and export on a physical iPhone; caption position in an exported burn-in video; wording of the Bluetooth hint against measured accuracy; the Android stop-or-keep choice after a recognizer error (B82 follow-up). | The founder runs `docs/testing/founder-checklist-he.md` and `iphone-first-test-he.md` on real phones. A signed iPhone build needs F2. | plans (×6), ci-e2e, product-ux (×3) |
+| F13 | Android `extractWav` assumes 16-bit PCM, so a float decoder gives garbage captions. | A real phone with a float-PCM decoder to validate. The conversion helper and its unit test can be prepared, but the change only ships after a device check. | docs |
+| F14 | Expo SDK 58 patch update to clear 7 audit findings (10 advisories, 1 critical, build tools only). | Deliberately deferred until after the first real-phone test. The founder sequences it, then runs the full CI and repeats the device smoke test. | docs |
+| F15 | Native-speaker review of es, pt-BR, fr, de, ar and the Hebrew copy, store drafts and a11y strings. | Native reviewers (spend) and a phone with a screen reader. B122 records sign-offs afterwards. | plans, docs |
+| F16 | Real-device store captures (shots 1, 2, 5, 6, 7) and the 25-28 s preview video. | A real phone and a person on camera. After that, `frame.py --input` and storeClaims are autonomous. | launch-ops |
+| F17 | Hebrew and other-locale privacy policy and terms pages. | Founder or legal approval of the translated legal text. A machine-translated draft can be prepared but not published. | launch-ops |
+| F18 | OTA updates (expo-updates and an EAS Update plan). | Founder approval of a new native dependency and possible spend. | docs |
+| F19 | Scope additions: "Take mode" (line-by-line recording with stitching), competitor-scan deferrals (auto-start captions after a take, .docx import), implementing segmented recording (B120 is the research only). | Founder prioritization. Auto-start captions also needs F12 to show the mic is released in time. | plans (×2), docs, product-ux |
+| F20 | Italian UI and listing (research REQ-LG-1 named IT as a launch language). | A founder decision on whether a new launch language is in v1 scope. After that it is L and autonomous, with machine translation pending native review. | docs |
+
+---
+
+## Dropped or merged-away raw items
+
+- **Already done:**
+  - "Produce Hebrew Play phone screenshots": `hebrew-android.sh:39` already calls `play-store-android.sh he`. Only the framing is left, which is B24.
+  - "No Android/Play screenshot pipeline": the raw capture exists, and the framing is B24.
+  - "Verify iPad job completes after timeout raise": folded into B21 and B22.
+- **Low value as stated:**
+  - "Fail the build when the support e-mail is empty": `config.ts:36` already falls back to the founder's address, so this was reduced to one assertion in B4's guard test.
+  - "Dormant intro-offer UI": no trial is planned, so it moved under F3 and the doc error is fixed in B92.
+- **Duplicates:** the 278 raw items merged into the 142 entries above. The scouts behind each merge are listed in the item.
