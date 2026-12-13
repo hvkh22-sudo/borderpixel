@@ -13,6 +13,8 @@ jest.mock('../../services/purchases', () => ({
   purchase: jest.fn(),
   restore: () => mockRestore(),
 }));
+let mockBurnInOk = false;
+jest.mock('../../services/deviceSupport', () => ({ support: { burnIn: () => ({ ok: mockBurnInOk }) } }));
 jest.mock('../../services/analytics', () => ({ track: (e: unknown) => mockTrack(e) }));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
@@ -97,5 +99,25 @@ describe('Paywall for people who already have Pro', () => {
     await renderScreen(<Paywall />);
     expect(await screen.findByLabelText(/^Lifetime/)).toBeTruthy();
     expect(screen.queryByLabelText(/^Monthly/)).toBeNull();
+  });
+});
+
+describe('Paywall benefits', () => {
+  afterEach(() => {
+    mockBurnInOk = false;
+  });
+
+  it('does not sell caption styles when burn-in is off (launch build)', async () => {
+    await renderScreen(<Paywall />);
+    await screen.findByLabelText('Monthly, $4.99/month');
+    expect(screen.getByText('Unlimited Voice Follow')).toBeTruthy();
+    expect(screen.queryByText('All caption styles + word highlighting')).toBeNull();
+  });
+
+  it('lists caption styles when burn-in can put them in the video', async () => {
+    mockBurnInOk = true;
+    await renderScreen(<Paywall />);
+    await screen.findByLabelText('Monthly, $4.99/month');
+    expect(screen.getByText('All caption styles + word highlighting')).toBeTruthy();
   });
 });

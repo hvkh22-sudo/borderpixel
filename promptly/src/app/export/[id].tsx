@@ -348,7 +348,7 @@ export default function ExportScreen() {
       {upgradeMoment ? (
         <Card testID="export-upgrade-moment">
           <Text variant="headline">{t("export.upgradeTitle")}</Text>
-          <Text muted>{t("export.upgradeBody")}</Text>
+          <Text muted>{t(burnInAvailable ? "export.upgradeBody" : "export.upgradeBodyNoStyles")}</Text>
           <View style={styles.upgradeButtons}>
             <Button
               testID="export-upgrade-dismiss"

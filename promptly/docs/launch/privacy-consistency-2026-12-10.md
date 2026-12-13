@@ -31,6 +31,32 @@ corrected. **Founder** = public or in-app wording (a legal representation), so i
 | 9 | `app.json` privacy manifest vs. planned App Store answers | The manifest declares the two AI data types; the planned answers for the AI-off launch build leave them out. | Apple expects the two to agree. | Either remove the two AI entries for the AI-off build or declare them in App Store Connect too. Safer: declare them. |
 | 12 | Site vs. draft | The site states Anthropic's 30-day retention as fact; the draft still says "[confirm current Anthropic terms]". | The two disagree, and the figure is unverified (one source says 7 days). | Confirm Anthropic's current API terms, then update the site and the draft together with a new date. |
 
+## Founder decision 2026-12-13
+
+The founder approved **all** proposals in the table above on 2026-12-13. They were applied the same day in
+the app strings (`src/localization/*.ts`, `src/app/settings/privacy.tsx`), the site
+(`apps/promptly`: landing pages EN/HE, privacy, terms, support) and the docs (`privacy-policy-draft.md`,
+`app-privacy-ios.md`, `data-safety-android.md`, the store listing drafts and `store/metadata/*`,
+`store/play/*`). Wording follows the approved brief; nothing promises more than the code does.
+
+| # | Chosen |
+|---|---|
+| 0 | "No account needed. Your scripts and videos are stored on your phone." in every language (store listings, landing pages, onboarding). |
+| 6 | Speech disclosure adds that Voice Follow gives the recognizer up to 100 words from the script, which reach Apple or Google only when recognition runs online. |
+| 7 | AI Script Studio sends the script or the text entered, plus the anonymous purchase ID and a device check, only when an AI action is tapped (also in the consent text `studio.disclosure`). |
+| 8 | The AI section names Apple App Attest / Google Play Integrity and the RevenueCat plan check. |
+| 3 | Delete all says what it keeps (free-trial counter, anonymous purchase ID) and why. |
+| 2 | Retention per server item: IP day counters deleted after UTC midnight; AI request counters kept while the app is in use and deleted on request; attestation keys 400 days; no script text stored. Deletion route: e-mail support with the anonymous purchase ID (new row in Settings › Privacy & data), deleted within 30 days. |
+| 4 | **Backups: kept on and disclosed.** Android `allowBackup` stays at its default (true); every "stored on this device" statement adds "and in your phone's backups, if you have them turned on". |
+| 9 | **Privacy label: declare the AI rows.** `app.json` keeps Other Usage Data and Other User Content, and the App Store Connect answers declare them too, also for the AI-off launch build (`app-privacy-ios.md`). |
+| 12 | Anthropic retention checked on 2026-12-13 and stated as: "Anthropic does not train on it. It keeps it for at most 30 days (usually not at all once the draft is returned), longer only if its safety systems flag the request or the law requires it." The "[confirm current Anthropic terms]" placeholder is removed; the site privacy page is dated December 13, 2026. |
+
+Store claims for the launch build (AI and caption burn-in off): the store descriptions no longer promise
+burned-in captions (captions are made on the phone and exported as an SRT file) and the listing drafts no
+longer promise AI Script Studio, which is planned for a later version. `node scripts/storeClaims.js
+production` reports no conflicts. Still open: entering the answers in App Store Connect and Play Console
+(founder, at submission) and a written support procedure for deletion requests.
+
 Rejected after the second check (for the record): analytics wording (off by default, stated), the
 "not linked" AI row (the Worker stores no text), the fraud-prevention purpose (covered by "App
 functionality" on iOS), the RevenueCat contact wording, the on-device captions claim (the guard is

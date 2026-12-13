@@ -1,29 +1,41 @@
 # Store listing draft (not final — name, claims and prices need founder approval)
 
+> **Updated 2026-12-13 (founder approved the privacy wording):** this copy is for the launch build, where
+> AI Script Studio and caption burn-in are both off. So the listing does not mention AI or burned-in
+> captions: captions are made on the phone and exported as an SRT file next to the video. AI Script Studio
+> is planned for a later version; add it to the listing only in the build that turns it on.
+> The submitted texts live in `store/metadata/*` and `store/play/*` (checked by `node scripts/storeClaims.js`).
+
 **Name:** Promptly (working name — conflicts exist; see research/market-positioning.md §5)
 **Subtitle (iOS, ≤ 30 chars):** Teleprompter that follows you
-**Short description (Play, ≤ 80 chars):** Teleprompter camera that follows your voice, with captions and AI scripts.
+**Short description (Play, ≤ 80 chars):** Teleprompter that follows your voice. Record, add captions, export in minutes.
 
 **Description**
 Read your script naturally while you record — Promptly puts your words right under the camera and
 keeps them out of your video.
 
-• Paste a script or write one with AI Script Studio
+• Paste or write a script, start from a template, or import a .txt or .md file
 • Manual, timed, or Voice Follow scrolling that moves as you speak
 • Record in 1080p with countdown, mirror mode and adjustable text
-• Captions made on your device, matched to your script — edit, style, export as video or SRT
-• No account needed. Your scripts and videos stay on your phone.
-• Free to record and export without a watermark. Pro unlocks unlimited Voice Follow, premium caption
-  styles and more AI.
+• Captions made on your device, matched to your script — edit them, then export them as an SRT file
+  alongside the video
+• No account needed. Your scripts and videos are stored on your phone.
+• Free to record and export without a watermark. Pro unlocks unlimited Voice Follow and advanced display
+  and recording options.
 
-Claims to verify before use: "follows your voice" (device tests), "on your device" (per platform/
-language — enforced for iPhone captions since 2026-10-31; not for Voice Follow), "no watermark" (true by design).
+Claims to verify before use: "follows your voice" (device tests), "made on your device" (captions use
+on-device recognition only; where the language has no on-device model the app says so instead; Voice
+Follow may use Apple's or Google's servers, so the listing makes no on-device claim for it), "no
+watermark" (true by design). "Stored on your phone" also covers phone backups (iCloud, Android backup),
+which the privacy policy discloses. Caption styles and word highlight show only in the in-app preview
+while burn-in is off, so the listing does not sell them.
 
 **Subscription disclosure:** price, period, auto-renewal, cancellation at least 24 h before renewal,
 management in account settings, links to Terms and Privacy (required by both stores).
 
 **Screenshots plan (real app captures only):** 1 Camera with prompter, 2 Voice Follow highlight,
-3 Captions editor, 4 AI Studio draft, 5 Library, 6 Export.
+3 Captions editor, 4 Script editor (was "AI Studio draft"; not for the launch build, AI is off), 5 Library,
+6 Export.
 
 **Where each screenshot comes from (DRAFT, 2026-11-01):**
 
@@ -32,7 +44,7 @@ management in account settings, links to Terms and Privacy (required by both sto
 | 1 | Camera + prompter | Phone only | Simulator/emulator cameras show a test pattern; needs a real person on camera. |
 | 2 | Voice Follow highlight | Phone only | Needs real speech; record the screen while reading. |
 | 3 | Captions editor | Phone (Android emulator possible) | Emulator flow 04 reaches it, but with test-pattern video. |
-| 4 | AI Studio draft | Blocked | Needs the AI service on (founder approval for spend). CI shows only the "not available" screen. |
+| 4 | Script editor (AI Studio draft only in a later AI build) | CI or phone | The AI Studio screenshot needs the AI service on (founder approval for spend) and must not be used for the AI-off launch build. |
 | 5 | Library | CI or phone | CI tour (flow 08) captures Home/Editor in light, dark, large text and Hebrew; Library needs sample scripts. |
 | 6 | Export | Phone | The share sheet is system UI. |
 
@@ -52,18 +64,18 @@ Terms follow the in-app glossary in `src/localization/he.ts` (תסריט, טיי
 כתוביות, ייצוא, מינוי). Addressing: plural, gender-neutral, as in the app.
 
 **Subtitle (iOS, ≤ 30 chars):** טלפרומפטר שעוקב אחרי הקול שלכם
-**Short description (Play, ≤ 80 chars):** טלפרומפטר מעל המצלמה שעוקב אחרי הדיבור, עם כתוביות ותסריטים בעזרת AI.
+**Short description (Play, ≤ 80 chars):** טלפרומפטר שעוקב אחרי הקול שלכם. מקליטים, מוסיפים כתוביות ומייצאים בדקות.
 
 **Description**
 קוראים את התסריט בטבעיות תוך כדי הקלטה — Promptly מציגה את המילים ממש מתחת למצלמה, והן אף פעם
 לא נכנסות לסרטון.
 
-• מדביקים תסריט או כותבים אחד בעזרת AI Script Studio
+• מדביקים או כותבים תסריט, מתחילים מתבנית, או מייבאים קובץ ‎.txt או ‎.md
 • גלילה ידנית, בקצב קבוע או במעקב קולי שמתקדם יחד עם הדיבור שלכם
 • הקלטה ב-1080p עם ספירה לאחור, מצב מראה וטקסט מתכוונן
-• כתוביות שנוצרות במכשיר ומותאמות לתסריט — עריכה, עיצוב וייצוא כסרטון או כקובץ SRT
-• בלי חשבון. התסריטים והסרטונים נשארים בטלפון שלכם.
-• הקלטה וייצוא בחינם בלי סימן מים. Pro פותח מעקב קולי ללא הגבלה, סגנונות כתוביות מתקדמים ועוד AI.
+• כתוביות שנוצרות במכשיר ומותאמות לתסריט — עריכה וייצוא כקובץ SRT לצד הסרטון
+• בלי חשבון. התסריטים והסרטונים שלכם נשמרים בטלפון.
+• הקלטה וייצוא בחינם בלי סימן מים. Pro פותח מעקב קולי ללא הגבלה ואפשרויות תצוגה והקלטה מתקדמות.
 
 Claims to verify before use (Hebrew-specific): Hebrew speech recognition for מעקב קולי and כתוביות
 works on the device and language combinations we state ("נוצרות במכשיר" depends on platform and

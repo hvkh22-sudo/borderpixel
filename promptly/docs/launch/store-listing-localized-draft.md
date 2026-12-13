@@ -11,23 +11,29 @@ for that platform and language; it has not been tested for any of these five lan
 
 Templates and the sample script are still English for these languages (only EN and HE have them).
 
+**Updated 2026-12-13 (founder approved):** every language now uses the approved privacy line ("No account
+needed. Your scripts and videos are stored on your phone.", same translation as the app's onboarding
+string) and describes the launch build only: no AI Script Studio and no burned-in captions (captions are
+exported as an SRT file next to the video). AI Script Studio is planned for a later version; add it back
+only in the listing of the build that turns it on.
+
 ---
 
 ## Spanish (es-ES / es-MX)
 
 **Subtitle (iOS):** Teleprompter que te sigue
-**Short description (Play):** Teleprompter sobre la cámara que sigue tu voz, con subtítulos y guiones con IA.
+**Short description (Play):** Teleprompter que sigue tu voz. Graba, añade subtítulos y exporta en minutos.
 
 **Description**
 Lee tu guion con naturalidad mientras grabas: Promptly pone tus palabras justo debajo de la cámara
 y nunca aparecen en tu video.
 
-• Pega un guion o escribe uno con AI Script Studio
+• Pega o escribe tu guion
 • Desplazamiento manual, a ritmo fijo o con Seguimiento de voz, que avanza mientras hablas
 • Graba en 1080p con cuenta atrás, modo espejo y texto ajustable
-• Subtítulos creados en tu dispositivo y ajustados a tu guion: edítalos, dales estilo y expórtalos como video o SRT
-• Sin cuenta. Tus guiones y videos se quedan en tu teléfono.
-• Graba y exporta gratis, sin marca de agua. Pro desbloquea Seguimiento de voz ilimitado, estilos de subtítulos premium y más IA.
+• Subtítulos creados en tu dispositivo y ajustados a tu guion: edítalos y expórtalos como archivo SRT junto al video
+• No necesitas una cuenta. Tus guiones y videos se guardan en tu teléfono.
+• Graba y exporta gratis, sin marca de agua. Pro desbloquea Seguimiento de voz ilimitado y opciones avanzadas de visualización y grabación.
 
 **Subscription disclosure (es):** precio, periodo, renovación automática, cancelación al menos 24 horas
 antes de la renovación, gestión en los ajustes de la cuenta de la tienda, enlaces a los Términos y a la
@@ -38,18 +44,18 @@ Privacidad.
 ## Brazilian Portuguese (pt-BR)
 
 **Subtitle (iOS):** Teleprompter que segue sua voz
-**Short description (Play):** Teleprompter na câmera que segue sua voz, com legendas e roteiros com IA.
+**Short description (Play):** Teleprompter que segue sua voz. Grave, adicione legendas e exporte rápido.
 
 **Description**
 Leia seu roteiro com naturalidade enquanto grava: o Promptly mostra suas palavras logo abaixo da
 câmera, e elas nunca aparecem no vídeo.
 
-• Cole um roteiro ou escreva um com o AI Script Studio
+• Cole ou escreva seu roteiro
 • Rolagem manual, em ritmo fixo ou com a Rolagem por voz, que avança enquanto você fala
 • Grave em 1080p com contagem regressiva, modo espelho e texto ajustável
-• Legendas feitas no seu dispositivo e alinhadas ao roteiro: edite, estilize e exporte como vídeo ou SRT
-• Sem conta. Seus roteiros e vídeos ficam no seu celular.
-• Grave e exporte de graça, sem marca d'água. O Pro libera Rolagem por voz ilimitada, estilos de legenda premium e mais IA.
+• Legendas feitas no seu dispositivo e alinhadas ao roteiro: edite e exporte como arquivo SRT junto com o vídeo
+• Não precisa de conta. Seus roteiros e vídeos ficam guardados no seu celular.
+• Grave e exporte de graça, sem marca d'água. O Pro libera Rolagem por voz ilimitada e opções avançadas de exibição e gravação.
 
 **Subscription disclosure (pt-BR):** preço, período, renovação automática, cancelamento até 24 horas
 antes da renovação, gerenciamento nas configurações da conta da loja, links para os Termos e a
@@ -60,18 +66,18 @@ Privacidade.
 ## German (de-DE)
 
 **Subtitle (iOS):** Teleprompter, der dir folgt
-**Short description (Play):** Teleprompter-Kamera, die deiner Stimme folgt – mit Untertiteln und KI-Skripten.
+**Short description (Play):** Teleprompter, der deiner Stimme folgt. Aufnehmen, untertiteln, exportieren.
 
 **Description**
 Lies dein Skript ganz natürlich, während du aufnimmst: Promptly zeigt deine Worte direkt unter der
 Kamera – und sie landen nie im Video.
 
-• Skript einfügen oder mit AI Script Studio schreiben
+• Skript einfügen oder selbst schreiben
 • Manuelles Scrollen, festes Tempo oder Stimm-Tracking, das mitläuft, während du sprichst
 • Aufnahme in 1080p mit Vorlauf, Spiegelmodus und anpassbarem Text
-• Untertitel, die auf deinem Gerät entstehen und zu deinem Skript passen: bearbeiten, gestalten, als Video oder SRT exportieren
-• Kein Konto nötig. Deine Skripte und Videos bleiben auf deinem Handy.
-• Kostenlos aufnehmen und exportieren, ohne Wasserzeichen. Pro schaltet unbegrenztes Stimm-Tracking, Premium-Untertitelstile und mehr KI frei.
+• Untertitel, die auf deinem Gerät entstehen und zu deinem Skript passen: bearbeiten und als SRT-Datei zusammen mit dem Video exportieren
+• Kein Konto nötig. Deine Skripte und Videos werden auf deinem Handy gespeichert.
+• Kostenlos aufnehmen und exportieren, ohne Wasserzeichen. Pro schaltet unbegrenztes Stimm-Tracking und erweiterte Anzeige- und Aufnahmeoptionen frei.
 
 **Subscription disclosure (de):** Preis, Laufzeit, automatische Verlängerung, Kündigung mindestens
 24 Stunden vor der Verlängerung, Verwaltung in den Kontoeinstellungen des Stores, Links zu den
@@ -82,18 +88,18 @@ Nutzungsbedingungen und zum Datenschutz.
 ## French (fr-FR)
 
 **Subtitle (iOS):** Le téléprompteur qui vous suit
-**Short description (Play):** Téléprompteur sur la caméra qui suit votre voix, avec sous-titres et scripts IA.
+**Short description (Play):** Téléprompteur qui suit votre voix. Filmez, sous-titrez et exportez vite.
 
 **Description**
 Lisez votre script naturellement pendant que vous filmez : Promptly affiche vos mots juste sous la
 caméra, et ils n’apparaissent jamais dans la vidéo.
 
-• Collez un script ou rédigez-en un avec AI Script Studio
+• Collez ou rédigez votre script
 • Défilement manuel, à vitesse fixe ou avec le Suivi vocal, qui avance pendant que vous parlez
 • Filmez en 1080p avec compte à rebours, mode miroir et texte réglable
-• Sous-titres créés sur votre appareil et calés sur votre script : modifiez-les, choisissez un style, exportez en vidéo ou en SRT
-• Sans compte. Vos scripts et vos vidéos restent sur votre téléphone.
-• Filmez et exportez gratuitement, sans filigrane. Pro débloque le Suivi vocal illimité, des styles de sous-titres premium et plus d’IA.
+• Sous-titres créés sur votre appareil et calés sur votre script : modifiez-les et exportez-les en fichier SRT avec la vidéo
+• Aucun compte requis. Vos scripts et vos vidéos sont stockés sur votre téléphone.
+• Filmez et exportez gratuitement, sans filigrane. Pro débloque le Suivi vocal illimité et des options avancées d’affichage et d’enregistrement.
 
 **Subscription disclosure (fr):** prix, durée, renouvellement automatique, résiliation au moins
 24 heures avant le renouvellement, gestion dans les réglages du compte de la boutique, liens vers les
@@ -108,17 +114,17 @@ forms). Store copy normally addresses the reader directly, so a native reviewer 
 whether that rule is kept here.
 
 **Subtitle (iOS):** ملقّن يتابع الصوت
-**Short description (Play):** ملقّن فوق الكاميرا يتابع الكلام، مع تسميات توضيحية ونصوص بالذكاء الاصطناعي.
+**Short description (Play):** ملقّن يتابع الكلام. تسجيل وإضافة تسميات توضيحية وتصدير في دقائق.
 
 **Description**
 قراءة النص بشكل طبيعي أثناء التسجيل: يعرض Promptly الكلمات أسفل الكاميرا مباشرةً، ولا تظهر أبدًا في الفيديو.
 
-• لصق نص جاهز أو كتابته باستخدام AI Script Studio
+• لصق نص جاهز أو كتابته
 • تمرير يدوي أو بسرعة ثابتة أو بالمتابعة الصوتية التي تتقدّم مع الكلام
 • تسجيل بدقة 1080p مع عدّ تنازلي ووضع المرآة ونص قابل للتعديل
-• تسميات توضيحية تُنشأ على الجهاز وتُطابَق مع النص: تعديل وتنسيق وتصدير كفيديو أو كملف SRT
-• بلا حساب. تبقى النصوص والفيديوهات على الهاتف.
-• تسجيل وتصدير مجانًا بلا علامة مائية. يفتح Pro المتابعة الصوتية بلا حدود وأنماط تسميات توضيحية مميّزة والمزيد من الذكاء الاصطناعي.
+• تسميات توضيحية تُنشأ على الجهاز وتُطابَق مع النص: تعديلها وتصديرها كملف SRT مع الفيديو
+• لا حاجة إلى حساب. تُحفظ النصوص والفيديوهات على الهاتف.
+• تسجيل وتصدير مجانًا بلا علامة مائية. يفتح Pro المتابعة الصوتية بلا حدود وخيارات متقدمة للعرض والتسجيل.
 
 **Subscription disclosure (ar):** السعر، والمدة، والتجديد التلقائي، وإمكانية الإلغاء قبل 24 ساعة على
 الأقل من موعد التجديد، والإدارة من إعدادات الحساب في المتجر، وروابط إلى شروط الاستخدام وسياسة الخصوصية.

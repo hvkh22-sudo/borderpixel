@@ -1,6 +1,7 @@
+import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
-import { useRef } from 'react';
-import { Alert, Linking } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Linking, StyleSheet } from 'react-native';
 
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
@@ -24,12 +25,46 @@ import { useSettings } from '../../state/settings';
 import { BackupError, backupFileName, collectBackup, importBackup, serializeBackup } from '../../storage/backup';
 import { USAGE_KEY_PREFIX } from '../../storage/repositories';
 import { pickBackupText } from '../../services/backupImport';
+import { appUserId, purchasesAvailable } from '../../services/purchases';
+import { useAnnounce } from '../../hooks/useAnnounce';
+import { spacing } from '../../theme/tokens';
 import { randomUUID } from 'expo-crypto';
 import { useSpeakingRate } from '../../state/speakingRate';
 
 export default function Privacy() {
   const analyticsEnabled = useSettings((s) => s.analyticsEnabled);
   const exporting = useRef(false);
+  // Anonymous RevenueCat id: purchases and (when AI is on) server-side AI counters are linked to it,
+  // so a user can quote it when asking support for deletion.
+  const [purchaseId, setPurchaseId] = useState<string | null>(null);
+  const [idNotice, setIdNotice] = useState<string | null>(null);
+  useAnnounce(idNotice);
+
+  useEffect(() => {
+    if (!purchasesAvailable()) return;
+    let alive = true;
+    appUserId()
+      .then((id) => {
+        if (alive) setPurchaseId(id);
+      })
+      // No id, no row: nothing to quote, nothing to show.
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const copyPurchaseId = async () => {
+    if (!purchaseId) return;
+    // Cleared first so a second copy is announced again.
+    setIdNotice(null);
+    try {
+      await Clipboard.setStringAsync(purchaseId);
+      setIdNotice(t('privacy.purchaseIdCopied'));
+    } catch {
+      setIdNotice(t('privacy.purchaseIdCopyFailed'));
+    }
+  };
 
   const exportScripts = async () => {
     if (exporting.current) return;
@@ -136,7 +171,24 @@ export default function Privacy() {
         <ListRow title={t('privacy.exportScripts')} subtitle={t('privacy.exportHint')} icon="share-outline" onPress={() => void exportScripts()} />
         <ListRow title={t('privacy.importScripts')} subtitle={t('privacy.importHint')} icon="download-outline" onPress={() => void importScripts()} />
       </Section>
+      {purchaseId ? (
+        <Section>
+          <ListRow testID="privacy-purchase-id" title={t('privacy.purchaseId')} subtitle={purchaseId} icon="copy-outline" onPress={() => void copyPurchaseId()} />
+          <Text variant="caption" muted style={styles.hint}>
+            {t('privacy.purchaseIdHint')}
+          </Text>
+          {idNotice ? (
+            <Text testID="privacy-purchase-id-notice" variant="caption" style={styles.hint} accessibilityLiveRegion="polite">
+              {idNotice}
+            </Text>
+          ) : null}
+        </Section>
+      ) : null}
       <Button label={t('privacy.deleteAll')} variant="danger" icon="trash-outline" onPress={deleteAll} />
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  hint: { paddingBottom: spacing.sm },
+});

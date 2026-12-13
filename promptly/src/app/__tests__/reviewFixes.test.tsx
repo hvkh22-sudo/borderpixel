@@ -25,6 +25,8 @@ jest.mock('../../services/purchases', () => ({
   fetchPackages: () => mockFetchPackages(),
   purchase: (...a: unknown[]) => mockPurchase(...a),
   restore: jest.fn(),
+  purchasesAvailable: () => false,
+  appUserId: async () => null,
 }));
 jest.mock('expo-router', () => {
   const React = jest.requireActual('react');

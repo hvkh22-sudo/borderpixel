@@ -192,7 +192,7 @@ h3{font-size:1.16rem;line-height:1.3;margin:0 0 8px;letter-spacing:-.01em}
       <div>
         <p class="eyebrow"><span class="dot" aria-hidden="true"></span>מצלמת טלפרומפטר לאייפון ולאנדרואיד</p>
         <h1 id="hero-title">קוראים מהתסריט. <span class="accent">נראים כאילו לא.</span></h1>
-        <p class="lede">Promptly מציגה את המילים שלכם ממש מתחת למצלמה, עוקבת אחרי הקול שלכם בזמן שאתם מדברים ומשאירה כל שורה מחוץ לסרטון. מקליטים את עצמכם מדברים, מוסיפים כתוביות שמותאמות לתסריט ומפרסמים.</p>
+        <p class="lede">Promptly מציגה את המילים שלכם ממש מתחת למצלמה, עוקבת אחרי הקול שלכם בזמן שאתם מדברים ומשאירה כל שורה מחוץ לסרטון. מקליטים את עצמכם מדברים, מקבלים כתוביות שמותאמות לתסריט כקובץ SRT ומפרסמים.</p>
         <ul class="stores" aria-label="זמינות">
           <li class="store">
             <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="18" r="1.2" fill="currentColor"/></svg>
@@ -209,7 +209,7 @@ h3{font-size:1.16rem;line-height:1.3;margin:0 0 8px;letter-spacing:-.01em}
       <div class="hero-art">
         <svg viewBox="0 0 460 640" role="img" aria-labelledby="art-title art-desc">
           <title id="art-title">Promptly בטלפון</title>
-          <desc id="art-desc">טלפון מציג תצוגה מקדימה של מצלמה ובה אדם מדבר. שורות התסריט מופיעות בראש המסך, ממש מתחת למצלמה, והשורה הנוכחית מודגשת. בתחתית יש כפתור הקלטה אדום. לצידו, הסרטון המוגמר מראה את אותו אדם עם כתוביות ובלי תסריט.</desc>
+          <desc id="art-desc">טלפון מציג תצוגה מקדימה של מצלמה ובה אדם מדבר. שורות התסריט מופיעות בראש המסך, ממש מתחת למצלמה, והשורה הנוכחית מודגשת. בתחתית יש כפתור הקלטה אדום. לצידו, הסרטון המוגמר מראה את אותו אדם בלי תסריט.</desc>
           <defs>
             <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0" stop-color="#2b2e63"/><stop offset=".55" stop-color="#6c5a9e"/><stop offset="1" stop-color="#d9a382"/>
@@ -274,10 +274,6 @@ h3{font-size:1.16rem;line-height:1.3;margin:0 0 8px;letter-spacing:-.01em}
               <rect x="364" y="460" width="18" height="34" rx="8" fill="#e2b79b"/>
               <ellipse cx="373" cy="436" rx="30" ry="36" fill="url(#person)"/>
               <path d="M342 433c-2-30 15-48 32-48s34 16 32 46c-6-15-17-23-32-23s-26 9-32 25z" fill="#2a1f3d"/>
-              <rect x="318" y="508" width="110" height="26" rx="7" fill="#000" opacity=".62"/>
-              <rect x="326" y="517" width="30" height="8" rx="4" fill="#fff"/>
-              <rect x="360" y="517" width="30" height="8" rx="4" fill="#ffd84d"/>
-              <rect x="394" y="517" width="26" height="8" rx="4" fill="#fff"/>
             </g>
             <rect x="296" y="580" width="154" height="30" rx="15" style="fill:var(--surface);stroke:var(--border)"/>
             <text x="373" y="600" text-anchor="middle" font-size="13" font-weight="600" style="fill:var(--text)" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Arial,sans-serif" direction="rtl">בסרטון: בלי תסריט</text>
@@ -292,7 +288,7 @@ h3{font-size:1.16rem;line-height:1.3;margin:0 0 8px;letter-spacing:-.01em}
       <p class="kicker">איך זה עובד</p>
       <h2 id="how-title">מתסריט לפוסט בישיבה אחת</h2>
       <ol class="steps">
-        <li><div><strong>כותבים או מדביקים</strong><span>תסריט משלכם, או טיוטה שנכתבה עם AI&nbsp;Script&nbsp;Studio.</span></div></li>
+        <li><div><strong>כותבים או מדביקים</strong><span>תסריט משלכם, ייבוא מקובץ טקסט או התחלה מתבנית.</span></div></li>
         <li><div><strong>מקליטים</strong><span>קוראים ממש מתחת לעדשה, ו-Promptly גוללת איתכם.</span></div></li>
         <li><div><strong>כתוביות וייצוא</strong><span>הכתוביות עוקבות אחרי התסריט. שומרים את הסרטון או קובץ SRT.</span></div></li>
       </ol>
@@ -327,12 +323,12 @@ h3{font-size:1.16rem;line-height:1.3;margin:0 0 8px;letter-spacing:-.01em}
         <article class="feature">
           <div class="ficon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 14h4M13 14h4M7 10.5h6"/></svg></div>
           <h3>כתוביות שמותאמות לתסריט</h3>
-          <p>הכתוביות נוצרות במכשיר ומיושרות למילים שכתבתם, כך שהן נאמנות לתסריט. ערכו אותן, בחרו סגנון, ואז צרבו אותן בסרטון או ייצאו קובץ SRT.</p>
+          <p>הכתוביות נוצרות במכשיר ומיושרות למילים שכתבתם, כך שהן נאמנות לתסריט. ערכו אותן, ואז ייצאו אותן כקובץ SRT לשימוש עם הסרטון.</p>
         </article>
         <article class="feature">
-          <div class="ficon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z"/></svg></div>
-          <h3>AI&nbsp;Script&nbsp;Studio <span class="tag">אופציונלי</span></h3>
-          <p>הופכים נושא לתסריט, מקבלים שלוש פתיחות לבחירה, מקצרים טיוטה, הופכים אותה לשיחתית יותר או מתאימים אותה ל-TikTok, ל-Reels, ל-Shorts או ל-YouTube. הגרסה הקודמת תמיד נשמרת.</p>
+          <div class="ficon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h4"/></svg></div>
+          <h3>תבניות וסימונים בתסריט</h3>
+          <p>מתחילים מאחת מ-8 תבניות עם מקומות למילוי, או מייבאים קובץ ‎.txt או ‎.md. כותבים // במקום שבו רוצים לעצור, ושמים *כוכביות* סביב מילים להדגשה. הטלפרומפטר מציג אותם, והם אף פעם לא מופיעים בסרטון או בכתוביות.</p>
         </article>
       </div>
     </div>
@@ -342,14 +338,14 @@ h3{font-size:1.16rem;line-height:1.3;margin:0 0 8px;letter-spacing:-.01em}
     <div class="wrap privacy">
       <div>
         <p class="kicker">פרטיות</p>
-        <h2 id="privacy-title">התסריטים והסרטונים נשארים בטלפון שלכם</h2>
+        <h2 id="privacy-title">בלי חשבון. התסריטים והסרטונים שלכם נשמרים בטלפון.</h2>
         <p class="section-intro">Promptly עובדת קודם כול על המכשיר. אין צורך להירשם, וההקלטות שלכם שייכות לכם.</p>
-        <p class="fine">מעקב קולי וכתוביות משתמשים בזיהוי הדיבור המובנה בטלפון, על המכשיר עצמו כשזה נתמך. כל הפרטים ב<a href="../privacy/" hreflang="en">מדיניות הפרטיות</a> (באנגלית).</p>
+        <p class="fine">מעקב קולי וכתוביות משתמשים בזיהוי הדיבור המובנה בטלפון. הכתוביות תמיד נוצרות במכשיר; מעקב קולי מבקש זיהוי על המכשיר עצמו כשזה נתמך. כדי לשפר את הזיהוי, מעקב קולי גם מעביר למזהה הדיבור מילים מהתסריט שלכם. הן מגיעות ל-Apple או ל-Google רק כשהזיהוי פועל דרך האינטרנט. כל הפרטים ב<a href="../privacy/" hreflang="en">מדיניות הפרטיות</a> (באנגלית).</p>
       </div>
       <ul class="checks">
         <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><strong>בלי חשבון.</strong> פותחים את האפליקציה ומתחילים להקליט.</span></li>
         <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><strong>אנחנו אף פעם לא מעלים את הסרטונים שלכם.</strong> תסריטים, טייקים וכתוביות נשמרים במכשיר.</span></li>
-        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><strong>AI רק כשאתם מבקשים.</strong> AI&nbsp;Script&nbsp;Studio מבקש אישור קודם ושולח רק את הטקסט שהזנתם.</span></li>
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><strong>הגיבויים בשליטתכם.</strong> אם גיבוי iCloud, גיבוי למחשב או גיבוי Google מופעל בטלפון, הוא עשוי לכלול את הנתונים של Promptly.</span></li>
         <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><strong>בלי מעקב אחריכם.</strong> סטטיסטיקות השימוש כבויות, אלא אם תפעילו אותן.</span></li>
       </ul>
     </div>
@@ -369,7 +365,7 @@ h3{font-size:1.16rem;line-height:1.3;margin:0 0 8px;letter-spacing:-.01em}
             <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>טלפרומפטר עם גלילה ידנית או בקצב קבוע</li>
             <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>הקלטה וייצוא ב-1080p, בלי סימן מים</li>
             <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>כתוביות וקובצי SRT</li>
-            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>התנסות במעקב קולי וב-AI&nbsp;Script&nbsp;Studio</li>
+            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>טייקים חינמיים של מעקב קולי להתנסות</li>
           </ul>
         </article>
         <article class="plan featured">
@@ -378,8 +374,7 @@ h3{font-size:1.16rem;line-height:1.3;margin:0 0 8px;letter-spacing:-.01em}
           <ul>
             <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>כל מה שיש בחינם</li>
             <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>מעקב קולי ללא הגבלה</li>
-            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>סגנונות כתוביות פרימיום</li>
-            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>יותר בקשות ל-AI&nbsp;Script&nbsp;Studio</li>
+            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>אפשרויות תצוגה והקלטה מתקדמות</li>
           </ul>
         </article>
         <article class="plan">
@@ -387,7 +382,7 @@ h3{font-size:1.16rem;line-height:1.3;margin:0 0 8px;letter-spacing:-.01em}
           <p class="sub">תשלום חד-פעמי, בלי מנוי.</p>
           <ul>
             <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>תכונות ה-Pro שפועלות במכשיר</li>
-            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>כמות קבועה של קרדיטים ל-AI&nbsp;Script&nbsp;Studio</li>
+            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>שחזור בטלפון חדש עם אותו Apple ID או חשבון Google</li>
           </ul>
         </article>
       </div>
@@ -405,7 +400,7 @@ h3{font-size:1.16rem;line-height:1.3;margin:0 0 8px;letter-spacing:-.01em}
         </details>
         <details>
           <summary>צריך חשבון?</summary>
-          <p>לא. אין הרשמה. התסריטים, ההקלטות, הכתוביות וההגדרות נשמרים במכשיר שלכם.</p>
+          <p>לא. אין הרשמה. התסריטים, ההקלטות, הכתוביות וההגדרות נשמרים במכשיר שלכם, ובגיבויים של הטלפון אם הם מופעלים.</p>
         </details>
         <details>
           <summary>יש סימן מים בייצוא בחינם?</summary>
@@ -416,8 +411,8 @@ h3{font-size:1.16rem;line-height:1.3;margin:0 0 8px;letter-spacing:-.01em}
           <p>מעקב קולי משתמש בזיהוי הדיבור המובנה בטלפון: Apple Speech ב-iOS, ו-Android 13 ומעלה באנדרואיד. אם הוא מאבד את המקום, הקישו על השורה שאתם קוראים כדי לקפוץ אליה.</p>
         </details>
         <details>
-          <summary>מה קורה לטקסט שנשלח ל-AI&nbsp;Script&nbsp;Studio?</summary>
-          <p>AI&nbsp;Script&nbsp;Studio הוא אופציונלי ומבקש את רשותכם לפני השימוש הראשון. כשאתם מקישים על פעולת AI, רק הטקסט שהזנתם נשלח כדי ליצור טיוטה. השרת שלנו לא שומר אותו. כל הפרטים ב<a href="../privacy/" hreflang="en">מדיניות הפרטיות</a>.</p>
+          <summary>איך משתמשים בכתוביות?</summary>
+          <p>הכתוביות נוצרות בטלפון, מותאמות לתסריט ומיוצאות כקובץ SRT. הסרטון מיוצא בלי כתוביות עליו, אז מוסיפים את קובץ ה-SRT בעורך או בפלטפורמה שתומכים בקובצי כתוביות. איך מטופל הדיבור מוסבר ב<a href="../privacy/" hreflang="en">מדיניות הפרטיות</a>.</p>
         </details>
         <details>
           <summary>אפשר להתחיל מתבנית או מקובץ קיים?</summary>

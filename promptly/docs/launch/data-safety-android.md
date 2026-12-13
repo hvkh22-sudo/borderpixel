@@ -14,8 +14,29 @@ build has no `EXPO_PUBLIC_AI_BASE_URL` (or set `EXPO_PUBLIC_FLAG_AI_STUDIO=off` 
 build only the RevenueCat rows apply: **Purchase history** and **Device or other IDs** (both
 collected, not shared, required). The AI text and AI counter rows below apply only to a later build
 with the AI service on; re-answer the form then.
-Deletion requests: "Copy support ID" was decided against (the ID also authorizes AI quota, see
-`submission-open-items.md`); handle requests by purchase receipt instead.
+Deletion requests: ~~"Copy support ID" was decided against (the ID also authorizes AI quota, see
+`submission-open-items.md`); handle requests by purchase receipt instead.~~ **Superseded 2026-12-13
+(founder decision):** users e-mail support with the anonymous purchase ID shown in Settings › Privacy &
+data (a new "Anonymous purchase ID" row, tap to copy, is being added in the app), and we delete the data
+within 30 days. Before AI is on there is no server data at all; RevenueCat's record for the ID can be
+deleted on the same request.
+
+### Server data and retention (only when AI is on; stated in the privacy policy since 2026-12-13)
+
+| Item | Linked to | Kept for |
+|---|---|---|
+| Daily request counters per IP address | IP (object name) | Deleted after UTC midnight at the end of that day |
+| Monthly and lifetime AI request counters | Anonymous purchase ID | While the app is in use; deleted on request |
+| Device attestation keys (App Attest / Play Integrity check) | Device key | 400 days |
+| Script or text sent to AI | Not stored by our server | Anthropic: at most 30 days (usually not at all), longer only if flagged by its safety systems or required by law |
+
+### Android backup (decided 2026-12-13: kept on, disclosed)
+
+`allowBackup` stays at Android's default (true), so Auto Backup and device transfer may include Promptly's
+app data (Google Drive Auto Backup stops above 25 MB of app data). This is the user's own backup under
+Google's policy, not collection by Promptly, so it adds no Data safety row; the privacy policy and the
+in-app privacy text say data is stored on the device "and in your phone's backups, if you have them
+turned on".
 
 ## 1. Key definitions used (Google)
 
@@ -29,7 +50,7 @@ Deletion requests: "Copy support ID" was decided against (the ID also authorizes
 |---|---|---|
 | Does your app collect or share any of the required user data types? | **Yes** | RevenueCat purchase history + anonymous ID; AI text; AI counters. |
 | Is all of the user data collected by your app encrypted in transit? | **Yes**, provided `EXPO_PUBLIC_AI_BASE_URL` is `https://` (the Worker is HTTPS-only on `*.workers.dev` / custom domain) and RevenueCat uses HTTPS. | `src/services/config.ts`. **Fixed 2026-10-30:** `secureAiBaseUrl` (`src/services/config.ts`) accepts only `https://` (plain http only for a localhost / emulator dev server in development builds); any other URL disables the AI Studio instead of sending text unencrypted. |
-| Do you provide a way for users to request that their data is deleted? | **Yes**, via the support email (manual deletion of the Worker counters for an ID, and a RevenueCat customer delete). | **GAP:** there is no procedure and no tooling yet. The local "Delete all my data" does not touch server data. Also the user would need to send their anonymous ID, but the ID is not shown anywhere in the app. Add "Copy support ID" in Settings › Help. |
+| Do you provide a way for users to request that their data is deleted? | **Yes**, via the support email with the anonymous purchase ID (manual deletion of the Worker counters for that ID, and a RevenueCat customer delete), within 30 days. | **Route decided 2026-12-13:** the policy states it, and the in-app "Anonymous purchase ID" row (Settings › Privacy & data) is being added so users can copy the ID. Still to do before answering "Yes": a written support procedure for the manual delete. The local "Delete all my data" does not touch server data and keeps the trial counter and the purchase ID. |
 | Account creation | **The app does not allow users to create an account.** So the account-deletion URL requirement does not apply. | No login anywhere. Purchases use an anonymous ID. |
 | Independent security review (MASA) | No (optional). | — |
 | Families / target audience | Not designed for children. Choose 13+ or 18+ in Target audience (privacy policy item 7 says "not directed to children under 13"). | Founder decision. |
@@ -41,7 +62,7 @@ Deletion requests: "Copy support ID" was decided against (the ID also authorizes
 | **Financial info → Purchase history** | Yes | No (RevenueCat is a service provider) | No | Required (the SDK syncs for all users at launch) | App functionality, Analytics | RevenueCat's Data safety guidance: it collects purchase history, so you must declare it. Payment card data is handled by Google Play and is not ours to declare. |
 | **Device or other IDs** | Yes | No | No | Required | App functionality, Fraud prevention, security & compliance | The anonymous RevenueCat app user ID, stored by RevenueCat and by the Worker (`user:<id>`). It is used for entitlements and AI quota, and as an abuse limit. A RevenueCat community thread reports Play flagging "Device or other IDs" after an SDK upgrade even though RevenueCat's own page lists only purchase history. Declaring it avoids that rejection. |
 | **App activity → Other actions** (or "App interactions") | Yes | No | No | Optional (only when AI is used) | App functionality | Monthly or lifetime AI request counters per ID (`server/src/handler.ts`). |
-| **App activity → Other user-generated content** | Yes, **if the AI Studio ships enabled** | No (Anthropic as service provider: **ASSUMPTION**, confirm under commercial terms or DPA) | **No**, because Anthropic keeps inputs for up to 30 days by default. Could change to "processed ephemerally" with a zero-retention agreement. | Optional | App functionality | Script, topic, key points and audience text sent through `/v1/studio`. |
+| **App activity → Other user-generated content** | Yes, **if the AI Studio ships enabled** | No (Anthropic as service provider: **ASSUMPTION**, confirm under commercial terms or DPA) | **No**, because Anthropic may keep inputs for up to 30 days (usually not at all; longer if flagged by its safety systems or required by law). Could change to "processed ephemerally" with a zero-retention agreement. | Optional | App functionality | Script, topic, key points and audience text sent through `/v1/studio`. |
 | Location (approximate / precise) | No | — | — | — | — | The IP is used only as a rate-limit key (`ip:<addr>`), never to derive location. **ASSUMPTION**, confirm with legal. Location permissions are blocked in `app.json`. |
 | Audio → Voice or sound recordings | No | — | — | — | — | On-device / OS recognizer (see §1). Recordings stay in app storage. |
 | Photos and videos | No | — | — | — | — | The user exports through MediaStore or the share sheet. Nothing is uploaded. |

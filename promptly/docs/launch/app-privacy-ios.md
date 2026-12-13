@@ -4,6 +4,18 @@
 > and `app.json` has **not** been changed. Prepared 2026-10-20 from the code at that date.
 > Items marked **ASSUMPTION** depend on decisions that have not been made yet or on vendor terms nobody has confirmed.
 
+## Founder decision 2026-12-13: declare the AI rows in the launch build too
+
+The App Store Connect answers for the launch build (AI off) now **declare all four data types that the
+`app.json` privacy manifest lists**: Purchase History, User ID, **Other Usage Data** and **Other User
+Content** (rows and linkage as in §2). `app.json` is not changed.
+
+Why: Apple expects the App Privacy answers and the app's `NSPrivacyCollectedDataTypes` to agree, and the
+manifest already lists the two AI types. Declaring them while the launch build does not use them is
+over-disclosure, which is allowed; leaving them out would be a mismatch. The label belongs to the app, not
+to one build, so it is already right when a later build turns AI on. Entering the answers in App Store
+Connect is still the founder's step (store submission).
+
 ## 0. Re-check against the code of 2026-12-09 (launch build: AI off, no analytics provider)
 
 Dependencies added since this draft, and what they mean for the label:
@@ -16,9 +28,10 @@ Dependencies added since this draft, and what they mean for the label:
 | `src/services/analyticsTransport.ts` (batching adapter) | Only when both `EXPO_PUBLIC_ANALYTICS_PROVIDER` and `EXPO_PUBLIC_ANALYTICS_URL` are set; neither is in any build profile | none today; §4 applies when a provider is chosen |
 | Script templates, reading marks, best take, take notes | No: stored in SQLite on the phone | none |
 
-**Result for the launch build (AI off):** the label in §2 minus the AI rows. That is, Purchases (Purchase
-History) and Identifiers (User ID) for RevenueCat. Other Usage Data and User Content apply only when the AI
-Worker is on. The manifest in §3 is unchanged: no new required-reason API comes from these dependencies
+**Result for the launch build (AI off):** ~~the label in §2 minus the AI rows~~ **superseded 2026-12-13:**
+the full label in §2, AI rows included (see the founder decision above). In practice only Purchases
+(Purchase History) and Identifiers (User ID) for RevenueCat are collected by the launch build; Other Usage
+Data and Other User Content are declared because the manifest lists them and a later build will use them. The manifest in §3 is unchanged: no new required-reason API comes from these dependencies
 (re-check with `expo prebuild -p ios` before submission).
 
 ## 1. What actually leaves the device (from the code)
@@ -26,8 +39,8 @@ Worker is on. The manifest in §3 is unchanged: no new required-reason API comes
 | Flow | Code | Destination | What is sent | Retained? |
 |---|---|---|---|---|
 | Purchases and entitlement | `src/services/purchases.ts` (`Purchases.configure` with no `appUserID`, so the SDK makes an anonymous `$RCAnonymousID:…`) | RevenueCat (and Apple StoreKit) | Anonymous app user ID, store receipts and transactions, product IDs, plus the device/app metadata the SDK sends itself (locale, currency, app version, OS) | Yes. RevenueCat keeps a subscriber record. |
-| AI quota / balance | `POST /v1/studio` creates the counters (`GET /v1/balance` exists in `src/services/ai.ts` but nothing in the app calls it, checked 2026-12-10), with an `x-app-user-id` header | Promptly Worker (Cloudflare) → RevenueCat REST (`server/src/entitlements.ts`) | Anonymous RevenueCat ID | Yes. A Durable Object named `user:<id>` stores monthly counters (`m:YYYY-MM`), `lifetime_total` and a 10-minute entitlement cache (`server/src/index.ts`, `handler.ts`). **No TTL and no deletion path.** |
-| AI Script Studio | `src/services/ai.ts` → `POST /v1/studio` | Promptly Worker → Anthropic API (`server/src/llm.ts`) | The text the user typed or pasted (`script`, `topic`, `keyPoints`, `audience`, up to 12,000 chars), tool, tone, platform, duration, language, the anonymous ID (header) and the IP (Cloudflare) | The Worker does not log the text (`handler.ts` logs only tool, plan, token counts and ms). **Anthropic keeps API inputs and outputs for up to 30 days by default** (see §6). The ID is **not** forwarded to Anthropic. |
+| AI quota / balance | `POST /v1/studio` creates the counters (`GET /v1/balance` exists in `src/services/ai.ts` but nothing in the app calls it, checked 2026-12-10), with an `x-app-user-id` header | Promptly Worker (Cloudflare) → RevenueCat REST (`server/src/entitlements.ts`) | Anonymous RevenueCat ID | Yes. A Durable Object named `user:<id>` stores monthly counters (`m:YYYY-MM`), `lifetime_total` and a 10-minute entitlement cache (`server/src/index.ts`, `handler.ts`). No TTL in code; the policy (2026-12-13) says these counters are kept while the app is in use and deleted on request (e-mail support with the anonymous purchase ID, within 30 days). Attestation keys: 400 days. |
+| AI Script Studio | `src/services/ai.ts` → `POST /v1/studio` | Promptly Worker → Anthropic API (`server/src/llm.ts`) | The text the user typed or pasted (`script`, `topic`, `keyPoints`, `audience`, up to 12,000 chars), tool, tone, platform, duration, language, the anonymous ID (header) and the IP (Cloudflare) | The Worker does not log the text (`handler.ts` logs only tool, plan, token counts and ms). Anthropic does not train on API content and keeps it for at most 30 days (usually not at all), longer only if flagged by its safety systems or required by law (checked 2026-12-13, see §6). The ID is **not** forwarded to Anthropic. |
 | IP rate limit | `handler.ts`: `consume('ip:' + cf-connecting-ip, 'd:'+day)` | Cloudflare Durable Object | IP address, used as the object name | One Durable Object per IP, holding only today's day counters: a nightly alarm deletes earlier days (since 2026-12-10), so an object of an IP that does not return is emptied after UTC midnight. The IP (or IPv6 /64) is the object's name for that time. |
 | Speech recognition (Voice Follow and captions) | `src/services/speechEngine.ts`, `transcription.ts` | Apple Speech framework | Microphone audio, and the audio track of the recording for captions | Captions force `requiresOnDeviceRecognition: true`. Voice Follow passes `o.onDevice` and may use Apple's **server** recognizer when on-device recognition is not available. Apple's guidance: *"You are not responsible for disclosing data collected by Apple."* |
 | Camera, mic, recordings, scripts, captions, settings | VisionCamera, `files.ts`, `db.ts` (SQLite) | Stay on the device | — | Not "collected" ("Data that is processed only on device is not 'collected'"). |
@@ -46,7 +59,7 @@ No ads SDK, no IDFA, no `AppTrackingTransparency`, no location (location permiss
 | **Purchases → Purchase History** | Yes | **Yes** (conservative), see note L | No | App Functionality, Analytics | RevenueCat says every RevenueCat app must declare Purchase History with at least App Functionality and Analytics (receipt validation and entitlements, plus dashboard charts). |
 | **Identifiers → User ID** | Yes | **Yes** (conservative), see note L | No | App Functionality | The anonymous RevenueCat app user ID is an "assigned user ID". It is stored by RevenueCat and by the Promptly Worker (quota counters). |
 | **Usage Data → Other Usage Data** | Yes | Yes | No | App Functionality | The Worker counts AI requests per user ID per month or lifetime. Optional to drop if legal judges counters to be "not usage data", but declaring is safer. |
-| **User Content → Other User Content** | Yes, **only if the AI Studio ships enabled** (`flags.aiStudio`, server `AI_ENABLED`) | **No** | No | App Functionality | Free-form script text sent to Anthropic. Anthropic keeps it for up to 30 days, which is longer than "the time it takes … to service the request", so it counts as "collected". With a zero-data-retention agreement it could arguably be left out. **ASSUMPTION:** not linked, because the Worker does not store it and does not pass the ID to Anthropic. |
+| **User Content → Other User Content** | Yes (declared from the launch build on, per the 2026-12-13 decision; the data is sent only when AI is on in the build and the server) | **No** | No | App Functionality | Free-form script text sent to Anthropic. Anthropic may keep it for up to 30 days, which is longer than "the time it takes … to service the request", so it counts as "collected". With a zero-data-retention agreement it could arguably be left out. **ASSUMPTION:** not linked, because the Worker does not store it and does not pass the ID to Anthropic. |
 | Audio Data | **No** | — | — | — | Audio is recorded and transcribed on the device. Apple's own server recognition is Apple's to disclose. |
 | Photos or Videos | **No** | — | — | — | Recordings never leave the device unless the user shares them through the system share sheet. |
 | Coarse / Precise Location | **No** | — | — | — | The IP is used only for rate limiting, never to derive location. Apple: "Declare the relevant data types based on how you use IP address". **ASSUMPTION:** a counter keyed by IP for abuse prevention needs no location declaration. Legal should confirm. Optionally add it under User ID or Other Data with the purpose App Functionality. |
@@ -58,7 +71,7 @@ No ads SDK, no IDFA, no `AppTrackingTransparency`, no location (location permiss
 
 **Resulting label (recommended):**
 - *Data Linked to You:* Purchases, Identifiers, Usage Data
-- *Data Not Linked to You:* User Content (only when AI is enabled)
+- *Data Not Linked to You:* User Content (declared in every build since 2026-12-13; collected only when AI is on)
 - *Data Used to Track You:* none
 
 ## 3. Privacy manifest (`PrivacyInfo.xcprivacy`)
@@ -155,7 +168,7 @@ App code: `Paths.availableDiskSpace` (`src/services/files.ts`) blocks recording 
 Notes on the block:
 - `0A2A.1` ("third-party SDK wrapper", for SDKs only) and `3B52.1` (user-granted files) are copied from the Expo package manifests, as Expo's guide recommends. If Apple rejects SDK-only codes at app level, remove `0A2A.1`. `C617.1` alone covers Promptly's own container access.
 - If Note L is decided as "not linked", flip the three `Linked` values to `false`.
-- Drop the `OtherUserContent` entry if the AI Studio ships disabled.
+- ~~Drop the `OtherUserContent` entry if the AI Studio ships disabled.~~ Decided 2026-12-13: keep it, and declare it in App Store Connect too.
 - **Verify after prebuild:** `npx expo prebuild -p ios && cd ios && pod install`, then inspect `ios/Promptly/PrivacyInfo.xcprivacy` and check that RN aggregation merged instead of duplicating entries. Then upload to TestFlight: Apple emails within minutes if any reason is missing (Expo's recommended test).
 
 ## 4. When an analytics provider is chosen (blocking before any provider is wired)
@@ -167,7 +180,7 @@ Notes on the block:
 ## 5. Other iOS privacy items
 
 - Purpose strings are present for camera, microphone and speech recognition (`app.json`) and for photo add and photo read (expo-media-library plugin). Export uses `requestPermissionsAsync(true)`, which asks for add-only access. `photosPermission` (full read) may not be needed. Consider removing it to minimise permissions under 5.1.1(iii).
-- No accounts → 5.1.1(v) account deletion **does not apply**. (Guideline text: *"If your app supports account creation, you must also offer account deletion within the app."*) The local "Delete all my data" exists (`src/app/settings/privacy.tsx`). It does not delete server-side data (Worker counters, RevenueCat subscriber). **Updated 2026-10-30:** it now also deletes the `exports/` cache, scratch files (including recognizer WAVs left in scratch), imported-backup copies and leftover take files (`wipeLocalFiles`), and reports a failure instead of a silent partial wipe. The privacy policy must say how users can request deletion of that data (5.1.1(i)).
+- No accounts → 5.1.1(v) account deletion **does not apply**. (Guideline text: *"If your app supports account creation, you must also offer account deletion within the app."*) The local "Delete all my data" exists (`src/app/settings/privacy.tsx`). It does not delete server-side data (Worker counters, RevenueCat subscriber). **Updated 2026-10-30:** it now also deletes the `exports/` cache, scratch files (including recognizer WAVs left in scratch), imported-backup copies and leftover take files (`wipeLocalFiles`), and reports a failure instead of a silent partial wipe. The privacy policy must say how users can request deletion of that data (5.1.1(i)). **Done 2026-12-13:** the policy says to e-mail support with the anonymous purchase ID (shown in Settings › Privacy & data; the row is being added in the app), and that server data is deleted within 30 days.
 - 5.1.2(i) now says: *"You must clearly disclose where personal data will be shared with third parties, including with third-party AI, and obtain explicit permission before doing so."* ~~GAP~~ **Done (checked 2026-12-10):** `studio.disclosure` names Anthropic (Claude) and the retention, and a blocking consent card (`aiConsent`, default off, "I agree" / "Not now") appears before the first AI request (`src/app/studio.tsx`).
 
 ## 6. Verification log (2026-10-20)
@@ -180,4 +193,4 @@ Notes on the block:
 | Expo, Privacy manifests guide | https://docs.expo.dev/guides/apple-privacy/ | **Blocked** (proxy 403). Read the source instead: https://raw.githubusercontent.com/expo/expo/main/docs/pages/guides/apple-privacy.mdx (main branch; not confirmed to be the SDK 58 version). |
 | RevenueCat, Apple App Privacy | https://www.revenuecat.com/docs/platform-resources/apple-platform-resources/apple-app-privacy | **Blocked** for direct fetch. Content known only through web-search snippets: Purchase History required, App Functionality + Analytics, anonymous IDs may be "not linked", User ID needed if a custom app user ID is used. |
 | RevenueCat iOS manifest | https://raw.githubusercontent.com/RevenueCat/purchases-ios/main/Sources/PrivacyInfo.xcprivacy | Fetched (main, not the pinned version). |
-| Anthropic API retention | https://privacy.claude.com/en/articles/7996866 | Search snippet only: "automatically removes API inputs and outputs … within 30 days" unless zero data retention is agreed. A secondary source claims 7 days since Sept 2025; **not verified**. Confirm against the actual commercial terms. |
+| Anthropic API retention | https://privacy.claude.com/en/articles/7996866 | Search snippet only: "automatically removes API inputs and outputs … within 30 days" unless zero data retention is agreed. A secondary source claims 7 days since Sept 2025; **not verified**. Confirm against the actual commercial terms. **Re-checked 2026-12-13** (platform.claude.com "API and data retention", anthropic.com Commercial Terms): no training on API customer content; not retained by default; some models require 30-day retention; content flagged by safety systems may be kept longer. Policy wording: "at most 30 days (usually not at all once the draft is returned), longer only if its safety systems flag the request or the law requires it." |

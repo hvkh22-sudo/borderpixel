@@ -17,7 +17,8 @@ jest.mock('../../services/files', () => ({
   recordingFile: (name: string) => ({ uri: `file:///docs/${name}`, exists: true }),
   exportsDir: () => ({ uri: 'file:///cache/exports' }),
 }));
-jest.mock('../../services/deviceSupport', () => ({ support: { burnIn: () => ({ ok: true }) } }));
+let mockBurnInOk = true;
+jest.mock('../../services/deviceSupport', () => ({ support: { burnIn: () => ({ ok: mockBurnInOk }) } }));
 jest.mock('../../services/nativeMedia', () => ({
   PromptlyMedia: {
     burnInCaptions: (_uri: string, _cues: unknown, _style: unknown, onProgress: (p: number) => void) => {
@@ -198,6 +199,23 @@ describe('Export: upgrade moment after the first export', () => {
     await renderScreen(<Export />);
     await fireEvent.press(await screen.findByTestId('export-share-srt'));
   };
+
+  it('sells caption styles only when burn-in can put them in the video', async () => {
+    await exportSrt();
+    expect(await screen.findByTestId('export-upgrade-moment')).toHaveTextContent(/bold caption styles/);
+  });
+
+  it('does not sell caption styles when burn-in is off (launch build)', async () => {
+    mockBurnInOk = false;
+    try {
+      await exportSrt();
+      const card = await screen.findByTestId('export-upgrade-moment');
+      expect(card).toHaveTextContent(/unlimited Voice Follow\./);
+      expect(card).not.toHaveTextContent(/caption styles/);
+    } finally {
+      mockBurnInOk = true;
+    }
+  });
 
   it('shows one calm note after the first export, never again', async () => {
     await exportSrt();

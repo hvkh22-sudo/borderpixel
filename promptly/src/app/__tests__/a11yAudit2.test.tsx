@@ -38,6 +38,9 @@ jest.mock('../../services/purchases', () => ({
   fetchCustomerInfo: async () => null,
   manageSubscriptions: jest.fn(),
   restore: jest.fn(),
+  // Privacy shows the anonymous purchase ID row, so the audit covers it too.
+  purchasesAvailable: () => true,
+  appUserId: async () => '$RCAnonymousID:audit',
 }));
 
 beforeEach(async () => {

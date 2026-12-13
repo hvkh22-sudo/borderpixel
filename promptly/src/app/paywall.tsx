@@ -15,6 +15,7 @@ import { t, type TKey } from '../localization/i18n';
 import { aiAvailable } from '../services/ai';
 import { track } from '../services/analytics';
 import { config } from '../services/config';
+import { support } from '../services/deviceSupport';
 import { fetchPackages, purchase, restore, type PaywallPackages } from '../services/purchases';
 import { useAccess } from '../state/access';
 import { useTheme } from '../theme/ThemeProvider';
@@ -126,7 +127,9 @@ export default function Paywall() {
   const aiOn = aiAvailable();
   const benefits: string[] = [
     t('paywall.benefit1'),
-    t('paywall.benefit2'),
+    // Caption styles and word highlighting only reach the saved video through burn-in; without it
+    // they would be a preview-only perk, so the paywall does not sell them.
+    ...(support.burnIn().ok ? [t('paywall.benefit2')] : []),
     ...(aiOn ? [selected === 'lifetime' ? t('paywall.benefitLifetimeAi', { n: LIMITS.lifetimeAiCreditGrant }) : t('paywall.benefit3')] : []),
     t('paywall.benefit4'),
   ];
