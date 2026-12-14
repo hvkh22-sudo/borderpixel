@@ -138,7 +138,7 @@ shot is not misleading, but the set is inconsistent with the others and must not
 
 Fix (2026-12-13): `.maestro/11-store.yaml` now relaunches once if the Voice Follow point is
 missing. It then asserts `onboarding-point2`, `onboarding-point3` or `onboarding-point3Srt` (new testIDs on the
-welcome points) and `mode-voice` before capturing. A short capture now fails the store run instead
+welcome points) before capturing, and `mode-voice` (scrolled to, after the Setup shot). A short capture now fails the store run instead
 of producing a short set. Not yet re-run: the next `promptly-store-screenshots` run is the check.
 
 Cosmetic notes, not changed:
