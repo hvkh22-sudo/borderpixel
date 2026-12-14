@@ -1,4 +1,4 @@
-# Promptly — project summary for a second opinion (2026-12-05, updated 2026-12-10)
+# Promptly — project summary for a second opinion (2026-12-05, updated 2026-12-14)
 
 Written for an outside reviewer (e.g. another coding agent) who has not seen the history. Everything
 here can be checked in the repository `hvkh22-sudo/borderpixel`, branch `claude/youthful-volta-vdsr0x`
@@ -9,28 +9,25 @@ tests, render tests, CI builds, and Maestro flows on the Android emulator and th
 (which has no camera). Camera, microphone, Voice Follow, captions on real speech, export, purchases
 and iPad are unverified.
 
-**Resume point (2026-12-07 morning).**
-- **Last work:** second night (founder-approved list); plan and tally in
-  `docs/plans/2026-12-06-night.md`, Hebrew report `docs/launch/report-2026-12-07-he.md`.
-  Added: 45 tests (start-up, purchases, schema upgrades, fast-check properties); fixed same-start
-  caption overlap (`fixOverlaps`); paywall annual saving + monthly equivalent from store prices;
-  purchase funnel events (no analytics provider connected); Ionicons-only import (fonts 4.1 MB →
-  504 KB); server audit fix; rename checklist; ranked revenue levers
-  (`docs/business/revenue-levers-2026-12-07.md`).
-- **CI record:** Android crash fix (`plugins/withGwpAsanOff.js`, GWP-ASan backtrace walk on the
-  Hermes stack, facebook/hermes issue 1873) has 5 consecutive green full runs (47628468734,
-  47636549240, 47643877560, 47705285190, 47707195044 — the last on all of the second night's
-  code), no crash lines; emulator only, phones not tested.
-- **iOS "tap accepted, nothing happens"** (flows 01/02/10/12): not reproduced by the tap probe
-  (`.maestro/diag/ios-tap-probe.yaml`, workflow `promptly-ios-stress`, not gating): 0 lost in 120 over runs
-  47709848219 and 47716818243 (6 core suites, 48/48). Cause unknown; leading hypothesis is Maestro tapping before the UI is ready
-  (unproven). Do not add retries.
+**Resume point (2026-12-14 morning).**
+- **Last work:** the 2026-12-13 backlog (`docs/launch/autonomous-backlog-2026-12-13.md`), waves 1-6
+  plus a CI wave; per-item status is in its Status table, the Hebrew report is
+  `docs/launch/report-2026-12-14-he.md`.
+- **Test count (one number, from `QUALITY_CHECKLIST.md` "Night 2026-12-13/14 additions"):** 2109 app
+  tests (`npx jest`) and 139 server tests (Vitest), all local.
+- **CI record:** promptly-ci run 49214478754 on 76bb7a5 passed every job on Linux and macOS, including
+  ios-e2e. Android crash fix (`plugins/withGwpAsanOff.js`, GWP-ASan backtrace walk on the Hermes stack,
+  facebook/hermes issue 1873): emulator only, phones not tested.
+- **iOS "tap accepted, nothing happens"** (flows 01/02/10/12): documented, cause not proven
+  (`docs/testing/ios-tap-unchanged-b109.md`). Do not add retries.
 - **Next, in order:**
   1. The founder's first device test, on Android with the CI APK, following
-     `docs/testing/device-smoke-25min-he.md` (now also checks the Home icons). Triage first.
-  2. Apple account setup (founder), then TestFlight.
-  3. Founder decisions: name, prices + yearly trial, analytics provider, support email (the default
-     is a personal address), public vs private repo, iPad, AI timing.
+     `docs/testing/device-smoke-25min-he.md`. Triage first.
+  2. Apple account setup and the 5 GitHub secrets (founder), then TestFlight.
+  3. Founder decisions still open: name, prices + yearly trial, analytics provider, public vs private
+     repo, AI timing. (Decided on 2026-12-13, backlog "Founder decisions already made": the support
+     e-mail is the founder's, iPad is supported, Voice Follow is free for 10 takes and then Pro,
+     burn-in and AI stay OFF in the production build.)
   4. After the first device test: Expo 58 patch update (`docs/security/dependency-audit.md`).
 
 ---
@@ -46,7 +43,8 @@ and iPad are unverified.
   3. Business model: free tier + monthly + annual + lifetime; no unlimited cloud AI on lifetime.
   4. iOS and Android from the start, each tested on its own.
   5. Focused, polished v1; not a video editor.
-- **Languages:** English and Hebrew UI (full RTL). Founder is Hebrew-speaking.
+- **Languages:** English and Hebrew UI (full RTL); Spanish, Brazilian Portuguese, French, German and
+  Arabic as machine-translated drafts awaiting native review. Founder is Hebrew-speaking.
 - **Spec:** `docs/product/prd.md`. Pricing analysis: `docs/business/`. Prices are not decided.
 
 ## 2. Tech stack and architecture
@@ -102,11 +100,12 @@ and iPad are unverified.
   - correction against the script's spelling (made scalable on 02.12: a two-hour take takes 1.3 s
     in Node);
   - editor (split, merge, retime, shift);
-  - five styles, word highlight (Pro), SRT export and burn-in.
+  - five styles, word highlight, SRT export and burn-in. Burn-in is built but OFF in production
+    builds (`EXPO_PUBLIC_FLAG_BURN_IN`), so store builds export captions as SRT, not in the video.
 - **Export:** save to Photos/Gallery, share, captioned copy.
 - **Monetization:**
   - paywall with plan-specific legal text, restore, and a subscription screen;
-  - free tier with Voice Follow trial takes.
+  - Voice Follow is free for 10 takes, then Pro; everything else is free (founder decision 2026-12-13).
   - one calm upgrade note after the first export (free users), a rare store rating prompt
     (from the 3rd export), and an analytics transport that stays off until a provider is approved.
 - **Languages:** English and Hebrew; Spanish, Brazilian Portuguese, French, German and Arabic as
@@ -120,16 +119,19 @@ and iPad are unverified.
   only version history shows.
 
 ## 4. Verification state
-- **Unit and render tests:** 629 app tests and 73 server tests (Jest, Vitest), plus typecheck,
-  lint, `expo export` for iOS and Android, and `wrangler deploy --dry-run`.
+- **Unit and render tests:** 2109 app tests and 139 server tests (Jest, Vitest; the count above),
+  plus typecheck, lint, `node scripts/storeClaims.js --site`, `expo export` for iOS and Android, and
+  `wrangler deploy --dry-run`.
 - **CI (`promptly-ci`):**
   - JS checks;
   - Android release APK build plus Maestro on an API 34 emulator;
   - iOS unsigned simulator build plus Maestro on the Simulator;
-  - Hebrew, dark-mode and large-text screenshot tours (non-gating).
-  - Camera flows (03 record, 04 captions, 05 export) run only on Android, and are non-gating:
-    the emulator camera is virtual.
-- **Core E2E flows:**
+  - Hebrew, dark-mode and large-text screenshot tours.
+  - Camera flows run only on Android (the emulator camera is virtual): 03 record, 04 captions and
+    18 best take gate the job; 05 export is reported.
+  - Which flow gates where: the table in `.maestro/README.md`, promotions with run IDs in
+    `docs/plans/2026-12-13-e2e-gating-tally.md`.
+- **Core E2E flows (whole-folder run; more flows run as gates or reported steps, see the README):**
 
   | Flow | Covers |
   |---|---|
@@ -142,13 +144,13 @@ and iPad are unverified.
   | 13 | takes list and setup |
   | 14 | stale deep links |
   | 15 | a setting survives a restart |
+  | 17 | templates and reading marks |
 
-- **Latest CI (commit 1ae9591, 02.12) is not green.** JS and both builds pass. Android: 8/9 (flow 15
-  failed waiting for the app after relaunch). iOS: 7/8 (flow 01 timed out waiting for Home). The
-  previous runs failed on other flows (02, 14), so failures move between runs. The common pattern is
-  **launch or relaunch timing on CI emulators and simulators**, not a specific feature. Flow 14 is
-  now excluded on iOS (tag `ios-flaky`) after failing 3 of 4 runs around the system "Open in app?"
-  dialog.
+- **Latest CI:** promptly-ci run 49214478754 on 76bb7a5 is fully green (js, android, ios-build,
+  android-e2e, ios-e2e and the other jobs; QUALITY_CHECKLIST "Night 2026-12-13/14 additions"). Flow 14
+  on iOS is still a reported step only (tag `ios-flaky`, system "Open in app?" dialog). Earlier
+  (2026-12-02) failures moved between flows around launch and relaunch timing; see the dated
+  QUALITY_CHECKLIST rows for the history.
 - **Independent reviews done (findings fixed, with tests):**
   - code review of the recording → export path;
   - two edge-case audits (permissions, offline, full disk, deleted items, deep links);
@@ -166,9 +168,11 @@ and iPad are unverified.
   server AI gate (refuses AI unless integrity is enforced), backup import capped at 50 MiB, native
   mux refuses to write into the recordings folder. All with tests.
 - Paywall Restore without purchases set up now says "unavailable". Open-source licenses screen.
-- Store-claim check covers the landing pages: 7 burn-in / AI wording conflicts for the founder.
+- Store-claim check covers the landing pages. The burn-in and AI wording conflicts it found that night
+  were resolved with the founder-approved wording on 2026-12-13 (`storeClaims production --site`: 0
+  conflicts, QUALITY_CHECKLIST "Day 2026-12-13 additions").
 - New E2E: flow 18 (best take after a relaunch) and Hebrew core flows, both non-gating.
-- 987 app tests, 77 server tests. Code review: 7 findings fixed (one could overwrite a script). Docs: first iPhone test guide, APK install steps, CHANGELOG,
+- Code review: 7 findings fixed (one could overwrite a script). Docs: first iPhone test guide, APK install steps, CHANGELOG,
   release-day runbook, support replies, RevenueCat setup, crash-reporting proposal (not installed).
 
 ### Night of 2026-12-08/09 (see `docs/plans/2026-12-08-night.md`)
@@ -178,11 +182,11 @@ and iPad are unverified.
   failure was a bug in the check (double rotation swap), fixed, and the host check now decodes a
   frame to confirm the shown size. Emulator only, not a phone. On the iOS Simulator the burn-in
   crashes inside Apple's software renderer (not our code, per the parsed crash report); it is
-  skipped there and the mux is still checked. Burn-in on a real iPhone is not tested yet.
+  skipped there and the mux is still checked. Burn-in on a real iPhone is not tested yet. Evidence,
+  Apple sources and unproven hypotheses: `docs/research/ios-simulator-burnin-crash.md` (B118).
 - Mutation testing on six logic modules (1,117 mutants): one Markdown import bug fixed, tests added.
 - iPad: sheets were too short to show their buttons; they now open at 90 % on iPad.
-- 858 app tests (Jest), property tests for the recording machine and repository sequences, a
-  Voice Follow benchmark (80 scripts × 11 conditions), a bundle size budget in CI.
+- Property tests for the recording machine and repository sequences, a Voice Follow benchmark (80 scripts × 11 conditions), a bundle size budget in CI.
 - Proposals awaiting the founder: price scenarios, name candidates (not a trademark check),
   analytics provider (PostHog EU proposed, nothing enabled), legal text updates for a lawyer,
   localized store listings, beta kit, launch plan, 30 marketing scripts.
@@ -215,11 +219,13 @@ and iPad are unverified.
 ## 5. Store readiness
 **App Store (iOS):**
 - Done:
-  - listing text EN + HE, with limit tests (`store/metadata`);
+  - listing text in 7 languages (`store/metadata`: en-US, he, and es-MX, pt-BR, fr-FR, de-DE, ar-SA
+    as machine drafts awaiting native review), with limit tests (`scripts/__tests__/storeMetadata.test.js`);
   - App Review notes (`docs/launch/app-review-notes.md`);
   - privacy manifest, app privacy answers and age-rating draft;
   - icon and splash;
-  - screenshots generated in CI (6.9" iPhone EN/HE, 13" iPad EN);
+  - screenshots generated in CI: iPhone and iPad, 7 languages, every set 5/5 at exact size
+    (promptly-store-screenshots run 49204129186);
   - TestFlight "What to Test" text;
   - manual TestFlight workflow (`.github/workflows/promptly-testflight.yml`, EAS Build + Submit
     with an App Store Connect API key) and a Hebrew guide (`docs/testing/ios-testflight-he.md`).
@@ -228,9 +234,10 @@ and iPad are unverified.
 
 **Google Play:**
 - Done:
-  - listing text EN + HE (`store/play`), with limit tests;
+  - listing text in 7 languages (`store/play`; the five non-English, non-Hebrew ones are machine
+    drafts), with limit tests;
   - feature graphic (1024×500);
-  - phone screenshots EN + HE at 1080×2160 from the emulator;
+  - phone screenshots EN + HE from the emulator, framed and checked by the CI job `frame-play`;
   - Data safety draft;
   - target SDK 36; permissions checked;
   - manual `promptly-play` workflow (AAB build; upload to internal testing as a draft) and a Hebrew
@@ -264,15 +271,16 @@ and iPad are unverified.
 4. **Decisions:**
    - final name;
    - prices;
-   - iPad support (yes/no);
-   - legal page wording;
-   - support email;
+   - legal review of the published pages (the wording itself was decided on 2026-12-13);
    - age-rating answers;
    - headline wording ("Never lose your place" is an absolute promise);
    - "Photos" vs "Gallery" on Android.
 5. **Device testing** via TestFlight (`docs/testing/founder-checklist-he.md`). This is the real gate.
-6. **Live legal pages:** check that GitHub Pages actually serves them. They could not be reached
-   from the build environment.
+6. **Live legal pages:** not served yet. `apps/promptly/` exists only on the working branch, not on
+   `main`, which GitHub Pages last deployed (`docs/launch/submission-open-items.md`, "Verify").
+
+Decided on 2026-12-13 and no longer open: iPad is supported; the support e-mail is the founder's
+address.
 
 ## 8. Known risks and open questions
 - **Device behavior unknown:**
@@ -282,25 +290,26 @@ and iPad are unverified.
   - burn-in output quality;
   - performance on mid-range Android;
   - the overlay staying out of the recording.
-- **CI E2E flakiness on launch/relaunch.** It costs a lot of re-runs; worth a structural fix
-  (launch helper, waits, emulator settings) instead of more per-flow patches.
-- **Backup import has no UI.** It needs a new dependency (document picker), which needs approval.
+- **CI E2E stability.** The gating suites are green on recent commits, but single iOS "tap accepted,
+  nothing happens" failures are documented without a proven cause
+  (`docs/testing/ios-tap-unchanged-b109.md`), and flow 14 stays a reported step on iOS.
+- **Backup import** has a UI (Settings › Privacy & data, `src/services/backupImport.ts` with
+  `expo-document-picker`); the real document picker has not been tried on a device.
 - **AI off for launch:** the paywall and listing make no AI claims. Turning AI on later means
   re-answering the privacy and age-rating forms.
-- The iOS release build has a diagnostics screen behind a 5-tap unlock on the version label, and
-  some of its text is Android-specific.
+- The release build has a diagnostics screen behind a 5-tap unlock on the version label. Its burn-in
+  override is compiled out of production builds (backlog B6).
 
 ## 9. Questions worth a second opinion
 1. **Ship order:** TestFlight first (founder's preference, audience mostly iPhone), then Play
    internal testing — or both at once?
 2. **Minimum device test pass** before an external beta: which scenarios from
    `docs/testing/founder-checklist-he.md` are must-pass?
-3. **CI flakiness:** fix the launch helper, cut the iOS E2E set down to a stable core, or accept
-   non-gating iOS E2E?
+3. **CI flakiness:** the iOS lost-tap failures are rare but unexplained; keep them gating, or move
+   more iOS flows to reported steps?
 4. **v1 scope:** ship without AI (current plan) and add AI Script Studio in 1.1, or enable it at
    launch?
-5. **iPad:** keep it (more screenshots and review surface) or go iPhone-only for v1?
-6. **Pricing:** structure and levels (see `docs/business/pricing-model.md`); lifetime price versus
+5. **Pricing:** structure and levels (see `docs/business/pricing-model.md`); lifetime price versus
    the cost of AI credits.
 
 ## 10. Where things are
@@ -313,7 +322,7 @@ and iPad are unverified.
 | Testing guides | `docs/testing/` |
 | Store assets | `store/` |
 | E2E | `.maestro/` (README lists flows) |
-| CI and release | `.github/workflows/` (`promptly-ci`, `promptly-store-screenshots`, `promptly-testflight`, `promptly-play`, `promptly-stress`) |
+| CI and release | `.github/workflows/` (`promptly-ci`, `promptly-store-screenshots`, `promptly-testflight`, `promptly-play`, `promptly-stress`, `promptly-ios-stress`, `promptly-upgrade`) |
 
 ## 11. Working rules in force
 - **Approval needed before:**

@@ -58,4 +58,4 @@ same text into both consoles (App Store: `en-US`, `he`, `es-MX`, `pt-BR`, `fr-FR
 characters or fewer so the filled-in notes still fit Play's 500, and free of AI and burn-in claims; run
 `node scripts/storeClaims.js` on the filled-in text too. es, pt, fr, de and ar are machine translations
 (native review pending, F15). Release step: fill in the notes before the store upload of every
-release, hotfixes included (to be added to `docs/launch/release-day-runbook.md`).
+release, hotfixes included (`docs/launch/release-day-runbook.md`, "Release notes" and "Hotfix path").

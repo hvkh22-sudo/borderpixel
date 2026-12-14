@@ -9,7 +9,10 @@ Claims to verify per language before use: Voice Follow and captions depend on th
 recognition for that language. "Made on your device" holds only where on-device recognition exists
 for that platform and language; it has not been tested for any of these five languages.
 
-Templates and the sample script are still English for these languages (only EN and HE have them).
+Templates and the first-run sample script exist in all five languages
+(`src/features/scripts/templateLocales/{es,pt,fr,de,ar}.ts`, used by `templates.ts` and `sample.ts`).
+Like the UI strings, they are machine translations that need a native speaker's review before launch,
+and they have not been seen on a device.
 
 **Updated 2026-12-13 (founder approved):** every language now uses the approved privacy line ("No account
 needed. Your scripts and videos are stored on your phone.", same translation as the app's onboarding

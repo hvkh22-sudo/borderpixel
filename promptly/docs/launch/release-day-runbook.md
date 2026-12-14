@@ -1,4 +1,4 @@
-# Release-day runbook (draft 2026-12-09, updated 2026-12-13)
+# Release-day runbook (draft 2026-12-09, updated 2026-12-14)
 
 The mechanics of releasing 1.0.0 and of reacting when something goes wrong. The marketing side
 (channels, day-by-day posts, metrics, decision points) is in `launch-plan-2-weeks-2026-12-08.md`.
@@ -44,9 +44,13 @@ Every store action here needs founder approval; nothing is submitted or released
 - [ ] `AI_ENABLED=false` on the Worker, unless the founder has approved turning AI on.
 
 ## Store console fields (paste-ready files)
-Fill each field from its file; do not retype. The App Store files exist for `en-US` and `he`, the Play
-files for `en-US` and `he-IL`. Limits are checked by `scripts/__tests__/storeMetadata.test.js`, and
-`node scripts/storeClaims.js --site` checks the texts against the release builds.
+Fill each field from its file; do not retype. The App Store files exist for the app's seven languages
+(`store/metadata/`: `en-US`, `he`, `es-MX`, `pt-BR`, `fr-FR`, `de-DE`, `ar-SA`), and so do the Play files
+(`store/play/`: `en-US`, `he-IL`, `es-419`, `pt-BR`, `fr-FR`, `de-DE`, `ar`; in the Play Console Hebrew is
+`iw-IL`, see `store/README.md`). The five non-English, non-Hebrew folders are machine translations: each
+has a `review-status.md`, and nothing from them is pasted before a native speaker signs it off (F15).
+Limits are checked by `scripts/__tests__/storeMetadata.test.js`, and `node scripts/storeClaims.js --site`
+checks the texts against the release builds.
 
 **App Store Connect**
 | Field | Where | File |
@@ -69,6 +73,7 @@ files for `en-US` and `he-IL`. Limits are checked by `scripts/__tests__/storeMet
 | In-app purchases | Monetization | product ids as in RevenueCat; prices are the founder's decision (`decisions-2026-12-06.md` §6) |
 | Export compliance | build | none to answer: `ITSAppUsesNonExemptEncryption: false` (`app.json:17`) |
 | What to Test (TestFlight only) | TestFlight › build | `store/testflight/what_to_test.<locale>.txt` |
+| What's New (from 1.0.1 on; not asked for 1.0.0) | Version page (per language) | `store/release-notes/<lang>.txt`, filled in (see "Release notes" below) |
 
 **Google Play Console**
 | Field | Where | File |
@@ -87,6 +92,23 @@ files for `en-US` and `he-IL`. Limits are checked by `scripts/__tests__/storeMet
 | App access | App content | all functionality is available without sign-in (no account) |
 | Ads | App content | no ads |
 | Target audience | App content | 13 and over (the policy says not for under-13; `age-rating.md`) |
+| Release notes (every release) | the release page of the track (production or testing) › Release notes | `store/release-notes/<lang>.txt`, filled in (see "Release notes" below) |
+
+### Release notes
+Templates: `store/release-notes/<lang>.txt` for `en`, `he`, `es`, `pt`, `fr`, `de`, `ar` (`store/README.md`,
+"Release notes"). Google Play asks for release notes on every release, up to 500 characters per
+language (as `store/README.md` states; Google's help pages cannot be reached from this environment,
+so check the console when filling it in). The App Store's "What's New in this Version" is not available
+for the first version and is required for every later one, up to 4000 characters, localizable (App Store
+Connect Help, "Platform version information", developer.apple.com, read 2026-12-14).
+1. Replace the `[CHANGE]` line in each file with one line per change people will notice, in that
+   language, or delete it for a fix-only release. Keep the result at 500 characters or fewer.
+2. Run `node scripts/storeClaims.js --site`: it reads every `.txt` under `store/`, so the filled-in notes
+   are checked for AI and burn-in claims against the release builds. Expect 0 conflicts.
+3. Paste the same text into both consoles, per language (the table above).
+4. Do not commit the filled-in text over the template: `scripts/__tests__/storeMetadata.test.js`
+   expects exactly one `[CHANGE]` line and at most 300 characters per template. Restore the templates
+   (`git checkout store/release-notes`) after pasting, or keep the filled-in notes in `CHANGELOG.md`.
 
 ## Confirm the build came from a release profile (before Submit)
 Burn-in and the AI URL exist only in the internal `development` and `preview` builds. Before pressing
@@ -168,12 +190,16 @@ About 20 minutes each morning, by the same person, noted in one line per day (da
 1. Reproduce (device, OS version, steps). Fix on a branch, with a test that fails before the fix.
 2. Bump `version` (e.g. 1.0.1) in `app.json` and `package.json`; build numbers are managed by EAS.
 3. Full CI green; the device check above on the hotfix build.
-4. Build and submit through `promptly-testflight` / `promptly-play` (founder approval for submission).
+4. Release notes: fill in `store/release-notes/<lang>.txt` for every language (one line on what the
+   fix changes for users, or delete the `[CHANGE]` line for a fix-only release), run
+   `node scripts/storeClaims.js --site`, and paste them into Play's release notes and the App Store's
+   "What's New" (see "Release notes" above).
+5. Build and submit through `promptly-testflight` / `promptly-play` (founder approval for submission).
    They build the `testflight` / `play` profiles, which are release profiles: burn-in off, no AI URL.
    Do not add `EXPO_PUBLIC_FLAG_BURN_IN` to them for a hotfix; the guard test fails on it.
-5. App Store: for S1, request an expedited review in App Store Connect (Contact us › App Review),
+6. App Store: for S1, request an expedited review in App Store Connect (Contact us › App Review),
    one sentence on the user impact.
-6. Note the fix in `CHANGELOG.md` and reply to the users who reported it.
+7. Note the fix in `CHANGELOG.md` and reply to the users who reported it.
 
 ## If App Review rejects the build
 - Read the guideline number. The common ones for this app: 2.1 (crash or incomplete feature: check

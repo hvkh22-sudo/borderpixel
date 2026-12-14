@@ -1,20 +1,22 @@
 # Development plan
 
-Last updated: 2026-10-23.
+Last updated: 2026-12-14. Statuses below cite `QUALITY_CHECKLIST.md` rows (quoted by their first
+column) or files; per-item status of the 2026-12-13 backlog is in the Status table of
+`docs/launch/autonomous-backlog-2026-12-13.md`. **Nothing in this plan has been run on a phone.**
 
 ## Milestones
 | Phase | Scope | Status |
 |---|---|---|
-| 0 Environment | Repo, Expo SDK 58 scaffold, deps | ✅ done (Linux cloud container: no Xcode, Android SDK blocked by network policy) |
+| 0 Environment | Repo, Expo SDK 58 scaffold, deps | ✅ done (Linux cloud container: no Xcode, no Android SDK; native builds and emulator/simulator runs happen in GitHub Actions) |
 | 1 Research & spec | Market, pricing, feasibility, PRD | ✅ docs written (store pages could not be fetched directly — see research caveats) |
-| 2 Technical PoC | Record + overlay + Voice Follow coexistence on devices | 🟡 code written; **device PoC not run** (no devices here) |
-| 3 Design system & navigation | Tokens, components, all main screens | ✅ implemented, not visually reviewed on device |
-| 4 Recording engine | State machine, VisionCamera screen, finalize/recovery, preview, export | 🟡 implemented; device-untested |
-| 5 AI features | Aligner + controller (tested), speech wrapper, captions pipeline, Studio + proxy | 🟡 logic tested; platform integration untested |
-| 6 Monetization | Entitlements, paywall, restore, manage | 🟡 implemented; store products not configured |
-| 7 Stabilization | Device matrix, profiling, accessibility audit | ⬜ |
-| 8 Beta | TestFlight / Play internal testing | ⬜ needs accounts + approval |
-| 9 Launch prep | Store assets, policy, review notes | 🟡 drafts in docs/launch |
+| 2 Technical PoC | Record + overlay + Voice Follow coexistence on devices | 🟡 native code compiles and the app runs on the CI Android emulator and iOS Simulator (QUALITY_CHECKLIST "Runs on Android emulator", "E2E on emulator / simulator"); **device PoC not run** (backlog F12) |
+| 3 Design system & navigation | Tokens, components, all main screens | ✅ implemented; screens reviewed from CI screenshots in light, dark, large text and Hebrew (QUALITY_CHECKLIST "Dark mode", "Large text", "Localization framework + RTL flag"); not seen on a device |
+| 4 Recording engine | State machine, VisionCamera screen, finalize/recovery, preview, export | 🟡 unit- and screen-tested; record → take → export runs on the emulator's virtual camera (camera flows 03/04/18 gating since the 2026-12-13/14 night, QUALITY_CHECKLIST "Night 2026-12-13/14 additions"); video/audio quality, A/V sync and overlay absence not checked on a device |
+| 5 AI features | Aligner + controller, speech wrapper, captions pipeline, Studio + proxy | 🟡 logic tested; AI off (`server/wrangler.toml` `AI_ENABLED = "false"`; store builds carry no AI URL, guard test on `eas.json`); live speech recognition and a live model call never run |
+| 6 Monetization | Entitlements, paywall, restore, manage | 🟡 implemented and tested; only Voice Follow is Pro (10 free takes); store products and RevenueCat not configured (backlog F3) |
+| 7 Stabilization | Device matrix, profiling, accessibility audit | 🟡 accessibility audit code-level (`docs/design/accessibility-audit.md`), CI stress and mutation runs (QUALITY_CHECKLIST night rows); device matrix (`docs/testing/device-matrix.md`) not run |
+| 8 Beta | TestFlight / Play internal testing | ⬜ workflows written; need the founder's secrets and approval (QUALITY_CHECKLIST "TestFlight / Play internal workflows", backlog F2) |
+| 9 Launch prep | Store assets, policy, review notes | 🟡 paste-ready listing files for 7 languages in `store/metadata` and `store/play` (es, pt-BR, fr, de, ar are machine drafts awaiting native review); CI-framed screenshots (promptly-store-screenshots run 49204129186); legal pages not served yet and console forms not filled (`docs/launch/submission-open-items.md`, backlog F8) |
 
 ## Session 2 (done)
 - Explicit platform support gate (Android 13+ for Voice Follow/captions; native module presence).
@@ -28,7 +30,7 @@ Merged into `claude/youthful-volta-vdsr0x`, each with tests (375+ app tests, 50+
 - Script folders, scripts backup export + import (merge without overwrite)
 - Learned speaking rate; recording presets (vertical/landscape/60 fps)
 - Microphone check sheet (expo-audio metering, verdicts, input name)
-- Captions: long takes (Android chunked recognition), word-by-word highlight (Pro, preview + native burn-in), Soft Box + Pop styles
+- Captions: long takes (Android chunked recognition), word-by-word highlight (free since F7, preview + native burn-in), Soft Box + Pop styles
 - Recording reliability: session controller, races, records directly into documents dir, watchdogs
 - Performance: per-paragraph teleprompter rendering, faster aligner, memoized lists, debounced search, faster startup
 - Accessibility pass (labels/actions/contrast/targets/announcements)
@@ -52,19 +54,32 @@ Merged into `claude/youthful-volta-vdsr0x`, each with tests (375+ app tests, 50+
 - All screens reviewed in Hebrew on both platforms (screenshots); app cold start ≈0.8–0.9 s on the
   emulator (relative only).
 
-## Next actions (in order)
-1. **Android now:** sideload the CI test APK (`docs/testing/founder-checklist-he.md` §0) and run the
-   founder checklist (REC-01..05, VF-01..04). **iOS:** needs a signed build (EAS + `EXPO_TOKEN`, or TestFlight).
-2. ✅ Native code compiles on both platforms in CI (2026-10-21); emulator Maestro run added (`android-e2e`).
-   ✅ 2026-10-23: CI screen tours green on emulator + simulator — English core flows, Hebrew/RTL (07),
-   dark mode and large text (08); layout fixes from the screenshots are in. Remaining large-text notes
-   (iOS AX sizes: Create sheet, paywall footer, editor bar over word count) are listed in QUALITY_CHECKLIST.
-3. Verify overlay absence in the exported file on both platforms (REC-02) — release blocker.
-4. Measure Voice Follow latency/accuracy with the scripted protocol; set thresholds from baseline.
-5. **Founder decision (2026-10-20): API key and model eval are deferred to the END** — continue all
-   work without a key; connect the key and run `server/eval` (approved, ≤ $1.46) as a final step. Other founder decisions: name, prices, AI model, enabling AI spend, analytics provider.
-6. Configure RevenueCat + store products; sandbox purchase test matrix (PUR-*).
-7. Add device attestation to the AI proxy before free-tier AI goes live.
+## Next actions (in order, 2026-12-14)
+Founder-owned items are listed with their backlog ID (`docs/launch/autonomous-backlog-2026-12-13.md`,
+"Founder-blocked").
+1. **Real-phone pass (F12):** sideload the CI test APK and run `docs/testing/founder-checklist-he.md`;
+   on iPhone, `docs/testing/iphone-first-test-he.md` once a signed build exists (needs F2). REC-02
+   (overlay absent from the saved file) is still a release blocker on both platforms.
+2. **Credentials and builds (F2):** the 5 GitHub secrets, then the TestFlight and Play internal runs.
+3. **Store setup (F1, F3, F8):** final name and bundle ID, RevenueCat products and prices, console forms.
+4. **Legal pages live:** merge the Promptly site into the branch GitHub Pages serves and open each
+   URL (`docs/launch/submission-open-items.md`, "Verify").
+5. **Product decisions still open:** F5, F6 and F11 (paywall without Voice Follow, when a free take is
+   counted, headline wording). F4 and F7 (Pro contents, caption styles when burn-in returns) were decided
+   on 2026-12-13: only Voice Follow is Pro, everything else is free (`DECISIONS.md` D9).
+6. **Native-speaker review (F15)** of es, pt-BR, fr, de, ar and the Hebrew copy.
+7. **AI stays off (F10):** API key, the approved `server/eval` run (≤ $1.46), `INTEGRITY_MODE=enforce`
+   and the model choice come last, after the founder turns AI on.
+
+Earlier next actions now done: native code compiles in CI (2026-10-21); screen tours green on the
+emulator and simulator (2026-10-23); device attestation in the AI proxy (implemented and unit-tested,
+mode `report`, QUALITY_CHECKLIST "Known issues / risks").
+
+## December 2026 summary (2026-12-06 → 12-14)
+Details per night are in the QUALITY_CHECKLIST rows "Night 2026-12-06/07 additions" through "Night
+2026-12-13/14 additions". Current totals: 2109 app tests (`npx jest`) and 139 server tests (Vitest),
+all local. promptly-ci run 49214478754 on 76bb7a5 passed every job, including ios-e2e. All of this is
+Jest, CI emulator or CI simulator evidence; none of it was run on a phone.
 
 ## Code review of recording → export (2026-10-28)
 Fixed (unit-tested where JS; native compiled in CI, behaviour **not tested on a device**): Android back
@@ -91,7 +106,7 @@ loads; purchase listener registered even if the first fetch failed; refunded lif
 product must be attached to the `pro` entitlement in RevenueCat). Captions: trailing space while typing, unsaved-changes
 prompt, shift-all no longer drops cues, empty cues not burned in, regenerate; RTL lines that start with a Latin word keep RTL
 in the preview and SRT (RLM).
-Open: free Voice Follow counter resets on reinstall (needs Keychain/Keystore or a server-side counter — design call); mixed Hebrew/English cues now get an RLM in the burn-in payload too — verify the rendering on a device.
+Open: free Voice Follow counter resets on reinstall (needs Keychain/Keystore or a server-side counter — design call; B83, deferred to the founder); mixed Hebrew/English cues now get an RLM in the burn-in payload too — verify the rendering on a device (burn-in is OFF in production; backlog B118).
 
 ## Code review: Voice Follow engine, scripts & data (2026-10-30)
 Fixed (unit-tested, **not tested on a device**): tap-to-resync / Restart no longer undone by words the recognizer still
@@ -111,8 +126,9 @@ Timed word count treats Chinese/Japanese characters and Thai/Lao/Khmer/Burmese l
 scrolled its whole length in ~1 s); the remote no longer acts on the record screen while the paywall is on top; a timed
 take started with the prompter already moved doesn't teach a speaking rate; Studio applies a draft once on a double tap,
 cancels Generate when the screen closes (no paywall over another screen), names a refusal (charged, retry won't help) and
-an over-long script, and keeps Run disabled until the script has loaded. Open (low): a script with no line breaks renders
-as one text block, so Voice Follow re-measures all of it on every word (not measured on a device).
+an over-long script, and keeps Run disabled until the script has loaded. Was open (low): a script with no line breaks
+rendered as one text block. Fixed by B81: lines longer than 600 characters render in chunks
+(`RENDER_CHUNK_MAX_CHARS`, `src/features/teleprompter/scrollModel.ts`); render cost on a device not measured.
 
 ## Code review: native media module (2026-10-30, code reading only)
 Fixed (compile-checked by CI only, not run on a device): iOS caption layers drew at 4x the pixels
@@ -122,8 +138,9 @@ late cleanup can't switch them off for a new one; Android rejects an export that
 the JS runtime was torn down; a mux output that lands in scratch after the timeout is deleted.
 Open, need device checks or a larger change: HDR/10-bit input re-encoded as 8-bit H.264 on both
 platforms (camera HDR setting unknown); iOS mux re-encodes video instead of passthrough (slow, quality
-loss); iOS burn-in inserts tracks with the file's length, not each track's; very long cues have no
-line cap; Android audio extract ignores the AAC start offset (~20–50 ms caption shift) (its per-sample boxing
+loss); iOS burn-in inserts tracks with the file's length, not each track's (B118, burn-in is OFF in
+production); very long cues had no line cap (fixed by B79: at most 2 lines of 28 characters,
+`MAX_CUE_LINES` in `src/features/captions/captions.ts`); Android audio extract ignores the AAC start offset (~20–50 ms caption shift) (its per-sample boxing
 is fixed: primitive buffer, output checked identical by a simulation of the loop); iOS reports no key repeat; Android may press a focused button on Enter/Space after keyboard use;
 iOS stroke is about half as thick as Android's.
 
@@ -142,19 +159,24 @@ launch — and removes the original, WAVs and timing file only once the merged f
 late WAV is deleted (the native decode itself still runs to its end);
 caption timing with per-utterance timestamps needs a long-take device test (Android 14, iOS 18); Voice
 Follow on iOS may still use server recognition for a language without an on-device model (documented in
-the privacy drafts); duplicate recovery: recovery now re-reads the DB right before registering (no UNIQUE index yet);
+the privacy drafts); duplicate recovery: recovery re-reads the DB right before registering, and since B78 migration 6
+merges duplicate rows (rows only, never files) and adds a UNIQUE index on `recordings.file_name`
+(`src/storage/migrations.ts`);
 repeated "Copy report" is announced again (fixed 2026-11-01).
 
 ## Store readiness + quality pass (2026-11-28 → 2026-12-02)
-Plans and results: `docs/plans/2026-11-28-store-readiness.md`, `2026-11-30-quality-and-play.md`,
+Plans and results (later plans: `docs/plans/2026-12-05-night.md` and on; backlog
+`docs/launch/autonomous-backlog-2026-12-13.md`): `docs/plans/2026-11-28-store-readiness.md`, `2026-11-30-quality-and-play.md`,
 `2026-12-02-12h.md`; founder reports in `docs/launch/report-*.md`. Open decisions:
 `docs/launch/submission-open-items.md`. Summary of state in `QUALITY_CHECKLIST.md`.
 
 ## Blockers
-- No macOS/Xcode and no Android SDK in this container → native builds run in GitHub Actions instead; device tests need the founder's phones.
+- No macOS/Xcode and no Android SDK in this container → native builds, emulator and simulator runs happen in GitHub Actions instead; device tests need the founder's phones.
 - Store/developer accounts, RevenueCat project, Anthropic key: founder-owned.
 
 ## Candidate P1 work suggested by research (needs founder prioritization)
-- "Take mode": record line by line with auto-advance and stitching.
-- Segmented recording for crash safety (VisionCamera persistent recorder evaluation).
-- Microphone pre-flight check (Bluetooth / external mic level test).
+- "Take mode": record line by line with auto-advance and stitching (backlog F19).
+- Segmented recording for crash safety: research note `docs/architecture/segmented-recording.md`
+  (B120); implementing it is a founder-prioritized scope change (F19).
+- Microphone pre-flight check: done (mic check sheet on the setup screen, QUALITY_CHECKLIST "Mic check
+  on setup screen"); real meter levels not checked on a device.
