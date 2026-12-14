@@ -1,0 +1,348 @@
+{
+ "attributes": {},
+ "children": [
+  {
+   "attributes": {
+    "text": "",
+    "accessibilityText": "",
+    "hintText": "",
+    "resource-id": "",
+    "class": "android.widget.FrameLayout",
+    "bounds": "[0,0][1080,2400]",
+    "clickable": "false",
+    "enabled": "true",
+    "focused": "false",
+    "checked": "false",
+    "selected": "false"
+   },
+   "children": [
+    {
+     "attributes": {
+      "text": "",
+      "accessibilityText": "",
+      "hintText": "",
+      "resource-id": "com.android.systemui:id/status_bar_icon",
+      "class": "android.view.ViewGroup",
+      "bounds": "[900,0][1000,60]",
+      "clickable": "true",
+      "enabled": "true",
+      "focused": "false",
+      "checked": "false",
+      "selected": "false"
+     },
+     "children": [],
+     "clickable": true,
+     "enabled": true,
+     "focused": false,
+     "checked": false,
+     "selected": false
+    },
+    {
+     "attributes": {
+      "text": "",
+      "accessibilityText": "",
+      "hintText": "",
+      "resource-id": "",
+      "class": "android.view.ViewGroup",
+      "bounds": "[0,60][1080,2400]",
+      "clickable": "false",
+      "enabled": "true",
+      "focused": "false",
+      "checked": "false",
+      "selected": "false"
+     },
+     "children": [
+      {
+       "attributes": {
+        "text": "",
+        "accessibilityText": "",
+        "hintText": "",
+        "resource-id": "home-create",
+        "class": "android.view.ViewGroup",
+        "bounds": "[40,200][1040,330]",
+        "clickable": "true",
+        "enabled": "true",
+        "focused": "false",
+        "checked": "false",
+        "selected": "false"
+       },
+       "children": [
+        {
+         "attributes": {
+          "text": "New script",
+          "accessibilityText": "",
+          "hintText": "",
+          "resource-id": "",
+          "class": "android.widget.TextView",
+          "bounds": "[80,240][400,290]",
+          "clickable": "false",
+          "enabled": "true",
+          "focused": "false",
+          "checked": "false",
+          "selected": "false"
+         },
+         "children": [],
+         "clickable": false,
+         "enabled": true,
+         "focused": false,
+         "checked": false,
+         "selected": false
+        }
+       ],
+       "clickable": true,
+       "enabled": true,
+       "focused": false,
+       "checked": false,
+       "selected": false
+      },
+      {
+       "attributes": {
+        "text": "",
+        "accessibilityText": "Settings",
+        "hintText": "",
+        "resource-id": "home-settings",
+        "class": "android.view.ViewGroup",
+        "bounds": "[940,80][1040,180]",
+        "clickable": "true",
+        "enabled": "true",
+        "focused": "false",
+        "checked": "false",
+        "selected": "false"
+       },
+       "children": [
+        {
+         "attributes": {
+          "text": "",
+          "accessibilityText": "",
+          "hintText": "",
+          "resource-id": "",
+          "class": "android.widget.ImageView",
+          "bounds": "[960,100][1020,160]",
+          "clickable": "false",
+          "enabled": "true",
+          "focused": "false",
+          "checked": "false",
+          "selected": "false"
+         },
+         "children": [],
+         "clickable": false,
+         "enabled": true,
+         "focused": false,
+         "checked": false,
+         "selected": false
+        }
+       ],
+       "clickable": true,
+       "enabled": true,
+       "focused": false,
+       "checked": false,
+       "selected": false
+      },
+      {
+       "attributes": {
+        "text": "",
+        "accessibilityText": "",
+        "hintText": "Search scripts",
+        "resource-id": "library-search",
+        "class": "android.widget.EditText",
+        "bounds": "[40,360][1040,460]",
+        "clickable": "true",
+        "enabled": "true",
+        "focused": "false",
+        "checked": "false",
+        "selected": "false"
+       },
+       "children": [],
+       "clickable": true,
+       "enabled": true,
+       "focused": false,
+       "checked": false,
+       "selected": false
+      },
+      {
+       "attributes": {
+        "text": "",
+        "accessibilityText": "",
+        "hintText": "",
+        "resource-id": "record-icon-no-label",
+        "class": "android.view.ViewGroup",
+        "bounds": "[40,500][140,600]",
+        "clickable": "true",
+        "enabled": "true",
+        "focused": "false",
+        "checked": "false",
+        "selected": "false"
+       },
+       "children": [
+        {
+         "attributes": {
+          "text": "",
+          "accessibilityText": "",
+          "hintText": "",
+          "resource-id": "",
+          "class": "android.widget.ImageView",
+          "bounds": "[60,520][120,580]",
+          "clickable": "false",
+          "enabled": "true",
+          "focused": "false",
+          "checked": "false",
+          "selected": "false"
+         },
+         "children": [],
+         "clickable": false,
+         "enabled": true,
+         "focused": false,
+         "checked": false,
+         "selected": false
+        }
+       ],
+       "clickable": true,
+       "enabled": true,
+       "focused": false,
+       "checked": false,
+       "selected": false
+      },
+      {
+       "attributes": {
+        "text": "",
+        "accessibilityText": "",
+        "hintText": "",
+        "resource-id": "card-no-label",
+        "class": "android.view.ViewGroup",
+        "bounds": "[40,640][1040,900]",
+        "clickable": "true",
+        "enabled": "true",
+        "focused": "false",
+        "checked": "false",
+        "selected": "false"
+       },
+       "children": [
+        {
+         "attributes": {
+          "text": "",
+          "accessibilityText": "",
+          "hintText": "",
+          "resource-id": "",
+          "class": "android.widget.ImageView",
+          "bounds": "[60,660][160,760]",
+          "clickable": "false",
+          "enabled": "true",
+          "focused": "false",
+          "checked": "false",
+          "selected": "false"
+         },
+         "children": [],
+         "clickable": false,
+         "enabled": true,
+         "focused": false,
+         "checked": false,
+         "selected": false
+        },
+        {
+         "attributes": {
+          "text": "",
+          "accessibilityText": "",
+          "hintText": "",
+          "resource-id": "card-inner-button",
+          "class": "android.view.ViewGroup",
+          "bounds": "[800,700][1000,800]",
+          "clickable": "true",
+          "enabled": "true",
+          "focused": "false",
+          "checked": "false",
+          "selected": "false"
+         },
+         "children": [
+          {
+           "attributes": {
+            "text": "Open",
+            "accessibilityText": "",
+            "hintText": "",
+            "resource-id": "",
+            "class": "android.widget.TextView",
+            "bounds": "[820,720][980,780]",
+            "clickable": "false",
+            "enabled": "true",
+            "focused": "false",
+            "checked": "false",
+            "selected": "false"
+           },
+           "children": [],
+           "clickable": false,
+           "enabled": true,
+           "focused": false,
+           "checked": false,
+           "selected": false
+          }
+         ],
+         "clickable": true,
+         "enabled": true,
+         "focused": false,
+         "checked": false,
+         "selected": false
+        }
+       ],
+       "clickable": true,
+       "enabled": true,
+       "focused": false,
+       "checked": false,
+       "selected": false
+      },
+      {
+       "attributes": {
+        "text": "",
+        "accessibilityText": "",
+        "hintText": "",
+        "resource-id": "hidden-zero-size",
+        "class": "android.view.ViewGroup",
+        "bounds": "[0,0][0,0]",
+        "clickable": "true",
+        "enabled": "true",
+        "focused": "false",
+        "checked": "false",
+        "selected": "false"
+       },
+       "children": [],
+       "clickable": true,
+       "enabled": true,
+       "focused": false,
+       "checked": false,
+       "selected": false
+      },
+      {
+       "attributes": {
+        "text": "Recent scripts",
+        "accessibilityText": "",
+        "hintText": "",
+        "resource-id": "",
+        "class": "android.widget.TextView",
+        "bounds": "[40,940][600,1000]",
+        "clickable": "false",
+        "enabled": "true",
+        "focused": "false",
+        "checked": "false",
+        "selected": "false"
+       },
+       "children": [],
+       "clickable": false,
+       "enabled": true,
+       "focused": false,
+       "checked": false,
+       "selected": false
+      }
+     ],
+     "clickable": false,
+     "enabled": true,
+     "focused": false,
+     "checked": false,
+     "selected": false
+    }
+   ],
+   "clickable": false,
+   "enabled": true,
+   "focused": false,
+   "checked": false,
+   "selected": false
+  }
+ ]
+}

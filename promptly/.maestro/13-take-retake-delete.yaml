@@ -58,6 +58,14 @@ tags:
           file: shared/record-timed-take.yaml
           env:
             SHOT_PREFIX: 13t-a
+      # Retake and Delete sit at the end of the take screen, below the video, the review stars and the
+      # note: on the emulator they start below the fold ("Element not found: take-retake" in android-e2e
+      # job 151409784803, run 49214478754). Scroll to them first.
+      - scrollUntilVisible:
+          element:
+            id: take-retake
+          direction: DOWN
+          centerElement: true
       - tapOn:
           id: take-retake
       - extendedWaitUntil:
@@ -68,6 +76,11 @@ tags:
           file: shared/record-timed-take.yaml
           env:
             SHOT_PREFIX: 13t-b
+      - scrollUntilVisible:
+          element:
+            id: take-delete
+          direction: DOWN
+          centerElement: true
       - tapOn:
           id: take-delete
       - takeScreenshot: screenshots/13t-3-delete-confirm

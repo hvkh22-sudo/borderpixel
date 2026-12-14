@@ -1,0 +1,24 @@
+# B87 (report only): from Setup (a11y/setup.yaml must run just before, without a relaunch), open the
+# record screen (teleprompter over the emulator camera) for the hierarchy dump in
+# .github/scripts/a11y-hierarchy-android.sh. Timed mode, nothing is recorded.
+appId: app.promptly.placeholder
+---
+- scrollUntilVisible:
+    element:
+      id: prepare-start
+    direction: UP
+- tapOn:
+    id: prepare-start
+- runFlow: ../shared/allow-system-dialogs.yaml
+- runFlow:
+    when:
+      visible:
+        id: record-permission-allow
+    commands:
+      - tapOn:
+          id: record-permission-allow
+      - runFlow: ../shared/allow-system-dialogs.yaml
+- extendedWaitUntil:
+    visible:
+      id: record-button
+    timeout: 20000

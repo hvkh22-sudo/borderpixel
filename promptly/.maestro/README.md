@@ -35,7 +35,7 @@ camera flows, and flows tagged `new` are not listed.
 | 02 editor undo/redo (tag `new`) | new-flows step: reported | new-flows step: reported | `--include-tags new` in both scripts |
 | 06 paywall links (tag `new`) | new-flows step: reported | new-flows step: reported | `--include-tags new` in both scripts |
 | 07 Hebrew | gate (one retry) | reported (one retry) | `hebrew-android.sh`, `ios-e2e.sh` |
-| 08 tour (tag `tour`) | dark and large-text tours: reported | dark, large-text and iPad tours: reported | `dark-android.sh`, `ios-e2e.sh` |
+| 08 tour (tag `tour`) | dark and large-text tours (font scale 1.3 and 2.0): reported | dark, large-text and iPad tours: reported | `dark-android.sh`, `ios-e2e.sh` |
 | 09 settings, privacy | core run | core run | `android-e2e.sh`, `ios-e2e.sh` |
 | 10 AI hidden | core run; in Hebrew: gate | core run; in Hebrew: gate | as for 01 |
 | 11 store (tag `store`) | Play screenshots, en and he: reported (framed and checked by job `frame-play`) | App Store screenshots: workflow `promptly-store-screenshots.yml` | `play-store-android.sh` |
@@ -55,7 +55,28 @@ camera flows, and flows tagged `new` are not listed.
 Each e2e script ends with a per-flow table in the job summary (`.github/scripts/e2e-summary.py`, B63,
 report only): Maestro's JUnit output of each run, the B45 gate files, and a `::warning::` when a tour
 folder holds fewer screenshots than `08-tour.yaml` takes. On Android, `safe-zone-side.py` (B70, report
-only) checks that flow 19's screenshots show the wide band on the physical right.
+only) checks that flow 19's screenshots show the wide band on the physical right (row-by-row step at the
+band's inner edge; tested on the job 151409784803 shots and their mirror in
+`src/__tests__/maestroSafeZoneCheck.test.ts`). Also on Android, `a11y-hierarchy-android.sh` (B87, report
+only) walks Home, Setup, the record screen and Settings with the flows in `a11y/`, dumps each screen
+with `maestro hierarchy` and lists clickables without an accessibility label (`unlabeled-clickables.py`,
+one `::warning::` each).
+
+### Voice Follow mode (`mode-voice`) on the CI devices (B69)
+
+Setup shows `mode-voice` only where the app offers Voice Follow. What the CI logs show (facts only;
+whether recognition then works on these devices is not tested):
+
+| Device | `mode-voice` on Setup | Evidence |
+|---|---|---|
+| Android emulator (API 34, `android-e2e`) | found | run 49214478754, job 151409784803: flow 11 (Play shots, `play-store-android.sh`) logged `Scrolling DOWN until id: mode-voice is visible ... COMPLETED` at 05:35:59 (en) and 05:43:31 (he) |
+| iPhone 17 Pro Max simulator, iOS 26.5 (`promptly-store-screenshots`) | found | run 49214478727, job 151418393151: flow 11 logged the same `... COMPLETED` line at 05:40:26 and 05:49:31 |
+| iPad Pro 13-inch (M5) simulator, iOS 26.5 (`ios-e2e`, flow 20) | found | run 49214478754, job 151417782277: the same `... COMPLETED` line at 06:44:03; the landscape failure hierarchy at 06:50:59 lists `mode-voice radio button` |
+| iPhone 17 Pro simulator, iOS 26.5 (`ios-e2e`) | not shown in the log | flow 13-take-retake-delete passed there (job 151417782277), but the new-flows step prints only the result, so whether its `mode-voice` branch ran is not visible |
+
+In the same Android job, flow 13-take-retake-delete failed with `Element not found: take-retake`: the
+Retake and Delete buttons start below the fold on the take screen. The flow now scrolls to them first
+(wave 7); its first CI result after that is still to come.
 
 Flows in `extra/`, `offline/` and `upgrade/` are not top-level flows: `android-e2e-extra.sh` (job
 `android-e2e-extra`) and `upgrade-android.sh` / `offline-android.sh` (workflow `promptly-upgrade.yml`)
@@ -88,7 +109,7 @@ run them, all non-gating.
   20-ipad.yaml             # (ipad, iPad simulator, non-gating) store path, record entry, paywall; ORIENT=PORTRAIT|LANDSCAPE_LEFT
   06-paywall-links.yaml    # (new, non-gating) Terms and Privacy links leave the app and come back to the paywall
   01-first-run-checklist.yaml # (new, non-gating; CLEARS APP DATA) Home checklist, Hide, stays hidden after a restart
-  02-editor-undo-redo.yaml # (new, non-gating) type, erase, undo, redo, word count
+  02-editor-undo-redo.yaml # (new, non-gating) type, erase, undo, redo, word count; Create › Blank › Back leaves no "Untitled script" (B100)
   12-licenses-diagnostics.yaml # (new, non-gating) licenses screen; diagnostics link locked until the gesture; Copy report → editor Paste
   13-take-retake-delete.yaml # (new, camera, non-gating) Android: record, retake, delete; iOS: camera-unavailable notice; mode-voice when shown
   14-deep-links-not-found.yaml # (new, non-gating) stale take, captions, editor and record links; unknown path → +not-found
@@ -96,6 +117,8 @@ run them, all non-gating.
   extra/                   # NEW, non-gating Android checks run by .github/scripts/android-e2e-extra.sh: permissions refused (B51),
                            # backup round-trip (B53), killed mid-recording (B54), overlay absent from the file (B55), file-picker import (B56)
   fixtures/                # files the extra/ import flows pick (pushed to /sdcard/Download by the script)
+  a11y/                    # B87, report only: navigation to Home, Setup, record screen, Settings for the
+                           # `maestro hierarchy` dumps of .github/scripts/a11y-hierarchy-android.sh (Android CI)
 ```
 
 Which groups gate CI, and the run IDs behind each promotion: `docs/plans/2026-12-13-e2e-gating-tally.md`.

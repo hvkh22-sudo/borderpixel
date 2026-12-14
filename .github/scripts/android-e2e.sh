@@ -113,6 +113,12 @@ for f in 03-record-timed 04-captions 05-export 18-best-take; do
   fi
   [ "$KIND" = gating ] && gate "camera-$f" "$RC"
 done
+# B85 (report only): flow 03's record-screen shots (camera ready, recording) under e2e/camera/, so
+# print-failure-shots.sh prints them: the footnote and timer pills over the emulator's camera scene
+# can then be reviewed from the job log. Emulator only, not a phone.
+mkdir -p e2e/camera
+find e2e/out-camera screenshots \( -name '03-1-camera-ready.png' -o -name '03-3-recording.png' \) 2>/dev/null \
+  | while read -r f; do cp "$f" "e2e/camera/screenshot-$(basename "$f")"; done
 
 echo "--- new flows (tag new, non-gating)"
 if grep -qx '  - new' .maestro/*.yaml; then
@@ -121,6 +127,8 @@ else
   echo "no flows tagged new"
 fi
 adb exec-out screencap -p > e2e/last.png
+# B87 (report only): unlabeled clickables on Home, Setup, the record screen and Settings.
+sh ../.github/scripts/a11y-hierarchy-android.sh
 
 sh ../.github/scripts/play-store-android.sh
 sh ../.github/scripts/hebrew-android.sh
@@ -185,6 +193,7 @@ python3 ../.github/scripts/e2e-summary.py --platform Android \
   --gates e2e/gates --gate-names "$GATES" \
   --shots "dark tour:e2e/dark:.maestro/08-tour.yaml" \
   --shots "large-text tour:e2e/bigfont:.maestro/08-tour.yaml" \
+  --shots "large-text tour 2.0:e2e/font2x:.maestro/08-tour.yaml" \
   || echo "::warning::e2e-summary.py failed (report only)"
 # Flow 19's screenshots (copied by hebrew-android.sh): the wide band must be on the physical right.
 python3 ../.github/scripts/safe-zone-side.py e2e/he/screenshot-19-safe-zone-he.png e2e/he/screenshot-19-safe-zone-en.png \

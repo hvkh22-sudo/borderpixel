@@ -1,0 +1,12 @@
+# B87 (report only): Home › Settings, for the hierarchy dump in .github/scripts/a11y-hierarchy-android.sh.
+appId: app.promptly.placeholder
+---
+- runFlow: ../shared/launch.yaml
+- runFlow: ../shared/skip-onboarding.yaml
+- tapOn:
+    id: home-settings
+# Top of Settings (as in 09-settings-privacy.yaml): the speech language list.
+- extendedWaitUntil:
+    visible:
+      id: settings-speech-en-US
+    timeout: 10000
