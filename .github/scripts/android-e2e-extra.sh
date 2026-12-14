@@ -18,6 +18,8 @@
 #        skips the camera screens) (dark-record-take.yaml). For human review.
 #   B108 the app icon in the launcher (home screen and app drawer), light and dark, with a zoomed crop
 #        of the icon. For human review; the check only finds the "Promptly" label in the drawer.
+#   B87  clickables without an accessibility label on Home, Setup, Record and Settings
+#        (a11y-hierarchy-android.sh, capped at 300 s; report only). Ran in android-e2e before.
 # Run from promptly/ by reactivecircus/android-emulator-runner (emulator booted, test APK in ../apk).
 # Needs ffmpeg/ffprobe on the host (installed by the job). The emulator image allows `adb root`, which
 # is used to kill the app process and to read its files; it runs first, because it restarts adbd.
@@ -237,6 +239,12 @@ for f in $(find screenshots "$OUT/out-b107-dark" -name 'extra-b107-dark-*.png' 2
   cp "$f" "$OUT/b107/screenshot-$(basename "$f")" && N=$((N + 1))
 done
 result "B107 dark record/take screens" "$B107, $N screenshot(s) for review"
+
+# --- B87: unlabeled clickables (moved here from the gating android-e2e job, which it slowed down) ---
+# The step relaunches the app (launch.yaml grants every permission), so it runs after the permission checks.
+A11Y_OUT="$OUT" sh ../.github/scripts/a11y-hierarchy-android.sh | tee "$OUT/a11y.txt"
+A11Y_TOTAL=$(sed -n 's/^unlabeled clickables in total: //p' "$OUT/a11y.txt" | tail -n 1)
+result "B87 unlabeled clickables (Home, Setup, Record, Settings)" "${A11Y_TOTAL:-no result (see the log above)}, report only"
 
 # --- Diagnostics (always) ---
 echo "--- crash lines naming $APP during these checks (reported)"

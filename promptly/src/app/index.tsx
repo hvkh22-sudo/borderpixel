@@ -33,12 +33,14 @@ export default function Home() {
   const onboardingDone = useSettings((s) => s.onboardingDone);
   const recoveredTakes = useSession((s) => s.recoveredTakes);
   const paceWpm = useDurationWpm();
+  // B100: reloads when the editor's write or discard on leaving lands after this screen's focus load.
+  const scriptsVersion = useSession((s) => s.scriptsVersion);
   const { data, error: loadError, reload } = useFocusData(async () => {
     const repos = await getRepositories();
     // Only the three shown: not every script body and every take's captions on each focus.
     const [scripts, takes] = await Promise.all([repos.scripts.list({ sort: 'recent', limit: 3 }), repos.recordings.listSummaries({ limit: 3 })]);
     return { scripts, takes };
-  });
+  }, [scriptsVersion]);
   const firstRunHydrated = useFirstRun((s) => s.hydrated);
   const firstRunFlags = useFirstRun((s) => s.flags);
   const checklist = firstRunHydrated ? checklistView(firstRunFlags) : null;

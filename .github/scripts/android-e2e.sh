@@ -127,8 +127,8 @@ else
   echo "no flows tagged new"
 fi
 adb exec-out screencap -p > e2e/last.png
-# B87 (report only): unlabeled clickables on Home, Setup, the record screen and Settings.
-sh ../.github/scripts/a11y-hierarchy-android.sh
+# B87 (unlabeled clickables, report only) runs in android-e2e-extra.sh: here it pushed this gating job
+# to 56.2 of its 60 minutes (71b6e9d).
 
 sh ../.github/scripts/play-store-android.sh
 sh ../.github/scripts/hebrew-android.sh

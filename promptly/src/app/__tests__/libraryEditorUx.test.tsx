@@ -22,6 +22,7 @@ jest.mock('expo-router', () => {
   return {
     router: { push: (...a: unknown[]) => mockPush(...a), replace: (...a: unknown[]) => mockPush(...a), back: jest.fn() },
     useLocalSearchParams: () => mockParams,
+    Redirect: () => null,
     useFocusEffect: (cb: () => void | (() => void)) => React.useEffect(cb, [cb]),
     // Render header buttons so they can be pressed like any other control.
     Stack: { Screen: ({ options }: { options?: { headerRight?: () => unknown } }) => options?.headerRight?.() ?? null },
@@ -46,6 +47,10 @@ const Library = () => {
 const Editor = () => {
   const Screen = require('../scripts/[id]').default;
   return <Screen />;
+};
+const TestButton = ({ testID, onPress }: { testID: string; onPress: () => void }) => {
+  const { Pressable } = require('react-native');
+  return <Pressable testID={testID} onPress={onPress} />;
 };
 const strip = (e: AnalyticsEvent) => {
   const { t: _t, ...rest } = e as AnalyticsEvent & { t?: number };
@@ -196,6 +201,45 @@ describe('Untouched empty scripts (B100)', () => {
     await openAndLeave(s.id);
     expect(remove).not.toHaveBeenCalled();
     expect(await mockRepos.scripts.get(s.id)).not.toBeNull();
+  });
+
+  // Back from the editor focuses Home or the Library while the discard is still on its way to storage,
+  // so their focus load can list the script that is about to go (android-e2e job 151854530770, flow
+  // 02-editor-undo-redo: an "Untitled script" row on Home after Create › Blank › Back). A list that
+  // loaded before the discard landed must reload once it has.
+  // Both stay mounted, as in the app (the list sits under the editor in the stack); unmounting the
+  // editor is "leaving" it.
+  it.each([
+    ['Library', Library],
+    ['Home', () => {
+      require('../../state/settings').useSettings.getState().hydrate({ onboardingDone: true });
+      const Screen = require('../index').default;
+      return <Screen />;
+    }],
+  ])('%s, loaded before the discard reached storage, drops the discarded row', async (_name, List) => {
+    const React = require('react');
+    const s = await mockRepos.scripts.create({ title: UNTITLED, body: '' });
+    const ListUnderEditor = () => {
+      const [editorOpen, setEditorOpen] = React.useState(false);
+      return (
+        <>
+          <List />
+          {editorOpen ? <Editor /> : null}
+          <TestButton testID="test-open-editor" onPress={() => setEditorOpen(true)} />
+          <TestButton testID="test-leave-editor" onPress={() => setEditorOpen(false)} />
+        </>
+      );
+    };
+    await renderScreen(<ListUnderEditor />);
+    expect(await screen.findByText(UNTITLED)).toBeTruthy();
+    mockParams.id = s.id;
+    await fireEvent.press(screen.getByTestId('test-open-editor'));
+    await waitFor(() => expect(screen.getByTestId('editor-body').props.editable).toBe(true));
+    await fireEvent.press(screen.getByTestId('test-leave-editor'));
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+    expect(screen.queryByTestId('editor-body')).toBeNull();
+    expect(await mockRepos.scripts.get(s.id)).toBeNull();
+    await waitFor(() => expect(screen.queryByText(UNTITLED)).toBeNull());
   });
 
   it('an existing script the user emptied is kept (only scripts that were empty when opened go)', async () => {

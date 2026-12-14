@@ -72,6 +72,16 @@ tags:
           visible:
             id: prepare-start
           timeout: 10000
+      # Retake returns to Setup scrolled where it was left (down at Countdown and Start), and
+      # record-timed-take.yaml only scrolls DOWN to mode-timed: "No visible element found: id:
+      # mode-timed" in android-e2e job 151854530770 (run 49341426858). Scroll back UP to it first;
+      # optional, so a Setup that opens at the top still goes on to the shared flow's DOWN scroll.
+      - scrollUntilVisible:
+          element:
+            id: mode-timed
+          direction: UP
+          timeout: 10000
+          optional: true
       - runFlow:
           file: shared/record-timed-take.yaml
           env:

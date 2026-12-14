@@ -15,6 +15,7 @@ import { Segmented } from '../../components/Segmented';
 import { Sheet, SheetActions } from '../../components/Sheet';
 import { Text } from '../../components/Text';
 import { estimateSpeakingSeconds } from '../../features/voice-follow/text';
+import { useSession } from '../../state/session';
 import { useFocusData } from '../../hooks/useAsyncData';
 import { useSingleFlight } from '../../hooks/useSingleFlight';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
@@ -120,6 +121,8 @@ export default function Library() {
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const paceWpm = useDurationWpm();
 
+  // B100: reloads when the editor's write or discard on leaving lands after this screen's focus load.
+  const scriptsVersion = useSession((s) => s.scriptsVersion);
   const { data, error: loadError, reload } = useFocusData(async () => {
     try {
       const repos = await getRepositories();
@@ -132,7 +135,7 @@ export default function Library() {
       logDiagnostic('storage', 'library_load_failed', e);
       throw e;
     }
-  }, [searchQuery, filter, sort]);
+  }, [searchQuery, filter, sort, scriptsVersion]);
   // A failed read says so: the last list may belong to another search or filter, and an empty
   // one would look like lost scripts.
   const failed = !!loadError;

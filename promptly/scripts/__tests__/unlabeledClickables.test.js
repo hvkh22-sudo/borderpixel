@@ -4,7 +4,7 @@
  * it must flag exactly the two unlabeled controls: an icon-only button, and a card whose only text sits
  * inside a nested control. Labeled ones (child text, content-desc, an input's placeholder), system UI,
  * zero-size nodes and plain text are not flagged. It is report only: exit 0 whatever it finds, also on
- * unreadable input. android-e2e.sh runs it through a11y-hierarchy-android.sh, non-gating.
+ * unreadable input. android-e2e-extra.sh runs it through a11y-hierarchy-android.sh, non-gating.
  */
 const fs = require('fs');
 const os = require('os');
@@ -58,9 +58,13 @@ describe('unlabeled clickables from the Maestro hierarchy (B87)', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  it('is wired into android-e2e.sh as a non-gating step', () => {
+  // It ran in android-e2e (gating job, 60 min limit) on 71b6e9d, where that job took 56.2 min
+  // (step 187 s). Report only, so it lives in the non-gating android-e2e-extra job instead.
+  it('is wired into android-e2e-extra.sh (non-gating job), writing under its output dir, not into android-e2e.sh', () => {
     const e2e = fs.readFileSync(path.join(REPO, '.github', 'scripts', 'android-e2e.sh'), 'utf8');
-    expect(e2e).toMatch(/^sh \.\.\/\.github\/scripts\/a11y-hierarchy-android\.sh$/m);
+    expect(e2e).not.toMatch(/^[^#\n]*a11y-hierarchy-android\.sh/m);
+    const extra = fs.readFileSync(path.join(REPO, '.github', 'scripts', 'android-e2e-extra.sh'), 'utf8');
+    expect(extra).toMatch(/^A11Y_OUT="\$OUT" sh \.\.\/\.github\/scripts\/a11y-hierarchy-android\.sh/m);
     const step = fs.readFileSync(path.join(REPO, '.github', 'scripts', 'a11y-hierarchy-android.sh'), 'utf8');
     expect(step).toMatch(/unlabeled-clickables\.py/);
     // Report only: the step script must end with `exit 0`.
@@ -92,10 +96,13 @@ describe('unlabeled clickables from the Maestro hierarchy (B87)', () => {
         cwd,
         encoding: 'utf8',
         timeout: 30000,
-        env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, A11Y_BUDGET_S: '6' },
+        env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, A11Y_BUDGET_S: '6', A11Y_OUT: 'e2e-extra' },
       });
       const seconds = (Date.now() - t0) / 1000;
+      // A11Y_OUT moves every file the step writes (android-e2e-extra uploads e2e-extra/, not e2e/).
+      const wrote = { extra: fs.existsSync(path.join(cwd, 'e2e-extra', 'a11y')), e2e: fs.existsSync(path.join(cwd, 'e2e')) };
       fs.rmSync(dir, { recursive: true, force: true });
+      expect(wrote).toEqual({ extra: true, e2e: false });
       expect(r.error).toBeUndefined();
       expect(r.status).toBe(0);
       expect(seconds).toBeLessThan(6 + 3);

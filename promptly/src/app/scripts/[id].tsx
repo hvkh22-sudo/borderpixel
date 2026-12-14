@@ -42,6 +42,7 @@ import { aiAvailable } from "../../services/ai";
 import { getRepositories } from "../../services/db";
 import { logDiagnostic } from "../../services/diagnosticsLog";
 import { deriveTitle, FolderNameTakenError, type Folder } from "../../storage/repositories";
+import { useSession } from "../../state/session";
 import { useDurationWpm } from "../../state/speakingRate";
 import { useTheme } from "../../theme/ThemeProvider";
 import { MAX_FONT_SCALE, spacing, typography } from "../../theme/tokens";
@@ -219,6 +220,9 @@ export default function Editor() {
         body: pending.body,
       });
       saveFailing.current = false;
+      // A list loaded on focus (Home, Library) shows the new title and preview even when it loaded
+      // while this save was still running (the save on leaving the screen).
+      useSession.getState().scriptsChanged();
       setSaveState(latest.current.dirty ? "saving" : "saved");
     } catch (e) {
       // Not saved: stay dirty so a retry, the next change, background or leaving the screen saves it.
@@ -255,6 +259,8 @@ export default function Editor() {
     saveTimer.current = null;
     void getRepositories()
       .then((repos) => repos.scripts.remove(id))
+      // The list under this screen may have loaded before the removal landed: it reloads now.
+      .then(() => useSession.getState().scriptsChanged())
       .catch((e: unknown) => logDiagnostic("storage", "discard_empty_failed", e));
     return true;
   }, [id]);
