@@ -1,9 +1,14 @@
 {
-  "_note": "B103. Bytes; null = not enforced yet (reported with a warning). The APK has not been measured: the only number known is the CI artifact zip of the test APK, 30.9 MB on 2026-12-14 (run for 0b809d5), and the APK stores native libraries uncompressed, so the APK itself is larger. Set each budget from the first CI report (job summary 'APK size') with about 10 % headroom; the check then warns above the budget and fails the android job above budget + tolerance.",
+  "_note": "B103. Bytes (the report prints MB = 1024 x 1024 bytes). Set on 2026-12-14 from the first CI measurement, android job 151401599793 (promptly-ci run 49214478754, commit 76bb7a5d): whole APK 79.85 MB, per ABI arm64-v8a 46.98 MB and x86_64 47.54 MB (measuredMB below). Each budget is that size plus about 8 %, rounded up to 0.25 MB. The check warns above a budget and fails the android job above budget + tolerance (10 %). Raise a budget only on purpose, in the same commit as the growth, with the reason here; a test keeps every budget between 5 % and 10 % above measuredMB, so update measuredMB with a new CI measurement too. null = not enforced (reported with a warning).",
   "tolerance": 0.1,
-  "totalBytes": null,
+  "measuredMB": {
+    "whole": 79.85,
+    "arm64-v8a": 46.98,
+    "x86_64": 47.54
+  },
+  "totalBytes": 90439680,
   "perAbiBytes": {
-    "arm64-v8a": null,
-    "x86_64": null
+    "arm64-v8a": 53215232,
+    "x86_64": 54001664
   }
 }

@@ -100,4 +100,53 @@ describe('APK size (B103)', () => {
     // The android job runs the check on the built APK.
     expect(wf).toMatch(/for f in android\/app\/build\/outputs\/apk\/release\/\*\.apk; do node scripts\/apkSize\.js "\$f"/);
   });
+
+  // Set on 2026-12-14 from CI (android job 151401599793: 79.85 / 46.98 / 47.54 MB). Changed on purpose:
+  // until then the budgets were null and the step had continue-on-error (report only).
+  describe('budgets set from the CI measurement, gating', () => {
+    const MB = 1024 * 1024;
+    const budget = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'apk-budget.json'), 'utf8'));
+    const limits = { whole: budget.totalBytes, ...budget.perAbiBytes };
+
+    it('every budget is set and about 8 % (5-10 %) above the measured size', () => {
+      expect(Object.keys(budget.measuredMB).sort()).toEqual(Object.keys(limits).sort());
+      for (const [k, mbValue] of Object.entries(budget.measuredMB)) {
+        expect(Number.isInteger(limits[k])).toBe(true);
+        const ratio = limits[k] / (mbValue * MB);
+        expect(ratio).toBeGreaterThanOrEqual(1.05);
+        expect(ratio).toBeLessThanOrEqual(1.1);
+      }
+      expect(budget.measuredMB).toEqual({ whole: 79.85, 'arm64-v8a': 46.98, x86_64: 47.54 });
+    });
+
+    it('the measured APK passes; an APK 20 % larger fails the check', () => {
+      const m = budget.measuredMB;
+      const at = (f) => ({
+        total: Math.round(m.whole * MB * f),
+        perAbi: { 'arm64-v8a': Math.round(m['arm64-v8a'] * MB * f), x86_64: Math.round(m.x86_64 * MB * f) },
+      });
+      const ok = checkBudget(at(1), budget);
+      expect(ok.rows.map((r) => r.status)).toEqual(['PASS', 'PASS', 'PASS']);
+      expect(ok.failed).toBe(false);
+      // +12 %: over budget, within the tolerance (warnings only).
+      expect(checkBudget(at(1.12), budget).rows.map((r) => r.status)).toEqual(['WARN', 'WARN', 'WARN']);
+      expect(checkBudget(at(1.12), budget).failed).toBe(false);
+      const big = checkBudget(at(1.2), budget);
+      expect(big.rows.map((r) => r.status)).toEqual(['FAIL', 'FAIL', 'FAIL']);
+      expect(big.failed).toBe(true);
+    });
+
+    it('the APK size step gates the android job (no continue-on-error)', () => {
+      const yaml = require('js-yaml');
+      const wf = yaml.load(fs.readFileSync(path.resolve(__dirname, '..', '..', '..', '.github', 'workflows', 'promptly-ci.yml'), 'utf8'));
+      const steps = wf.jobs.android.steps;
+      const step = steps.find((s) => s.name === 'APK size (B103)');
+      expect(step).toBeDefined();
+      expect(step).not.toHaveProperty('continue-on-error');
+      expect(step).not.toHaveProperty('if');
+      expect(wf.jobs.android).not.toHaveProperty('continue-on-error');
+      expect(step.run).toMatch(/\|\| rc=1/);
+      expect(step.run).toMatch(/exit \$rc/);
+    });
+  });
 });
