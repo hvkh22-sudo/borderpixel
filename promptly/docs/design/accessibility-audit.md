@@ -181,8 +181,15 @@ and are not part of this doc change.
 8. Hebrew: new strings in `a11y.*` need native-speaker review with a screen reader.
 
 ## Not fixed / follow-ups
-- Record screen text over the live camera (`ink200`, amber Voice Follow status) has no fixed background;
-  contrast depends on the scene.
+- Record screen text over the live camera: fixed by B85 (code and render test only). The footnote
+  (`record-footnote`), the remaining-time line (`record-remaining`), the Voice Follow status
+  (`record-vf-status`) and the low-storage warning (`record-low-storage`) now sit on `styles.scrim` in
+  `src/app/record/[id].tsx`, a pill of `rgba(0,0,0,0.75)`. Over a pure white scene (the worst case)
+  that gives about 6.5:1 for `ink200`, 8.5:1 for `ink100` and 5.1:1 for `amber500`, all above 4.5:1.
+  `src/app/__tests__/record.test.tsx` ("Record: readable status texts over the camera (B85)") checks
+  the footnote, the low-storage warning and the Voice Follow status (Listening and the amber error)
+  against AA text contrast with the pill over white. Not yet checked: emulator or phone screenshots of
+  the pill over a real camera scene.
 - Teleprompter and Voice Follow follow-ups: see the findings table in "Teleprompter and Voice Follow".
 - Studio Compare: removed words use colour + strike-through, which screen readers do not convey;
   both versions are read in sequence. A spoken summary (e.g. "added: …") is a possible follow-up.

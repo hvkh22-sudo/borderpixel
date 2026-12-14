@@ -18,9 +18,12 @@ npx eas-cli@latest build --profile development --platform ios
 Install from the links EAS prints. The `development` profile turns caption burn-in on
 (`EXPO_PUBLIC_FLAG_BURN_IN=on`) so the native module is exercised.
 
-Expected first-build risk: `modules/promptly-media` has never been compiled. If the build fails in
-that module, send the build log; the rest of the app does not depend on it at compile time except
-through autolinking (temporarily removing `modules/promptly-media` unblocks the rest).
+Build status: `modules/promptly-media` and the whole app compile in GitHub Actions on every push
+(`.github/workflows/promptly-ci.yml`: Android release APK, iOS unsigned simulator build; latest fully
+green run 49214478754 on 76bb7a5, see `QUALITY_CHECKLIST.md`). An EAS build with a signing profile for
+a real phone has not been run yet, so signing and provisioning are the untested part. If an EAS build
+fails, send the build log. Compiling is not running: the module's burn-in and mux have run only on the
+CI emulator and simulator (media self-test), never on a phone.
 
 ## 3. Run the app
 ```bash
