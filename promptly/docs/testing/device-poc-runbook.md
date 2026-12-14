@@ -22,8 +22,10 @@ Build status: `modules/promptly-media` and the whole app compile in GitHub Actio
 (`.github/workflows/promptly-ci.yml`: Android release APK, iOS unsigned simulator build; latest fully
 green run 49214478754 on 76bb7a5, see `QUALITY_CHECKLIST.md`). An EAS build with a signing profile for
 a real phone has not been run yet, so signing and provisioning are the untested part. If an EAS build
-fails, send the build log. Compiling is not running: the module's burn-in and mux have run only on the
-CI emulator and simulator (media self-test), never on a phone.
+fails, send the build log. Compiling is not running: in the media self-test, burn-in has run only on the CI
+Android emulator (it is skipped on the iOS Simulator after an Apple renderer crash, see
+`docs/research/ios-simulator-burnin-crash.md`); the mux has run on the emulator and the simulator;
+neither has run on a phone.
 
 ## 3. Run the app
 ```bash

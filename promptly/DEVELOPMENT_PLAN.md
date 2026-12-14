@@ -30,7 +30,7 @@ Merged into `claude/youthful-volta-vdsr0x`, each with tests (375+ app tests, 50+
 - Script folders, scripts backup export + import (merge without overwrite)
 - Learned speaking rate; recording presets (vertical/landscape/60 fps)
 - Microphone check sheet (expo-audio metering, verdicts, input name)
-- Captions: long takes (Android chunked recognition), word-by-word highlight (Pro, preview + native burn-in), Soft Box + Pop styles
+- Captions: long takes (Android chunked recognition), word-by-word highlight (free since F7, preview + native burn-in), Soft Box + Pop styles
 - Recording reliability: session controller, races, records directly into documents dir, watchdogs
 - Performance: per-paragraph teleprompter rendering, faster aligner, memoized lists, debounced search, faster startup
 - Accessibility pass (labels/actions/contrast/targets/announcements)
@@ -64,8 +64,9 @@ Founder-owned items are listed with their backlog ID (`docs/launch/autonomous-ba
 3. **Store setup (F1, F3, F8):** final name and bundle ID, RevenueCat products and prices, console forms.
 4. **Legal pages live:** merge the Promptly site into the branch GitHub Pages serves and open each
    URL (`docs/launch/submission-open-items.md`, "Verify").
-5. **Product decisions still open:** F4-F7 and F11 (Pro contents, paywall without Voice Follow, when a
-   free take is counted, caption styles when burn-in returns, headline wording).
+5. **Product decisions still open:** F5, F6 and F11 (paywall without Voice Follow, when a free take is
+   counted, headline wording). F4 and F7 (Pro contents, caption styles when burn-in returns) were decided
+   on 2026-12-13: only Voice Follow is Pro, everything else is free (`DECISIONS.md` D9).
 6. **Native-speaker review (F15)** of es, pt-BR, fr, de, ar and the Hebrew copy.
 7. **AI stays off (F10):** API key, the approved `server/eval` run (≤ $1.46), `INTEGRITY_MODE=enforce`
    and the model choice come last, after the founder turns AI on.
