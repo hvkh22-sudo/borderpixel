@@ -4,31 +4,48 @@
 # `maestro hierarchy` dumps the view tree to e2e/a11y/<screen>.json and unlabeled-clickables.py prints a
 # count per screen and one ::warning:: per unlabeled clickable.
 # NON-GATING, report only: always exits 0; a failed flow or dump is printed and the next screen runs.
-# Every command is capped (`timeout`) and the whole step stops starting new screens after BUDGET
-# seconds, so it cannot hold the android-e2e job near its time limit.
+# Time: BUDGET (300 s) is a hard cap on the whole step, not only a check between screens. Each command's
+# `timeout` is the smaller of its own cap (flow 180 s, dump 90 s) and the budget left, a screen starts
+# only with at least MIN_LEFT seconds left, and the dump is skipped once the budget is gone. So the step
+# ends within BUDGET plus a few seconds (process kill, the python report on four small JSON files).
+# Context: the last green android-e2e job took 42.4 min of its 60 (promptly-ci.yml timeout-minutes),
+# before this step and the font scale 2.0 tour; 5 min here keeps the worst case below that limit.
+# A11Y_BUDGET_S overrides BUDGET (the Jest test uses a few seconds with a fake `maestro`).
 # Run from promptly/ by android-e2e.sh, after the new-flows step (system language English).
 # iOS is not wired: a hang there could not be capped the same way (no `timeout` on the macOS runner).
 echo "--- unlabeled clickables on the main screens (B87, non-gating)"
 mkdir -p e2e/a11y
-BUDGET=420
+BUDGET=${A11Y_BUDGET_S:-300}
+MIN_LEFT=5
 t0=$(date +%s)
+left() { echo $(( BUDGET - ($(date +%s) - t0) )); }
+# capped N: N, or the seconds left in the budget if fewer; never below 1, since `timeout 0` would mean
+# no limit at all (the second can tick over between a check and this call).
+capped() {
+  l=$(left)
+  if [ "$l" -lt 1 ]; then echo 1; elif [ "$l" -lt "$1" ]; then echo "$l"; else echo "$1"; fi
+}
 ARGS=""
 # setup must come right before record: record.yaml starts from the Setup screen without a relaunch.
 for s in home setup record settings; do
-  if [ $(( $(date +%s) - t0 )) -ge "$BUDGET" ]; then
+  if [ "$(left)" -lt "$MIN_LEFT" ]; then
     echo "::warning::B87 hierarchy step: ${BUDGET}s budget used up; screens from '$s' on skipped (report only)"
     break
   fi
-  if timeout 180 maestro test ".maestro/a11y/$s.yaml" --test-output-dir e2e/out-a11y > "e2e/a11y/$s-flow.log" 2>&1; then
+  if timeout "$(capped 180)" maestro test ".maestro/a11y/$s.yaml" --test-output-dir e2e/out-a11y > "e2e/a11y/$s-flow.log" 2>&1; then
     echo "a11y $s: screen reached"
   else
-    echo "a11y $s: navigation flow failed (non-gating); dumping whatever is on screen. Last lines:"
+    echo "a11y $s: navigation flow failed or was cut by the budget (non-gating); dumping whatever is on screen. Last lines:"
     tail -n 5 "e2e/a11y/$s-flow.log"
   fi
-  if timeout 90 maestro hierarchy > "e2e/a11y/$s.json" 2> "e2e/a11y/$s.err"; then
+  if [ "$(left)" -lt 1 ]; then
+    echo "::warning::B87 hierarchy step: ${BUDGET}s budget used up; no dump of '$s', screens from '$s' on skipped (report only)"
+    break
+  fi
+  if timeout "$(capped 90)" maestro hierarchy > "e2e/a11y/$s.json" 2> "e2e/a11y/$s.err"; then
     ARGS="$ARGS $s=e2e/a11y/$s.json"
   else
-    echo "::warning::B87: maestro hierarchy failed on '$s' (report only):"
+    echo "::warning::B87: maestro hierarchy failed or was cut by the budget on '$s' (report only):"
     tail -n 5 "e2e/a11y/$s.err"
   fi
 done

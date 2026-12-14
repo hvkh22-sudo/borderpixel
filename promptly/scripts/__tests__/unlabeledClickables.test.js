@@ -66,4 +66,41 @@ describe('unlabeled clickables from the Maestro hierarchy (B87)', () => {
     // Report only: the step script must end with `exit 0`.
     expect(step.trimEnd()).toMatch(/\nexit 0$/);
   });
+
+  // The step's BUDGET is a hard cap: every command's `timeout` is cut to the budget left, so a screen
+  // started just before the budget runs out cannot add a full flow (180 s) plus dump (90 s) on top.
+  // A fake `maestro` on PATH: `test` takes 2 s, `hierarchy` hangs. With a 6 s budget the step must end
+  // within about 6 s (not 2 + 90 s), print the budget warning and still exit 0. Needs GNU `timeout`
+  // (the Linux CI runner has it; the step itself is only wired on Linux).
+  const hasTimeout = spawnSync('sh', ['-c', 'command -v timeout'], { encoding: 'utf8' }).status === 0;
+  (hasTimeout ? it : it.skip)(
+    'never runs past its time budget, even when a command hangs near the end',
+    () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'b87-budget-'));
+      const bin = path.join(dir, 'bin');
+      const cwd = path.join(dir, 'promptly');
+      fs.mkdirSync(bin);
+      fs.mkdirSync(cwd);
+      fs.writeFileSync(
+        path.join(bin, 'maestro'),
+        '#!/bin/sh\nif [ "$1" = test ]; then exec sleep 2; fi\nexec sleep 1000\n',
+        { mode: 0o755 },
+      );
+      const step = path.join(REPO, '.github', 'scripts', 'a11y-hierarchy-android.sh');
+      const t0 = Date.now();
+      const r = spawnSync('sh', [step], {
+        cwd,
+        encoding: 'utf8',
+        timeout: 30000,
+        env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, A11Y_BUDGET_S: '6' },
+      });
+      const seconds = (Date.now() - t0) / 1000;
+      fs.rmSync(dir, { recursive: true, force: true });
+      expect(r.error).toBeUndefined();
+      expect(r.status).toBe(0);
+      expect(seconds).toBeLessThan(6 + 3);
+      expect(r.stdout).toMatch(/::warning::B87 hierarchy step: 6s budget used up/);
+    },
+    40000,
+  );
 });
