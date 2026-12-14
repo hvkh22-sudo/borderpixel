@@ -1,13 +1,14 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 
 import { ListRow } from '../../components/ListRow';
 import { Screen } from '../../components/Screen';
 import { Section } from '../../components/Section';
 import { Segmented } from '../../components/Segmented';
 import { Text } from '../../components/Text';
+import { announce } from '../../hooks/useAnnounce';
 import { createTapUnlock, markDiagnosticsUnlocked } from '../../features/diagnostics/tapUnlock';
 import { canonicalSpeechLocale, speechLocaleOptions } from '../../features/settings/speechLocales';
 import { currentLanguage, t, type TKey } from '../../localization/i18n';
@@ -32,6 +33,25 @@ function speechLocaleName(tag: string): string {
   if (language === langKey) return tag;
   // Region codes are the same in every language, so they are not translated.
   return region ? `${language} (${region})` : language;
+}
+
+/**
+ * Reset teleprompter asks first (it drops every reading setting at once) and says when it is done:
+ * the row itself does not change, so without an announcement nothing tells a screen reader it worked.
+ * There is no visible status text to carry a live region, so the announcement goes to both platforms.
+ */
+function confirmResetPrompter() {
+  Alert.alert(t('settings.resetPrompter'), t('settings.resetPrompterConfirm'), [
+    { text: t('common.cancel'), style: 'cancel' },
+    {
+      text: t('settings.resetPrompterAction'),
+      style: 'destructive',
+      onPress: () => {
+        useSettings.getState().setPrompter(DEFAULT_PROMPTER);
+        announce(t('settings.resetPrompterDone'), 'all');
+      },
+    },
+  ]);
 }
 
 export default function Settings() {
@@ -86,7 +106,7 @@ export default function Settings() {
         <ListRow testID="settings-privacy" icon="shield-checkmark-outline" title={t('settings.privacy')} onPress={() => router.push('/settings/privacy')} />
         <ListRow testID="settings-help" icon="help-circle-outline" title={t('settings.help')} onPress={() => router.push('/settings/help')} />
         <ListRow testID="settings-licenses" icon="document-text-outline" title={t('settings.licenses')} onPress={() => router.push('/settings/licenses')} />
-        <ListRow testID="settings-reset-prompter" icon="refresh-outline" title={t('settings.resetPrompter')} onPress={() => useSettings.getState().setPrompter(DEFAULT_PROMPTER)} />
+        <ListRow testID="settings-reset-prompter" icon="refresh-outline" title={t('settings.resetPrompter')} onPress={confirmResetPrompter} />
       </Section>
       {/* Hidden entry to the diagnostics screen for device testing: tap 5 times. */}
       <Text testID="settings-version" variant="caption" muted center onPress={() => tapUnlock(Date.now()) && (markDiagnosticsUnlocked(), router.push('/settings/diagnostics'))}>

@@ -228,3 +228,40 @@ describe('Teleprompter render cost', () => {
     expect(translateY()).toBeCloseTo(topPad - 20);
   });
 });
+
+// B87: what a screen reader gets from the prompter on the record screen.
+describe('Teleprompter accessibility (B87)', () => {
+  const script = 'Hello and welcome.\n\nToday we talk about lights.';
+  const ui = (settings = DEFAULT_PROMPTER) => (
+    <GestureHandlerRootView>
+      <Teleprompter script={script} settings={settings} mode="voice" playing={false} followCharOffset={0} highlightCharOffset={0} />
+    </GestureHandlerRootView>
+  );
+  const viewport = () => screen.root!.queryAll((n) => typeof n.props.onLayout === 'function' && n.props.accessibilityRole === 'text')[0]!;
+
+  it('exposes the whole script as text, labelled with the script itself', async () => {
+    await render(ui());
+    expect(viewport().props.accessibilityLabel).toBe(script);
+    expect(screen.getByLabelText(script).props.accessibilityRole).toBe('text');
+    // B86: the script text follows the prompter's own size setting, not the system text size.
+    expect(chunkTexts().length).toBeGreaterThan(0);
+    for (const c of chunkTexts()) expect(c.props.maxFontSizeMultiplier).toBe(1);
+    // It is a reading surface, not a button: taps resync Voice Follow, but there is no extra control to name.
+    expect(screen.root!.queryAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'button')).toEqual([]);
+  });
+
+  it('keeps the label readable when the text is mirrored or in high contrast', async () => {
+    const r = await render(ui({ ...DEFAULT_PROMPTER, mirror: true }));
+    expect(viewport().props.accessibilityLabel).toBe(script);
+    await act(async () => r.rerender(ui({ ...DEFAULT_PROMPTER, highContrast: true })));
+    expect(viewport().props.accessibilityLabel).toBe(script);
+  });
+
+  it('the reading guide is decoration: it takes no touches and has no label', async () => {
+    await render(ui({ ...DEFAULT_PROMPTER, showReadingGuide: true }));
+    await act(async () => viewport().props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 500 } } }));
+    const guides = screen.root!.queryAll((n) => typeof n.type === 'string' && n.props.pointerEvents === 'none');
+    expect(guides.length).toBeGreaterThan(0);
+    for (const g of guides) expect(g.props.accessibilityLabel).toBeUndefined();
+  });
+});

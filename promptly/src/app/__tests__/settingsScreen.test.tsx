@@ -2,7 +2,8 @@
  * @jest-environment node
  */
 /* Settings screen: remote-control switches, subscription label, navigation rows and the hidden unlock. */
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { AccessibilityInfo, Alert } from 'react-native';
 
 import { diagnosticsUnlocked } from '../../features/diagnostics/tapUnlock';
 import { FREE_ACCESS } from '../../features/monetization/entitlements';
@@ -87,11 +88,48 @@ describe('Settings rows', () => {
     }
   });
 
-  it('resets the teleprompter settings to the defaults', async () => {
-    useSettings.getState().setPrompter({ fontSize: 60, mirror: true });
-    await open();
-    await fireEvent.press(screen.getByTestId('settings-reset-prompter'));
-    expect(useSettings.getState().prompter).toEqual(DEFAULT_PROMPTER);
+  it('resets the teleprompter settings to the defaults once confirmed, and announces it', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    try {
+      useSettings.getState().setPrompter({ fontSize: 60, mirror: true });
+      await open();
+      await fireEvent.press(screen.getByTestId('settings-reset-prompter'));
+      // Nothing changes until the confirmation is answered.
+      expect(useSettings.getState().prompter).toEqual({ ...DEFAULT_PROMPTER, fontSize: 60, mirror: true });
+      expect(alert).toHaveBeenCalledTimes(1);
+      const [title, body, buttons] = alert.mock.calls[0]!;
+      expect(title).toBe(t('settings.resetPrompter'));
+      expect(body).toBe(t('settings.resetPrompterConfirm'));
+      const reset = buttons!.find((b) => b.text === t('settings.resetPrompterAction'))!;
+      expect(reset.style).toBe('destructive');
+      await act(async () => reset.onPress!());
+      expect(useSettings.getState().prompter).toEqual(DEFAULT_PROMPTER);
+      // No visible status text carries a live region here, so both platforms get the announcement.
+      expect(announce).toHaveBeenCalledWith(t('settings.resetPrompterDone'));
+    } finally {
+      alert.mockRestore();
+      announce.mockRestore();
+    }
+  });
+
+  it('keeps the teleprompter settings when the reset is cancelled', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    try {
+      useSettings.getState().setPrompter({ fontSize: 60, mirror: true });
+      await open();
+      await fireEvent.press(screen.getByTestId('settings-reset-prompter'));
+      const buttons = alert.mock.calls[0]![2]!;
+      const cancel = buttons.find((b) => b.style === 'cancel')!;
+      expect(cancel.text).toBe(t('common.cancel'));
+      await act(async () => cancel.onPress?.());
+      expect(useSettings.getState().prompter).toEqual({ ...DEFAULT_PROMPTER, fontSize: 60, mirror: true });
+      expect(announce).not.toHaveBeenCalled();
+    } finally {
+      alert.mockRestore();
+      announce.mockRestore();
+    }
   });
 
   it('switches appearance and speech language', async () => {

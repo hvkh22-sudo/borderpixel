@@ -7,7 +7,7 @@ import { Screen } from '../../components/Screen';
 import { Text } from '../../components/Text';
 import { deriveAccess, LIMITS } from '../../features/monetization/entitlements';
 import { useAnnounce } from '../../hooks/useAnnounce';
-import { t } from '../../localization/i18n';
+import { formatDate, t } from '../../localization/i18n';
 import { track } from '../../services/analytics';
 import { support } from '../../services/deviceSupport';
 import { logDiagnostic } from '../../services/diagnosticsLog';
@@ -23,7 +23,7 @@ export default function Subscription() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   useAnnounce(message);
-  const date = access.expiresAt ? new Date(access.expiresAt).toLocaleDateString() : null;
+  const date = access.expiresAt ? formatDate(Date.parse(access.expiresAt)) : null;
 
   // Free users see what is left of the Voice Follow trial (only where Voice Follow can run at all).
   // Not before purchases have loaded: until then a Pro user still looks free.

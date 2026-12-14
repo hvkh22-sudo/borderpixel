@@ -155,9 +155,14 @@ rest of this audit: no VoiceOver or TalkBack session, no device.
 | T5 | Announcements during a Voice Follow take are spoken aloud by VoiceOver/TalkBack and can reach the microphone (same as item 4 under "Needs on-device verification"). | Could be transcribed and move the follow position. | Mute non-critical announcements while recording in Voice mode, after a device test shows it matters. | Open (needs device) |
 | T6 | `FirstTakeTip` over the prompter and the Bluetooth hint were not re-checked for focus order against the prompter. | Unknown. | Check in the device pass. | Open (needs device) |
 
-Render tests that pin the record screen's labels, roles and live regions, and the CI hierarchy check
-for unlabeled clickables (B87's script part), belong to `src/app/__tests__/` and `.github/scripts/`
-and are not part of this doc change.
+Render tests (2026-12-14) now pin the record screen's labels, roles and live regions:
+`src/app/__tests__/record.test.tsx`, "Record: labels, roles and live regions (B87)" (record button
+label and state, the modal assertive countdown, the labelled non-live timer, the polite Voice Follow
+status, assertive failure and lost-sound notices, and which of these `useAnnounce` speaks on iOS vs
+Android), and `src/features/teleprompter/__tests__/Teleprompter.render.test.tsx` (the viewport's role
+and label as they are today, i.e. T1 is pinned, not fixed). They check props, not what a screen reader
+says. The CI hierarchy check for unlabeled clickables (B87's script part) belongs to `.github/scripts/`
+and is not part of this change.
 
 ## Needs on-device verification
 1. VoiceOver/TalkBack read order on Home, Library (rows + chips + snackbar), Editor, Prepare, Record,
@@ -178,6 +183,14 @@ and are not part of this doc change.
    (`src/app/__tests__/paywallLargeText.test.tsx` renders it at font scale 1, 1.3, 2.0, 3.12 and in
    landscape). CI's large-text tours still use font scale 1.3 on Android and `accessibility-extra-large`
    on iOS; a 2.0 / AX5 run and its screenshots are still to do (`.github/scripts/`, not changed here).
+   Prepare and Record (B86, render tests only, 2026-12-14): `prepareLargeText.test.tsx` and the
+   "Record: large text and landscape (B86)" block in `record.test.tsx` render both screens at font
+   scale 2.0, 3.12, in 844 x 390 landscape and landscape at 2.0. Every control is present, named and
+   enabled; every text is capped at 1.8 (the prompter and countdown at 1); Prepare's only pinned
+   control is Start; Record's icon buttons keep 48 pt and its landscape control column has fixed-size
+   content of about 200 pt. Jest has no layout engine, so no clipping was found or fixed by these
+   tests. Not proven: the Record speed row (− number +) inside its 120 pt box at 180 % text, and long
+   translated footer labels; a device or emulator screenshot at these sizes is still needed.
 8. Hebrew: new strings in `a11y.*` need native-speaker review with a screen reader.
 
 ## Not fixed / follow-ups

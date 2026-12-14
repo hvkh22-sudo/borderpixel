@@ -25,7 +25,7 @@ import { diagnosticsUnlocked } from "../../features/diagnostics/tapUnlock";
 import type { IosVoiceFollowAudio } from "../../features/platform/audioStrategy";
 import type { Support } from "../../features/platform/support";
 import { useAnnounce } from "../../hooks/useAnnounce";
-import { t, type TKey } from "../../localization/i18n";
+import { formatDateTime, t, type TKey } from "../../localization/i18n";
 import { config } from "../../services/config";
 import { collectDiagnostics } from "../../services/diagnostics";
 import {
@@ -451,7 +451,7 @@ function DiagnosticsScreen() {
                   variant="caption"
                   testID="diagnostics-error"
                 >
-                  {new Date(e.at).toLocaleString()} · {e.source} · {e.code}
+                  {formatDateTime(e.at)} · {e.source} · {e.code}
                   {e.message ? ` — ${e.message}` : ""}
                 </Text>
               ))

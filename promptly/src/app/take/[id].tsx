@@ -21,7 +21,7 @@ import { TakeReview } from "../../features/recording/TakeReview";
 import { useFocusData } from "../../hooks/useAsyncData";
 import { useSingleFlight } from "../../hooks/useSingleFlight";
 import { announce } from "../../hooks/useAnnounce";
-import { formatClock, t } from "../../localization/i18n";
+import { formatClock, formatDateTime, t } from "../../localization/i18n";
 import { getRepositories } from "../../services/db";
 import { support } from "../../services/deviceSupport";
 import { logDiagnostic } from "../../services/diagnosticsLog";
@@ -309,7 +309,7 @@ export default function Take() {
       ) : null}
       <Text muted center>
         {t("preview.duration", { d: formatClock(rec.durationMs) })} ·{" "}
-        {new Date(rec.createdAt).toLocaleString()}
+        {formatDateTime(rec.createdAt)}
       </Text>
       <TakeReview
         key={rec.id}

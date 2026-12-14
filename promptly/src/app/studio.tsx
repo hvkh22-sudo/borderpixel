@@ -23,7 +23,7 @@ import {
 } from '../features/ai-script-studio/studio';
 import { useAnnounce } from '../hooks/useAnnounce';
 import { useSingleFlight } from '../hooks/useSingleFlight';
-import { t, type TKey } from '../localization/i18n';
+import { formatDateTime, t, type TKey } from '../localization/i18n';
 import { AiError, aiAvailable, runStudio } from '../services/ai';
 import { track } from '../services/analytics';
 import { config } from '../services/config';
@@ -361,7 +361,7 @@ function VersionList({ versions, onRestore }: { versions: ScriptVersionRow[]; on
       {versions.map((v) => (
         <Card key={v.id}>
           <Text variant="caption" muted>
-            {[new Date(v.createdAt).toLocaleString(), versionSourceLabel(v.source)].filter(Boolean).join(' · ')}
+            {[formatDateTime(v.createdAt), versionSourceLabel(v.source)].filter(Boolean).join(' · ')}
           </Text>
           <Text numberOfLines={3}>{v.body}</Text>
           <Button label={t('studio.restore')} variant="ghost" onPress={() => onRestore(v)} />

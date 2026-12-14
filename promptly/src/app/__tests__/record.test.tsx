@@ -7,7 +7,7 @@
  * countdown, the recording timer and the Voice Follow stop delay.
  */
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
-import { AppState, Linking, Platform } from 'react-native';
+import { AccessibilityInfo, AppState, Linking, Platform } from 'react-native';
 
 import { FREE_ACCESS, LIMITS } from '../../features/monetization/entitlements';
 import { INITIAL_FIRST_RUN } from '../../features/onboarding/firstRun';
@@ -127,6 +127,12 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
   useIsFocused: () => mockFocused.value,
 }));
+// B86: large-text tests set a window; every other test keeps the preset's default window.
+let mockDims: { width: number; height: number; scale: number; fontScale: number } | null = null;
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => {
+  const actual = jest.requireActual('react-native/Libraries/Utilities/useWindowDimensions').default;
+  return { __esModule: true, default: () => mockDims ?? actual() };
+});
 jest.mock('expo-keep-awake', () => ({ useKeepAwake: jest.fn() }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => `uuid${++mockUuid}` }));
 
@@ -333,6 +339,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  mockDims = null;
   jest.useRealTimers();
   jest.restoreAllMocks();
 });
@@ -443,6 +450,245 @@ describe('Record: accessibility', () => {
     expect(unnamedControls()).toEqual([]);
     await stopTakeAndSave();
   });
+});
+
+// B87: the core-task screen. Android reads live regions; iOS ignores them, so `useAnnounce` speaks
+// the same status there. These tests pin both halves so a refactor cannot silently drop either.
+describe('Record: labels, roles and live regions (B87)', () => {
+  let announced: jest.SpyInstance;
+  beforeEach(() => {
+    announced = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    // The React Native jest preset already makes this a mock, so spyOn returns it with earlier calls.
+    announced.mockClear();
+  });
+  const spoken = () => announced.mock.calls.map((c) => c[0] as string);
+
+  it('names every control on the ready screen and says what the record button does', async () => {
+    await openRecord('timed');
+    expect(recordButton().props.accessibilityRole).toBe('button');
+    expect(recordButton().props.accessibilityLabel).toBe('Start recording');
+    expect(recordButton().props.accessibilityState).toMatchObject({ disabled: false, busy: false });
+    for (const [id, label] of [
+      ['record-close', 'Close camera'],
+      ['record-flip', 'Flip camera'],
+      ['record-text-smaller', 'Smaller text'],
+      ['record-text-larger', 'Larger text'],
+    ] as const) {
+      expect(screen.getByTestId(id).props).toMatchObject({ accessibilityRole: 'button', accessibilityLabel: label });
+    }
+    for (const label of ['Scroll slower', 'Scroll faster', 'Start scrolling', 'Scroll back to the start']) {
+      expect(screen.getByLabelText(label).props.accessibilityRole).toBe('button');
+    }
+    // The bare speed number is read with its unit.
+    expect(screen.getByLabelText('150 words/min')).toHaveTextContent('150');
+    // Nothing is announced before the creator does anything.
+    expect(announced).not.toHaveBeenCalled();
+  });
+
+  it('the countdown is a modal, assertive "cancel" button; iOS also hears each number', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    useSettings.getState().setPrompter({ countdownSec: 3 });
+    await openRecord('timed');
+    await press('record-button');
+    const countdown = screen.getByTestId('record-countdown');
+    expect(countdown.props).toMatchObject({
+      accessibilityRole: 'button',
+      accessibilityLabel: '3, Tap to cancel',
+      accessibilityLiveRegion: 'assertive',
+      accessibilityViewIsModal: true,
+    });
+    await waitFor(() => expect(spoken()).toContain('3'));
+    await advance(1000);
+    expect(screen.getByTestId('record-countdown').props.accessibilityLabel).toBe('2, Tap to cancel');
+    await waitFor(() => expect(spoken()).toContain('2'));
+    await press('record-countdown');
+  });
+
+  it('Android relies on the live region for the countdown: no extra announcement', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    useSettings.getState().setPrompter({ countdownSec: 3 });
+    await openRecord('timed');
+    await press('record-button');
+    expect(screen.getByTestId('record-countdown').props.accessibilityLiveRegion).toBe('assertive');
+    await advance(1000);
+    expect(spoken()).not.toContain('3');
+    expect(spoken()).not.toContain('2');
+    await press('record-countdown');
+  });
+
+  it.each(['ios', 'android'] as const)('%s: the start of a take is announced; the ticking timer is labelled but not a live region', async (os) => {
+    jest.replaceProperty(Platform, 'OS', os);
+    await openRecord('timed');
+    await startTake();
+    await waitFor(() => expect(spoken()).toContain('Recording'));
+    const timer = screen.getByTestId('record-timer');
+    expect(timer.props.accessible).toBe(true);
+    expect(timer.props.accessibilityLabel).toBe('Recording 0:00');
+    expect(timer.props.accessibilityLiveRegion).toBeUndefined();
+    await advance(2600);
+    expect(screen.getByTestId('record-timer').props.accessibilityLabel).toBe('Recording 0:02');
+    // The timer is not re-announced as it ticks.
+    expect(spoken().filter((m) => m === 'Recording')).toHaveLength(1);
+    expect(recordButton().props.accessibilityLabel).toBe('Stop recording');
+    await stopTakeAndSave();
+  });
+
+  it('iOS: stopping announces "stopped, saving"; the saving text is a polite live region', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    await openRecord('timed');
+    await startTake();
+    mockCam.autoFinish = false;
+    await press('record-button');
+    const finalizing = screen.getByTestId('record-finalizing');
+    expect(finalizing.props.accessibilityLiveRegion).toBe('polite');
+    expect(recordButton().props.accessibilityState).toMatchObject({ busy: true });
+    await waitFor(() => expect(spoken()).toContain('Recording stopped. Saving your take…'));
+    await act(async () => recorder().finish());
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
+  });
+
+  it('iOS Voice Follow: the status is a polite live region and each change is announced', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    await openRecord('voice');
+    await startTake();
+    await waitFor(() => expect(mockSpeech.start).toHaveBeenCalled());
+    const listening = await screen.findByText('Listening');
+    expect(listening.props.accessibilityLiveRegion).toBe('polite');
+    await waitFor(() => expect(spoken()).toContain('Listening'));
+    await act(async () => mockSpeech.emit('result', { isFinal: false, results: [{ transcript: 'hello and welcome to the channel' }] }));
+    expect((await screen.findByText('Following')).props.accessibilityLiveRegion).toBe('polite');
+    await waitFor(() => expect(spoken()).toContain('Following'));
+    await act(async () => mockSpeech.emit('error', { error: 'network', message: 'offline' }));
+    const msg = 'Voice Follow stopped for this take. Scroll by hand to keep going.';
+    expect((await screen.findByText(msg)).props.accessibilityLiveRegion).toBe('polite');
+    await waitFor(() => expect(spoken()).toContain(msg));
+    expect(unnamedControls()).toEqual([]);
+    await press('record-button');
+    await advance(500);
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
+  });
+
+  it('Android Voice Follow: the status stays a live region, with no duplicate announcement', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await openRecord('voice');
+    await startTake();
+    await waitFor(() => expect(mockSpeech.start).toHaveBeenCalled());
+    expect((await screen.findByText('Listening')).props.accessibilityLiveRegion).toBe('polite');
+    expect(spoken()).not.toContain('Listening');
+    // Lost sound mid-take is urgent: an assertive live region.
+    await act(async () => mockSpeech.emit('error', { error: 'network', message: 'offline' }));
+    const banner = await screen.findByTestId('record-vf-audio-stopped');
+    expect(within(banner).getByText(/sound is no longer being recorded/).props.accessibilityLiveRegion).toBe('assertive');
+    await press('record-button');
+    await advance(500);
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
+  });
+
+  it('a failed take is an assertive live region, announced on iOS, with a named Retry button', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    await openRecord('timed');
+    await startTake();
+    mockFs.clear(); // nothing reached the disk
+    await act(async () => recorder().fail());
+    const msg = 'Recording stopped unexpectedly. Check Takes, then record again.';
+    const text = await screen.findByText(msg);
+    expect(text.props.accessibilityLiveRegion).toBe('assertive');
+    await waitFor(() => expect(spoken()).toContain(msg));
+    const notice = screen.getByTestId('record-notice');
+    expect(within(notice).getByLabelText('Try again').props.accessibilityRole).toBe('button');
+    expect(unnamedControls()).toEqual([]);
+  });
+});
+
+// B86 (audit check 7): the record controls at Android 200 % (font_scale 2.0), iOS AX5 (about 3.12)
+// and in landscape (844 x 390). Jest has no layout engine, so these pin what keeps the controls
+// reachable: icon buttons have a fixed size (icons never scale), every text stops at MAX_FONT_SCALE,
+// landscape moves the controls to a trailing column whose fixed-size content fits the window
+// height, and every control is still there, named and enabled. Screenshots stay a device / CI check.
+describe('Record: large text and landscape (B86)', () => {
+  const { StyleSheet } = jest.requireActual('react-native');
+  const { MAX_FONT_SCALE, touchTarget } = jest.requireActual('../../theme/tokens');
+  type Host = { type: unknown; props: Record<string, unknown>; parent: Host | null; children: (Host | string)[] };
+  const CONTROLS = ['record-close', 'record-flip', 'record-text-smaller', 'record-text-larger', 'record-button'];
+  const LABELLED = ['Scroll slower', 'Scroll faster', 'Start scrolling', 'Scroll back to the start'];
+
+  const appTexts = () =>
+    (screen.root as unknown as { queryAll(p: (n: Host) => boolean): Host[] }).queryAll(
+      // The prompter stand-in is skipped: the real script text never scales (Teleprompter tests).
+      (n) => n.type === 'Text' && n.props.testID !== 'prompter' && !(typeof n.children[0] === 'string' && n.children[0].startsWith('icon:')),
+    );
+  const uncappedTexts = () =>
+    appTexts()
+      .filter((n) => !(typeof n.props.maxFontSizeMultiplier === 'number' && n.props.maxFontSizeMultiplier <= MAX_FONT_SCALE))
+      .map((n) => n.children.join(''));
+  const flat = (el: { props: Record<string, unknown> }) => StyleSheet.flatten(el.props.style) ?? {};
+  /** The record controls container: the record button's host parent. */
+  const controlsBox = () => (recordButton() as unknown as Host).parent!;
+
+  it.each([
+    ['Android 200 % (font_scale 2.0)', { width: 390, height: 844, scale: 3, fontScale: 2 }],
+    ['iOS AX5 (about 3.12)', { width: 390, height: 844, scale: 3, fontScale: 3.12 }],
+    ['landscape (844 x 390)', { width: 844, height: 390, scale: 3, fontScale: 1 }],
+    ['landscape at 200 %', { width: 844, height: 390, scale: 3, fontScale: 2 }],
+  ])('at %s every control is there, named and enabled, and no text grows past the cap', async (_name, dims) => {
+    mockDims = dims;
+    useSettings.getState().setPrompter({ countdownSec: 3 });
+    await openRecord('timed');
+    for (const id of CONTROLS) expect(screen.getByTestId(id).props.accessibilityState).toMatchObject({ disabled: false });
+    for (const label of LABELLED) expect(screen.getByLabelText(label).props.accessibilityState).toMatchObject({ disabled: false });
+    // Icon buttons keep the 48 pt target at any text size.
+    for (const id of ['record-close', 'record-flip', 'record-text-larger']) {
+      expect(flat(screen.getByTestId(id))).toMatchObject({ width: touchTarget, height: touchTarget });
+    }
+    expect(unnamedControls()).toEqual([]);
+    expect(uncappedTexts()).toEqual([]);
+    // During the countdown (its 120 pt number does not scale at all) and while recording.
+    await press('record-button');
+    expect(uncappedTexts()).toEqual([]);
+    expect(screen.getByText('3').props.maxFontSizeMultiplier).toBe(1);
+    for (let i = 0; i < 3; i++) await advance(1000);
+    await waitFor(() => expect(screen.getByTestId('record-timer')).toBeTruthy());
+    expect(uncappedTexts()).toEqual([]);
+    expect(screen.getByTestId('record-close').props.accessibilityState).toMatchObject({ disabled: false });
+    expect(recordButton().props.accessibilityState).toMatchObject({ disabled: false });
+    await stopTakeAndSave();
+  });
+
+  it('in landscape the controls move to a trailing column that fits the window height', async () => {
+    mockDims = { width: 844, height: 390, scale: 3, fontScale: 2 };
+    await openRecord('timed');
+    const box = controlsBox();
+    const col = flat(box);
+    expect(col.flexDirection ?? 'column').toBe('column');
+    expect(col.width).toBeGreaterThan(0);
+    // Fixed-size content of the column: two rows of icon buttons around the record button.
+    const record = flat(recordButton());
+    const fixed = (record.height as number) + 2 * touchTarget + 2 * ((col.paddingVertical as number) ?? 0);
+    // At least 100 pt to spare in a 390 pt window, before safe-area insets.
+    expect(fixed).toBeLessThanOrEqual(390 - 100);
+    // The overlay lays out in a row (prompter, then controls), not stacked under the prompter.
+    const overlay = box.parent!;
+    expect(flat(overlay).flexDirection).toBe('row');
+    // The footnote moves into the prompter column, so it never pushes the controls down.
+    expect(insideOf(screen.getByTestId('record-footnote') as unknown as Host, box)).toBe(false);
+  });
+
+  it('in portrait the controls row fits a 360 pt window', async () => {
+    mockDims = { width: 360, height: 780, scale: 3, fontScale: 2 };
+    await openRecord('timed');
+    const box = controlsBox();
+    const row = flat(box);
+    expect(row.flexDirection).toBe('row');
+    const sides = box.children.filter((c): c is Host => typeof c !== 'string' && c !== (recordButton() as unknown as Host));
+    expect(sides).toHaveLength(2);
+    const fixed = sides.reduce((sum, c) => sum + (flat(c).width as number), 0) + (flat(recordButton()).width as number);
+    expect(fixed).toBeLessThanOrEqual(360);
+  });
+
+  function insideOf(el: Host, ancestor: Host): boolean {
+    for (let p: Host | null = el.parent; p; p = p.parent) if (p === ancestor) return true;
+    return false;
+  }
 });
 
 describe('Record: timed take', () => {

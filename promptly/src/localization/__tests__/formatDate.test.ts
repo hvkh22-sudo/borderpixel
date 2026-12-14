@@ -45,8 +45,6 @@ describe("formatDateTime / formatDate", () => {
 });
 
 describe("screens format dates through formatDateTime/formatDate", () => {
-  // Screens owned by other work items that still call toLocale*() without a locale (B90 follow-up).
-  const PENDING = new Set(["take/[id].tsx", "studio.tsx", "settings/diagnostics.tsx", "settings/subscription.tsx"]);
   const appDir = join(__dirname, "../../app");
   const files = (dir: string): string[] =>
     readdirSync(dir).flatMap((name) => {
@@ -57,7 +55,6 @@ describe("screens format dates through formatDateTime/formatDate", () => {
 
   it("no screen calls toLocaleString/DateString/TimeString without a locale", () => {
     const offenders = files(appDir)
-      .filter((p) => !PENDING.has(p.slice(appDir.length + 1)))
       .filter((p) => /\.toLocale(?:Date|Time)?String\(\)/.test(readFileSync(p, "utf8")))
       .map((p) => p.slice(appDir.length + 1));
     expect(offenders).toEqual([]);
