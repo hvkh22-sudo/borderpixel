@@ -47,8 +47,15 @@ the CI run that executes them is green.
 | B90, B91, B93, B94, B100 | Partial: see the commit message; store locale texts are machine drafts that need native review | 7e35644 |
 | B83 | Deferred by me: a Keychain counter that survives a reinstall has privacy implications. Founder decision | — |
 | B89 | Deferred: landscape takes are a scope change and need a phone | — |
-| B58–B63, B65–B70 | Not started (CI-file work; waits for green CI on the new gates) | — |
-| B101–B122 | Not started (Wave 6) | — |
+| B23 follow-up | The Android CI APK showed the burn-in captions point; the guard accepts either point | 7e60f09 |
+| B111, B113–B116, B120, B78 follow-up | Done (B113 each sub-feature small and droppable) | 0b809d5, 59f56a2 |
+| B47, B59–B61, B63, B67, B106, B107, B112, B121 | Done; first proof is the CI run on bbe6db2 (new paths non-gating) | bbe6db2 |
+| B58, B62, B65, B68–B70, B101, B103, B108, B110 | Partial: see the commit; B110 headlines are machine drafts | bbe6db2 |
+| B104, B105 | Deferred: no honest simulator first-frame metric without app code / a new token permission | — |
+| B109 | Not done: needs CI artifacts this container cannot download | — |
+| B117, B118, B119 | Not started: native changes need a phone to confirm; refactors are post-launch | — |
+| B102 | Not started | — |
+| B122 | Skipped: no native-review sign-off exists yet | — |
 
 ---
 
