@@ -30,10 +30,12 @@ if [ ! -d "$XC" ]; then
     exit 1
   fi
   # Newest <major>.<minor>[.<patch>] by numeric comparison; anything else in the name (beta, RC) is skipped.
+  # The case pattern keeps its optional leading "(": macOS bash 3.2 ends $( ... ) at the first
+  # unbalanced ")", so a bare "pattern)" here is a syntax error there (scripts/__tests__/shellBash32.test.js).
   PICK=$(for a in "$APPS"/Xcode_"$FALLBACK".*.app; do
       [ -d "$a" ] || continue
       v=${a#"$APPS"/Xcode_}; v=${v%.app}
-      case "$v" in *[!0-9.]* | *..* | *.) continue ;; esac
+      case "$v" in (*[!0-9.]* | *..* | *.) continue ;; esac
       echo "$v"
     done | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)
   if [ -z "$PICK" ]; then
