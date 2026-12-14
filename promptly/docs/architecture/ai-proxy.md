@@ -99,6 +99,15 @@ Native setup (no config plugin exists in `@expo/app-integrity` 58.0.2, so nothin
   `com.apple.developer.devicecheck.appattest-environment` (`development` / `production`) must end up
   in the signed app. EAS managed signing syncs capabilities from entitlements; if it is not present after
   prebuild, add it via `ios.entitlements` in `app.json`. Not yet verified on a build.
+  - B112 check (2026-12-14): `npx expo config --type introspect` on commit 59f56a2 (local, no prebuild)
+    gives an empty iOS entitlements mod result, so prebuild does **not** add the entitlement today. CI now
+    reports it on every iOS build: step "App Attest entitlement after prebuild (report only)" in
+    `promptly-ci.yml` ios-build (`.github/scripts/appattest-entitlement.py`) prints PRESENT or MISSING as
+    a notice and in the job summary, and never fails the job. CI result: pending the first run with that
+    step (expected: MISSING). Before AI is turned on: the founder enables the App Attest capability on the
+    App ID (F2), then add `"ios": { "entitlements": { "com.apple.developer.devicecheck.appattest-environment": "production" } }`
+    to `app.json` and check that the CI step says PRESENT. Not added now: it changes the signed app's
+    capabilities and would need the App ID capability first.
 - Android: link a Google Cloud project in Play Console → App integrity, enable the Play Integrity API,
   create a service account with access, put its JSON in `PLAY_INTEGRITY_SA_JSON`.
 

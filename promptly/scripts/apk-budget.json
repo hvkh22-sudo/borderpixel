@@ -1,0 +1,9 @@
+{
+  "_note": "B103. Bytes; null = not enforced yet (reported with a warning). The APK has not been measured: the only number known is the CI artifact zip of the test APK, 30.9 MB on 2026-12-14 (run for 0b809d5), and the APK stores native libraries uncompressed, so the APK itself is larger. Set each budget from the first CI report (job summary 'APK size') with about 10 % headroom; the check then warns above the budget and fails the android job above budget + tolerance.",
+  "tolerance": 0.1,
+  "totalBytes": null,
+  "perAbiBytes": {
+    "arm64-v8a": null,
+    "x86_64": null
+  }
+}

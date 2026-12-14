@@ -1,0 +1,127 @@
+# Record and take (B69).
+#   Both platforms: Setup shows the Voice Follow mode only where speech recognition is available. The
+#     screenshot 13t-1-modes records whether this emulator / simulator exposes `mode-voice`; when it
+#     does, it is selected and must read as selected (13t-2-voice-selected).
+#   Android (emulator camera): record a take, Retake, record again, then delete the second take with
+#     its confirm; the script's Takes chip must then say "1 take" (2 recorded, 1 deleted).
+#   iOS (the Simulator has no camera): Open camera must show the camera-unavailable notice
+#     (`record-notice`, with `record-camera-retry` when the camera failed to start), and Close returns
+#     to Setup. This is the only CI run of the record screen on iOS.
+# English UI (the alert's "Delete" button and the "1 take" chip are matched by text).
+# NEW, non-gating: runs in the `--include-tags new` step of android-e2e.sh and ios-e2e.sh until it has
+# a passing CI record. Tag `camera` says the Android part needs the camera; the core runs exclude
+# `new` anyway.
+appId: app.promptly.placeholder
+tags:
+  - new
+  - camera
+---
+- runFlow: shared/launch.yaml
+- runFlow: shared/skip-onboarding.yaml
+- runFlow: shared/new-script-to-prepare.yaml
+
+# --- Voice Follow mode visibility (both platforms) ---
+- scrollUntilVisible:
+    element:
+      id: mode-timed
+    direction: DOWN
+- takeScreenshot: screenshots/13t-1-modes
+- runFlow:
+    when:
+      visible:
+        id: mode-voice
+    commands:
+      - tapOn:
+          id: mode-voice
+      # Without Pro and with the free takes used up, the gate may open the paywall instead.
+      - tapOn:
+          id: paywall-close
+          optional: true
+      - takeScreenshot: screenshots/13t-2-voice-selected
+      - runFlow:
+          when:
+            notVisible:
+              id: paywall-title
+          commands:
+            - assertVisible:
+                id: mode-voice
+                selected: true
+      - tapOn:
+          id: mode-timed
+
+# --- Android: record, retake, delete ---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - runFlow:
+          file: shared/record-timed-take.yaml
+          env:
+            SHOT_PREFIX: 13t-a
+      - tapOn:
+          id: take-retake
+      - extendedWaitUntil:
+          visible:
+            id: prepare-start
+          timeout: 10000
+      - runFlow:
+          file: shared/record-timed-take.yaml
+          env:
+            SHOT_PREFIX: 13t-b
+      - tapOn:
+          id: take-delete
+      - takeScreenshot: screenshots/13t-3-delete-confirm
+      - tapOn:
+          text: "Delete"
+      - extendedWaitUntil:
+          notVisible:
+            id: take-video
+          timeout: 10000
+      # Count from the script's editor: Home › most recent script › Takes chip.
+      - runFlow: shared/launch.yaml
+      - runFlow: shared/skip-onboarding.yaml
+      - tapOn:
+          id: home-script-item
+          index: 0
+      - extendedWaitUntil:
+          visible:
+            id: editor-takes-chip
+          timeout: 10000
+      - assertVisible:
+          id: editor-takes-chip
+          text: ".*\\b1 take\\b.*"
+      - takeScreenshot: screenshots/13t-4-one-take-left
+
+# --- iOS: no camera on the Simulator ---
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: prepare-start
+          direction: UP
+      - tapOn:
+          id: prepare-start
+      - extendedWaitUntil:
+          visible:
+            id: record-notice
+          timeout: 20000
+      - takeScreenshot: screenshots/13t-5-ios-camera-unavailable
+      - runFlow:
+          when:
+            visible:
+              id: record-camera-retry
+          commands:
+            - tapOn:
+                id: record-camera-retry
+            - extendedWaitUntil:
+                visible:
+                  id: record-notice
+                timeout: 20000
+      - tapOn:
+          id: record-close
+      - extendedWaitUntil:
+          visible:
+            id: prepare-start
+          timeout: 10000

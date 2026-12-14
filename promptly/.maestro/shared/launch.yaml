@@ -1,8 +1,17 @@
-# Launch the development build and get past the Expo dev launcher / dev menu.
+# Launch the app and get past the Expo dev launcher / dev menu when it is a development build.
 # Env:
 #   CLEAR_STATE  "true" to wipe app data first (first-run flow). Default: keep data.
 #   METRO_URL    optional, URL-encoded Metro address, e.g. http%3A%2F%2F192.168.1.20%3A8081
 #                When set, the dev client is pointed at it with a deep link.
+#   DEV_CLIENT   "true" for a development build: always try the dev-launcher taps (the old behaviour).
+#                Without it a dev build still works, it only waits up to 15 s longer per launch.
+#
+# B59: a release build (CI) has no dev launcher, and the optional dev-launcher taps cost about 7 s per
+# launch (Maestro waits up to 7 s for an optional element after the last interaction). So unless
+# DEV_CLIENT or METRO_URL says it is a dev build, wait first for the app's own first screen: when it
+# comes up by itself, the build is treated as a release build and the dev-launcher taps (and the ANR
+# "Wait" tap below) are skipped. When it does not come up within 15 s (dev launcher on screen, a
+# system dialog in front, a slow start), the taps run exactly as before.
 appId: app.promptly.placeholder
 ---
 - runFlow:
@@ -28,20 +37,45 @@ appId: app.promptly.placeholder
     commands:
       - openLink: exp+promptly://expo-development-client/?url=${METRO_URL}
 
-# Otherwise pick the first discovered dev server in the dev launcher (same Wi-Fi).
-- tapOn:
-    text: "http://.*:8081"
-    optional: true
+# Release-build detection (see the header). `output.promptlyAppUp` is set only when the app's first
+# screen came up by itself; it starts false in every launch, so a value left by an earlier launch
+# cannot skip the taps.
+- evalScript: ${output.promptlyAppUp = false}
+- runFlow:
+    when:
+      true: ${(typeof DEV_CLIENT === 'undefined' || DEV_CLIENT !== 'true') && (typeof METRO_URL === 'undefined' || METRO_URL === '')}
+    commands:
+      # Returns as soon as the screen is there (it polls); optional, so a timeout only means "not detected".
+      - extendedWaitUntil:
+          visible:
+            id: "(onboarding-start|home-create)"
+          timeout: 15000
+          optional: true
+      - runFlow:
+          when:
+            visible:
+              id: "(onboarding-start|home-create)"
+          commands:
+            - evalScript: ${output.promptlyAppUp = true}
 
-# First launch of the dev menu shows an intro sheet.
-- tapOn:
-    text: "Continue"
-    optional: true
-
-# A system app-not-responding dialog (seen on slow emulators) can cover the app: keep waiting.
-- tapOn:
-    text: "Wait"
-    optional: true
+- runFlow:
+    when:
+      true: ${output.promptlyAppUp !== true}
+    commands:
+      # Otherwise pick the first discovered dev server in the dev launcher (same Wi-Fi).
+      - tapOn:
+          text: "http://.*:8081"
+          optional: true
+      # First launch of the dev menu shows an intro sheet.
+      - tapOn:
+          text: "Continue"
+          optional: true
+      # A system app-not-responding dialog (seen on slow emulators) can cover the app: keep waiting.
+      # Skipped when the app's screen came up by itself; android-e2e.sh also hides such dialogs
+      # (`settings put global hide_error_dialogs 1`).
+      - tapOn:
+          text: "Wait"
+          optional: true
 
 - extendedWaitUntil:
     visible:

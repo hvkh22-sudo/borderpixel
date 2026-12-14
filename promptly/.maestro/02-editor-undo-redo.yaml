@@ -1,0 +1,93 @@
+# Editor undo / redo and the word count (B68): type, erase, undo, redo, then undo back to the empty
+# script. Undo is the guard against losing text, and no other flow touched editor-undo / editor-redo /
+# editor-stats. Paste is covered in 12-licenses-diagnostics.yaml (it pastes the copied report).
+# English UI (the word count is matched as "N words"). Ends with an empty script, which the editor
+# discards on leaving (B100), so it leaves nothing behind.
+# NEW, non-gating: runs in the `--include-tags new` step of android-e2e.sh and ios-e2e.sh until it has
+# a passing CI record (then drop `new` and list it in config.yaml's flowsOrder).
+appId: app.promptly.placeholder
+tags:
+  - new
+---
+- runFlow: shared/launch.yaml
+- runFlow: shared/skip-onboarding.yaml
+- runFlow: shared/open-create.yaml
+- tapOn:
+    id: create-blank
+- extendedWaitUntil:
+    visible:
+      id: editor-body
+    timeout: 10000
+- assertVisible:
+    id: editor-stats
+    text: "0 words.*"
+
+# Type, and let the editor take its undo snapshot (1.2 s after the last keystroke).
+- tapOn:
+    id: editor-body
+- inputText: "Alpha beta gamma."
+- extendedWaitUntil:
+    visible:
+      id: maestro-wait-never-present
+    timeout: 1800
+    optional: true
+- assertVisible:
+    id: editor-stats
+    text: "3 words.*"
+
+# Erase the last word (the caret is still at the end of the typed text), snapshot again.
+- eraseText:
+    charactersToErase: 6
+- hideKeyboard:
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: maestro-wait-never-present
+    timeout: 1800
+    optional: true
+- assertVisible:
+    id: editor-stats
+    text: "2 words.*"
+- takeScreenshot: screenshots/02u-1-erased
+
+# Undo brings the erased word back; redo removes it again.
+- tapOn:
+    id: editor-undo
+- extendedWaitUntil:
+    visible:
+      id: editor-stats
+      text: "3 words.*"
+    timeout: 5000
+- assertVisible:
+    text: ".*Alpha beta gamma\\..*"
+- takeScreenshot: screenshots/02u-2-undo
+- tapOn:
+    id: editor-redo
+- extendedWaitUntil:
+    visible:
+      id: editor-stats
+      text: "2 words.*"
+    timeout: 5000
+- takeScreenshot: screenshots/02u-3-redo
+
+# Two more undos: back to the typed text, then to the empty script the editor opened with.
+- tapOn:
+    id: editor-undo
+- extendedWaitUntil:
+    visible:
+      id: editor-stats
+      text: "3 words.*"
+    timeout: 5000
+- tapOn:
+    id: editor-undo
+- extendedWaitUntil:
+    visible:
+      id: editor-stats
+      text: "0 words.*"
+    timeout: 5000
+- takeScreenshot: screenshots/02u-4-undo-to-empty
+- runFlow: shared/go-back.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-create
+    timeout: 10000

@@ -9,7 +9,7 @@
 #     line before, and a failed runner line ended the step);
 #   - otherwise Maestro's exit code for the core flows;
 #   - when the core flows passed: 1 if our app's process died before the end of the core suite (B46;
-#     the capture starts with the buffer kept since `logcat -c`, so the smoke and cold-start steps count too);
+#     the capture starts with the buffer kept since `logcat -c`, so the smoke step counts too);
 #   - then 1 if a group promoted to gating in B45 failed or did not run: camera flows 03, 04 and 18,
 #     Hebrew 07 and Hebrew 01/10/15, safe-zone 19 (he, en) and the media self-test (flow 16, its app
 #     report and the host check). Camera 05, Hebrew 06, store, dark and new flows are reported only.
@@ -31,12 +31,39 @@ GATES="camera-03-record-timed camera-04-captions camera-18-best-take hebrew-07 h
 gate() { mkdir -p e2e/gates && echo "$2" > "e2e/gates/$1"; }
 rm -rf e2e/gates
 
+# B60: bounded waits on a condition instead of fixed sleeps (30 s after install, 25 s after launch),
+# and no cold-start loop here: startup-android.sh measures cold start (5 runs, median) later. Neither
+# wait decides the exit code: a wait that runs out prints a ::warning:: and the script goes on, as the
+# fixed sleeps did; the core flows then pass or fail on their own (shared/launch.yaml waits up to 90 s).
+# wait_for <seconds> <description> <command...>: polls every 2 s; prints how long it took.
+wait_for() {
+  limit=$1 ; what=$2 ; shift 2
+  t0=$(date +%s)
+  while ! "$@" >/dev/null 2>&1; do
+    if [ $(( $(date +%s) - t0 )) -ge "$limit" ]; then
+      echo "::warning::android-e2e: $what not reached after ${limit}s (going on, as with the old fixed sleep)"
+      return 1
+    fi
+    sleep 2
+  done
+  echo "$what after $(( $(date +%s) - t0 ))s"
+}
+booted() { [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; }
+# The app's own window is on screen: a node of our package in the hierarchy dump.
+app_on_screen() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb shell cat /sdcard/ui.xml | grep -q "package=\"$APP\""
+}
+
 adb install -r ../apk/*.apk || exit $?
 mkdir -p e2e && adb logcat -c || exit $?
-adb shell settings put global hide_error_dialogs 1 ; sleep 30 ; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1
+adb shell settings put global hide_error_dialogs 1
+wait_for 120 "boot completed" booted
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1
 adb shell input keyevent KEYCODE_HOME || exit $?
 
-adb shell monkey -p "$APP" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 ; sleep 25
+adb shell monkey -p "$APP" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+wait_for 60 "app process running" adb shell pidof "$APP"
+wait_for 60 "app window on screen" app_on_screen
 echo "--- smoke: process" ; adb shell pidof "$APP" || echo "NOT RUNNING"
 echo "--- smoke: on-screen text"
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
@@ -46,13 +73,6 @@ echo "--- smoke: after dismissing system dialogs"
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
 adb shell cat /sdcard/ui.xml | grep -o -E '(text|resource-id)="[^"]+"' | head -40
 
-echo "--- cold start (am start -W, emulator: relative numbers only)"
-for _ in 1 2 3; do
-  adb shell am force-stop "$APP" ; sleep 2
-  adb shell am start -W -n "$APP/.MainActivity" | grep -E 'TotalTime|WaitTime'
-  sleep 5
-done
-
 echo "--- smoke: crashes / JS errors"
 adb logcat -d -v brief | grep -E 'FATAL|AndroidRuntime|ReactNativeJS|ReactNative|SoLoader|Expo|promptly|Unable|Exception' | grep -v -E 'GoogleApiManager|Finsky' | tail -n 150
 
@@ -61,7 +81,7 @@ adb logcat -d -v brief | grep -E 'FATAL|AndroidRuntime|ReactNativeJS|ReactNative
 maestro test .maestro/ --exclude-tags camera,hebrew,tour,store,selftest,new --format junit --output e2e/report.xml --test-output-dir e2e/out --debug-output e2e/debug
 echo $? > e2e/core-exit
 # End of the core suite in the running logcat capture (B46 reads lines 1..N; line 1 is the oldest line
-# kept since `logcat -c`, so the smoke and cold-start steps are in that window too). A short pause lets the
+# kept since `logcat -c`, so the smoke step is in that window too). A short pause lets the
 # capture catch up with the last flow; it is not a retry or a wait for the app.
 sleep 3
 wc -l < e2e/logcat.txt | tr -d ' ' > e2e/core-logcat-lines
@@ -71,13 +91,16 @@ wc -l < e2e/logcat.txt | tr -d ' ' > e2e/core-logcat-lines
 # docs/plans/2026-12-13-e2e-gating-tally.md. 05 stays reported only: its B47 steps (upgrade note,
 # SRT button) have not run on CI yet. The single retry is the one this loop always had; a gated flow
 # that needed it prints a ::warning:: so flakiness stays visible.
+# B63: each run also writes Maestro JUnit under e2e/junit/ (a retry to <name>.retry.xml) for the
+# per-flow table that e2e-summary.py puts in the job summary at the end. Report only.
+rm -rf e2e/junit ; mkdir -p e2e/junit
 for f in 03-record-timed 04-captions 05-export 18-best-take; do
   case $f in 05-export) KIND=non-gating ;; *) KIND=gating ;; esac
-  maestro test .maestro/$f.yaml --test-output-dir e2e/out-camera
+  maestro test .maestro/$f.yaml --format junit --output "e2e/junit/camera-$f.xml" --test-output-dir e2e/out-camera
   RC=$?
   if [ "$RC" -ne 0 ]; then
     echo "camera flow $f: retrying once"
-    maestro test .maestro/$f.yaml --test-output-dir e2e/out-camera
+    maestro test .maestro/$f.yaml --format junit --output "e2e/junit/camera-$f.retry.xml" --test-output-dir e2e/out-camera
     RC=$?
     if [ "$RC" -eq 0 ] && [ "$KIND" = gating ]; then echo "::warning::camera flow $f passed only on its retry"; fi
   fi
@@ -93,7 +116,7 @@ done
 
 echo "--- new flows (tag new, non-gating)"
 if grep -qx '  - new' .maestro/*.yaml; then
-  maestro test .maestro/ --include-tags new --test-output-dir e2e/out-new && echo "new flows: PASS" || echo "new flows: FAIL (non-gating)"
+  maestro test .maestro/ --include-tags new --format junit --output e2e/junit/new.xml --test-output-dir e2e/out-new && echo "new flows: PASS" || echo "new flows: FAIL (non-gating)"
 else
   echo "no flows tagged new"
 fi
@@ -148,6 +171,24 @@ for g in $GATES; do
     *) echo "  $g: FAIL ($v)"; GATES_FAILED="$GATES_FAILED $g" ;;
   esac
 done
+
+# --- B63 / B70: results table in the job summary and screenshot checks (report only: they print
+# ::warning:: lines and never change the exit code decided below).
+echo "--- results summary (report only)"
+python3 ../.github/scripts/e2e-summary.py --platform Android \
+  --junit core:gating:e2e/report.xml \
+  --junit camera:gating:e2e/junit/camera-03-record-timed.xml \
+  --junit camera:gating:e2e/junit/camera-04-captions.xml \
+  --junit camera:non-gating:e2e/junit/camera-05-export.xml \
+  --junit camera:gating:e2e/junit/camera-18-best-take.xml \
+  --junit new:non-gating:e2e/junit/new.xml \
+  --gates e2e/gates --gate-names "$GATES" \
+  --shots "dark tour:e2e/dark:.maestro/08-tour.yaml" \
+  --shots "large-text tour:e2e/bigfont:.maestro/08-tour.yaml" \
+  || echo "::warning::e2e-summary.py failed (report only)"
+# Flow 19's screenshots (copied by hebrew-android.sh): the wide band must be on the physical right.
+python3 ../.github/scripts/safe-zone-side.py e2e/he/screenshot-19-safe-zone-he.png e2e/he/screenshot-19-safe-zone-en.png \
+  || echo "::warning::safe-zone-side.py failed (report only)"
 
 CODE=$(cat e2e/core-exit 2>/dev/null)
 case "$CODE" in '' | *[!0-9]*) echo "::error::e2e/core-exit is missing or not a number"; exit 1 ;; esac

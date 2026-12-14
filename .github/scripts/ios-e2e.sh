@@ -16,22 +16,27 @@
 set +e
 set +o pipefail
 GATES="selftest-flow16 hebrew-01-first-run hebrew-10-ai-hidden hebrew-15-settings-persist"
-rm -rf e2e-ios/gates
+rm -rf e2e-ios/gates e2e-ios/junit
 
 APP=ios/build/Build/Products/Release-iphonesimulator/Promptly.app
 BUNDLE=app.promptly.placeholder
+# B65: one exact simulator model and runtime (set in promptly-ci.yml ios-e2e; these defaults match it).
+IOS_SIM_RUNTIME=${IOS_SIM_RUNTIME:-iOS 26.5}
+IOS_SIM_IPHONE=${IOS_SIM_IPHONE:-iPhone 17 Pro}
+IOS_SIM_IPAD=${IOS_SIM_IPAD:-iPad Pro 13-inch (M5)}
 
 # --- Setup (required) ---
 # Maestro pinned (security review: installer used to fetch the latest release); bump on purpose.
 curl -fsSL https://get.maestro.mobile.dev | MAESTRO_VERSION=2.13.0 bash
 "$HOME/.maestro/bin/maestro" --version 2>/dev/null | grep -qF 2.13.0 || { echo "::error::Maestro is not 2.13.0"; exit 1; }
 export PATH="$HOME/.maestro/bin:$PATH"
-UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print(next(x['udid'] for k,v in sorted(d.items(),reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
-[ -n "$UDID" ] || { echo "::error::no available iPhone simulator on this runner"; exit 1; }
+UDID=$(xcrun simctl list -j | python3 ../.github/scripts/ios-sim-udid.py "$IOS_SIM_IPHONE" "$IOS_SIM_RUNTIME")
+[ -n "$UDID" ] || { echo "::error::no available '$IOS_SIM_IPHONE' simulator on runtime '$IOS_SIM_RUNTIME' on this runner (available runtimes and devices above). Pick a model and runtime on purpose and update IOS_SIM_* in promptly-ci.yml."; exit 1; }
+echo "iPhone simulator: $IOS_SIM_IPHONE, $IOS_SIM_RUNTIME, $UDID"
 xcrun simctl boot "$UDID" || echo "simctl boot $UDID exited non-zero (already booted?)"
 xcrun simctl bootstatus "$UDID" -b || echo "::warning::simctl bootstatus failed for $UDID"
 xcrun simctl install "$UDID" "$APP" || { echo "::error::could not install Promptly.app on the iPhone simulator"; exit 1; }
-mkdir -p e2e-ios
+mkdir -p e2e-ios e2e-ios/junit
 xcrun simctl launch "$UDID" "$BUNDLE" ; sleep 20
 echo "--- smoke: app process" ; xcrun simctl spawn "$UDID" launchctl list | grep -i promptly || echo "NOT RUNNING"
 xcrun simctl io "$UDID" screenshot e2e-ios/launch.png || true
@@ -41,12 +46,13 @@ xcrun simctl io "$UDID" screenshot e2e-ios/launch.png || true
 export MAESTRO_DRIVER_STARTUP_TIMEOUT=240000
 # The app's own log is read from here at the end (the whole run, not only its last minutes).
 LOG_START=$(date '+%Y-%m-%d %H:%M:%S')
-maestro --device "$UDID" test .maestro/ --exclude-tags camera,hebrew,tour,store,ios-flaky,selftest,new --test-output-dir e2e-ios/out --debug-output e2e-ios/debug 2>&1 | tee e2e-ios/core.log
+# B63: --format junit writes e2e-ios/report.xml for the per-flow table in the job summary (report only).
+maestro --device "$UDID" test .maestro/ --exclude-tags camera,hebrew,tour,store,ios-flaky,selftest,new --format junit --output e2e-ios/report.xml --test-output-dir e2e-ios/out --debug-output e2e-ios/debug 2>&1 | tee e2e-ios/core.log
 CODE=${PIPESTATUS[0]}
 # One retry, only when the driver never started: an app failure is not retried.
 if [ "$CODE" != 0 ] && grep -q "driver not ready in time" e2e-ios/core.log; then
   echo "Core flows: driver did not start, retrying once"
-  CODE=0 ; maestro --device "$UDID" test .maestro/ --exclude-tags camera,hebrew,tour,store,ios-flaky,selftest,new --test-output-dir e2e-ios/out --debug-output e2e-ios/debug || CODE=$?
+  CODE=0 ; maestro --device "$UDID" test .maestro/ --exclude-tags camera,hebrew,tour,store,ios-flaky,selftest,new --format junit --output e2e-ios/report.retry.xml --test-output-dir e2e-ios/out --debug-output e2e-ios/debug || CODE=$?
 fi
 echo "core flows exit: $CODE"
 # Keep whatever Maestro wrote to its default location for the core flows before the tours add more.
@@ -59,7 +65,7 @@ sh ../.github/scripts/selftest-ios.sh "$UDID"
 # and the UI tree on failure, to learn why before it gates on iOS again.
 echo "--- Deep links (14, non-gating on iOS)"
 mkdir -p e2e-ios/deeplinks
-if maestro --device "$UDID" test .maestro/14-deep-links.yaml --test-output-dir e2e-ios/out-deeplinks --debug-output e2e-ios/debug-deeplinks; then
+if maestro --device "$UDID" test .maestro/14-deep-links.yaml --format junit --output e2e-ios/junit/deeplinks-14.xml --test-output-dir e2e-ios/out-deeplinks --debug-output e2e-ios/debug-deeplinks; then
   echo "flow 14 on iOS: PASS"
 else
   echo "flow 14 on iOS: FAIL (non-gating)"
@@ -67,19 +73,37 @@ else
   find e2e-ios/debug-deeplinks -name '*.json' -path '*hierarchy*' 2>/dev/null | head -n 1 | xargs -I{} sh -c 'echo "--- UI tree at failure"; head -c 4000 "{}"; echo'
 fi
 echo "--- New flows (tag new, non-gating)"
-if grep -qx '  - new' .maestro/*.yaml; then maestro --device "$UDID" test .maestro/ --include-tags new --test-output-dir e2e-ios/out-new && echo "new flows on iOS: PASS" || echo "new flows on iOS: FAIL (non-gating)"; else echo "no flows tagged new"; fi
+if grep -qx '  - new' .maestro/*.yaml; then maestro --device "$UDID" test .maestro/ --include-tags new --format junit --output e2e-ios/junit/new.xml --test-output-dir e2e-ios/out-new && echo "new flows on iOS: PASS" || echo "new flows on iOS: FAIL (non-gating)"; else echo "no flows tagged new"; fi
+
+# B61: the tours get one retry, as on Android (dark-android.sh): in run 48443929958 both failed at
+# launch right after `simctl ui` changed the appearance. A tour that passes only on its retry prints
+# ::warning::, so the flakiness stays visible. Both tours stay non-gating. A short settle after each
+# `simctl ui` change, as dark-android.sh does after its uimode / font-scale change.
+run_tour() {
+  shot=$1 ; label=$2
+  if maestro --device "$UDID" test -e SHOT="$shot" .maestro/08-tour.yaml --format junit --output "e2e-ios/junit/tour-$shot.xml" --test-output-dir "e2e-ios/out-$shot"; then
+    echo "$label: PASS"; return 0
+  fi
+  echo "$label: retrying once"
+  if maestro --device "$UDID" test -e SHOT="$shot" .maestro/08-tour.yaml --format junit --output "e2e-ios/junit/tour-$shot.retry.xml" --test-output-dir "e2e-ios/out-$shot"; then
+    echo "::warning::$label passed only on its retry (non-gating)"; return 0
+  fi
+  echo "$label failed (non-gating)"; return 1
+}
 
 echo "--- Dark mode tour (08)"
 xcrun simctl ui "$UDID" appearance dark || echo "::warning::could not switch the simulator to dark mode"
+sleep 3
 mkdir -p e2e-ios/dark
-maestro --device "$UDID" test -e SHOT=dark .maestro/08-tour.yaml --test-output-dir e2e-ios/out-dark || echo "Dark tour failed (non-gating)"
+run_tour dark "Dark tour"
 find e2e-ios/out-dark screenshots -name '08-dark-*.png' 2>/dev/null | while read -r f; do cp "$f" "e2e-ios/dark/screenshot-$(basename "$f")"; done
 xcrun simctl ui "$UDID" appearance light || echo "::warning::could not switch the simulator back to light mode"
 
 echo "--- Large text tour (08, accessibility-extra-large)"
 xcrun simctl ui "$UDID" content_size accessibility-extra-large || echo "::warning::could not set the large text size"
+sleep 3
 mkdir -p e2e-ios/bigfont
-maestro --device "$UDID" test -e SHOT=bigfont .maestro/08-tour.yaml --test-output-dir e2e-ios/out-bigfont || echo "Large text tour failed (non-gating)"
+run_tour bigfont "Large text tour"
 find e2e-ios/out-bigfont screenshots -name '08-bigfont-*.png' 2>/dev/null | while read -r f; do cp "$f" "e2e-ios/bigfont/screenshot-$(basename "$f")"; done
 xcrun simctl ui "$UDID" content_size large || echo "::warning::could not reset the text size"
 
@@ -122,8 +146,9 @@ xcrun simctl spawn "$UDID" log show --start "$LOG_START" --predicate 'process ==
 # --- iPad (non-gating) ---
 # iPad layout: the tour on an iPad simulator, screenshots only.
 echo "--- iPad tour (08, non-gating)"
-IPAD=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print(next((x['udid'] for k,v in sorted(d.items(),reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPad')),''))")
+IPAD=$(xcrun simctl list -j | python3 ../.github/scripts/ios-sim-udid.py "$IOS_SIM_IPAD" "$IOS_SIM_RUNTIME")
 if [ -n "$IPAD" ]; then
+  echo "iPad simulator: $IOS_SIM_IPAD, $IOS_SIM_RUNTIME, $IPAD"
   xcrun simctl shutdown "$UDID" || true
   xcrun simctl boot "$IPAD" || echo "simctl boot $IPAD exited non-zero (already booted?)"
   xcrun simctl bootstatus "$IPAD" -b >/dev/null || echo "::warning::simctl bootstatus failed for the iPad simulator"
@@ -161,7 +186,7 @@ if [ -n "$IPAD" ]; then
   xcrun simctl shutdown "$IPAD" || true
   sh ../.github/scripts/print-failure-shots.sh e2e-ios/ipad
 else
-  echo "no iPad simulator on this runner: iPad tour and iPad flow 20 skipped"
+  echo "::warning::no '$IOS_SIM_IPAD' simulator on runtime '$IOS_SIM_RUNTIME' on this runner: iPad tour and iPad flow 20 skipped (non-gating; update IOS_SIM_IPAD in promptly-ci.yml)"
 fi
 
 # --- B45: groups promoted to gating (read only when the core flows passed) ---
@@ -175,6 +200,22 @@ for g in $GATES; do
     *) echo "  $g: FAIL ($v)"; GATES_FAILED="$GATES_FAILED $g" ;;
   esac
 done
+
+# --- B63: results table in the job summary and screenshot checks (report only: they print
+# ::warning:: lines and never change the exit status decided below).
+echo "--- results summary (report only)"
+python3 ../.github/scripts/e2e-summary.py --platform iOS \
+  --junit core:gating:e2e-ios/report.xml \
+  --junit deeplinks:non-gating:e2e-ios/junit/deeplinks-14.xml \
+  --junit new:non-gating:e2e-ios/junit/new.xml \
+  --junit dark-tour:non-gating:e2e-ios/junit/tour-dark.xml \
+  --junit large-text-tour:non-gating:e2e-ios/junit/tour-bigfont.xml \
+  --results ipad:non-gating:e2e-ios/ipad/flow20-results.txt \
+  --gates e2e-ios/gates --gate-names "$GATES" \
+  --shots "dark tour:e2e-ios/dark:.maestro/08-tour.yaml" \
+  --shots "large-text tour:e2e-ios/bigfont:.maestro/08-tour.yaml" \
+  || echo "::warning::e2e-summary.py failed (report only)"
+
 if [ "$CODE" = 0 ] && [ -n "$GATES_FAILED" ]; then
   echo "::error::promoted e2e group(s) failed or did not run:$GATES_FAILED (see the log sections above)"
   exit 1

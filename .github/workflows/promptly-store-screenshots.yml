@@ -1,33 +1,102 @@
-# App Store screenshot drafts from the iOS Simulator (non-camera screens), English and Hebrew,
-# on the largest iPhone and the largest iPad simulator available, with a clean status bar. Manual
-# (Actions > promptly-store-screenshots > Run workflow, or `gh workflow run promptly-store-screenshots.yml
-# --ref <branch>`), or on a push to the branch below that changes this file or the store flow.
-# The app is built with no EXPO_PUBLIC_* flags, i.e. the production flag set (captions leave the app
-# as an SRT file, no AI service). Full-size PNGs go to the artifact; small JPEG previews are printed
-# to the log. The job fails unless each set (en, he, ipad-en, ipad-he) has 5 shots of an accepted
-# Apple size, and the frame job fails unless every framed set has 5 shots of the exact store size.
+# App Store screenshot drafts from the iOS Simulator (non-camera screens), on the largest iPhone and
+# the largest iPad simulator available, with a clean status bar: English and Hebrew (job screenshots),
+# and Spanish, Portuguese, French, German and Arabic (job screenshots-intl, B110; machine-drafted copy
+# awaiting native review, see manifest-simulator.json native_review_pending). Manual (Actions >
+# promptly-store-screenshots > Run workflow, or `gh workflow run promptly-store-screenshots.yml
+# --ref <branch>`), or on a push to the branch below that changes this file, the store flow or the
+# store-screenshot scripts.
+# The app is the production flag set (no EXPO_PUBLIC_* flags: captions leave the app as an SRT file,
+# no AI service). B101: it is the promptly-ios-sim-app artifact of the newest successful promptly-ci
+# run for this same commit when one exists (that build has no EXPO_PUBLIC_* flags, checked by
+# scripts/__tests__/ciProductionFlags.test.js and screenshotWorkflows.test.js), else it is built here
+# as before (job build-app). Input `rebuild` forces the build, to compare the PNGs of both apps.
+# Full-size PNGs go to the artifacts; small JPEG previews are printed to the log. A capture job fails
+# unless each of its sets has 5 shots of an accepted Apple size, and the frame job fails unless every
+# framed set the run produces (en, he, and with intl es, pt, fr, de, ar) has 5 shots of the exact
+# store size.
 name: promptly-store-screenshots
 
 on:
   workflow_dispatch:
+    inputs:
+      rebuild:
+        description: Build the simulator app here even when promptly-ci has one for this commit
+        type: boolean
+        default: false
+      intl:
+        description: Also capture es, pt, fr, de and ar (iPhone and iPad)
+        type: boolean
+        default: true
   push:
     branches: [claude/youthful-volta-vdsr0x]
     paths:
       - .github/workflows/promptly-store-screenshots.yml
       - promptly/.maestro/11-store.yaml
+      - promptly/scripts/store-screenshots/**
+      - '!promptly/scripts/store-screenshots/**/*.md'
 
 concurrency:
   group: promptly-store-screenshots
   cancel-in-progress: true
 
-# Least privilege: these jobs only read the repository.
+# Least privilege: read the repository, and (actions: read) list promptly-ci runs and download the
+# simulator app artifact of one of them.
 permissions:
   contents: read
+  actions: read
+
+env:
+  # B110: the languages captured by screenshots-intl, besides en and he. Each needs copy and a
+  # sample script in scripts/store-screenshots/manifest-simulator.json (a test checks it).
+  STORE_LANGS_INTL: es pt fr de ar
 
 jobs:
-  screenshots:
+  # B101: find the simulator app of a successful promptly-ci run for this commit (no macOS time).
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.pick.outputs.run }}
+      intl: ${{ steps.pick.outputs.intl }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          sparse-checkout: promptly/scripts/store-screenshots
+      - name: Find the promptly-ci simulator app for this commit
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+          REBUILD: ${{ inputs.rebuild }}
+          # Pushes capture every language; a manual run can leave the intl sets out.
+          INTL: ${{ github.event_name != 'workflow_dispatch' || inputs.intl }}
+        run: |
+          echo "intl=$INTL" >> "$GITHUB_OUTPUT"
+          RUN=""
+          if [ "$REBUILD" = "true" ]; then
+            echo "rebuild requested: building the app in this run"
+          elif gh api "repos/$GITHUB_REPOSITORY/actions/workflows/promptly-ci.yml/runs?head_sha=$SHA&status=success&per_page=20" > runs.json \
+            && gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=promptly-ios-sim-app&per_page=100" > artifacts.json; then
+            # A malformed API answer (exit 2) falls back to building, like a failed listing.
+            RUN=$(node promptly/scripts/store-screenshots/pickCiApp.js --sha "$SHA" --runs runs.json --artifacts artifacts.json) \
+              || { echo "::warning::pickCiApp could not read the promptly-ci listing; building the app in this run"; RUN=""; }
+          else
+            # Building is always safe; it only costs the ~45 min this job tries to save.
+            echo "::warning::Could not list promptly-ci runs or artifacts; building the app in this run"
+          fi
+          echo "run=$RUN" >> "$GITHUB_OUTPUT"
+          if [ -n "$RUN" ]; then
+            echo "Simulator app: promptly-ios-sim-app from promptly-ci run $RUN (commit $SHA)" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Simulator app: built in this run (job build-app), commit $SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+  # The pre-B101 build, unchanged, for when no promptly-ci app for this commit exists (yet).
+  build-app:
+    needs: app
+    if: needs.app.outputs.run == ''
     runs-on: macos-26
-    timeout-minutes: 150  # build ~45 min, then four capture sets with two simulator reboots
+    timeout-minutes: 75  # build ~45 min (as promptly-ci ios-build)
     defaults:
       run:
         working-directory: promptly
@@ -63,6 +132,62 @@ jobs:
           xcodebuild -workspace Promptly.xcworkspace -scheme Promptly -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || { grep -n -E 'error:' -A8 build.log | head -120; tail -n 40 build.log; exit 1; }
+      # Same zip layout as promptly-ci's promptly-ios-sim-app, so the capture jobs unpack either.
+      - name: Keep the simulator app
+        working-directory: promptly/ios
+        run: ditto -c -k --keepParent build/Build/Products/Release-iphonesimulator/Promptly.app Promptly-sim.zip
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: promptly-store-sim-app
+          path: promptly/ios/Promptly-sim.zip
+          retention-days: 3
+          if-no-files-found: error
+
+  screenshots:
+    needs: [app, build-app]
+    # build-app is skipped when the promptly-ci app is reused.
+    if: ${{ !cancelled() && needs.app.result == 'success' && (needs.build-app.result == 'success' || needs.build-app.result == 'skipped') }}
+    runs-on: macos-26
+    timeout-minutes: 105  # four capture sets with two simulator reboots (the build is in build-app now)
+    defaults:
+      run:
+        working-directory: promptly
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Select Xcode
+        working-directory: .
+        run: |
+          XC=$(ls -d /Applications/Xcode_*.app | sort -V | tail -n 1)
+          sudo xcode-select -s "$XC"
+          xcodebuild -version
+      # Node only runs checkShots.js (no dependencies), so no npm ci here.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      # B101: the app from promptly-ci (same commit) or from build-app above.
+      - name: Download the promptly-ci simulator app
+        if: needs.app.outputs.run != ''
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: promptly-ios-sim-app
+          path: promptly/ios-sim-app
+          run-id: ${{ needs.app.outputs.run }}
+          github-token: ${{ github.token }}
+      - name: Download the simulator app built in this run
+        if: needs.app.outputs.run == ''
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: promptly-store-sim-app
+          path: promptly/ios-sim-app
+      # Unpack to the path the build produced it at, so the capture steps are unchanged.
+      - name: Unpack the simulator app
+        env:
+          CI_RUN: ${{ needs.app.outputs.run }}
+        run: |
+          mkdir -p ios/build/Build/Products/Release-iphonesimulator
+          ditto -x -k ios-sim-app/Promptly-sim.zip ios/build/Build/Products/Release-iphonesimulator
+          test -d ios/build/Build/Products/Release-iphonesimulator/Promptly.app || { echo "::error::Promptly.app missing from the simulator app artifact"; exit 1; }
+          if [ -n "$CI_RUN" ]; then echo "app: promptly-ci run $CI_RUN, commit $GITHUB_SHA"; else echo "app: built in this run, commit $GITHUB_SHA"; fi
       - name: Capture screenshots
         run: |
           # Maestro pinned (security review: installer used to fetch the latest release); bump on purpose.
@@ -83,9 +208,12 @@ jobs:
           xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
           xcrun simctl install "$UDID" ios/build/Build/Products/Release-iphonesimulator/Promptly.app
           mkdir -p store
+          # One retry; a set that only the retry produced is flagged with a warning (the count checks
+          # below fail on a set that failed twice).
           run_lang() {
             maestro --device "$UDID" test -e LANG_TAG="$1" -e TITLE="$2" -e BODY="$3" .maestro/11-store.yaml --test-output-dir "store/out-$1" \
-              || { echo "store flow $1: retrying once"; maestro --device "$UDID" test -e LANG_TAG="$1" -e TITLE="$2" -e BODY="$3" .maestro/11-store.yaml --test-output-dir "store/out-$1"; } \
+              || { echo "store flow $1: retrying once"; maestro --device "$UDID" test -e LANG_TAG="$1" -e TITLE="$2" -e BODY="$3" .maestro/11-store.yaml --test-output-dir "store/out-$1" \
+                   && echo "::warning::store flow $1 passed only on the retry"; } \
               || echo "store flow $1 failed"
           }
           run_lang en "3 habits for better videos" "Hey everyone! Today I want to share three simple habits that changed the way I record videos. First, write your script before you hit record. Second, read it out loud once. Third, keep your takes short and easy to fix."
@@ -144,9 +272,72 @@ jobs:
           path: promptly/store
           retention-days: 30
 
+  # B110: es, pt, fr, de and ar on the iPhone and on the iPad, one runner each, from the same app.
+  # Its sets have no CI record yet; a missing or short set fails this job and the frame job.
+  screenshots-intl:
+    needs: [app, build-app]
+    if: ${{ !cancelled() && needs.app.result == 'success' && needs.app.outputs.intl == 'true' && (needs.build-app.result == 'success' || needs.build-app.result == 'skipped') }}
+    runs-on: macos-26
+    timeout-minutes: 90  # five capture sets, each after a simulator reboot (estimate, no CI record yet)
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iphone, ipad]
+    defaults:
+      run:
+        working-directory: promptly
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Select Xcode
+        working-directory: .
+        run: |
+          XC=$(ls -d /Applications/Xcode_*.app | sort -V | tail -n 1)
+          sudo xcode-select -s "$XC"
+          xcodebuild -version
+      # Node only runs checkShots.js (no dependencies), so no npm ci here.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      # B101: the app from promptly-ci (same commit) or from build-app above.
+      - name: Download the promptly-ci simulator app
+        if: needs.app.outputs.run != ''
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: promptly-ios-sim-app
+          path: promptly/ios-sim-app
+          run-id: ${{ needs.app.outputs.run }}
+          github-token: ${{ github.token }}
+      - name: Download the simulator app built in this run
+        if: needs.app.outputs.run == ''
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: promptly-store-sim-app
+          path: promptly/ios-sim-app
+      # Unpack to the path the build produced it at, so the capture steps are unchanged.
+      - name: Unpack the simulator app
+        env:
+          CI_RUN: ${{ needs.app.outputs.run }}
+        run: |
+          mkdir -p ios/build/Build/Products/Release-iphonesimulator
+          ditto -x -k ios-sim-app/Promptly-sim.zip ios/build/Build/Products/Release-iphonesimulator
+          test -d ios/build/Build/Products/Release-iphonesimulator/Promptly.app || { echo "::error::Promptly.app missing from the simulator app artifact"; exit 1; }
+          if [ -n "$CI_RUN" ]; then echo "app: promptly-ci run $CI_RUN, commit $GITHUB_SHA"; else echo "app: built in this run, commit $GITHUB_SHA"; fi
+      - name: Capture screenshots (${{ matrix.device }})
+        env:
+          DEVICE: ${{ matrix.device }}
+        run: |
+          # shellcheck disable=SC2086 # one argument per language, on purpose
+          bash scripts/store-screenshots/capture-intl.sh "$DEVICE" $STORE_LANGS_INTL
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: promptly-store-screenshots-intl-${{ matrix.device }}
+          path: promptly/store
+          retention-days: 30
+
   # Framing runs on Linux: frame.py's fonts (DejaVu, FreeSans for Hebrew) are Linux paths.
   frame:
-    needs: screenshots
+    needs: [app, screenshots, screenshots-intl]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -159,18 +350,42 @@ jobs:
         with:
           name: promptly-store-screenshots
           path: promptly/store-shots
-      - name: Frame the captures with captions (EN + HE, iPhone 6.9", 6.5" and 6.1", iPad 13")
+      # The intl captures go to the same folder (file names differ by language). A missing artifact
+      # does not stop the en/he framing; the framed-set check below fails on every missing set.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: needs.app.outputs.intl != 'false'
+        continue-on-error: true
+        with:
+          name: promptly-store-screenshots-intl-iphone
+          path: promptly/store-shots
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: needs.app.outputs.intl != 'false'
+        continue-on-error: true
+        with:
+          name: promptly-store-screenshots-intl-ipad
+          path: promptly/store-shots
+      - name: Frame the captures with captions (iPhone 6.9", 6.5" and 6.1", iPad 13")
+        env:
+          INTL: ${{ needs.app.outputs.intl }}
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-dejavu-core fonts-freefont-ttf >/dev/null
+          # libfribidi0: Pillow's wheel loads it for libraqm, which Arabic needs (frame.py exits without it).
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-dejavu-core fonts-freefont-ttf libfribidi0 >/dev/null
           python3 -m pip install --quiet Pillow==12.0.0
-          for lang in en he; do
+          FRAME_RC=0
+          LANGS="en he"
+          [ "$INTL" = "false" ] || LANGS="$LANGS $STORE_LANGS_INTL"
+          for lang in $LANGS; do
             mkdir -p "store-shots/raw-$lang" "store-shots/raw-ipad-$lang"
             for f in store-shots/store-$lang-*.png; do [ -f "$f" ] && cp "$f" "store-shots/raw-$lang/${f#store-shots/store-$lang-}"; done
             for f in store-shots/store-ipad-$lang-*.png; do [ -f "$f" ] && cp "$f" "store-shots/raw-ipad-$lang/${f#store-shots/store-ipad-$lang-}"; done
+            # One language failing to frame must not stop the others; the check step below fails the
+            # run for every short set (it runs even when this step fails).
             python3 scripts/store-screenshots/frame.py --input "store-shots/raw-$lang" --manifest scripts/store-screenshots/manifest-simulator.json \
-              --locales "$lang" --sizes ios-6.9 ios-6.5 ios-6.1 --no-feature --out store-framed
+              --locales "$lang" --sizes ios-6.9 ios-6.5 ios-6.1 --no-feature --out store-framed \
+              || { echo "::error::frame.py failed for $lang (iPhone)"; FRAME_RC=1; }
             python3 scripts/store-screenshots/frame.py --input "store-shots/raw-ipad-$lang" --manifest scripts/store-screenshots/manifest-simulator.json \
-              --locales "$lang" --sizes ios-13 --no-feature --out store-framed
+              --locales "$lang" --sizes ios-13 --no-feature --out store-framed \
+              || { echo "::error::frame.py failed for $lang (iPad)"; FRAME_RC=1; }
           done
           python3 - <<'PY'
           import base64, glob, io
@@ -184,12 +399,20 @@ jobs:
               print("\n".join(b[i:i + 76] for i in range(0, len(b), 76)))
               print("=== SHOT-END")
           PY
+          exit $FRAME_RC
       # Every framed set: 5 shots at exactly the store size, no alpha channel. Before the upload
-      # step's own check, so a missing iPad or Hebrew set fails the run instead of shipping short.
+      # step's own check, so a missing iPad, Hebrew or intl set fails the run instead of shipping short.
+      # Fail-closed: unless the run left the intl sets out on purpose (input intl=false), every intl
+      # language is required too, also when the app job failed and its output is empty.
       - name: Check the framed sets
+        if: ${{ !cancelled() }}
+        env:
+          INTL: ${{ needs.app.outputs.intl }}
         run: |
           RC=0
-          for lang in en he; do
+          LANGS="en he"
+          [ "$INTL" = "false" ] || LANGS="$LANGS $STORE_LANGS_INTL"
+          for lang in $LANGS; do
             for size in ios-6.9 ios-6.5 ios-6.1 ios-13; do
               node scripts/store-screenshots/checkShots.js --dir "store-framed/$lang/$size" --rule "$size" --count 5 --label "$lang/$size" || RC=1
             done

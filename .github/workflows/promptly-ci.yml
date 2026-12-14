@@ -56,9 +56,14 @@ jobs:
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    env:
-      # Same feature flags as the EAS preview profile (eas.json).
-      EXPO_PUBLIC_FLAG_BURN_IN: 'on'
+    # B47: no EXPO_PUBLIC_* feature flags, i.e. the production flag set of the store profiles
+    # (eas.json testflight/play/production: burn-in OFF, no Diagnostics overrides), the same as the
+    # iOS CI build, so e2e on both platforms exercises what ships. Until 2026-12-14 this job set
+    # EXPO_PUBLIC_FLAG_BURN_IN=on (the preview profile). Checked before dropping it: no gating flow
+    # uses a burn-in-only element (export-burn-in, caption styles, word highlight), the store flow 11
+    # accepts either captions point ("onboarding-point3(Srt)?"), and the media self-test (flow 16)
+    # calls the native burn-in directly (src/services/mediaSelfTest.ts), not through the flag, so the
+    # native burn-in keeps its gating CI coverage there.
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -73,6 +78,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
       - run: npm ci
       - run: npx expo prebuild --platform android --no-install --clean
+      # B121: allowBackup and backup rules in the generated manifest vs app.json and the backup
+      # disclosure (docs/launch/data-safety-android.md). Read-only. NEW: continue-on-error until its
+      # first CI record (the parser has seen only `expo config --type introspect` output so far);
+      # remove it then, so a mismatch fails the job.
+      - name: Android backup settings after prebuild (B121)
+        continue-on-error: true
+        run: node scripts/androidBackupManifest.js android/app/src/main/AndroidManifest.xml android/app/src/main/res
       # Pre-install the NDK the React Native template pins, with retries: Gradle's on-demand
       # download fails now and then on hosted runners.
       - name: Install NDK
@@ -105,6 +117,24 @@ jobs:
           name: promptly-android-test-apk
           path: promptly/android/app/build/outputs/apk/release/*.apk
           retention-days: 7
+      # B121, as shipped: the manifest after Gradle merged the libraries' manifests into the app's.
+      # Same continue-on-error rule as the prebuild check above.
+      - name: Android backup settings in the merged manifest (B121)
+        continue-on-error: true
+        run: |
+          M=$(find android/app/build/intermediates -path '*release*' -name AndroidManifest.xml -path '*merged_manifest*' 2>/dev/null | sort | head -n 1)
+          [ -n "$M" ] || { echo "::warning::merged release manifest not found under android/app/build/intermediates"; exit 1; }
+          node scripts/androidBackupManifest.js "$M"
+      # B103: APK size in the job summary, whole file and per ABI, against scripts/apk-budget.json
+      # (warns above budget, fails above budget + 10 %). After the upload, so the APK is kept either way.
+      # The budgets are null until the first CI report gives a measured size, so this reports only
+      # for now; continue-on-error goes away together with setting them (same commit).
+      - name: APK size (B103)
+        continue-on-error: true
+        run: |
+          rc=0
+          for f in android/app/build/outputs/apk/release/*.apk; do node scripts/apkSize.js "$f" || rc=1; done
+          exit $rc
 
   # Runs the test APK on an Android emulator with the Maestro flows in .maestro/.
   # Emulator ≠ phone: the camera is a virtual scene and on-device speech may be missing. Camera flows
@@ -215,6 +245,70 @@ jobs:
             promptly/screenshots
           retention-days: 7
 
+  # NEW, NON-GATING (never run on CI yet): wider Android devices, one emulator per matrix entry.
+  #   api35  (B67): API 35 phone. targetSdk is 36 and android-e2e tests API 34 only, where edge-to-edge,
+  #          insets and predictive back are not enforced. Core suite + screen tour + header/status-bar check.
+  #   tablet (B106): Pixel Tablet, API 34. Screen tour (08) in light and dark for large-screen review.
+  # The script always exits 0 and writes results to the job summary; continue-on-error keeps a setup
+  # failure (e.g. a system image or device profile the runner lacks) from failing the run. Promote a
+  # check into android-e2e.sh only after 5 consecutive passing CI runs.
+  android-e2e-wide:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: api35
+            api-level: 35
+            profile: pixel_6
+          - variant: tablet
+            api-level: 34
+            profile: pixel_tablet
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: promptly-android-test-apk
+          path: apk
+      - name: Enable KVM
+        working-directory: .
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Install Maestro
+        working-directory: .
+        run: |
+          # Maestro pinned (security review: installer used to fetch the latest release); bump on purpose.
+          curl -fsSL https://get.maestro.mobile.dev | MAESTRO_VERSION=2.13.0 bash
+          "$HOME/.maestro/bin/maestro" --version 2>/dev/null | grep -qF 2.13.0 || { echo "::error::Maestro is not 2.13.0"; exit 1; }
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          # ImageMagick shrinks the screenshots printed to the log.
+          command -v convert >/dev/null || command -v magick >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick; }
+      - name: Run wider-device checks on emulator (non-gating)
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api-level }}
+          arch: x86_64
+          target: google_apis
+          profile: ${{ matrix.profile }}
+          ram-size: 4096M
+          cores: 4
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+          disable-animations: true
+          working-directory: promptly
+          script: sh ../.github/scripts/android-e2e-wide.sh ${{ matrix.variant }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: promptly-android-e2e-wide-${{ matrix.variant }}
+          path: |
+            promptly/e2e-wide
+            promptly/screenshots
+          retention-days: 7
+
   # Frames the raw Google Play captures that android-e2e takes (play-store-android.sh, en and he)
   # at frame.py's play-phone size, plus the feature graphic, and checks Play's screenshot rules
   # (scripts/store-screenshots/checkShots.js): at least 2 shots per language (5 expected), each
@@ -231,9 +325,8 @@ jobs:
         with:
           name: promptly-android-e2e
           path: promptly/android-e2e
-      # The welcome shot is checked raw but not framed: the CI test APK is built with burn-in on
-      # (android job), so its welcome copy promises captions in the video, which the store build
-      # does not do. The other four store-flow screens do not depend on burn-in.
+      # All five store-flow screens are framed, the welcome shot included: since B47 the CI test APK
+      # has the production flag set (burn-in off), so its welcome copy is the store build's.
       - name: Frame the Play captures (EN + HE, play-phone)
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq fonts-dejavu-core fonts-freefont-ttf >/dev/null
@@ -244,7 +337,6 @@ jobs:
             for f in $(find android-e2e -name "screenshot-store-play-$lang-*.png" | sort); do
               name="${f##*/screenshot-store-play-$lang-}"
               cp "$f" "play-raw-$lang/$name"
-              case "$name" in 1-welcome.png) continue ;; esac
               cp "$f" "play-input-$lang/$name"
             done
             python3 scripts/store-screenshots/frame.py --input "play-input-$lang" --manifest scripts/store-screenshots/manifest-simulator.json \
@@ -268,7 +360,7 @@ jobs:
           for lang in en he; do
             raw="play-raw-$lang"
             node scripts/store-screenshots/checkShots.js --dir "$raw" --rule play-raw --min 2 --expect 5 --label "$lang raw" || RC=1
-            node scripts/store-screenshots/checkShots.js --dir "play-framed/$lang/play-phone" --rule play-phone --min 2 --expect 4 --label "$lang play-phone" || RC=1
+            node scripts/store-screenshots/checkShots.js --dir "play-framed/$lang/play-phone" --rule play-phone --min 2 --expect 5 --label "$lang play-phone" || RC=1
             node scripts/store-screenshots/checkShots.js --dir "play-framed/$lang/play-feature" --rule play-feature --count 1 --label "$lang feature graphic" || RC=1
           done
           exit $RC
@@ -289,15 +381,16 @@ jobs:
     concurrency:
       group: promptly-ci-ios-build-${{ github.ref }}
       cancel-in-progress: false
+    env:
+      # B65: one exact Xcode (Expo SDK 58 needs Xcode 26.4+). 26.6 (17F113) is what macos-26 image
+      # 20261207 ran in every green run so far. Bump on purpose, together with ios-e2e below.
+      XCODE_VERSION: '26.6'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      # Expo SDK 58 Swift packages need Swift tools 6.2 (Xcode 26+): pick the newest installed Xcode.
+      # Exact version, never "newest installed" (that can be a beta); a clear error when it is missing.
       - name: Select Xcode
         working-directory: .
-        run: |
-          XC=$(ls -d /Applications/Xcode_*.app | sort -V | tail -n 1)
-          sudo xcode-select -s "$XC"
-          xcodebuild -version
+        run: bash .github/scripts/select-xcode.sh
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
@@ -305,6 +398,23 @@ jobs:
           cache-dependency-path: promptly/package-lock.json
       - run: npm ci
       - run: npx expo prebuild --platform ios --no-install --clean
+      # B112 (AI readiness, report only, never fails): is the App Attest entitlement in the prebuilt
+      # app? No config plugin adds it today, so "MISSING" is expected while AI is off (ai-proxy.md, F2).
+      - name: App Attest entitlement after prebuild (report only)
+        run: python3 ../.github/scripts/appattest-entitlement.py ios
+      # B58: CocoaPods' download cache only (sources of remote pods such as RevenueCat and
+      # PurchasesHybridCommon, ~1 min of git clones per run). It cannot change the build: CocoaPods
+      # stores each download under its exact version and podspec checksum, and pod install still resolves
+      # from Podfile.lock/podspecs as usual. Podfile.lock is not in the key because it does not exist
+      # yet (ios/ is generated); package-lock.json pins every node module podspec, app.json and plugins/
+      # drive the Podfile, and the Xcode version and runner arch are in the key too. No restore-keys:
+      # any change to those inputs starts from an empty cache. DerivedData, SwiftPM and ccache are NOT
+      # cached (they can change build output if keyed wrong).
+      - name: CocoaPods download cache
+        uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
+        with:
+          path: ~/Library/Caches/CocoaPods/Pods
+          key: promptly-ios-pods-dl-v1-${{ runner.os }}-${{ runner.arch }}-xcode${{ env.XCODE_VERSION }}-${{ hashFiles('promptly/package-lock.json', 'promptly/app.json', 'promptly/plugins/**') }}
       - name: Pod install
         working-directory: promptly/ios
         # CocoaPods fetches some pods (RevenueCat's PurchasesHybridCommon) with an anonymous git clone
@@ -317,6 +427,8 @@ jobs:
         run: |
           git config --global url."https://x-access-token:${GH_READ_TOKEN}@github.com/".insteadOf "https://github.com/"
           pod install
+          # What the pods resolved to (for comparing runs that used the download cache with runs that did not).
+          echo "Podfile.lock sha256: $(shasum -a 256 Podfile.lock | cut -d' ' -f1)"
       - name: Resolve Swift packages
         working-directory: promptly/ios
         run: xcodebuild -resolvePackageDependencies -workspace Promptly.xcworkspace -scheme Promptly 2>&1 | tail -n 60
@@ -363,15 +475,19 @@ jobs:
     concurrency:
       group: promptly-ci-ios-e2e-${{ github.ref }}
       cancel-in-progress: false
+    env:
+      # B65: the same Xcode as ios-build, and one exact simulator model and runtime, so the device and
+      # screenshot sizes do not change when the runner image changes. These are what every green run on
+      # image 20261207 used. ios-e2e.sh fails with the available runtimes/devices if the iPhone is missing.
+      XCODE_VERSION: '26.6'
+      IOS_SIM_RUNTIME: 'iOS 26.5'
+      IOS_SIM_IPHONE: 'iPhone 17 Pro'
+      IOS_SIM_IPAD: 'iPad Pro 13-inch (M5)'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      # Same Xcode as ios-build, so the simulator runtimes match the app's SDK.
       - name: Select Xcode
         working-directory: .
-        run: |
-          XC=$(ls -d /Applications/Xcode_*.app | sort -V | tail -n 1)
-          sudo xcode-select -s "$XC"
-          xcodebuild -version
+        run: bash .github/scripts/select-xcode.sh
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: promptly-ios-sim-app

@@ -73,6 +73,25 @@ counts the PNGs of one set and checks each size against the store's list for tha
 `promptly-store-screenshots` (jobs `screenshots` and `frame`) and in `promptly-ci` (job
 `frame-play`). Its tests are in `__tests__/`.
 
+## CI: `promptly-store-screenshots` (B101, B110)
+
+- **App:** job `app` (Linux) runs `pickCiApp.js` on the GitHub API responses and reuses the
+  `promptly-ios-sim-app` artifact of the newest *successful* `promptly-ci` run for the same commit
+  (its `ios-build` sets no `EXPO_PUBLIC_*` flag, so it is the production flag set; a test checks
+  that). With no such run (for example while `promptly-ci` is still building that commit) job
+  `build-app` builds the app as before. The run summary says which app was used. Run the workflow
+  with `rebuild: true` to build anyway and compare the PNGs.
+- **Languages:** job `screenshots` captures en and he (iPhone and iPad) exactly as before. Job
+  `screenshots-intl` captures es, pt, fr, de and ar with `capture-intl.sh`, one runner for the
+  iPhone and one for the iPad (`STORE_LANGS_INTL` in the workflow; turn it off with `intl: false`).
+  Their sample scripts and simulator locales are `sample_scripts` in `manifest-simulator.json`.
+- **Checks:** each capture job fails unless each of its sets has 5 shots of an accepted Apple size;
+  the frame job frames every language and fails unless every framed set (each language × ios-6.9,
+  ios-6.5, ios-6.1, ios-13) has 5 shots of the exact size.
+- **Review:** the es, pt, fr, de and ar copy (headlines, sublines, taglines, sample scripts) are
+  machine drafts awaiting native review (`native_review_pending` in both manifests). Do not upload
+  those sets before that review.
+
 ## Hebrew / RTL
 
 For `he` the text block is right-aligned and laid out right-to-left. Fonts: Inter (Latin, if
@@ -88,3 +107,7 @@ The script prints whether Pillow has **libraqm**:
   Preview the fallback with `PROMPTLY_NO_RAQM=1`.
 
 The product name "Promptly" (working name, not final) stays Latin in the Hebrew feature graphic.
+
+**Arabic** (`ar`) uses DejaVu Sans (Arabic and Latin in one face) and needs libraqm: Arabic letters
+change shape by position, which the fallback cannot do, so `frame.py` exits with an error for `ar`
+without libraqm. The CI frame job installs `libfribidi0`, which Pillow's wheel loads for libraqm.

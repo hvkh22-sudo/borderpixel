@@ -1,20 +1,51 @@
 # Open a promptly:// link and wait for a text on the screen it leads to.
-# Env: LINK, EXPECT.
-# iOS asks 'Open in "Promptly"?' for a custom-scheme link, sometimes a few seconds late: confirm it
-# when it is there, wait, and confirm once more in case it appeared after the first look.
+# Env: LINK, EXPECT (a text; for a testID use open-link-id.yaml, which handles the dialog the same way).
+#
+# iOS asks 'Open in "Promptly"?' for a custom-scheme link, sometimes several seconds late, and a tap
+# that lands while the alert is still sliding in can be lost (B62: flow 14 failed about 1 run in 11
+# that way). So on iOS, while the expected screen is not there (at most 3 rounds): wait for the
+# alert's "Open" button, tap it, and wait briefly for the screen. Each round ends as soon as the
+# screen shows; the final wait below decides pass or fail, as before.
+# Android shows no such dialog for our scheme: its steps are the previous ones, unchanged (flow 14
+# gates on Android).
 appId: app.promptly.placeholder
 ---
 - openLink: ${LINK}
-- tapOn:
-    text: "Open"
-    optional: true
-- extendedWaitUntil:
-    visible: ${EXPECT}
-    timeout: 8000
-    optional: true
-- tapOn:
-    text: "Open"
-    optional: true
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - repeat:
+          times: 3
+          while:
+            notVisible: ${EXPECT}
+          commands:
+            - extendedWaitUntil:
+                visible:
+                  text: "Open"
+                timeout: 8000
+                optional: true
+            - tapOn:
+                text: "Open"
+                optional: true
+            - extendedWaitUntil:
+                visible: ${EXPECT}
+                timeout: 5000
+                optional: true
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn:
+          text: "Open"
+          optional: true
+      - extendedWaitUntil:
+          visible: ${EXPECT}
+          timeout: 8000
+          optional: true
+      - tapOn:
+          text: "Open"
+          optional: true
 - extendedWaitUntil:
     visible: ${EXPECT}
     timeout: 20000

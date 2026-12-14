@@ -1,0 +1,33 @@
+# Open a promptly:// link and wait for an element (by testID) on the screen it leads to.
+# Env: LINK, EXPECT_ID. Same iOS "Open in Promptly?" handling as open-link.yaml (B62), with an id
+# instead of a text, so it works in every UI language.
+appId: app.promptly.placeholder
+---
+- openLink: ${LINK}
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - repeat:
+          times: 3
+          while:
+            notVisible:
+              id: ${EXPECT_ID}
+          commands:
+            - extendedWaitUntil:
+                visible:
+                  text: "Open"
+                timeout: 8000
+                optional: true
+            - tapOn:
+                text: "Open"
+                optional: true
+            - extendedWaitUntil:
+                visible:
+                  id: ${EXPECT_ID}
+                timeout: 5000
+                optional: true
+- extendedWaitUntil:
+    visible:
+      id: ${EXPECT_ID}
+    timeout: 20000

@@ -1,5 +1,15 @@
 {
   "_note": "Copy for the 5 launch store screenshots (docs/launch/store-listing-draft.md). Honest copy only: no ratings, awards, user counts or unverified claims. 'file' is looked up in the --input folder; missing files are skipped with a warning. The AI Script Studio shot lives in manifest-ai.json and is framed only for a build with AI enabled. scripts/storeClaims.js checks this copy against the production build.",
+  "native_review_pending": {
+    "locales": [
+      "es",
+      "pt",
+      "fr",
+      "de",
+      "ar"
+    ],
+    "note": "B110: the es, pt (Brazil), fr, de and ar taglines, headlines and sublines are machine drafts (2026-12-14, terms from src/localization and store/metadata). Not reviewed by a native speaker (F15): do not upload them before that review. Headlines of these locales are 30 characters or fewer (a test checks it)."
+  },
   "claims_to_verify_before_upload": [
     "02 'Scrolls as you speak': confirm Voice Follow on the real devices (device tests).",
     "05 'stored on your phone' (approved wording; backups are disclosed in Settings > Privacy): true for scripts and videos; AI Studio sends the prompt to the server, so keep the wording about scripts and videos only.",
@@ -8,33 +18,168 @@
   ],
   "tagline": {
     "en": "Teleprompter that follows you",
-    "he": "טלפרומפטר שעוקב אחריכם"
+    "he": "טלפרומפטר שעוקב אחריכם",
+    "es": "Teleprompter que te sigue",
+    "pt": "Teleprompter que segue sua voz",
+    "fr": "Le téléprompteur qui vous suit",
+    "de": "Teleprompter, der dir folgt",
+    "ar": "ملقّن يتابع الصوت"
   },
   "shots": [
     {
       "file": "01-camera-prompter.png",
-      "en": { "headline": "Your script, right under the camera", "subline": "Read naturally while you record. The text stays out of your video." },
-      "he": { "headline": "התסריט שלכם, ממש מתחת למצלמה", "subline": "קוראים בטבעיות בזמן ההקלטה. הטקסט לא נכנס לסרטון." }
+      "en": {
+        "headline": "Your script, right under the camera",
+        "subline": "Read naturally while you record. The text stays out of your video."
+      },
+      "he": {
+        "headline": "התסריט שלכם, ממש מתחת למצלמה",
+        "subline": "קוראים בטבעיות בזמן ההקלטה. הטקסט לא נכנס לסרטון."
+      },
+      "es": {
+        "headline": "Tu guion, bajo la cámara",
+        "subline": "Lee con naturalidad mientras grabas. El texto nunca aparece en tu video."
+      },
+      "pt": {
+        "headline": "Seu roteiro, sob a câmera",
+        "subline": "Leia com naturalidade enquanto grava. O texto nunca aparece no vídeo."
+      },
+      "fr": {
+        "headline": "Votre script, sous la caméra",
+        "subline": "Lisez naturellement pendant que vous filmez. Le texte n’apparaît pas dans la vidéo."
+      },
+      "de": {
+        "headline": "Dein Skript unter der Kamera",
+        "subline": "Lies ganz natürlich, während du aufnimmst. Der Text landet nie im Video."
+      },
+      "ar": {
+        "headline": "النص أسفل الكاميرا مباشرةً",
+        "subline": "قراءة طبيعية أثناء التسجيل. النص لا يظهر في الفيديو."
+      }
     },
     {
       "file": "02-voice-follow.png",
-      "en": { "headline": "Scrolls as you speak", "subline": "Voice Follow moves the script with your voice. Manual and timed modes too." },
-      "he": { "headline": "התסריט זז כשאתם מדברים", "subline": "מעקב קולי מזיז את התסריט לפי הקול שלכם. יש גם גלילה ידנית ומתוזמנת." }
+      "en": {
+        "headline": "Scrolls as you speak",
+        "subline": "Voice Follow moves the script with your voice. Manual and timed modes too."
+      },
+      "he": {
+        "headline": "התסריט זז כשאתם מדברים",
+        "subline": "מעקב קולי מזיז את התסריט לפי הקול שלכם. יש גם גלילה ידנית ומתוזמנת."
+      },
+      "es": {
+        "headline": "Avanza mientras hablas",
+        "subline": "El Seguimiento de voz mueve el guion con tu voz. También puedes desplazarlo a mano o a ritmo fijo."
+      },
+      "pt": {
+        "headline": "Rola enquanto você fala",
+        "subline": "A Rolagem por voz move o roteiro com a sua voz. Também há rolagem manual e em ritmo fixo."
+      },
+      "fr": {
+        "headline": "Il défile quand vous parlez",
+        "subline": "Le Suivi vocal fait avancer le script avec votre voix. Défilement manuel ou à vitesse fixe aussi."
+      },
+      "de": {
+        "headline": "Scrollt, während du sprichst",
+        "subline": "Stimm-Tracking bewegt das Skript mit deiner Stimme. Auch von Hand oder im festen Tempo."
+      },
+      "ar": {
+        "headline": "يتحرك النص مع الكلام",
+        "subline": "المتابعة الصوتية تحرّك النص مع الصوت. ويتوفر أيضًا التمرير اليدوي وبسرعة ثابتة."
+      }
     },
     {
       "file": "03-captions.png",
-      "en": { "headline": "Captions matched to your script", "subline": "Edit them, then export an SRT file with your video." },
-      "he": { "headline": "כתוביות שתואמות לתסריט", "subline": "עורכים אותן ומייצאים קובץ SRT יחד עם הסרטון." }
+      "en": {
+        "headline": "Captions matched to your script",
+        "subline": "Edit them, then export an SRT file with your video."
+      },
+      "he": {
+        "headline": "כתוביות שתואמות לתסריט",
+        "subline": "עורכים אותן ומייצאים קובץ SRT יחד עם הסרטון."
+      },
+      "es": {
+        "headline": "Subtítulos según tu guion",
+        "subline": "Edítalos y exporta un archivo SRT con tu video."
+      },
+      "pt": {
+        "headline": "Legendas fiéis ao roteiro",
+        "subline": "Edite as legendas e exporte um arquivo SRT com o seu vídeo."
+      },
+      "fr": {
+        "headline": "Sous-titres fidèles au script",
+        "subline": "Modifiez-les, puis exportez un fichier SRT avec votre vidéo."
+      },
+      "de": {
+        "headline": "Untertitel nach deinem Skript",
+        "subline": "Bearbeite sie und exportiere eine SRT-Datei mit deinem Video."
+      },
+      "ar": {
+        "headline": "تسميات توضيحية مطابقة للنص",
+        "subline": "تعديلها ثم تصدير ملف SRT مع الفيديو."
+      }
     },
     {
       "file": "05-library.png",
-      "en": { "headline": "All your scripts in one place", "subline": "No account needed. Your scripts and videos are stored on your phone." },
-      "he": { "headline": "כל התסריטים במקום אחד", "subline": "אין צורך בחשבון. התסריטים והסרטונים שלכם נשמרים בטלפון." }
+      "en": {
+        "headline": "All your scripts in one place",
+        "subline": "No account needed. Your scripts and videos are stored on your phone."
+      },
+      "he": {
+        "headline": "כל התסריטים במקום אחד",
+        "subline": "אין צורך בחשבון. התסריטים והסרטונים שלכם נשמרים בטלפון."
+      },
+      "es": {
+        "headline": "Todos tus guiones en un lugar",
+        "subline": "No necesitas una cuenta. Tus guiones y videos se guardan en tu teléfono."
+      },
+      "pt": {
+        "headline": "Seus roteiros em um só lugar",
+        "subline": "Não precisa de conta. Seus roteiros e vídeos ficam guardados no seu celular."
+      },
+      "fr": {
+        "headline": "Tous vos scripts, réunis",
+        "subline": "Aucun compte requis. Vos scripts et vos vidéos sont stockés sur votre téléphone."
+      },
+      "de": {
+        "headline": "Alle Skripte an einem Ort",
+        "subline": "Kein Konto nötig. Deine Skripte und Videos werden auf deinem Handy gespeichert."
+      },
+      "ar": {
+        "headline": "كل النصوص في مكان واحد",
+        "subline": "لا حاجة إلى حساب. تُحفظ النصوص والفيديوهات على الهاتف."
+      }
     },
     {
       "file": "06-export.png",
-      "en": { "headline": "Export without a watermark", "subline": "Save to Photos or share. Free, no watermark." },
-      "he": { "headline": "ייצוא בלי סימן מים", "subline": "שומרים לתמונות או משתפים. בחינם, בלי סימן מים." }
+      "en": {
+        "headline": "Export without a watermark",
+        "subline": "Save to Photos or share. Free, no watermark."
+      },
+      "he": {
+        "headline": "ייצוא בלי סימן מים",
+        "subline": "שומרים לתמונות או משתפים. בחינם, בלי סימן מים."
+      },
+      "es": {
+        "headline": "Exporta sin marca de agua",
+        "subline": "Guarda en Fotos o comparte. Gratis, sin marca de agua."
+      },
+      "pt": {
+        "headline": "Exporte sem marca d'água",
+        "subline": "Salve em Fotos ou compartilhe. Grátis, sem marca d'água."
+      },
+      "fr": {
+        "headline": "Exportez sans filigrane",
+        "subline": "Enregistrez dans Photos ou partagez. Gratuit, sans filigrane."
+      },
+      "de": {
+        "headline": "Export ohne Wasserzeichen",
+        "subline": "In Fotos sichern oder teilen. Kostenlos, ohne Wasserzeichen."
+      },
+      "ar": {
+        "headline": "تصدير بلا علامة مائية",
+        "subline": "الحفظ في الصور أو المشاركة. مجانًا وبلا علامة مائية."
+      }
     }
   ]
 }

@@ -38,6 +38,16 @@ Google's policy, not collection by Promptly, so it adds no Data safety row; the 
 in-app privacy text say data is stored on the device "and in your phone's backups, if you have them
 turned on".
 
+Check (B121): the android CI job reads the generated manifest after `expo prebuild` and the merged
+release manifest after the build (`scripts/androidBackupManifest.js`, steps "Android backup settings
+… (B121)"), prints `allowBackup`, `fullBackupContent` and `dataExtractionRules`, and flags any
+disagreement with app.json or with this section (backup on, Android's default rules). Expected from
+`expo config --type introspect` on 2026-12-14: `android:allowBackup="true"`, no `fullBackupContent`,
+no `dataExtractionRules` (expo-secure-store is installed but its config plugin is not in app.json, so
+it adds no rule files). CI result: pending the first run of that step; record the run ID here. If a
+rule file ever appears (for example by adding the expo-secure-store plugin), update this section and
+the Data safety answers before changing the check.
+
 ## 1. Key definitions used (Google)
 
 - **Collected** means data transmitted off the device by the app or its SDKs. It does *not* need to be shown when it is "only stored in the server memory and retained for no longer than necessary to execute a specific request in real time" (ephemeral processing).

@@ -31,6 +31,8 @@ camera flows, and flows tagged `new` are not listed.
 | 04 captions | camera loop: gate | not run (no camera) | `android-e2e.sh` (camera loop, one retry) |
 | 05 export | camera loop: reported | not run (no camera) | `android-e2e.sh` (camera loop, one retry) |
 | 06 paywall | core run; in Hebrew: reported | core run; in Hebrew: reported | `android-e2e.sh`, `ios-e2e.sh`; Hebrew as for 01 |
+| 01 first-run checklist (tag `new`) | new-flows step: reported | new-flows step: reported | `--include-tags new` in both scripts |
+| 02 editor undo/redo (tag `new`) | new-flows step: reported | new-flows step: reported | `--include-tags new` in both scripts |
 | 06 paywall links (tag `new`) | new-flows step: reported | new-flows step: reported | `--include-tags new` in both scripts |
 | 07 Hebrew | gate (one retry) | reported (one retry) | `hebrew-android.sh`, `ios-e2e.sh` |
 | 08 tour (tag `tour`) | dark and large-text tours: reported | dark, large-text and iPad tours: reported | `dark-android.sh`, `ios-e2e.sh` |
@@ -38,7 +40,9 @@ camera flows, and flows tagged `new` are not listed.
 | 10 AI hidden | core run; in Hebrew: gate | core run; in Hebrew: gate | as for 01 |
 | 11 store (tag `store`) | Play screenshots, en and he: reported (framed and checked by job `frame-play`) | App Store screenshots: workflow `promptly-store-screenshots.yml` | `play-store-android.sh` |
 | 12 help | core run | core run | `android-e2e.sh`, `ios-e2e.sh` |
+| 12 licenses, diagnostics link, copy and paste (tag `new`) | new-flows step: reported | new-flows step: reported | `--include-tags new` in both scripts |
 | 13 prepare, takes | core run | core run | `android-e2e.sh`, `ios-e2e.sh` |
+| 13 retake, delete, Voice Follow mode (tags `new`, `camera`) | new-flows step: reported (records with the emulator camera) | new-flows step: reported (camera-unavailable notice) | `--include-tags new` in both scripts |
 | 14 deep links | core run | tag `ios-flaky`: own step, reported, no retry | `android-e2e.sh`, `ios-e2e.sh` |
 | 14 deep links, not found (tag `new`) | new-flows step: reported | new-flows step: reported | `--include-tags new` in both scripts |
 | 15 settings persist | core run; in Hebrew: gate | core run; in Hebrew: gate | as for 01 |
@@ -47,6 +51,11 @@ camera flows, and flows tagged `new` are not listed.
 | 18 best take (tag `camera`) | camera loop: gate | not run (no camera) | `android-e2e.sh` (camera loop) |
 | 19 safe zone (tags `camera`, `hebrew`) | he and en: gate (screenshot judged by a person) | not run (no camera) | `hebrew-android.sh` |
 | 20 iPad (tag `ipad`) | not run | iPad simulator, portrait and landscape: reported | `ios-e2e.sh` (outside `config.yaml`'s globs; needs `ORIENT`) |
+
+Each e2e script ends with a per-flow table in the job summary (`.github/scripts/e2e-summary.py`, B63,
+report only): Maestro's JUnit output of each run, the B45 gate files, and a `::warning::` when a tour
+folder holds fewer screenshots than `08-tour.yaml` takes. On Android, `safe-zone-side.py` (B70, report
+only) checks that flow 19's screenshots show the wide band on the physical right.
 
 Flows in `extra/`, `offline/` and `upgrade/` are not top-level flows: `android-e2e-extra.sh` (job
 `android-e2e-extra`) and `upgrade-android.sh` / `offline-android.sh` (workflow `promptly-upgrade.yml`)
@@ -78,8 +87,12 @@ run them, all non-gating.
   19-safe-zone.yaml        # (camera, Android CI, gating since B45) safe-zone guide screenshot in Hebrew and English: wide band on the right
   20-ipad.yaml             # (ipad, iPad simulator, non-gating) store path, record entry, paywall; ORIENT=PORTRAIT|LANDSCAPE_LEFT
   06-paywall-links.yaml    # (new, non-gating) Terms and Privacy links leave the app and come back to the paywall
+  01-first-run-checklist.yaml # (new, non-gating; CLEARS APP DATA) Home checklist, Hide, stays hidden after a restart
+  02-editor-undo-redo.yaml # (new, non-gating) type, erase, undo, redo, word count
+  12-licenses-diagnostics.yaml # (new, non-gating) licenses screen; diagnostics link locked until the gesture; Copy report → editor Paste
+  13-take-retake-delete.yaml # (new, camera, non-gating) Android: record, retake, delete; iOS: camera-unavailable notice; mode-voice when shown
   14-deep-links-not-found.yaml # (new, non-gating) stale take, captions, editor and record links; unknown path → +not-found
-  shared/                  # helpers used with runFlow (launch, onboarding, dialogs, back, record)
+  shared/                  # helpers used with runFlow (launch, onboarding, dialogs, back, record, open-link / open-link-id)
   extra/                   # NEW, non-gating Android checks run by .github/scripts/android-e2e-extra.sh: permissions refused (B51),
                            # backup round-trip (B53), killed mid-recording (B54), overlay absent from the file (B55), file-picker import (B56)
   fixtures/                # files the extra/ import flows pick (pushed to /sdcard/Download by the script)
@@ -118,6 +131,11 @@ used as a pause.
    maestro test .maestro/03-record-timed.yaml              # one flow
    maestro test .maestro/07-hebrew-rtl.yaml                # Hebrew (phone set to Hebrew first)
    ```
+   With a development build pass `-e DEV_CLIENT=true` (`maestro test -e DEV_CLIENT=true .maestro/`):
+   `shared/launch.yaml` then always taps through the dev launcher. Without it, launch first waits up to
+   15 s for the app's own first screen and skips the dev-launcher taps when it appears (a release build,
+   as on CI, B59); a dev build still works, it only waits those 15 s per launch. 12 also expects a
+   release build unless `DEV_CLIENT=true` (a dev build opens the diagnostics link without the gesture).
    If the dev launcher does not find Metro on its own, pass the Metro URL (URL-encoded):
    ```bash
    maestro test -e METRO_URL=http%3A%2F%2F192.168.1.20%3A8081 .maestro/

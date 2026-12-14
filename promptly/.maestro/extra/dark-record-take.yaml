@@ -1,0 +1,25 @@
+# B107: dark-mode screenshots of the camera screens the dark tour (08) skips: Prepare, Record (camera
+# ready, countdown, recording), the take preview and the export sheet. For visual review only: the
+# flow asserts that each screen opens, not how it looks.
+# Run by .github/scripts/android-e2e-extra.sh with the emulator in night mode (`cmd uimode night yes`).
+# Camera flow (the emulator's virtual camera). NEW, NON-GATING: never run on CI. Android emulator only.
+appId: app.promptly.placeholder
+---
+- runFlow:
+    file: ../shared/launch.yaml
+    env:
+      CLEAR_STATE: "true"
+- runFlow: ../shared/skip-onboarding.yaml
+- runFlow: ../shared/new-script-to-prepare.yaml
+- takeScreenshot: screenshots/extra-b107-dark-0-prepare
+- runFlow:
+    file: ../shared/record-timed-take.yaml
+    env:
+      SHOT_PREFIX: "extra-b107-dark"
+- tapOn:
+    id: take-export
+- extendedWaitUntil:
+    visible:
+      id: export-save-photos
+    timeout: 10000
+- takeScreenshot: screenshots/extra-b107-dark-5-export-sheet

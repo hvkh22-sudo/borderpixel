@@ -54,6 +54,10 @@ SIZES = {
 }
 FEATURE_GRAPHIC = (1024, 500)
 RTL_LOCALES = {"he", "ar", "fa"}
+# Font family per script ("latin" for every other locale).
+SCRIPT_FONTS = {"he": "hebrew", "ar": "arabic", "fa": "arabic"}
+# Arabic letters change shape by position; only libraqm does that, the visual_order fallback cannot.
+NEEDS_SHAPING = {"ar", "fa"}
 SAMPLE_LABEL = "SAMPLE — replace with real screenshot"
 
 # ---------------------------------------------------------------- fonts / text
@@ -69,6 +73,10 @@ FONT_CANDIDATES = {
                     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"],
     "hebrew-regular": ["/usr/share/fonts/truetype/freefont/FreeSans.ttf",
                        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"],
+    # Arabic (B110): FreeSans has no Arabic glyphs. DejaVu Sans has Arabic and Latin in one face,
+    # so "SRT" inside an Arabic line renders too (with libraqm one font draws the whole line).
+    "arabic-bold": ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"],
+    "arabic-regular": ["/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"],
 }
 # Set PROMPTLY_NO_RAQM=1 to preview the fallback used on machines without libraqm.
 HAS_RAQM = features.check("raqm") and not os.environ.get("PROMPTLY_NO_RAQM")
@@ -132,12 +140,13 @@ def visual_order(text: str) -> str:
 class Text:
     """Measures and draws one line in a given direction."""
 
-    def __init__(self, rtl: bool):
+    def __init__(self, rtl: bool, language: str = "he"):
         self.rtl = rtl
+        self.language = language
 
     def kwargs(self) -> dict:
         if self.rtl and HAS_RAQM:
-            return {"direction": "rtl", "language": "he"}
+            return {"direction": "rtl", "language": self.language}
         return {}
 
     def prepare(self, s: str) -> str:
@@ -263,8 +272,8 @@ def compose_shot(shot: Image.Image, headline: str, subline: str, size: tuple[int
                  locale: str) -> Image.Image:
     W, H = size
     rtl = locale in RTL_LOCALES
-    t = Text(rtl)
-    kind = "hebrew" if rtl else "latin"
+    t = Text(rtl, locale)
+    kind = SCRIPT_FONTS.get(locale, "latin")
     margin = round(W * 0.08)
     text_w = W - 2 * margin
     canvas = background(W, H)
@@ -306,8 +315,8 @@ def compose_shot(shot: Image.Image, headline: str, subline: str, size: tuple[int
 def compose_feature(tagline: str, locale: str) -> Image.Image:
     W, H = FEATURE_GRAPHIC
     rtl = locale in RTL_LOCALES
-    t = Text(rtl)
-    kind = "hebrew" if rtl else "latin"
+    t = Text(rtl, locale)
+    kind = SCRIPT_FONTS.get(locale, "latin")
     canvas = Image.new("RGBA", (W, H))
     # Horizontal gradient for the wide banner.
     canvas.paste(vertical_gradient(H, W, VIOLET_TOP, DEEP).rotate(90, expand=True)
@@ -400,6 +409,11 @@ def main() -> None:
         ap.error("--input is required (or use --make-samples)")
 
     print(f"libraqm: {'yes (full bidi shaping)' if HAS_RAQM else 'no (simple RTL fallback)'}")
+    unshaped = sorted(set(args.locales) & NEEDS_SHAPING)
+    if unshaped and not HAS_RAQM:
+        # Without shaping every Arabic letter is drawn in its isolated form: unreadable, never upload.
+        sys.exit(f"error: {', '.join(unshaped)} needs Pillow with libraqm (and libfribidi); "
+                 "install libraqm0/libfribidi0, or leave these locales out")
     manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
     written = 0
     for idx, shot_cfg in enumerate(manifest["shots"], start=1):

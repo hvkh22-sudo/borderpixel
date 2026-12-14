@@ -1,0 +1,125 @@
+# Open-source licenses, the diagnostics deep link, Copy report and editor paste (B68).
+#   1. In a release build promptly://settings/diagnostics must NOT open Diagnostics before the hidden
+#      gesture (it lands on Settings; src/features/diagnostics/tapUnlock.ts). Skipped with DEV_CLIENT=true
+#      (a dev build opens it directly).
+#   2. Settings › Open-source licenses: the list opens and the first entry expands to its license text.
+#   3. The hidden gesture (5 taps on the version) opens Diagnostics; afterwards the deep link opens it too.
+#   4. Copy report, then paste it into a new script with the editor's Paste button; undo removes it.
+# English UI. Ends with an empty script, which the editor discards on leaving (B100).
+# NEW, non-gating: runs in the `--include-tags new` step of android-e2e.sh and ios-e2e.sh until it has
+# a passing CI record (then drop `new` and list it in config.yaml's flowsOrder).
+appId: app.promptly.placeholder
+tags:
+  - new
+---
+- runFlow: shared/launch.yaml
+- runFlow: shared/skip-onboarding.yaml
+
+# --- 1. Locked deep link (release builds) ---
+- runFlow:
+    when:
+      true: ${typeof DEV_CLIENT === 'undefined' || DEV_CLIENT !== 'true'}
+    commands:
+      - runFlow:
+          file: shared/open-link-id.yaml
+          env:
+            LINK: promptly://settings/diagnostics
+            EXPECT_ID: appearance-system
+      - assertNotVisible:
+          id: diagnostics-copy
+      - takeScreenshot: screenshots/12d-1-diagnostics-link-locked
+
+# --- 2. Licenses (fresh start, so the screen stack is Home › Settings) ---
+- runFlow: shared/launch.yaml
+- runFlow: shared/skip-onboarding.yaml
+- tapOn:
+    id: home-settings
+- scrollUntilVisible:
+    element:
+      id: settings-licenses
+    direction: DOWN
+- tapOn:
+    id: settings-licenses
+- extendedWaitUntil:
+    visible:
+      id: "license-.*"
+    timeout: 10000
+- tapOn:
+    id: "license-.*"
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: license-text
+    timeout: 5000
+- takeScreenshot: screenshots/12d-2-license-text
+- runFlow: shared/go-back.yaml
+
+# --- 3. Unlock with the hidden gesture, then the deep link opens Diagnostics ---
+- scrollUntilVisible:
+    element:
+      id: settings-version
+    direction: DOWN
+# 5 taps, each within 1.5 s of the previous one: one command (as in 16-media-selftest.yaml).
+- tapOn:
+    id: settings-version
+    repeat: 5
+    delay: 150
+- extendedWaitUntil:
+    visible:
+      id: diagnostics-copy
+    timeout: 10000
+- runFlow: shared/go-back.yaml
+- runFlow:
+    file: shared/open-link-id.yaml
+    env:
+      LINK: promptly://settings/diagnostics
+      EXPECT_ID: diagnostics-copy
+
+# --- 4. Copy report, paste it into a new script ---
+- tapOn:
+    id: diagnostics-copy
+- extendedWaitUntil:
+    visible:
+      id: diagnostics-notice
+    timeout: 10000
+- takeScreenshot: screenshots/12d-3-report-copied
+# A restart gives a known screen stack; the system clipboard keeps the report.
+- runFlow: shared/launch.yaml
+- runFlow: shared/skip-onboarding.yaml
+- runFlow: shared/open-create.yaml
+- tapOn:
+    id: create-blank
+- extendedWaitUntil:
+    visible:
+      id: editor-body
+    timeout: 10000
+- tapOn:
+    id: editor-paste
+# iOS may ask before an app reads the pasteboard.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          text: "Allow Paste"
+          optional: true
+- extendedWaitUntil:
+    visible:
+      text: "(?s)Promptly diagnostics report.*"
+    timeout: 10000
+- assertNotVisible:
+    id: editor-paste-empty
+- takeScreenshot: screenshots/12d-4-pasted
+# Paste is one undo step: undo returns to the empty script.
+- tapOn:
+    id: editor-undo
+- extendedWaitUntil:
+    visible:
+      id: editor-stats
+      text: "0 words.*"
+    timeout: 5000
+- runFlow: shared/go-back.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-create
+    timeout: 10000

@@ -1,34 +1,220 @@
 {
   "_note": "Captions for the screens the iOS Simulator can capture (promptly-store-screenshots, flow 11). The camera screen needs a real phone (manifest.json shot 01). Honest copy only: every line describes what the captured screen shows. The 'file' names are the flow's screenshots without the language tag.",
+  "native_review_pending": {
+    "locales": [
+      "es",
+      "pt",
+      "fr",
+      "de",
+      "ar"
+    ],
+    "note": "B110: the es, pt (Brazil), fr, de and ar taglines, headlines, sublines and sample scripts are machine drafts (2026-12-14, terms from src/localization and store/metadata). Not reviewed by a native speaker (F15): do not upload these sets before that review. Headlines of these locales are 30 characters or fewer (a test checks it)."
+  },
   "tagline": {
     "en": "Teleprompter that follows you",
-    "he": "טלפרומפטר שעוקב אחריכם"
+    "he": "טלפרומפטר שעוקב אחריכם",
+    "es": "Teleprompter que te sigue",
+    "pt": "Teleprompter que segue sua voz",
+    "fr": "Le téléprompteur qui vous suit",
+    "de": "Teleprompter, der dir folgt",
+    "ar": "ملقّن يتابع الصوت"
   },
   "shots": [
     {
       "file": "3-setup.png",
-      "en": { "headline": "Your script, right under the camera", "subline": "Pick the format, the scrolling and the look before you record." },
-      "he": { "headline": "התסריט שלכם, ממש מתחת למצלמה", "subline": "בוחרים פורמט, גלילה ותצוגה לפני ההקלטה." }
+      "en": {
+        "headline": "Your script, right under the camera",
+        "subline": "Pick the format, the scrolling and the look before you record."
+      },
+      "he": {
+        "headline": "התסריט שלכם, ממש מתחת למצלמה",
+        "subline": "בוחרים פורמט, גלילה ותצוגה לפני ההקלטה."
+      },
+      "es": {
+        "headline": "Tu guion, bajo la cámara",
+        "subline": "Elige el formato, el desplazamiento y el aspecto antes de grabar."
+      },
+      "pt": {
+        "headline": "Seu roteiro, sob a câmera",
+        "subline": "Escolha o formato, a rolagem e a aparência antes de gravar."
+      },
+      "fr": {
+        "headline": "Votre script, sous la caméra",
+        "subline": "Choisissez le format, le défilement et l’apparence avant de filmer."
+      },
+      "de": {
+        "headline": "Dein Skript unter der Kamera",
+        "subline": "Wähle Format, Scrollen und Ansicht, bevor du aufnimmst."
+      },
+      "ar": {
+        "headline": "النص أسفل الكاميرا مباشرةً",
+        "subline": "اختيار الصيغة والتمرير والمظهر قبل التسجيل."
+      }
     },
     {
       "file": "2-editor.png",
-      "en": { "headline": "Write it, see if it fits", "subline": "The editor shows whether your script fits 15, 30, 60 or 90 seconds." },
-      "he": { "headline": "כותבים ורואים אם זה נכנס", "subline": "העורך מראה אם התסריט נכנס ב-15, 30, 60 או 90 שניות." }
+      "en": {
+        "headline": "Write it, see if it fits",
+        "subline": "The editor shows whether your script fits 15, 30, 60 or 90 seconds."
+      },
+      "he": {
+        "headline": "כותבים ורואים אם זה נכנס",
+        "subline": "העורך מראה אם התסריט נכנס ב-15, 30, 60 או 90 שניות."
+      },
+      "es": {
+        "headline": "Escribe y mira si cabe",
+        "subline": "El editor te muestra si tu guion cabe en 15, 30, 60 o 90 segundos."
+      },
+      "pt": {
+        "headline": "Escreva e veja se cabe",
+        "subline": "O editor mostra se o seu roteiro cabe em 15, 30, 60 ou 90 segundos."
+      },
+      "fr": {
+        "headline": "Écrivez, voyez si ça tient",
+        "subline": "L’éditeur indique si votre script tient en 15, 30, 60 ou 90 secondes."
+      },
+      "de": {
+        "headline": "Sieh sofort, ob es passt",
+        "subline": "Der Editor zeigt, ob dein Skript in 15, 30, 60 oder 90 Sekunden passt."
+      },
+      "ar": {
+        "headline": "كتابة النص ومعرفة مدته",
+        "subline": "يوضح المحرر إن كان النص يناسب 15 أو 30 أو 60 أو 90 ثانية."
+      }
     },
     {
       "file": "5-templates.png",
-      "en": { "headline": "Start from a proven structure", "subline": "Eight templates with blanks to fill in: tips, stories, reviews and more." },
-      "he": { "headline": "מתחילים ממבנה שעובד", "subline": "שמונה תבניות עם מקומות למילוי: טיפים, סיפורים, ביקורות ועוד." }
+      "en": {
+        "headline": "Start from a proven structure",
+        "subline": "Eight templates with blanks to fill in: tips, stories, reviews and more."
+      },
+      "he": {
+        "headline": "מתחילים ממבנה שעובד",
+        "subline": "שמונה תבניות עם מקומות למילוי: טיפים, סיפורים, ביקורות ועוד."
+      },
+      "es": {
+        "headline": "Empieza con una plantilla",
+        "subline": "Ocho plantillas con espacios para completar: consejos, historias, reseñas y más."
+      },
+      "pt": {
+        "headline": "Comece com um modelo pronto",
+        "subline": "Oito modelos com espaços para preencher: dicas, histórias, avaliações e mais."
+      },
+      "fr": {
+        "headline": "Partez d’un modèle éprouvé",
+        "subline": "Huit modèles à compléter, pour des astuces, des histoires, des avis et plus."
+      },
+      "de": {
+        "headline": "Starte mit einer Vorlage",
+        "subline": "Acht Vorlagen mit Lücken zum Ausfüllen: Tipps, Geschichten, Bewertungen und mehr."
+      },
+      "ar": {
+        "headline": "البدء من بنية مجرّبة",
+        "subline": "ثمانية قوالب بفراغات للتعبئة: نصائح وقصص ومراجعات والمزيد."
+      }
     },
     {
       "file": "4-home.png",
-      "en": { "headline": "All your scripts in one place", "subline": "No account needed. Your scripts and videos are stored on your phone." },
-      "he": { "headline": "כל התסריטים במקום אחד", "subline": "אין צורך בחשבון. התסריטים והסרטונים שלכם נשמרים בטלפון." }
+      "en": {
+        "headline": "All your scripts in one place",
+        "subline": "No account needed. Your scripts and videos are stored on your phone."
+      },
+      "he": {
+        "headline": "כל התסריטים במקום אחד",
+        "subline": "אין צורך בחשבון. התסריטים והסרטונים שלכם נשמרים בטלפון."
+      },
+      "es": {
+        "headline": "Todos tus guiones en un lugar",
+        "subline": "No necesitas una cuenta. Tus guiones y videos se guardan en tu teléfono."
+      },
+      "pt": {
+        "headline": "Seus roteiros em um só lugar",
+        "subline": "Não precisa de conta. Seus roteiros e vídeos ficam guardados no seu celular."
+      },
+      "fr": {
+        "headline": "Tous vos scripts, réunis",
+        "subline": "Aucun compte requis. Vos scripts et vos vidéos sont stockés sur votre téléphone."
+      },
+      "de": {
+        "headline": "Alle Skripte an einem Ort",
+        "subline": "Kein Konto nötig. Deine Skripte und Videos werden auf deinem Handy gespeichert."
+      },
+      "ar": {
+        "headline": "كل النصوص في مكان واحد",
+        "subline": "لا حاجة إلى حساب. تُحفظ النصوص والفيديوهات على الهاتف."
+      }
     },
     {
       "file": "1-welcome.png",
-      "en": { "headline": "Record your first take in minutes", "subline": "A short guide, then straight to recording." },
-      "he": { "headline": "הטייק הראשון תוך דקות", "subline": "הסבר קצר, ומיד להקלטה." }
+      "en": {
+        "headline": "Record your first take in minutes",
+        "subline": "A short guide, then straight to recording."
+      },
+      "he": {
+        "headline": "הטייק הראשון תוך דקות",
+        "subline": "הסבר קצר, ומיד להקלטה."
+      },
+      "es": {
+        "headline": "Tu primera toma en minutos",
+        "subline": "Una guía breve y directo a grabar."
+      },
+      "pt": {
+        "headline": "Primeira tomada em minutos",
+        "subline": "Um guia rápido e direto para a gravação."
+      },
+      "fr": {
+        "headline": "Première prise en minutes",
+        "subline": "Un court guide, puis place à l’enregistrement."
+      },
+      "de": {
+        "headline": "Dein erster Take in Minuten",
+        "subline": "Eine kurze Einführung, dann direkt zur Aufnahme."
+      },
+      "ar": {
+        "headline": "أول لقطة خلال دقائق",
+        "subline": "شرح قصير، ثم إلى التسجيل مباشرةً."
+      }
     }
-  ]
+  ],
+  "sample_scripts": {
+    "_note": "The script typed into the editor by flow 11 (TITLE, BODY) per capture language. en and he are also written inline in promptly-store-screenshots.yml (a test keeps them equal); the others are read from here by capture-intl.sh, which also sets the simulator to apple_languages / apple_locale.",
+    "en": {
+      "title": "3 habits for better videos",
+      "body": "Hey everyone! Today I want to share three simple habits that changed the way I record videos. First, write your script before you hit record. Second, read it out loud once. Third, keep your takes short and easy to fix."
+    },
+    "he": {
+      "title": "3 הרגלים לסרטונים טובים יותר",
+      "body": "היי לכולם! היום אני רוצה לשתף שלושה הרגלים פשוטים ששינו את הדרך שבה אני מקליט סרטונים. ראשית, כתבו את התסריט לפני שלוחצים על הקלטה. שנית, קראו אותו בקול פעם אחת. ושלישית, שמרו על טייקים קצרים."
+    },
+    "es": {
+      "apple_languages": "es-MX",
+      "apple_locale": "es_MX",
+      "title": "3 hábitos para mejores videos",
+      "body": "¡Hola a todos! Hoy quiero compartir tres hábitos sencillos que cambiaron mi forma de grabar videos. Primero, escribe tu guion antes de darle a grabar. Segundo, léelo en voz alta una vez. Tercero, haz tomas cortas y fáciles de corregir."
+    },
+    "pt": {
+      "apple_languages": "pt-BR",
+      "apple_locale": "pt_BR",
+      "title": "3 hábitos para vídeos melhores",
+      "body": "Oi, pessoal! Hoje quero compartilhar três hábitos simples que mudaram o jeito como eu gravo vídeos. Primeiro, escreva o roteiro antes de apertar o botão de gravar. Segundo, leia em voz alta uma vez. Terceiro, faça tomadas curtas e fáceis de corrigir."
+    },
+    "fr": {
+      "apple_languages": "fr-FR",
+      "apple_locale": "fr_FR",
+      "title": "3 habitudes pour de meilleures vidéos",
+      "body": "Salut tout le monde ! Aujourd’hui, je veux partager trois habitudes simples qui ont changé ma façon de filmer. D’abord, écrivez votre script avant d’appuyer sur enregistrer. Ensuite, lisez-le une fois à voix haute. Enfin, gardez des prises courtes et faciles à corriger."
+    },
+    "de": {
+      "apple_languages": "de-DE",
+      "apple_locale": "de_DE",
+      "title": "3 Gewohnheiten für bessere Videos",
+      "body": "Hallo zusammen! Heute möchte ich drei einfache Gewohnheiten teilen, die verändert haben, wie ich Videos aufnehme. Erstens: Schreib dein Skript, bevor du auf Aufnahme tippst. Zweitens: Lies es einmal laut vor. Drittens: Halte deine Takes kurz und leicht zu korrigieren."
+    },
+    "ar": {
+      "apple_languages": "ar-SA",
+      "apple_locale": "ar_SA",
+      "title": "3 عادات لفيديوهات أفضل",
+      "body": "مرحبًا بالجميع! اليوم أشارك ثلاث عادات بسيطة غيّرت طريقتي في تسجيل الفيديوهات. أولًا، كتابة النص قبل الضغط على التسجيل. ثانيًا، قراءته بصوت عالٍ مرة واحدة. ثالثًا، الحفاظ على لقطات قصيرة وسهلة التعديل."
+    }
+  }
 }

@@ -1,5 +1,6 @@
 # App Store screenshot drafts (non-camera screens) with realistic content.
-# Env: LANG_TAG (en|he) names the files; TITLE and BODY are the sample script shown in the shots.
+# Env: LANG_TAG names the files (en, he, ipad-en, ipad-he; B110: es, pt, fr, de, ar and ipad-<lang>);
+# TITLE and BODY are the sample script shown in the shots (scripts/store-screenshots/manifest-simulator.json).
 # CLEARS APP DATA. Run on its own (excluded from full runs by the "store" tag), e.g.
 #   maestro test -e LANG_TAG=en -e TITLE="..." -e BODY="..." .maestro/11-store.yaml
 appId: app.promptly.placeholder
@@ -33,8 +34,10 @@ tags:
           timeout: 30000
 - assertVisible:
     id: onboarding-point2
-# The captions point: point3Srt in store builds; point3 where burn-in is on (the Android CI test
-# APK). frame-play does not frame that welcome shot (its copy is not the store build's).
+# The captions point: point3Srt in store builds (and, since B47, in the Android CI test APK, which
+# no longer sets the burn-in flag); point3 where burn-in is on (EAS preview builds). frame-play still
+# skips the welcome shot from the time the CI APK had burn-in on; re-enable it after a CI run shows
+# the point3Srt welcome shot.
 - assertVisible:
     id: "onboarding-point3(Srt)?"
 - takeScreenshot: screenshots/store-${LANG_TAG}-1-welcome

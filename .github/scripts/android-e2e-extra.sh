@@ -14,6 +14,10 @@
 #        with a screenshot taken while recording (overlay-marker-record.yaml). Emulator evidence only.
 #   B56  import through the real file picker (DocumentsUI): .txt and .md from Create, and a backup
 #        file twice from Settings › Privacy (the second import adds nothing) (import-*.yaml).
+#   B107 dark-mode screenshots of Prepare, Record, the take preview and the export sheet (the dark tour
+#        skips the camera screens) (dark-record-take.yaml). For human review.
+#   B108 the app icon in the launcher (home screen and app drawer), light and dark, with a zoomed crop
+#        of the icon. For human review; the check only finds the "Promptly" label in the drawer.
 # Run from promptly/ by reactivecircus/android-emulator-runner (emulator booted, test APK in ../apk).
 # Needs ffmpeg/ffprobe on the host (installed by the job). The emulator image allows `adb root`, which
 # is used to kill the app process and to read its files; it runs first, because it restarts adbd.
@@ -65,6 +69,41 @@ adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 
 adb shell input keyevent KEYCODE_HOME
 adb logcat -c
 (adb logcat -v time > "$OUT/logcat.txt" &)
+
+# --- B108: app icon in the launcher, light and dark ---
+echo "--- B108: app icon in the launcher (light and dark; for review, non-gating)"
+mkdir -p "$OUT/b108"
+CONVERT=$(command -v magick || command -v convert || true)
+SIZE=$(adb shell wm size | tr -d '\r' | grep -o -E '[0-9]+x[0-9]+' | tail -n 1)
+W=${SIZE%x*} ; H=${SIZE#*x}
+ICON_FOUND=""
+for mode in light dark; do
+  if [ "$mode" = dark ]; then adb shell cmd uimode night yes; else adb shell cmd uimode night no; fi
+  sleep 3
+  adb shell input keyevent KEYCODE_HOME ; sleep 2
+  adb exec-out screencap -p > "$OUT/b108/screenshot-b108-home-$mode.png"
+  # adb install does not put an icon on the home screen; the app drawer (swipe up) lists every app.
+  adb shell input swipe $((W / 2)) $((H * 4 / 5)) $((W / 2)) $((H / 5)) 300 ; sleep 3
+  adb exec-out screencap -p > "$OUT/b108/screenshot-b108-drawer-$mode.png"
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  B=$(adb shell cat /sdcard/ui.xml | grep -o -E '(text|content-desc)="Promptly"[^>]*bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -n 1 | grep -o -E '[0-9]+' | tail -n 4 | tr '\n' ' ')
+  if [ -n "$B" ]; then
+    ICON_FOUND="$ICON_FOUND $mode"
+    # shellcheck disable=SC2086
+    set -- $B
+    # Crop around the drawer cell (icon and label), with a margin, at 3x for a readable preview.
+    if [ -n "$CONVERT" ]; then
+      X=$(( $1 > 24 ? $1 - 24 : 0 )) ; Y=$(( $2 > 24 ? $2 - 24 : 0 ))
+      "$CONVERT" "$OUT/b108/screenshot-b108-drawer-$mode.png" -crop "$(( $3 - $1 + 48 ))x$(( $4 - $2 + 48 ))+$X+$Y" +repage -resize 300% "$OUT/b108/screenshot-b108-icon-$mode.png"
+    fi
+  fi
+  adb shell input keyevent KEYCODE_HOME
+done
+adb shell cmd uimode night no ; sleep 2
+case "$ICON_FOUND" in
+  *light*dark*) result "B108 launcher icon" "PASS (\"Promptly\" found in the app drawer, light and dark; review the b108 screenshots)" ;;
+  *) result "B108 launcher icon" "INCONCLUSIVE (\"Promptly\" found in the app drawer in:${ICON_FOUND:- neither mode}; review the b108 screenshots)" ;;
+esac
 
 # --- B51: camera and microphone refused ---
 echo "--- B51: camera and microphone refused (non-gating)"
@@ -186,6 +225,18 @@ for t in txt md backup; do
   if flow "b56-$t" ".maestro/extra/import-$t.yaml"; then result "B56 import $t" "PASS"
   else result "B56 import $t" "FAIL (non-gating)"; fi
 done
+
+# --- B107: dark-mode record and take screens ---
+echo "--- B107: dark-mode Prepare, Record, take and export screens (for review, non-gating)"
+mkdir -p "$OUT/b107"
+adb shell cmd uimode night yes ; sleep 3
+if flow b107-dark .maestro/extra/dark-record-take.yaml; then B107=PASS; else B107="FAIL (non-gating)"; fi
+adb shell cmd uimode night no ; sleep 2
+N=0
+for f in $(find screenshots "$OUT/out-b107-dark" -name 'extra-b107-dark-*.png' 2>/dev/null | sort -u); do
+  cp "$f" "$OUT/b107/screenshot-$(basename "$f")" && N=$((N + 1))
+done
+result "B107 dark record/take screens" "$B107, $N screenshot(s) for review"
 
 # --- Diagnostics (always) ---
 echo "--- crash lines naming $APP during these checks (reported)"

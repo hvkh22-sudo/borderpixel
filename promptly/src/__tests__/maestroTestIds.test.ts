@@ -37,11 +37,13 @@ function referencedIds(): { file: string; id: string }[] {
   const out: { file: string; id: string }[] = [];
   for (const file of flowFiles) {
     for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
-      const m = /^\s*(?:-\s+)?id:\s*(.+)$/.exec(line);
+      // `id: x`, and `EXPECT_ID: x` passed to shared/open-link-id.yaml (which uses `id: ${EXPECT_ID}`).
+      const m = /^\s*(?:-\s+)?(?:id|EXPECT_ID):\s*(.+)$/.exec(line);
       if (!m) continue;
       for (const id of expandIds(unquote(m[1]!))) {
-        // Android system ids (com.android.permissioncontroller:id/...) are not ours.
-        if (id.includes(':') || NON_APP_IDS.has(id)) continue;
+        // Android system ids (com.android.permissioncontroller:id/...) are not ours; `${VAR}` is a
+        // helper's parameter, checked where a caller passes it.
+        if (id.includes(':') || id.startsWith('${') || NON_APP_IDS.has(id)) continue;
         out.push({ file: path.relative(ROOT, file), id });
       }
     }
