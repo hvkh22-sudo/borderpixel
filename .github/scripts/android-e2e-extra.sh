@@ -132,7 +132,12 @@ else result "B51 save without media permission" "FAIL (non-gating; flow $MEDIA_F
 echo "--- B53: backup round-trip (bmgr, local transport; non-gating)"
 mkdir -p "$OUT/b53"
 if flow b53-before .maestro/extra/backup-before.yaml; then
-  adb shell am force-stop "$APP"
+  # Close the app without force-stop: Android skips packages in the stopped state when it picks what
+  # to back up ("Backup is not allowed" on run 49360909000), whatever allowBackup says. HOME then
+  # `am kill` ends the process so the database is closed, and leaves the package not stopped.
+  adb shell input keyevent KEYCODE_HOME
+  sleep 1
+  adb shell am kill "$APP"
   adb shell bmgr enable true
   adb shell bmgr activate true >/dev/null 2>&1
   echo "  transports:"; adb shell bmgr list transports | sed 's/^/    /'
@@ -151,8 +156,10 @@ if flow b53-before .maestro/extra/backup-before.yaml; then
   sleep 5
   if adb shell ls "$DATA/cache/b53-excluded-probe.txt" >/dev/null 2>&1; then PROBE="the cache probe came back (cache should be excluded)"; else PROBE=""; fi
   echo "  app data after the restore:"; adb shell "du -sk $DATA/files $DATA/databases $DATA/cache 2>/dev/null" | sed 's/^/    /'
-  if ! grep -q -i 'success' "$OUT/b53/backupnow.txt"; then
-    result "B53 backup round-trip" "FAIL (non-gating; bmgr backupnow did not report success, see the log)"
+  # Judge by the app's own line: "@pm@ with result: Success" and "Backup finished" print even when
+  # the app itself was refused.
+  if ! grep -q -F "Package $APP with result: Success" "$OUT/b53/backupnow.txt"; then
+    result "B53 backup round-trip" "FAIL (non-gating; bmgr backupnow did not back up $APP: $(sed -n "s/^Package $APP with result: //p" "$OUT/b53/backupnow.txt" | head -n 1))"
   elif flow b53-after .maestro/extra/backup-after.yaml && [ -z "$PROBE" ]; then
     result "B53 backup round-trip" "PASS (script restored, cache file not restored)"
   else
