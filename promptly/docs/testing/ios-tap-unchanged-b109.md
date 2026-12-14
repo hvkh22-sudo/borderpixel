@@ -145,6 +145,14 @@ No app guard can swallow these taps (synchronous `router.push` or `replace`, no 
    - Run at least 1,500 immediate-mode taps. At 0.2 %, that should show about 3 events.
 5. **Flag slow taps.** In `print-e2e-diagnostics.sh`, flag any tap step over 10 s, so stalls show up next to the failure.
 
+**Done in CI scripts (2026-12-14, wave 7; report only, not yet run on CI):** step 3 (`ios-stress.sh`
+prints the `lost*-*.png` shots, at most 20), step 4 except the volume (`create-blank` and
+`onboarding-start` targets, four time buckets, one `PROBE-TALLY` line per probe run; a relaunch round
+takes about 32 s, so one 180-minute job cannot reach 1,500 immediate taps and the tallies have to be
+summed over runs), and step 5 (`=== SLOW-TAP` lines from `print-e2e-diagnostics.sh`, passed flows
+included). The buckets measure from "source screen seen" to the end of the tap step, not from Home's
+first frame, which Maestro cannot see.
+
 ## Proposed fix (test harness; no app change justified yet)
 
 1. **One shared "tap and expect" helper.** For example `.maestro/shared/tap-expect.yaml` with `TAP_ID`, `EXPECT_ID` and `WAIT_MS`:

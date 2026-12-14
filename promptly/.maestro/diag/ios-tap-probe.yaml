@@ -1,25 +1,44 @@
 # Diagnostic flow, not part of CI gating (only top-level flows run in a suite; see config.yaml).
-# Measures how often a tap on Home's Settings button is accepted by the driver but Settings does
-# not open, the shape of the unexplained single iOS failures in flows 01, 02, 10 and 12.
-# Each round relaunches the app (or, in MODE=back, comes back from Settings) and taps once.
-# A lost tap leaves a screenshot probe/lost-<MODE>-<round>.png; if the second tap is lost too it
-# also leaves probe/lost2-<MODE>-<round>.png. The caller counts the files.
-# Env: MODE = immediate (tap as soon as Home is visible, as flow 12 does)
-#             delayed   (wait 3 s on Home first)
-#             back      (tap right after returning from Settings, mid-transition)
+# Measures how often a tap is accepted by the driver but the expected screen does not open, the shape
+# of the unexplained single iOS failures in flows 01, 02, 10 and 12 (B109,
+# docs/testing/ios-tap-unchanged-b109.md). Run by .github/scripts/ios-stress.sh, which counts the files.
+# Env: TARGET = settings         (default) tap Home's `home-settings`, expect Settings (`appearance-system`)
+#               create-blank     open the create sheet (one `home-create` tap), tap `create-blank`,
+#                                expect the editor (`editor-body`); each round adds one blank script
+#               onboarding-start relaunch with cleared data, tap `onboarding-start`, expect Home
+#      MODE   = immediate (tap as soon as the source screen is visible, as flow 12 does)
+#               delayed   (wait 3 s on the source screen first)
+#               back      (settings only: tap right after returning from Settings, mid-transition)
 #      ROUNDS = number of rounds.
+# Every round relaunches the app, except MODE=back, which comes back from Settings instead.
+# Files (relative to the working directory, promptly/):
+#   probe/lost-<MODE>-<TARGET>-<round>.png   the expected screen did not appear (a lost tap)
+#   probe/lost2-<MODE>-settings-<round>.png  settings only: a second, optional tap was lost too. The
+#        first loss is recorded before it, so it hides nothing; it only tells a dead screen from a
+#        one-off loss.
+#   probe/lost-<MODE>-home-create-<round>.png create-blank only: the create sheet did not open after the
+#        single `home-create` tap. Counted, never retapped; the round then makes no create-blank tap.
+#   probe/tally-<MODE>-<TARGET>-n<rounds>-pre<lost home-create>-t<a>_<b>_<c>_<d>-l<a>_<b>_<c>_<d>.png
+#        one per finished run: taps (t) and lost taps (l) per bucket of the time from the moment the
+#        source screen was seen to the end of the tap step: under 3 s, 3-5 s, 5-10 s, 10 s or more.
+#        In delayed mode the 3 s wait is part of that time. No tally file = the run did not finish.
 appId: app.promptly.placeholder
 ---
 - runFlow: ../shared/launch.yaml
 - runFlow: ../shared/skip-onboarding.yaml
-- evalScript: ${output.n = 0}
+- evalScript: "${output.target = (typeof TARGET === 'undefined' || TARGET === '') ? 'settings' : TARGET}"
+- evalScript: "${output.tapId = output.target === 'settings' ? 'home-settings' : output.target}"
+- evalScript: "${output.expectId = output.target === 'settings' ? 'appearance-system' : output.target === 'create-blank' ? 'editor-body' : 'home-create'}"
+- evalScript: ${output.n = 0, output.pre = 0, output.seen = Date.now()}
+- evalScript: ${output.t0 = 0, output.t1 = 0, output.t2 = 0, output.t3 = 0}
+- evalScript: ${output.l0 = 0, output.l1 = 0, output.l2 = 0, output.l3 = 0}
 - repeat:
     times: ${ROUNDS}
     commands:
-      - evalScript: ${output.n = output.n + 1}
+      - evalScript: ${output.n = output.n + 1, output.skip = false}
       - runFlow:
           when:
-            true: ${MODE !== 'back'}
+            true: ${MODE !== 'back' && output.target !== 'onboarding-start'}
           commands:
             - launchApp:
                 permissions:
@@ -28,6 +47,41 @@ appId: app.promptly.placeholder
                 visible:
                   id: home-create
                 timeout: 30000
+            - evalScript: ${output.seen = Date.now()}
+      - runFlow:
+          when:
+            true: ${output.target === 'onboarding-start'}
+          commands:
+            - launchApp:
+                clearState: true
+                permissions:
+                  all: allow
+            - extendedWaitUntil:
+                visible:
+                  id: onboarding-start
+                timeout: 30000
+            - evalScript: ${output.seen = Date.now()}
+      # create-blank: one tap opens the sheet. No second tap: a lost home-create tap is counted and
+      # shown (pre), and the round makes no create-blank tap.
+      - runFlow:
+          when:
+            true: ${output.target === 'create-blank'}
+          commands:
+            - tapOn:
+                id: home-create
+            - extendedWaitUntil:
+                visible:
+                  id: create-blank
+                timeout: 10000
+                optional: true
+            - evalScript: ${output.seen = Date.now()}
+            - runFlow:
+                when:
+                  notVisible:
+                    id: create-blank
+                commands:
+                  - evalScript: ${output.pre = output.pre + 1, output.skip = true}
+                  - takeScreenshot: probe/lost-${MODE}-home-create-${output.n}
       - runFlow:
           when:
             true: ${MODE === 'delayed'}
@@ -37,41 +91,79 @@ appId: app.promptly.placeholder
                   id: maestro-wait-never-present
                 timeout: 3000
                 optional: true
-      - tapOn:
-          id: home-settings
-      - extendedWaitUntil:
-          visible:
-            id: appearance-system
-          timeout: 5000
-          optional: true
       - runFlow:
           when:
-            notVisible:
-              id: appearance-system
+            true: ${!output.skip}
           commands:
-            - takeScreenshot: probe/lost-${MODE}-${output.n}
             - tapOn:
-                id: home-settings
-                optional: true
-            - extendedWaitUntil:
-                visible:
-                  id: appearance-system
-                timeout: 5000
-                optional: true
+                id: ${output.tapId}
+            # Bucket by the time from "source screen seen" to the end of the tap step.
+            - evalScript: ${output.dt = Date.now() - output.seen}
+            - evalScript: "${output.b = output.dt < 3000 ? 0 : output.dt < 5000 ? 1 : output.dt < 10000 ? 2 : 3}"
+            - evalScript: ${output['t' + output.b] = output['t' + output.b] + 1}
+            # Settings has opened within 5 s in every probe round so far (unchanged). The other two
+            # screens are replaced from a sheet or after onboarding, and a transition took up to 10.4 s
+            # on a busy simulator, so they get 10 s before the round counts as a lost tap.
+            - runFlow:
+                when:
+                  true: ${output.target === 'settings'}
+                commands:
+                  - extendedWaitUntil:
+                      visible:
+                        id: ${output.expectId}
+                      timeout: 5000
+                      optional: true
+            - runFlow:
+                when:
+                  true: ${output.target !== 'settings'}
+                commands:
+                  - extendedWaitUntil:
+                      visible:
+                        id: ${output.expectId}
+                      timeout: 10000
+                      optional: true
             - runFlow:
                 when:
                   notVisible:
-                    id: appearance-system
+                    id: ${output.expectId}
                 commands:
-                  - takeScreenshot: probe/lost2-${MODE}-${output.n}
-      # Back to Home for the next round (in MODE=back the next tap follows this immediately).
+                  - evalScript: ${output['l' + output.b] = output['l' + output.b] + 1}
+                  - takeScreenshot: probe/lost-${MODE}-${output.target}-${output.n}
+                  # Settings only (the probe's original diagnostic): a second, optional tap after the
+                  # loss is already recorded, to tell a dead screen from a one-off loss.
+                  - runFlow:
+                      when:
+                        true: ${output.target === 'settings'}
+                      commands:
+                        - tapOn:
+                            id: home-settings
+                            optional: true
+                        - extendedWaitUntil:
+                            visible:
+                              id: appearance-system
+                            timeout: 5000
+                            optional: true
+                        - runFlow:
+                            when:
+                              notVisible:
+                                id: appearance-system
+                            commands:
+                              - takeScreenshot: probe/lost2-${MODE}-settings-${output.n}
+      # MODE=back: back to Home for the next round, whose tap follows this immediately. The other
+      # modes relaunch the app at the start of the next round, so they skip this.
       - runFlow:
           when:
-            visible:
-              id: appearance-system
+            true: ${MODE === 'back'}
           commands:
-            - runFlow: ../shared/go-back.yaml
-      - extendedWaitUntil:
-          visible:
-            id: home-settings
-          timeout: 10000
+            - runFlow:
+                when:
+                  visible:
+                    id: appearance-system
+                commands:
+                  - runFlow: ../shared/go-back.yaml
+            - extendedWaitUntil:
+                visible:
+                  id: home-settings
+                timeout: 10000
+            - evalScript: ${output.seen = Date.now()}
+- takeScreenshot: probe/tally-${MODE}-${output.target}-n${output.n}-pre${output.pre}-t${output.t0}_${output.t1}_${output.t2}_${output.t3}-l${output.l0}_${output.l1}_${output.l2}_${output.l3}

@@ -14,6 +14,30 @@ for DIR in "$@"; do
   echo "files (first 12, screenshots taken by flows omitted):"
   find "$DIR" -type f ! -path '*/takeScreenshot/*' | sort | head -n 12 | sed 's/^/  /'
   find "$DIR" -name 'commands*.json' | sort | while read -r f; do
+    # B109: flag every tap step that took more than 10 s, in passed flows too (report only). Both tap
+    # steps over 60 s seen in CI were lost taps, and a stall shows up here next to the failure.
+    python3 - "$f" <<'PY' || true
+import json, sys
+try:
+    cmds = json.load(open(sys.argv[1]))
+except Exception:
+    sys.exit(0)
+if not isinstance(cmds, list):
+    sys.exit(0)
+for i, c in enumerate(cmds):
+    if not isinstance(c, dict):
+        continue
+    cmd = c.get("command") or {}
+    meta = c.get("metadata") or {}
+    if not isinstance(cmd, dict) or not cmd or not isinstance(meta, dict):
+        continue
+    name = next(iter(cmd.keys()))
+    dur = meta.get("duration")
+    if "tap" not in name.lower() or not isinstance(dur, (int, float)) or dur <= 10000:
+        continue
+    detail = json.dumps(cmd.get(name, {}), ensure_ascii=False)[:120]
+    print(f"=== SLOW-TAP {dur / 1000:.1f}s (over 10 s) step {i + 1} {meta.get('status', '?')} {name} {detail} in {sys.argv[1]}")
+PY
     # A flow's commands file lists each command with its status; print the failed flows only.
     if grep -q '"FAILED"' "$f"; then
       echo "=== FLOW-FAILED $f"

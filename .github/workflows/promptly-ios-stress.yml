@@ -1,8 +1,10 @@
 # Manual stress run on the iOS Simulator: measures how often a tap is accepted but leads nowhere
-# (the unexplained single iOS failures in flows 01, 02, 10, 12) and repeats the gating core suite.
+# (the unexplained single iOS failures in flows 01, 02, 10, 12; B109), repeats flow 14 (B62) and the
+# gating core suite.
 # Reuses the simulator app of an earlier promptly-ci run (no build). Not part of the regular CI;
 # also runs nightly and writes a per-flow pass/fail table to the run summary.
-# Last started by a push: 2026-12-09 night (flow 17 now in the core suite).
+# Last started by a push: 2026-12-09 night (flow 17 now in the core suite). Changed 2026-12-14: B109
+# wider probe and lost-tap shots, B62 flow 14 x20.
 name: promptly-ios-stress
 
 on:
@@ -20,11 +22,14 @@ on:
         description: promptly-ci run id whose promptly-ios-sim-app to test (default the newest not expired)
         required: false
       probe_rounds:
-        description: Tap-probe rounds per mode (immediate, delayed, back)
+        description: Tap-probe rounds per mode and target (settings immediate/delayed/back, create-blank, onboarding-start)
         default: '20'
       suite_rounds:
         description: How many times to repeat the core suite
         default: '3'
+      flow14_rounds:
+        description: How many times to repeat flow 14 (deep links; B62 needs 20 of 20)
+        default: '20'
 
 permissions:
   contents: read
@@ -66,15 +71,16 @@ jobs:
           MAESTRO_DRIVER_STARTUP_TIMEOUT: '240000'
           PROBE_ROUNDS: ${{ inputs.probe_rounds || '20' }}
           SUITE_ROUNDS: ${{ inputs.suite_rounds || '3' }}
+          FLOW14_ROUNDS: ${{ inputs.flow14_rounds || '20' }}
         run: |
-          [[ "$PROBE_ROUNDS" =~ ^[0-9]+$ && "$SUITE_ROUNDS" =~ ^[0-9]+$ ]] || { echo "::error::rounds must be numbers"; exit 1; }
+          [[ "$PROBE_ROUNDS" =~ ^[0-9]+$ && "$SUITE_ROUNDS" =~ ^[0-9]+$ && "$FLOW14_ROUNDS" =~ ^[0-9]+$ ]] || { echo "::error::rounds must be numbers"; exit 1; }
           XC=$(ls -d /Applications/Xcode_*.app | sort -V | tail -n 1); sudo xcode-select -s "$XC"
           UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print(next(x['udid'] for k,v in sorted(d.items(),reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
           xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
           (cd app && ditto -x -k Promptly-sim.zip .)
           xcrun simctl install "$UDID" app/Promptly.app
           xcrun simctl launch "$UDID" app.promptly.placeholder ; sleep 20
-          bash .github/scripts/ios-stress.sh "$UDID" "$PROBE_ROUNDS" "$SUITE_ROUNDS"
+          bash .github/scripts/ios-stress.sh "$UDID" "$PROBE_ROUNDS" "$SUITE_ROUNDS" "$FLOW14_ROUNDS"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always() && steps.pick.outputs.run != ''
         with:

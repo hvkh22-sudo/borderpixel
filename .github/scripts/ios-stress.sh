@@ -1,31 +1,88 @@
 #!/bin/bash
-# iOS simulator stress run (manual workflow promptly-ios-stress). Two parts:
-#  1. the tap probe (.maestro/diag/ios-tap-probe.yaml) in three modes, counting taps that were
-#     accepted but did not open Settings;
-#  2. the gating core suite repeated SUITE_ROUNDS times, counting failures per flow.
-# Prints per-flow details for every failure. Always exits 0: the printed tally is the result.
-# Usage: ios-stress.sh <udid> <probe rounds per mode> <suite rounds>
-UDID=$1; PROBE=${2:-20}; SUITE=${3:-3}
+# iOS simulator stress run (workflow promptly-ios-stress). Three parts, all report only:
+#  1. the tap probe (.maestro/diag/ios-tap-probe.yaml, B109): Home's Settings button in three modes,
+#     plus `create-blank` (create sheet -> editor) and `onboarding-start` (cleared data -> Home), each
+#     counting taps that were accepted but did not open the expected screen, per time bucket, and
+#     printing the lost-tap screenshots into the log;
+#  2. flow 14 (deep links, tagged ios-flaky) repeated FLOW14_ROUNDS times (B62: the tag comes off only
+#     after 20 of 20 here). This does not change ios-e2e.sh, where flow 14 stays non-gating;
+#  3. the gating core suite repeated SUITE_ROUNDS times, counting failures per flow.
+# Prints per-flow details for every failure. Always exits 0: the printed tallies are the result.
+# Usage: ios-stress.sh <udid> <probe rounds per mode and target> <suite rounds> [<flow 14 rounds>]
+UDID=$1; PROBE=${2:-20}; SUITE=${3:-3}; FLOW14=${4:-20}
 cd "$(dirname "$0")/../../promptly" || exit 0
 mkdir -p e2e-stress probe
-echo "=== part 1: tap probe, $PROBE rounds per mode"
-for MODE in immediate delayed back; do
+
+echo "=== part 1: tap probe, $PROBE rounds per mode and target"
+# B109 asks for at least 1,500 immediate-mode taps before reading the rate (0.2 % would then show about
+# 3 lost taps). A relaunch round took about 32 s in run 49214478742, so one run gives a few dozen; the
+# PROBE-TALLY lines are meant to be summed over runs (see docs/testing/ios-tap-unchanged-b109.md).
+IMMEDIATE_TAPS=0
+PROBE_ROWS=""
+for RUN in settings:immediate settings:delayed settings:back create-blank:immediate onboarding-start:immediate; do
+  TARGET=${RUN%%:*}; MODE=${RUN#*:}; tag="$MODE-$TARGET"
   start=$(date +%s)
-  maestro --device "$UDID" test -e MODE=$MODE -e ROUNDS=$PROBE .maestro/diag/ios-tap-probe.yaml \
-    --test-output-dir "e2e-stress/probe-$MODE" > "e2e-stress/probe-$MODE.log" 2>&1
+  maestro --device "$UDID" test -e MODE="$MODE" -e TARGET="$TARGET" -e ROUNDS="$PROBE" .maestro/diag/ios-tap-probe.yaml \
+    --test-output-dir "e2e-stress/probe-$tag" > "e2e-stress/probe-$tag.log" 2>&1
   code=$?
-  lost=$(find . -path '*probe*' -name "lost-$MODE-*.png" | wc -l | tr -d ' ')
-  lost2=$(find . -path '*probe*' -name "lost2-$MODE-*.png" | wc -l | tr -d ' ')
-  echo "probe $MODE: exit $code, lost first taps $lost/$PROBE, lost second taps $lost2, $(( $(date +%s) - start )) s"
+  lost=$(find . -path '*probe*' -name "lost-$tag-*.png" | wc -l | tr -d ' ')
+  lost2=$(find . -path '*probe*' -name "lost2-$tag-*.png" | wc -l | tr -d ' ')
+  echo "probe $MODE $TARGET: exit $code, lost first taps $lost/$PROBE, lost second taps $lost2, $(( $(date +%s) - start )) s"
+  # The flow names one screenshot after its counters when it finishes:
+  # tally-<MODE>-<TARGET>-n<rounds>-pre<lost home-create>-t<4 buckets>-l<4 buckets>.png
+  tally=$(find . -path '*probe*' -name "tally-$tag-n*.png" | head -n 1)
+  if [ -n "$tally" ]; then
+    t=$(basename "$tally" .png)
+    rounds=$(echo "$t" | sed -E 's/.*-n([0-9]+)-pre.*/\1/')
+    pre=$(echo "$t" | sed -E 's/.*-pre([0-9]+)-t.*/\1/')
+    taps=$(echo "$t" | sed -E 's/.*-t([0-9_]+)-l.*/\1/')
+    lostb=$(echo "$t" | sed -E 's/.*-l([0-9_]+)$/\1/')
+    total=$(echo "$taps" | tr '_' '\n' | awk '{ s += $1 } END { print s + 0 }')
+    lostsum=$(echo "$lostb" | tr '_' '\n' | awk '{ s += $1 } END { print s + 0 }')
+    echo "PROBE-TALLY mode=$MODE target=$TARGET rounds=$rounds taps=$total lost=$lostsum home-create-lost=$pre"
+    echo "  taps per bucket (source screen seen -> end of tap step; <3s 3-5s 5-10s >=10s): ${taps//_/ }"
+    echo "  lost per bucket:                                                              ${lostb//_/ }"
+    [ "$MODE" = immediate ] && IMMEDIATE_TAPS=$((IMMEDIATE_TAPS + total))
+    PROBE_ROWS="$PROBE_ROWS| $MODE | $TARGET | $total | $lostsum | ${taps//_/ \/ } | ${lostb//_/ \/ } |
+"
+  else
+    echo "PROBE-TALLY mode=$MODE target=$TARGET none (the probe did not finish; counts above are from the lost-tap files only)"
+    PROBE_ROWS="$PROBE_ROWS| $MODE | $TARGET | - | $lost | did not finish | - |
+"
+  fi
   # Proof the probe ran as intended (artifacts are not readable from every environment): taps made,
-  # Settings seen opening, and waits that ran out (WARNED) in Maestro's own step log.
-  taps=$(grep -c 'Tap on id: home-settings\.\.\. COMPLETED' "e2e-stress/probe-$MODE.log")
-  opened=$(grep -c 'Assert that.*appearance-system is visible\.\.\. COMPLETED' "e2e-stress/probe-$MODE.log")
-  warned=$(grep -c 'Assert that.*appearance-system is visible\.\.\. WARNED' "e2e-stress/probe-$MODE.log")
-  echo "  steps: $taps taps on Settings, $opened times Settings seen open, $warned waits for Settings ran out"
-  [ "$code" != 0 ] && tail -n 25 "e2e-stress/probe-$MODE.log"
+  # the expected screen seen opening, and waits that ran out (WARNED) in Maestro's own step log.
+  # Maestro lists a repeated command once, so these read 1 for a finished run.
+  steps=$(grep -c 'Tap on id: .*\.\.\. COMPLETED' "e2e-stress/probe-$tag.log")
+  opened=$(grep -c 'Assert that.* is visible\.\.\. COMPLETED' "e2e-stress/probe-$tag.log")
+  warned=$(grep -c 'Assert that.* is visible\.\.\. WARNED' "e2e-stress/probe-$tag.log")
+  echo "  steps: $steps tap steps, $opened waits that saw their screen, $warned waits that ran out"
+  [ "$code" != 0 ] && tail -n 25 "e2e-stress/probe-$tag.log"
 done
-echo "=== part 2: core suite x $SUITE"
+echo "immediate-mode taps in this run: $IMMEDIATE_TAPS (B109 wants at least 1,500 in total; sum PROBE-TALLY lines over runs)"
+# B109: the lost-tap screenshots, readable from the log alone (at most 20; the counts above are complete).
+echo "--- lost-tap screenshots (B109)"
+for d in probe e2e-stress; do sh ../.github/scripts/print-failure-shots.sh "$d" 'lost*-*.png' 20; done
+
+echo "=== part 2: flow 14 (deep links) x $FLOW14 (B62; report only, ios-e2e.sh is unchanged)"
+F14_PASS=0
+i=1
+while [ "$i" -le "$FLOW14" ]; do
+  maestro --device "$UDID" test .maestro/14-deep-links.yaml \
+    --test-output-dir "e2e-stress/flow14-$i" --debug-output "e2e-stress/flow14-debug-$i" > "e2e-stress/flow14-$i.log" 2>&1
+  code=$?
+  if [ "$code" = 0 ]; then F14_PASS=$((F14_PASS + 1)); echo "flow 14 round $i: PASS"
+  else
+    echo "flow 14 round $i: FAIL (exit $code)"
+    tail -n 15 "e2e-stress/flow14-$i.log" | sed 's/^/  /'
+    sh ../.github/scripts/print-e2e-diagnostics.sh "e2e-stress/flow14-debug-$i" "e2e-stress/flow14-$i" 2>/dev/null \
+      | grep -v -E '^[A-Za-z0-9+/=]{200,}$' | head -n 150
+  fi
+  i=$((i + 1))
+done
+echo "flow 14: $F14_PASS/$FLOW14 passed"
+
+echo "=== part 3: core suite x $SUITE"
 i=1
 while [ "$i" -le "$SUITE" ]; do
   maestro --device "$UDID" test .maestro/ --exclude-tags camera,hebrew,tour,store,ios-flaky,selftest,new \
@@ -39,14 +96,21 @@ while [ "$i" -le "$SUITE" ]; do
   i=$((i + 1))
 done
 echo "=== tally"
-grep -h -o -E '^\[Failed\] [^ ]+' e2e-stress/suite-*.log | sort | uniq -c || true
+grep -h -o -E '^\[Failed\] [^ ]+' e2e-stress/suite-*.log 2>/dev/null | sort | uniq -c || true
 echo "(no line above = no core flow failed)"
 # Per-flow table (passed / failed over all rounds) for the run summary.
-TABLE=$(grep -h -o -E '^\[(Passed|Failed)\] [^ ]+' e2e-stress/suite-*.log | awk '
+TABLE=$(grep -h -o -E '^\[(Passed|Failed)\] [^ ]+' e2e-stress/suite-*.log 2>/dev/null | awk '
   { flow=$2; if ($1=="[Passed]") p[flow]++; else f[flow]++; seen[flow]=1 }
   END { for (k in seen) printf "| %s | %d | %d |\n", k, p[k]+0, f[k]+0 }' | sort)
 echo "$TABLE"
+echo "flow 14: $F14_PASS/$FLOW14"
 if [ -n "$GITHUB_STEP_SUMMARY" ]; then
-  { echo "### iOS core suite x $SUITE: per-flow tally"; echo; echo "| Flow | Passed | Failed |"; echo "|---|---|---|"; echo "$TABLE"; } >> "$GITHUB_STEP_SUMMARY"
+  {
+    echo "### iOS core suite x $SUITE: per-flow tally"; echo; echo "| Flow | Passed | Failed |"; echo "|---|---|---|"; echo "$TABLE"
+    echo; echo "### Flow 14 (deep links) x $FLOW14: $F14_PASS passed (B62 needs 20/20)"
+    echo; echo "### Tap probe (B109): $IMMEDIATE_TAPS immediate-mode taps"; echo
+    echo "| Mode | Target | Taps | Lost | Taps per bucket (<3 / 3-5 / 5-10 / >=10 s) | Lost per bucket |"; echo "|---|---|---|---|---|---|"
+    printf '%s' "$PROBE_ROWS"
+  } >> "$GITHUB_STEP_SUMMARY"
 fi
 exit 0

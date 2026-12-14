@@ -176,8 +176,9 @@ and are not part of this doc change.
    (Subscribe, Restore, price and renewal terms, Terms and Privacy) is no longer pinned: it scrolls
    right after the plans, so it cannot cover half the screen and the terms stay next to the button
    (`src/app/__tests__/paywallLargeText.test.tsx` renders it at font scale 1, 1.3, 2.0, 3.12 and in
-   landscape). CI's large-text tours still use font scale 1.3 on Android and `accessibility-extra-large`
-   on iOS; a 2.0 / AX5 run and its screenshots are still to do (`.github/scripts/`, not changed here).
+   landscape). CI's iOS large-text tour now runs at AX5 (`accessibility-extra-extra-extra-large`,
+   `.github/scripts/ios-e2e.sh`, non-gating, 2026-12-14); its first CI run and a review of its
+   screenshots are still to do. Android's tour still uses font scale 1.3; a 2.0 run is still to do.
 8. Hebrew: new strings in `a11y.*` need native-speaker review with a screen reader.
 
 ## Not fixed / follow-ups
