@@ -15,8 +15,20 @@ import { CaptionPreview } from '../../features/captions/CaptionPreview';
 import { CaptionStylePicker } from '../../features/captions/CaptionStylePicker';
 import {
   activeWordIndex,
+  applyCaptionEdit,
   assessTranscript,
+  canNudgeCue,
   capCueLines,
+  clampShift,
+  countMatches,
+  formatCueTime,
+  NUDGE_STEP_MS,
+  nudgeCue,
+  replaceInCues,
+  splitCueAtCursor,
+  undoCaptionEdit,
+  type CaptionHistory,
+  type CueEdge,
   cueHasWordTiming,
   correctWithScript,
   cueAt,
@@ -30,13 +42,12 @@ import {
   segmentWords,
   segmentsToWords,
   shiftAll,
-  splitCue,
   updateCueText,
   type Cue,
 } from '../../features/captions/captions';
 import { CAPTION_STYLES, type CaptionPosition, type CaptionStyleId } from '../../features/captions/captionStyles';
 import { useAnnounce } from '../../hooks/useAnnounce';
-import { formatClock, t } from '../../localization/i18n';
+import { currentLanguage, formatClock, t } from '../../localization/i18n';
 import { contentDirectionStyle, flipInRtl } from '../../localization/layoutDirection';
 import { track } from '../../services/analytics';
 import { support } from '../../services/deviceSupport';
@@ -52,6 +63,19 @@ import { MAX_FONT_SCALE, radius, readable, spacing, touchTarget } from '../../th
 
 type Phase = 'idle' | 'working' | 'ready' | 'error';
 
+const EMPTY_HISTORY: CaptionHistory = { present: { cues: [], shiftMs: 0 }, past: [] };
+
+/** Seconds for the shift readout, e.g. "0.3" / "0,3" (Latin digits, like every other number here). */
+function formatSeconds(ms: number): string {
+  const v = Math.abs(ms) / 1000;
+  const lang = currentLanguage();
+  try {
+    return v.toLocaleString(`${lang === 'pt' ? 'pt-BR' : lang}-u-nu-latn`, { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+  } catch {
+    return String(v);
+  }
+}
+
 export default function CaptionsEditor() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors } = useTheme();
@@ -60,7 +84,20 @@ export default function CaptionsEditor() {
   // The take is gone (deleted, or a stale link): say so instead of a Generate button that does nothing.
   const [missing, setMissing] = useState(false);
   const [scriptBody, setScriptBody] = useState('');
-  const [cues, setCues] = useState<Cue[]>([]);
+  // B115: the cues, the shift-all total and the undo steps. Every cue edit goes through editCues or
+  // shiftBy, so Undo covers text, split, merge, delete, nudge, shift and replace alike.
+  const [history, setHistory] = useState<CaptionHistory>(EMPTY_HISTORY);
+  const cues = history.present.cues;
+  /** New captions (loaded or generated): nothing to undo, no shift yet. */
+  const startFrom = (c: Cue[]) => setHistory({ present: { cues: c, shiftMs: 0 }, past: [] });
+  /** The cue whose start/end buttons are open. */
+  const [timingFor, setTimingFor] = useState<string | null>(null);
+  /** Last cursor position reported by each cue's field (split at the cursor). */
+  const cursorRef = useRef<Record<string, number>>({});
+  const [findOpen, setFindOpen] = useState(false);
+  const [findText, setFindText] = useState('');
+  const [replaceText, setReplaceText] = useState('');
+  const [replacedCount, setReplacedCount] = useState<number | null>(null);
   const [phase, setPhase] = useState<Phase>('idle');
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [notes, setNotes] = useState<string[]>([]);
@@ -96,7 +133,7 @@ export default function CaptionsEditor() {
       if (r?.cues?.length) {
         // Cues saved before the two-line cap are split here, so the list matches the preview and no
         // field holds more than its maxLength (Android would cut the text to fit).
-        setCues(capCueLines(r.cues));
+        startFrom(capCueLines(r.cues));
         setStyleId(r.captionStyle ?? 'clean');
         setPosition(r.captionPosition);
         setPhase('ready');
@@ -148,7 +185,7 @@ export default function CaptionsEditor() {
         );
       }
       setNotes(n);
-      setCues(segmentWords(words));
+      startFrom(segmentWords(words));
       setDirty(true);
       setPhase('ready');
       setJustGenerated(true);
@@ -201,10 +238,33 @@ export default function CaptionsEditor() {
       { text: t('captions.regenerate'), style: 'destructive', onPress: () => setPhase('idle') },
     ]);
   };
-  const editCues = (f: (c: Cue[]) => Cue[]) => {
-    setCues(f);
+  /** `key`: a run of edits with the same key (typing in one caption, repeated taps) is one undo step. */
+  const editCues = (f: (c: Cue[]) => Cue[], key?: string) => {
+    setHistory((h) => applyCaptionEdit(h, { cues: f(h.present.cues), shiftMs: h.present.shiftMs }, key));
     setDirty(true);
   };
+  const shiftBy = (deltaMs: number) => {
+    setHistory((h) => {
+      const applied = clampShift(h.present.cues, deltaMs);
+      return applyCaptionEdit(h, { cues: shiftAll(h.present.cues, applied), shiftMs: h.present.shiftMs + applied }, 'shift');
+    });
+    setDirty(true);
+  };
+  const undo = () => {
+    setHistory(undoCaptionEdit);
+    setDirty(true);
+  };
+  const nudge = (cueId: string, edge: CueEdge, deltaMs: number) => editCues((c) => nudgeCue(c, cueId, edge, deltaMs), `nudge:${cueId}:${edge}`);
+  const matchCount = useMemo(() => countMatches(cues, findText), [cues, findText]);
+  const replaceAll = () => {
+    setReplacedCount(matchCount);
+    editCues((c) => replaceInCues(c, findText, replaceText).cues);
+  };
+  const findStatus = replacedCount !== null ? t('captions.replaced', { n: replacedCount }) : t('captions.matches', { n: matchCount });
+  useAnnounce(replacedCount !== null ? findStatus : null);
+  const shiftMs = history.present.shiftMs;
+  const shiftLabel =
+    shiftMs === 0 ? t('captions.shiftNone') : t(shiftMs > 0 ? 'captions.shiftLater' : 'captions.shiftEarlier', { s: formatSeconds(shiftMs) });
   // Generated captions can take minutes and live only in this screen until saved: if the app goes to
   // the background (where the OS may close it), save them so the work is not lost.
   const backgroundSave = useRef<() => void>(() => {});
@@ -368,9 +428,53 @@ export default function CaptionsEditor() {
           />
           <View style={styles.shiftRow}>
             <Text variant="callout">{t('captions.shiftAll')}</Text>
-            <IconButton icon="play-back" iconStyle={flipInRtl()} label={t('a11y.shiftEarlier')} onPress={() => editCues((c) => shiftAll(c, -100))} />
-            <IconButton icon="play-forward" iconStyle={flipInRtl()} label={t('a11y.shiftLater')} onPress={() => editCues((c) => shiftAll(c, 100))} />
+            <IconButton icon="play-back" iconStyle={flipInRtl()} label={t('a11y.shiftEarlier')} onPress={() => shiftBy(-NUDGE_STEP_MS)} />
+            <IconButton icon="play-forward" iconStyle={flipInRtl()} label={t('a11y.shiftLater')} onPress={() => shiftBy(NUDGE_STEP_MS)} />
+            <Text testID="captions-shift-total" variant="caption" muted accessibilityLiveRegion="polite" style={styles.timeText}>
+              {shiftLabel}
+            </Text>
           </View>
+          <Button testID="captions-find-toggle" label={t('captions.findReplace')} icon="search" variant="ghost" selected={findOpen} onPress={() => setFindOpen((o) => !o)} />
+          {findOpen ? (
+            <View style={styles.findPanel}>
+              <TextInput
+                testID="captions-find"
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
+                value={findText}
+                onChangeText={(v) => {
+                  setFindText(v);
+                  setReplacedCount(null);
+                }}
+                placeholder={t('captions.find')}
+                placeholderTextColor={colors.textMuted}
+                accessibilityLabel={t('captions.find')}
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={[styles.findInput, { color: colors.text, borderColor: colors.border }, contentDirectionStyle(findText)]}
+              />
+              <TextInput
+                testID="captions-replace"
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
+                value={replaceText}
+                onChangeText={(v) => {
+                  setReplaceText(v);
+                  setReplacedCount(null);
+                }}
+                placeholder={t('captions.replaceWith')}
+                placeholderTextColor={colors.textMuted}
+                accessibilityLabel={t('captions.replaceWith')}
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={[styles.findInput, { color: colors.text, borderColor: colors.border }, contentDirectionStyle(replaceText)]}
+              />
+              <View style={styles.shiftRow}>
+                <Text variant="caption" muted accessibilityLiveRegion="polite" style={styles.flex}>
+                  {findText ? findStatus : ''}
+                </Text>
+                <Button testID="captions-replace-all" label={t('captions.replaceAll')} variant="secondary" disabled={matchCount === 0} onPress={replaceAll} />
+              </View>
+            </View>
+          ) : null}
           <Button testID="captions-regenerate" label={t('captions.regenerate')} icon="refresh" variant="ghost" onPress={regenerate} />
         </View>
       )}
@@ -396,6 +500,7 @@ export default function CaptionsEditor() {
         ListHeaderComponent={header}
         contentContainerStyle={styles.list}
         keyboardShouldPersistTaps="handled"
+        extraData={`${timingFor ?? ''}|${active?.id ?? ''}`}
         renderItem={({ item, index }) => (
           // Not one accessible element: on iOS that would hide the text field and the cue buttons
           // from VoiceOver. The timestamp is its own "play from" button instead.
@@ -403,42 +508,92 @@ export default function CaptionsEditor() {
             testID="caption-cue"
             style={[styles.cue, { backgroundColor: active?.id === item.id ? colors.primarySoft : colors.surface, borderColor: colors.border }]}
           >
-            <Pressable
-              testID="caption-cue-seek"
-              accessibilityRole="button"
-              accessibilityLabel={t('a11y.cueSeek', { time: formatClock(item.startMs) })}
-              accessibilityState={{ selected: active?.id === item.id }}
-              onPress={() => {
-                player.currentTime = item.startMs / 1000;
-              }}
-              style={styles.time}
-            >
-              <Text variant="caption" muted style={styles.timeText}>
-                {formatClock(item.startMs)}
-              </Text>
-            </Pressable>
-            <TextInput
-              maxFontSizeMultiplier={MAX_FONT_SCALE}
-              value={item.text}
-              // Never shorter than the text already there: maxLength counts UTF-16 units, so a cue with
-              // emoji can fit two lines and still be longer, and Android cuts text past maxLength.
-              maxLength={Math.max(MAX_CUE_CHARS, item.text.length)}
-              onChangeText={(v) => editCues((c) => updateCueText(c, item.id, v))}
-              style={[styles.cueInput, { color: colors.text }, contentDirectionStyle(item.text)]}
-              multiline
-              accessibilityLabel={t('a11y.cueText', { n: index + 1, time: formatClock(item.startMs) })}
-            />
+            <View style={styles.cueRow}>
+              <Pressable
+                testID="caption-cue-seek"
+                accessibilityRole="button"
+                accessibilityLabel={t('a11y.cueSeek', { time: formatClock(item.startMs) })}
+                accessibilityState={{ selected: active?.id === item.id }}
+                onPress={() => {
+                  player.currentTime = item.startMs / 1000;
+                }}
+                style={styles.time}
+              >
+                <Text variant="caption" muted style={styles.timeText}>
+                  {formatClock(item.startMs)}
+                </Text>
+              </Pressable>
+              <TextInput
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
+                value={item.text}
+                // Never shorter than the text already there: maxLength counts UTF-16 units, so a cue with
+                // emoji can fit two lines and still be longer, and Android cuts text past maxLength.
+                maxLength={Math.max(MAX_CUE_CHARS, item.text.length)}
+                onChangeText={(v) => editCues((c) => updateCueText(c, item.id, v), `text:${item.id}`)}
+                onSelectionChange={(e) => {
+                  cursorRef.current[item.id] = e.nativeEvent.selection.start;
+                }}
+                style={[styles.cueInput, { color: colors.text }, contentDirectionStyle(item.text)]}
+                multiline
+                accessibilityLabel={t('a11y.cueText', { n: index + 1, time: formatClock(item.startMs) })}
+              />
+            </View>
             <View style={styles.cueActions}>
-              <IconButton icon="cut-outline" size={18} label={t('captions.split')} onPress={() => editCues((c) => splitCue(c, item.id, Math.ceil(item.text.split(' ').length / 2)))} />
+              <IconButton
+                icon="timer-outline"
+                size={18}
+                label={t('captions.adjustTiming')}
+                color={timingFor === item.id ? colors.primary : undefined}
+                onPress={() => setTimingFor((open) => (open === item.id ? null : item.id))}
+              />
+              <IconButton
+                icon="cut-outline"
+                size={18}
+                label={t('captions.split')}
+                accessibilityHint={t('captions.splitHint')}
+                onPress={() => {
+                  const cursor = cursorRef.current[item.id];
+                  delete cursorRef.current[item.id];
+                  editCues((c) => splitCueAtCursor(c, item.id, cursor));
+                }}
+              />
               <IconButton icon="git-merge-outline" size={18} label={t('captions.merge')} disabled={!canMergeWithNext(cues, item.id)} onPress={() => editCues((c) => mergeWithNext(c, item.id))} />
               <IconButton icon="trash-outline" size={18} label={t('captions.deleteCue')} onPress={() => editCues((c) => deleteCue(c, item.id))} />
             </View>
+            {timingFor === item.id ? (
+              <View style={styles.timingRow}>
+                {(['start', 'end'] as const).map((edge) => (
+                  <View key={edge} style={styles.nudgeGroup}>
+                    <Text variant="caption" accessibilityLiveRegion="polite" style={styles.timeText}>
+                      {t(edge === 'start' ? 'captions.cueStart' : 'captions.cueEnd', { time: formatCueTime(edge === 'start' ? item.startMs : item.endMs) })}
+                    </Text>
+                    <IconButton
+                      icon="play-back"
+                      size={18}
+                      iconStyle={flipInRtl()}
+                      label={t(edge === 'start' ? 'a11y.startEarlier' : 'a11y.endEarlier')}
+                      disabled={!canNudgeCue(cues, index, edge, -NUDGE_STEP_MS)}
+                      onPress={() => nudge(item.id, edge, -NUDGE_STEP_MS)}
+                    />
+                    <IconButton
+                      icon="play-forward"
+                      size={18}
+                      iconStyle={flipInRtl()}
+                      label={t(edge === 'start' ? 'a11y.startLater' : 'a11y.endLater')}
+                      disabled={!canNudgeCue(cues, index, edge, NUDGE_STEP_MS)}
+                      onPress={() => nudge(item.id, edge, NUDGE_STEP_MS)}
+                    />
+                  </View>
+                ))}
+              </View>
+            ) : null}
           </View>
         )}
       />
       {phase === 'ready' ? (
-        <View style={[styles.footer, { borderTopColor: colors.border }]}>
-          <Button testID="captions-save" label={t('captions.save')} onPress={save} />
+        <View style={[styles.footer, styles.footerRow, { borderTopColor: colors.border }]}>
+          <IconButton testID="captions-undo" icon="arrow-undo" iconStyle={flipInRtl()} label={t('captions.undo')} disabled={history.past.length === 0} onPress={undo} />
+          <Button testID="captions-save" label={t('captions.save')} onPress={save} style={styles.flex} />
         </View>
       ) : null}
     </View>
@@ -452,12 +607,19 @@ const styles = StyleSheet.create({
   video: { height: 320, aspectRatio: 9 / 16, alignSelf: 'center', backgroundColor: '#000', borderRadius: radius.lg, overflow: 'hidden' },
   generate: { gap: spacing.md, alignItems: 'stretch', paddingVertical: spacing.lg },
   controls: { gap: spacing.sm },
-  shiftRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  shiftRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  findPanel: { gap: spacing.sm },
+  findInput: { minHeight: touchTarget, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.md, paddingHorizontal: spacing.md, fontSize: 16 },
   list: { padding: spacing.lg, gap: spacing.sm, paddingBottom: 100, ...readable },
-  cue: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth },
+  cue: { gap: spacing.xs, padding: spacing.sm, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth },
+  cueRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   time: { minWidth: 44, minHeight: touchTarget, justifyContent: 'center' },
   timeText: { fontVariant: ['tabular-nums'] },
   cueInput: { flex: 1, fontSize: 16, paddingVertical: 4 },
-  cueActions: { flexDirection: 'row' },
+  // Under the text, at the end edge (flex-end follows the layout direction).
+  cueActions: { flexDirection: 'row', justifyContent: 'flex-end' },
+  timingRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', columnGap: spacing.lg },
+  nudgeGroup: { flexDirection: 'row', alignItems: 'center' },
   footer: { padding: spacing.lg, borderTopWidth: StyleSheet.hairlineWidth },
+  footerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
 });

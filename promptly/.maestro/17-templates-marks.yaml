@@ -1,4 +1,4 @@
-# Templates and reading marks: create a script from a template, see the blank counter and the fit
+# Templates and reading marks: preview a template, create a script from it, see the blank counter and the fit
 # meter, insert a pause mark from the editor header, then delete the script.
 # English UI only (the blank counter is matched by text).
 appId: app.promptly.placeholder
@@ -20,6 +20,17 @@ tags:
 - takeScreenshot: screenshots/17-1-templates
 - tapOn:
     id: template-quickTip
+
+# --- Preview sheet: the body is shown first; the script is created only on "Use template" ---
+- extendedWaitUntil:
+    visible:
+      id: template-preview-body
+    timeout: 10000
+- assertVisible:
+    id: template-use
+- takeScreenshot: screenshots/17-1b-template-preview
+- tapOn:
+    id: template-use
 
 # --- Editor: blanks and fit meter ---
 - extendedWaitUntil:

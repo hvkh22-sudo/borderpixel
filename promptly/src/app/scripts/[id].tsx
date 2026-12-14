@@ -96,6 +96,22 @@ export default function Editor() {
   const loadedOnce = useRef(false);
   /** Last cursor/selection in the body, for inserting a pause mark there. */
   const selection = useRef<{ start: number; end: number } | null>(null);
+  /** B113: how many takes this script has (the "Takes" chip opens them). */
+  const [takeCount, setTakeCount] = useState(0);
+
+  // Counted on every focus: a take recorded from Prepare is counted on the way back.
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      void getRepositories()
+        .then((repos) => repos.recordings.countForScript(id))
+        .then((n) => alive && setTakeCount(n))
+        .catch((e: unknown) => logDiagnostic("storage", "editor_takes_count_failed", e));
+      return () => {
+        alive = false;
+      };
+    }, [id]),
+  );
 
   // Load on first focus, and reload when returning from a modal (AI Studio applies drafts and restores
   // versions directly in storage). Pending local edits win; they are flushed before Studio opens.
@@ -543,6 +559,19 @@ export default function Editor() {
             accessibilityHint={t("folders.editorChipHint")}
             onPress={() => void openFolderPicker()}
           />
+          {takeCount > 0 ? (
+            <Chip
+              testID="editor-takes-chip"
+              icon="film-outline"
+              label={t("takes.editorChip", { n: takeCount })}
+              accessibilityHint={t("takes.editorChipHint")}
+              onPress={async () => (
+                await flush(),
+                (leavingForward.current = true),
+                router.push(`/takes?scriptId=${id}`)
+              )}
+            />
+          ) : null}
         </View>
       ) : null}
       {/* Not a live region: it changes on every keystroke and would interrupt dictation/typing feedback. */}
@@ -626,5 +655,5 @@ const styles = StyleSheet.create({
   body: { flex: 1, fontSize: 18, lineHeight: 27 },
   footerRow: { flexDirection: "row", gap: spacing.md },
   headerActions: { flexDirection: "row" },
-  chipRow: { flexDirection: "row" },
+  chipRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
 });

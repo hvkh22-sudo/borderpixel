@@ -4,7 +4,8 @@
 /*
  * recordings.file_name is UNIQUE: the migration dedupes rows a race already wrote (keeping the row
  * the app resolves for that file, never touching files), and a second registration of the same
- * file returns the existing take instead of a duplicate or an error.
+ * file returns the existing take (filled in with what the new save knew) instead of a duplicate or
+ * an error.
  */
 import { migrate, MIGRATIONS } from '../migrations';
 import { RecordingRepository } from '../repositories';
@@ -105,14 +106,41 @@ describe('dedupe migration for recordings.file_name', () => {
 });
 
 describe('RecordingRepository.add with an already registered file', () => {
-  it('returns the existing take instead of adding a duplicate or throwing', async () => {
+  // Changed on purpose (B78 follow-up). This used to assert that the existing row came back
+  // untouched (`status: 'recovered', scriptId: null`). That lost what the take's own save knew when
+  // orphan recovery won the race: the take showed as "recovered", outside its script's takes. The
+  // existing row (id, created time, captions, note) is still kept; it only gains the save's script,
+  // its ready status and its audio flag.
+  it('keeps the existing take and fills in what the take\'s own save knew', async () => {
     const db = createTestDb();
     await migrate(db);
     const r = repo(db, ['rec1', 'rec2']);
     const first = await r.add({ scriptId: null, fileName: 'take_1.mp4', durationMs: 0, width: null, height: null, status: 'recovered' });
-    const again = await r.add({ id: 'fin', scriptId: 's1', fileName: 'take_1.mp4', durationMs: 900, width: null, height: null, status: 'ready' });
-    expect(again).toMatchObject({ id: first.id, status: 'recovered', scriptId: null });
+    const again = await r.add({ id: 'fin', scriptId: 's1', fileName: 'take_1.mp4', durationMs: 900, width: null, height: null, status: 'ready', audioMissing: true });
+    expect(again).toMatchObject({ id: first.id, createdAt: first.createdAt, status: 'ready', scriptId: 's1', audioMissing: true });
+    expect(await r.get(first.id)).toEqual(again);
     expect(await r.list()).toHaveLength(1);
+  });
+
+  it('never replaces a script, a ready status or audio flag the existing take already has', async () => {
+    const db = createTestDb();
+    await migrate(db);
+    const r = repo(db);
+    await r.add({ id: 'saved', scriptId: 's1', fileName: 'take_1.mp4', durationMs: 900, width: null, height: null, status: 'ready', audioMissing: false });
+    await r.setNote('saved', 'keep me');
+    // A late recovery of the same file knows less: it must not undo the save.
+    const again = await r.add({ id: 'late', scriptId: 's2', fileName: 'take_1.mp4', durationMs: 0, width: null, height: null, status: 'recovered', audioMissing: true });
+    expect(again).toMatchObject({ id: 'saved', scriptId: 's1', status: 'ready', audioMissing: false, note: 'keep me', durationMs: 900 });
+    expect(await r.get('late')).toBeNull();
+  });
+
+  it('a recovered existing take takes the audio flag of the incoming save', async () => {
+    const db = createTestDb();
+    await migrate(db);
+    const r = repo(db);
+    await r.add({ id: 'a', scriptId: null, fileName: 'take_1.mp4', durationMs: 0, width: null, height: null, status: 'recovered', audioMissing: false });
+    const again = await r.add({ id: 'b', scriptId: null, fileName: 'take_1.mp4', durationMs: 0, width: null, height: null, status: 'ready', audioMissing: true });
+    expect(again).toMatchObject({ id: 'a', status: 'ready', audioMissing: true });
   });
 
   it('still rejects a duplicate id (only file names are merged)', async () => {

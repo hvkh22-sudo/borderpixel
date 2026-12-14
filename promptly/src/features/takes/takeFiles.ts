@@ -1,0 +1,59 @@
+/**
+ * Takes and export helpers (B113). Pure: no file system, no UI text.
+ */
+import type { Cue } from '../captions/captions';
+
+const TITLE_PART_MAX = 40;
+
+const pad = (n: number, width = 2) => String(n).padStart(width, '0');
+
+/**
+ * A readable SRT file name: the script title (letters and digits only, other runs become "-",
+ * at most 40 characters) and the local take time, e.g. `Product-launch_2026-12-14_0905.srt`.
+ * Without a usable title the name starts with "captions".
+ */
+export function srtFileName(title: string | null, createdAt: number): string {
+  const slug = Array.from(
+    (title ?? '')
+      .normalize('NFC')
+      .replace(/[^\p{L}\p{N}\p{M}]+/gu, '-')
+      .replace(/^-+|-+$/g, ''),
+  )
+    .slice(0, TITLE_PART_MAX)
+    .join('')
+    .replace(/-+$/g, '');
+  // A leading combining mark alone is not a usable title either.
+  const base = /^[\p{L}\p{N}]/u.test(slug) ? slug : 'captions';
+  const d = new Date(createdAt);
+  const stamp = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`;
+  return `${base}_${stamp}.srt`;
+}
+
+/** The caption text as one paragraph, for a post description (timing dropped). */
+export function captionPlainText(cues: readonly Cue[]): string {
+  return cues
+    .map((c) => c.text.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .join(' ');
+}
+
+export type SizeUnit = 'kb' | 'mb' | 'gb';
+
+const KB = 1024;
+const MB = KB * 1024;
+const GB = MB * 1024;
+
+const valid = (bytes: number) => (Number.isFinite(bytes) && bytes > 0 ? bytes : 0);
+
+/** A size in its readable unit: whole KB below 1 MB, one decimal for MB and GB. */
+export function sizeParts(bytes: number): { n: number; unit: SizeUnit } {
+  const b = valid(bytes);
+  if (b >= GB) return { n: Math.round((b / GB) * 10) / 10, unit: 'gb' };
+  if (b >= MB) return { n: Math.round((b / MB) * 10) / 10, unit: 'mb' };
+  return { n: b === 0 ? 0 : Math.max(1, Math.round(b / KB)), unit: 'kb' };
+}
+
+/** Sum of sizes; unreadable (NaN, negative) entries count as 0. */
+export function totalBytes(sizes: readonly number[]): number {
+  return sizes.reduce((sum, b) => sum + valid(b), 0);
+}

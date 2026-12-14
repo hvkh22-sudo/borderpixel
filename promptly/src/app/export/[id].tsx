@@ -1,3 +1,5 @@
+import * as Clipboard from "expo-clipboard";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { File } from "expo-file-system";
 import * as MediaLibrary from "expo-media-library";
 import { router, useLocalSearchParams } from "expo-router";
@@ -15,6 +17,7 @@ import { Text } from "../../components/Text";
 import { burnInPayload } from "../../features/captions/burnIn";
 import { toSrt } from "../../features/captions/captions";
 import { checkFeature } from "../../features/monetization/entitlements";
+import { captionPlainText, srtFileName } from "../../features/takes/takeFiles";
 import {
   shouldShowUpgradeMoment,
   upgradeMomentBody,
@@ -46,6 +49,8 @@ export default function ExportScreen() {
   const { colors } = useTheme();
   // undefined while loading, null when the take does not exist (deleted, or a stale link).
   const [rec, setRec] = useState<Recording | null | undefined>(undefined);
+  /** The take's script title, for a readable SRT file name (B113); null without a script. */
+  const [scriptTitle, setScriptTitle] = useState<string | null>(null);
   const [photosBlocked, setPhotosBlocked] = useState(false);
   const [burnIn, setBurnIn] = useState(false);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
@@ -71,8 +76,14 @@ export default function ExportScreen() {
 
   useEffect(() => {
     void getRepositories()
-      .then((r) => r.recordings.get(id))
-      .then((x) => {
+      .then(async (r) => {
+        const x = await r.recordings.get(id);
+        // Only names the SRT file: a failed read falls back to "captions".
+        const script = x?.scriptId ? await r.scripts.get(x.scriptId).catch(() => null) : null;
+        return { x, title: script?.title ?? null };
+      })
+      .then(({ x, title }) => {
+        setScriptTitle(title);
         setRec(x ?? null);
         if (x?.cues && burnInAvailable) setBurnIn(true);
       })
@@ -246,7 +257,7 @@ export default function ExportScreen() {
     setRunning(true);
     setPhotosBlocked(false);
     try {
-      const f = new File(exportsDir(), `captions_${rec.id.slice(0, 8)}.srt`);
+      const f = new File(exportsDir(), srtFileName(scriptTitle, rec.createdAt));
       await f.write(toSrt(rec.cues));
       await Sharing.shareAsync(f.uri, {
         mimeType: "application/x-subrip",
@@ -263,11 +274,32 @@ export default function ExportScreen() {
     }
   };
 
+  /** B113: the caption text as one paragraph, for the post description. */
+  const copyCaptions = async () => {
+    if (!rec.cues) return;
+    setPhotosBlocked(false);
+    try {
+      await Clipboard.setStringAsync(captionPlainText(rec.cues));
+      setStatus({ kind: "done", message: t("export.captionsCopied") });
+    } catch (e) {
+      logDiagnostic("export", "copy_captions", e);
+      setStatus({ kind: "error", message: t("errors.generic") });
+    }
+  };
+
   const busy = status.kind === "rendering" || running;
 
   return (
     <Screen>
       {title}
+      {rec.savedToLibrary ? (
+        <View testID="export-saved-before" accessible accessibilityLabel={t("export.savedBefore")} style={styles.savedBefore}>
+          <Ionicons {...decorative} name="checkmark-circle" size={18} color={colors.success} />
+          <Text variant="callout" muted>
+            {t("export.savedBefore")}
+          </Text>
+        </View>
+      ) : null}
       {hasCaptions ? (
         burnInAvailable ? (
           <ListRow
@@ -310,6 +342,16 @@ export default function ExportScreen() {
           onPress={shareSrt}
           disabled={!hasCaptions || busy}
         />
+        {hasCaptions ? (
+          <Button
+            testID="export-copy-captions"
+            label={t("export.copyCaptions")}
+            icon="copy-outline"
+            variant="secondary"
+            onPress={() => void copyCaptions()}
+            disabled={busy}
+          />
+        ) : null}
         {!hasCaptions ? (
           <Text variant="caption" muted center>
             {t("export.noCaptions")}
@@ -423,6 +465,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   upgradeButtons: { flexDirection: "row", gap: spacing.sm },
   actions: { gap: spacing.md },
+  savedBefore: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs },
   bar: { height: 6, borderRadius: 3, overflow: "hidden" },
   fill: { height: 6 },
 });

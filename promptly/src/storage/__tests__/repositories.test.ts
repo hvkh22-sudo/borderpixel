@@ -338,13 +338,43 @@ describe('RecordingRepository list summaries', () => {
     expect(sums.map((s) => s.id)).toEqual(full.map((r) => r.id));
     for (const [i, s] of sums.entries()) {
       const { cues, ...rest } = full[i]!;
-      expect(s).toEqual({ ...rest, hasCues: !!cues?.length });
+      // No take here has a stored script, so none has a title (B113).
+      expect(s).toEqual({ ...rest, hasCues: !!cues?.length, scriptTitle: null });
       expect('cues' in s).toBe(false);
     }
     expect(sums.find((s) => s.id === b.id)).toMatchObject({ status: 'recovered', hasCues: false });
     expect(await recordings.listSummaries({ limit: 2 })).toHaveLength(2);
     expect((await recordings.getByFileName('b.mp4'))?.id).toBe(b.id);
     expect(await recordings.getByFileName('nope.mp4')).toBeNull();
+  });
+
+  // B113: take rows name their script; the editor lists only its own takes.
+  it('carries the title of a live script (LEFT JOIN), null for no script or a deleted one', async () => {
+    const { recordings, scripts } = await setup();
+    const live = await scripts.create({ title: 'Product launch', body: 'x' });
+    const gone = await scripts.create({ title: 'Old idea', body: 'y' });
+    await scripts.remove(gone.id);
+    await recordings.add({ scriptId: live.id, fileName: 'a.mp4', durationMs: 1, width: null, height: null, status: 'ready' });
+    await recordings.add({ scriptId: null, fileName: 'b.mp4', durationMs: 1, width: null, height: null, status: 'ready' });
+    await recordings.add({ scriptId: gone.id, fileName: 'c.mp4', durationMs: 1, width: null, height: null, status: 'ready' });
+    await recordings.add({ scriptId: 'missing', fileName: 'd.mp4', durationMs: 1, width: null, height: null, status: 'ready' });
+    const titles = Object.fromEntries((await recordings.listSummaries()).map((r) => [r.fileName, r.scriptTitle]));
+    expect(titles).toEqual({ 'a.mp4': 'Product launch', 'b.mp4': null, 'c.mp4': null, 'd.mp4': null });
+    // Every take is still listed: the join never hides one.
+    expect(await recordings.listSummaries()).toHaveLength(4);
+  });
+
+  it('filters by script, newest first, and still honours the limit', async () => {
+    const { recordings } = await setup();
+    await recordings.add({ scriptId: 's1', fileName: 'a.mp4', durationMs: 1, width: null, height: null, status: 'ready' });
+    await recordings.add({ scriptId: 's2', fileName: 'b.mp4', durationMs: 1, width: null, height: null, status: 'ready' });
+    await recordings.add({ scriptId: 's1', fileName: 'c.mp4', durationMs: 1, width: null, height: null, status: 'ready' });
+    await recordings.add({ scriptId: null, fileName: 'd.mp4', durationMs: 1, width: null, height: null, status: 'ready' });
+    expect((await recordings.listSummaries({ scriptId: 's1' })).map((r) => r.fileName)).toEqual(['c.mp4', 'a.mp4']);
+    expect((await recordings.listSummaries({ scriptId: 's1', limit: 1 })).map((r) => r.fileName)).toEqual(['c.mp4']);
+    expect(await recordings.listSummaries({ scriptId: 'none' })).toEqual([]);
+    expect(await recordings.countForScript('s1')).toBe(2);
+    expect(await recordings.countForScript('none')).toBe(0);
   });
 
   it('stays fast with hundreds of long captioned takes (caption JSON is not read)', async () => {

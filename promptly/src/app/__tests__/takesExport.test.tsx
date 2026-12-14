@@ -1,0 +1,245 @@
+/**
+ * @jest-environment node
+ */
+/* B113: takes and export additions. Script titles and a "Saved to Photos" badge on take rows, the
+ * editor's own takes, a storage view with user-initiated deletes only (always confirmed), a
+ * readable SRT file name and copying the caption text. Real storage (node:sqlite). */
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { Alert, type AlertButton } from 'react-native';
+
+import { createRepos, renderScreen } from './testUtils';
+
+let mockRepos: Awaited<ReturnType<typeof createRepos>>;
+const mockPush = jest.fn();
+const mockParams: Record<string, string> = {};
+const mockSizes: Record<string, number> = {};
+const mockDeletedFiles: string[] = [];
+const mockWritten: string[] = [];
+
+jest.mock('../../services/db', () => ({ getRepositories: () => Promise.resolve(mockRepos) }));
+jest.mock('../../services/files', () => ({
+  recordingFile: (name: string) => ({ uri: `file:///docs/recordings/${name}`, exists: true }),
+  exportsDir: () => ({ uri: 'file:///cache/exports' }),
+  fileSizeAt: (path: string) => mockSizes[path.split('/').pop()!] ?? 0,
+  deleteRecordingFile: (name: string) => mockDeletedFiles.push(name),
+}));
+jest.mock('expo-file-system', () => ({
+  File: class {
+    mockName: string;
+    constructor(dir: { uri: string } | string, name?: string) {
+      this.mockName = name ?? String(dir);
+    }
+    get uri() {
+      return `file:///cache/exports/${this.mockName}`;
+    }
+    async write() {
+      mockWritten.push(this.mockName);
+    }
+    delete() {}
+  },
+}));
+jest.mock('expo-clipboard', () => ({ getStringAsync: jest.fn(() => Promise.resolve('')), setStringAsync: jest.fn(() => Promise.resolve(true)) }));
+jest.mock('expo-media-library', () => ({ requestPermissionsAsync: jest.fn(), Asset: { create: jest.fn() } }));
+jest.mock('expo-sharing', () => ({ shareAsync: jest.fn(() => Promise.resolve()) }));
+jest.mock('../../services/deviceSupport', () => ({
+  support: { burnIn: () => ({ ok: false, reason: 'flag_off' }), voiceFollow: () => ({ ok: true }) },
+}));
+jest.mock('expo-router', () => {
+  const React = jest.requireActual('react');
+  return {
+    router: { push: (...a: unknown[]) => mockPush(...a), replace: jest.fn(), back: jest.fn() },
+    useLocalSearchParams: () => mockParams,
+    useFocusEffect: (cb: () => void | (() => void)) => React.useEffect(cb, [cb]),
+    Stack: { Screen: ({ options }: { options?: { headerRight?: () => unknown } }) => options?.headerRight?.() ?? null },
+  };
+});
+
+const MB = 1024 * 1024;
+
+beforeEach(async () => {
+  mockRepos = await createRepos();
+  mockPush.mockClear();
+  for (const k of Object.keys(mockParams)) delete mockParams[k];
+  for (const k of Object.keys(mockSizes)) delete mockSizes[k];
+  mockDeletedFiles.length = 0;
+  mockWritten.length = 0;
+});
+afterEach(() => jest.restoreAllMocks());
+
+const take = (scriptId: string | null, fileName: string, durationMs = 4000) =>
+  mockRepos.recordings.add({ scriptId, fileName, durationMs, width: null, height: null, status: 'ready' });
+
+const Takes = () => {
+  const Screen = require('../takes').default;
+  return <Screen />;
+};
+
+describe('Takes rows', () => {
+  it('name their script and show when a take was saved to Photos', async () => {
+    const s = await mockRepos.scripts.create({ title: 'Product launch', body: 'Hi' });
+    const a = await take(s.id, 'a.mp4');
+    await take(null, 'b.mp4');
+    await mockRepos.recordings.markSavedToLibrary(a.id);
+    await renderScreen(<Takes />);
+    await waitFor(() => expect(screen.getAllByTestId('takes-item')).toHaveLength(2));
+    expect(screen.getAllByTestId('takes-item-script').map((n) => n.props.children)).toEqual(['Product launch']);
+    expect(screen.getAllByTestId('takes-item-saved')).toHaveLength(1);
+    const labels = screen.getAllByTestId('takes-item').map((n) => n.props.accessibilityLabel as string);
+    expect(labels.find((l) => l.includes('Product launch'))).toContain('Saved to Photos');
+    expect(labels.filter((l) => l.includes('Saved to Photos'))).toHaveLength(1);
+  });
+
+  it('with a script id, list only that script’s takes under its title', async () => {
+    const s = await mockRepos.scripts.create({ title: 'Launch', body: 'Hi' });
+    await take(s.id, 'a.mp4');
+    await take('other', 'b.mp4');
+    await take(s.id, 'c.mp4');
+    mockParams.scriptId = s.id;
+    await renderScreen(<Takes />);
+    await waitFor(() => expect(screen.getAllByTestId('takes-item')).toHaveLength(2));
+    expect(screen.getByTestId('takes-for-script')).toHaveTextContent('Takes of “Launch”');
+  });
+});
+
+describe('Home recent takes', () => {
+  it('name their script', async () => {
+    require('../../state/access').useAccess.setState({ loaded: true });
+    require('../../state/settings').useSettings.getState().hydrate({ onboardingDone: true });
+    const s = await mockRepos.scripts.create({ title: 'Product launch', body: 'Hi' });
+    await take(s.id, 'a.mp4');
+    await take(null, 'b.mp4');
+    const Home = require('../index').default;
+    await renderScreen(<Home />);
+    await waitFor(() => expect(screen.getAllByTestId('home-take-item')).toHaveLength(2));
+    expect(screen.getAllByTestId('home-take-script').map((n) => n.props.children)).toEqual(['Product launch']);
+    const labels = screen.getAllByTestId('home-take-item').map((n) => n.props.accessibilityLabel as string);
+    expect(labels.filter((l) => l.startsWith('Product launch, '))).toHaveLength(1);
+  });
+});
+
+describe('Takes storage view', () => {
+  it('shows each take’s size and the total, only after the user opens it', async () => {
+    await take(null, 'a.mp4');
+    await take(null, 'b.mp4');
+    mockSizes['a.mp4'] = 12.5 * MB;
+    mockSizes['b.mp4'] = 300 * 1024;
+    await renderScreen(<Takes />);
+    await waitFor(() => expect(screen.getAllByTestId('takes-item')).toHaveLength(2));
+    expect(screen.queryByTestId('takes-item-size')).toBeNull();
+    expect(screen.queryByTestId('takes-item-delete')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('takes-manage'));
+    expect(screen.getByTestId('takes-storage-summary')).toHaveTextContent('2 takes · 12.8 MB');
+    expect(screen.getAllByTestId('takes-item-size').map((n) => n.props.children)).toEqual(['300 KB', '12.5 MB']);
+    expect(screen.getAllByTestId('takes-item-delete')).toHaveLength(2);
+    // Same button closes it (it is a toggle, and says so).
+    expect(screen.getByTestId('takes-manage').props.accessibilityState).toMatchObject({ selected: true });
+    await fireEvent.press(screen.getByTestId('takes-manage'));
+    expect(screen.queryByTestId('takes-item-delete')).toBeNull();
+  });
+
+  it('deletes a take only after the user confirms, and Cancel keeps it', async () => {
+    await take(null, 'a.mp4');
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await renderScreen(<Takes />);
+    await waitFor(() => expect(screen.getAllByTestId('takes-item')).toHaveLength(1));
+    await fireEvent.press(screen.getByTestId('takes-manage'));
+    const del = screen.getByTestId('takes-item-delete');
+    expect(del.props.accessibilityLabel).toMatch(/^Delete take from /);
+    await fireEvent.press(del);
+    expect(alert).toHaveBeenCalledTimes(1);
+    const [title, message, buttons] = alert.mock.calls[0]! as [string, string, AlertButton[]];
+    expect(title).toBe('Delete take');
+    expect(message).toContain('permanently deletes');
+    // Nothing is deleted while the question is open.
+    expect(mockDeletedFiles).toEqual([]);
+    expect(await mockRepos.recordings.list()).toHaveLength(1);
+
+    buttons.find((b) => b.style === 'cancel')!.onPress?.();
+    expect(mockDeletedFiles).toEqual([]);
+    expect(await mockRepos.recordings.list()).toHaveLength(1);
+
+    await buttons.find((b) => b.style === 'destructive')!.onPress?.();
+    await waitFor(() => expect(screen.queryAllByTestId('takes-item')).toHaveLength(0));
+    expect(mockDeletedFiles).toEqual(['a.mp4']);
+    expect(await mockRepos.recordings.list()).toHaveLength(0);
+  });
+});
+
+describe('Editor: this script’s takes', () => {
+  const Editor = () => {
+    const Screen = require('../scripts/[id]').default;
+    return <Screen />;
+  };
+
+  it('shows how many takes the script has and opens them', async () => {
+    const s = await mockRepos.scripts.create({ title: 'Launch', body: 'Hello there' });
+    await take(s.id, 'a.mp4');
+    await take(s.id, 'b.mp4');
+    await take('other', 'c.mp4');
+    mockParams.id = s.id;
+    await renderScreen(<Editor />);
+    const chip = await screen.findByTestId('editor-takes-chip');
+    expect(chip).toHaveTextContent(/(^|[^0-9])2 takes$/);
+    expect(chip.props.accessibilityLabel).toBe('2 takes');
+    expect(chip.props.accessibilityHint).toBe('Shows this script’s takes');
+    await fireEvent.press(chip);
+    expect(mockPush).toHaveBeenCalledWith(`/takes?scriptId=${s.id}`);
+  });
+
+  it('shows no chip for a script without takes', async () => {
+    const s = await mockRepos.scripts.create({ title: 'Launch', body: 'Hello there' });
+    mockParams.id = s.id;
+    await renderScreen(<Editor />);
+    await screen.findByTestId('editor-folder-chip');
+    expect(screen.queryByTestId('editor-takes-chip')).toBeNull();
+  });
+});
+
+describe('Export additions', () => {
+  const Export = () => {
+    const Screen = require('../export/[id]').default;
+    return <Screen />;
+  };
+  const captioned = async (scriptId: string | null) => {
+    const r = await take(scriptId, 'take.mp4');
+    await mockRepos.recordings.saveCaptions(r.id, [
+      { id: 'c1', startMs: 0, endMs: 1000, text: 'Hello\nthere' },
+      { id: 'c2', startMs: 1000, endMs: 2000, text: 'friends' },
+    ] as never, 'clean');
+    mockParams.id = r.id;
+    return r;
+  };
+
+  it('names the SRT file after the script and the take time', async () => {
+    const s = await mockRepos.scripts.create({ title: 'Product launch', body: 'Hi' });
+    const r = await captioned(s.id);
+    await renderScreen(<Export />);
+    await fireEvent.press(await screen.findByTestId('export-share-srt'));
+    await waitFor(() => expect(mockWritten).toHaveLength(1));
+    const { srtFileName } = require('../../features/takes/takeFiles');
+    expect(mockWritten[0]).toBe(srtFileName('Product launch', r.createdAt));
+    expect(mockWritten[0]).toMatch(/^Product-launch_\d{4}-\d{2}-\d{2}_\d{4}\.srt$/);
+  });
+
+  it('copies the caption text as one paragraph and says so', async () => {
+    await captioned(null);
+    await renderScreen(<Export />);
+    await fireEvent.press(await screen.findByTestId('export-copy-captions'));
+    const Clipboard = require('expo-clipboard');
+    await waitFor(() => expect(Clipboard.setStringAsync).toHaveBeenCalledWith('Hello there friends'));
+    expect(await screen.findByTestId('export-status')).toHaveTextContent('Caption text copied. Paste it into your post description.');
+  });
+
+  it('has no copy button without captions, and marks a take already saved to Photos', async () => {
+    const r = await take(null, 'take.mp4');
+    await mockRepos.recordings.markSavedToLibrary(r.id);
+    mockParams.id = r.id;
+    await renderScreen(<Export />);
+    const badge = await screen.findByTestId('export-saved-before');
+    expect(badge).toHaveTextContent(/Already saved to Photos$/);
+    // Read as one element; the check mark is decorative.
+    expect(badge.props.accessibilityLabel).toBe('Already saved to Photos');
+    expect(screen.queryByTestId('export-copy-captions')).toBeNull();
+  });
+});

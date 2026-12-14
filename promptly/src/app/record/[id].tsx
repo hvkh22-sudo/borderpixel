@@ -29,9 +29,18 @@ import { targetResolution } from '../../features/recording/presets';
 import { isBusy, remainingRecordSeconds } from '../../features/recording/recordingMachine';
 import type { SavedTake, TakeOptions } from '../../features/recording/recordingSession';
 import { useRecordingSession } from '../../features/recording/useRecordingSession';
+import { canStepFontSize, stepFontSize } from '../../features/teleprompter/fontSizeStep';
 import { acceptRecordToggle, mapRemoteKey } from '../../features/teleprompter/remoteKeys';
 import { clampWpm } from '../../features/teleprompter/scrollModel';
 import { breakPaceSegment, startPaceTracker, timedSample, trackCursor, voiceSample } from '../../features/teleprompter/speakingRate';
+import {
+  advanceTimedProgress,
+  remainingTakeSeconds,
+  startTimedProgress,
+  timedProgressAtEnd,
+  unknownTimedProgress,
+  type TimedProgress,
+} from '../../features/teleprompter/takeProgress';
 import { Teleprompter, type TeleprompterHandle } from '../../features/teleprompter/Teleprompter';
 import { DEFAULT_ALIGNER_CONFIG } from '../../features/voice-follow/aligner';
 import { countWords } from '../../features/voice-follow/text';
@@ -49,7 +58,7 @@ import { availableBytes } from '../../services/files';
 import { PromptlyMedia } from '../../services/nativeMedia';
 import { useAccess } from '../../state/access';
 import { useSettings, type ScrollMode } from '../../state/settings';
-import { useSpeakingRate } from '../../state/speakingRate';
+import { useDurationWpm, useSpeakingRate } from '../../state/speakingRate';
 import { palette, radius, spacing } from '../../theme/tokens';
 
 export default function RecordScreen() {
@@ -76,6 +85,9 @@ export default function RecordScreen() {
   const [bluetoothHintDismissed, setBluetoothHintDismissed] = useState(false);
   /** Separate audio: the recognizer failed mid-take, so the take records no sound from here on (B82). */
   const [audioStopped, setAudioStopped] = useState(false);
+  /** Timed: how far the prompter has scrolled in this take, for the remaining-time readout (B114). */
+  const [timedProgress, setTimedProgress] = useState<TimedProgress>(unknownTimedProgress);
+  const paceWpm = useDurationWpm();
   const { width: winW, height: winH } = useWindowDimensions();
   const landscape = winW > winH;
 
@@ -130,6 +142,7 @@ export default function RecordScreen() {
       manualScrollRef.current = movedBeforeTakeRef.current;
       setElapsed(0);
       setAudioStopped(false);
+      setTimedProgress(startTimedProgress(!movedBeforeTakeRef.current));
       track({ name: 'recording_started', mode });
       if (mode === 'timed') setPlaying(true);
     },
@@ -163,6 +176,8 @@ export default function RecordScreen() {
     }
     manualScrollRef.current = true;
     paceRef.current = breakPaceSegment(paceRef.current);
+    // The prompter's position is no longer known: the remaining-time readout stops guessing.
+    setTimedProgress(unknownTimedProgress());
   };
 
   // Voice Follow: the snapshot only changes when the cursor/status changes, so this is cheap.
@@ -243,6 +258,23 @@ export default function RecordScreen() {
     const iv = setInterval(() => setElapsed(Date.now() - startedAtRef.current), 500);
     return () => clearInterval(iv);
   }, [state.status]);
+
+  // Timed: integrate the scroll speed while the prompter plays (speed changes and pauses included).
+  useEffect(() => {
+    if (!(mode === 'timed' && playing && isRecording)) return;
+    let last = Date.now();
+    const step = () => {
+      const now = Date.now();
+      const dt = now - last;
+      last = now;
+      setTimedProgress((p) => advanceTimedProgress(p, dt, wpm, scriptWords));
+    };
+    const iv = setInterval(step, 500);
+    return () => {
+      clearInterval(iv);
+      step();
+    };
+  }, [mode, playing, isRecording, wpm, scriptWords]);
 
   const onTakeSaved = (take: SavedTake) => {
     setPlaying(false);
@@ -478,6 +510,19 @@ export default function RecordScreen() {
 
   const recording = state.status === 'recording';
   const vfStatus = vf.snapshot.status;
+  // Overlay only (a normal view above the preview), never drawn into the video.
+  // Voice Follow that stopped mid-take no longer knows where the speaker is.
+  const remainingSec = !recording || (voice && vfStatus === 'error')
+    ? null
+    : remainingTakeSeconds(
+        voice
+          ? { mode: 'voice', script: script ?? '', charOffset: vf.snapshot.charOffset, wpm: paceWpm }
+          : mode === 'timed'
+            ? { mode: 'timed', totalWords: scriptWords, progress: timedProgress, wpm }
+            : { mode: 'manual' },
+      );
+  const canEditTextSize = script != null && !isBusy(state.status);
+  const changeTextSize = (direction: 1 | -1) => useSettings.getState().setPrompter({ fontSize: stepFontSize(prompter.fontSize, direction) });
   const lowStorageSec = remainingRecordSeconds(availableBytes());
   // The file follows the screen orientation; nudge when it differs from the chosen frame.
   const rotateHint =
@@ -545,6 +590,37 @@ export default function RecordScreen() {
                   </Text>
                 </View>
               ) : null}
+              {remainingSec != null ? (
+                <View testID="record-remaining" style={styles.scrim}>
+                  <Text variant="caption" color={palette.ink100} center style={styles.tabular}>
+                    {t('record.remaining', { time: formatClock(remainingSec * 1000) })}
+                  </Text>
+                </View>
+              ) : null}
+              {canEditTextSize ? (
+                <View style={styles.textSize}>
+                  <IconButton
+                    testID="record-text-smaller"
+                    icon="text"
+                    size={15}
+                    label={t('record.textSmaller')}
+                    color="#fff"
+                    background="rgba(0,0,0,0.35)"
+                    disabled={!canStepFontSize(prompter.fontSize, -1)}
+                    onPress={() => changeTextSize(-1)}
+                  />
+                  <IconButton
+                    testID="record-text-larger"
+                    icon="text"
+                    size={26}
+                    label={t('record.textLarger')}
+                    color="#fff"
+                    background="rgba(0,0,0,0.35)"
+                    disabled={!canStepFontSize(prompter.fontSize, 1)}
+                    onPress={() => changeTextSize(1)}
+                  />
+                </View>
+              ) : null}
               {vfMessage ? (
                 <View testID="record-vf-status" style={styles.scrim}>
                   <Text variant="caption" center color={vfStatus === 'error' || vfStatus === 'lost' ? palette.amber500 : palette.ink100} accessibilityLiveRegion="polite">
@@ -586,6 +662,7 @@ export default function RecordScreen() {
                 }}
                 onEnd={() => {
                   if (isRecording && timedEndMsRef.current == null) timedEndMsRef.current = playedNow();
+                  if (isRecording) setTimedProgress(timedProgressAtEnd(scriptWords));
                   setPlaying(false);
                 }}
               />
@@ -680,6 +757,8 @@ export default function RecordScreen() {
             <IconButton icon="play-skip-back" label={t('record.restart')} color="#fff" background="rgba(0,0,0,0.35)" onPress={() => {
               markManualJump();
               prompterRef.current?.restart();
+              // Back at the top: the remaining time is known again.
+              setTimedProgress(startTimedProgress(true));
               // Back at the top only if it stays there: Restart does not stop a playing preview.
               if (!isRecording && !(playing && !isBusy(state.status))) movedBeforeTakeRef.current = false;
               if (voice) vf.resync(0);
@@ -721,6 +800,7 @@ const styles = StyleSheet.create({
   recPill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(0,0,0,0.45)', paddingHorizontal: spacing.md, paddingVertical: 4, borderRadius: radius.pill },
   recDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: palette.rec500 },
   tabular: { fontVariant: ['tabular-nums'] },
+  textSize: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   prompter: { flex: 1, marginHorizontal: spacing.sm, borderRadius: radius.lg, overflow: 'hidden' },
   // Texts on the live camera: dark enough that ink200 and amber500 keep 4.5:1 over a white scene.
   scrim: { alignSelf: 'center', maxWidth: '100%', backgroundColor: 'rgba(0,0,0,0.75)', paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radius.md, marginHorizontal: spacing.md },

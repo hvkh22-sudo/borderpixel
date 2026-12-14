@@ -15,16 +15,26 @@ import { Text } from '../../components/Text';
 import { checkFeature, LIMITS } from '../../features/monetization/entitlements';
 import { shouldShowSetupTip } from '../../features/onboarding/firstRun';
 import { MicCheckSheet, VERDICT_SHORT } from '../../features/recording/MicCheckSheet';
-import type { MicVerdict } from '../../features/recording/micCheck';
+import type { MicInputKind, MicVerdict } from '../../features/recording/micCheck';
+import {
+  EMPTY_MIC_MEMORY,
+  latestMicResult,
+  MIC_MEMORY_KEY,
+  micResultsByRecency,
+  parseMicMemory,
+  rememberMicResult,
+  type MicMemory,
+} from '../../features/recording/micCheckMemory';
 import { activePreset, applyPreset, getPreset, RECORDING_PRESETS, type PresetId } from '../../features/recording/presets';
 import { suggestedTimedWpm } from '../../features/teleprompter/speakingRate';
 import { MAX_WPM, MIN_WPM, WPM_STEP } from '../../features/teleprompter/scrollModel';
 import { Teleprompter } from '../../features/teleprompter/Teleprompter';
 import { estimateSpeakingSeconds } from '../../features/voice-follow/text';
-import { formatDuration, t } from '../../localization/i18n';
+import { formatDuration, t, type TKey } from '../../localization/i18n';
 import { track } from '../../services/analytics';
 import { getRepositories } from '../../services/db';
 import { support } from '../../services/deviceSupport';
+import { logDiagnostic } from '../../services/diagnosticsLog';
 import { whenMicReleased } from '../../services/micCheck';
 import { ensureSpeechPermission } from '../../services/speechEngine';
 import { useAccess } from '../../state/access';
@@ -34,6 +44,14 @@ import { useLearnedWpm, useSpeakingRate } from '../../state/speakingRate';
 import type { Script } from '../../storage/repositories';
 import { useTheme } from '../../theme/ThemeProvider';
 import { radius, spacing, touchTarget } from '../../theme/tokens';
+
+const MIC_KIND_LABEL: Record<MicInputKind, TKey> = {
+  builtIn: 'micCheck.kindBuiltIn',
+  bluetooth: 'micCheck.kindBluetooth',
+  wired: 'micCheck.kindWired',
+  usb: 'micCheck.kindUsb',
+  other: 'micCheck.kindOther',
+};
 
 export default function Prepare() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -49,7 +67,9 @@ export default function Prepare() {
   const usage = useAccess((s) => s.usage);
   const vfSupport = support.voiceFollow();
   const [micOpen, setMicOpen] = useState(false);
-  const [micVerdict, setMicVerdict] = useState<MicVerdict | null>(null);
+  // The last mic-check result for each kind of input, kept between visits (B114).
+  const [micMemory, setMicMemory] = useState<MicMemory>(EMPTY_MIC_MEMORY);
+  const micMemoryRef = useRef(micMemory);
   // Deleted script or stale link: no recording with an empty prompter.
   const [missing, setMissing] = useState(false);
 
@@ -59,6 +79,34 @@ export default function Prepare() {
       .then((s) => (s ? setScript(s) : setMissing(true)))
       .catch(() => setMissing(true));
   }, [id]);
+
+  useEffect(() => {
+    let alive = true;
+    void getRepositories()
+      .then((r) => r.kv.get<unknown>(MIC_MEMORY_KEY, null))
+      .then((raw) => {
+        // A check finished before the read came back is newer: keep it.
+        if (!alive || micMemoryRef.current !== EMPTY_MIC_MEMORY) return;
+        micMemoryRef.current = parseMicMemory(raw);
+        setMicMemory(micMemoryRef.current);
+      })
+      .catch((e: unknown) => logDiagnostic('storage', 'mic_memory_load_failed', e));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const onMicResult = (verdict: MicVerdict, input: MicInputKind) => {
+    const next = rememberMicResult(micMemoryRef.current, input, verdict, Date.now());
+    micMemoryRef.current = next;
+    setMicMemory(next);
+    void getRepositories()
+      .then((r) => r.kv.set(MIC_MEMORY_KEY, next))
+      .catch((e: unknown) => logDiagnostic('storage', 'mic_memory_save_failed', e));
+  };
+  const latestMic = latestMicResult(micMemory);
+  const micResults = micResultsByRecency(micMemory)
+    .map((r) => `${t(MIC_KIND_LABEL[r.input])}: ${t(VERDICT_SHORT[r.verdict])}`)
+    .join(' · ');
 
   // First visit before any take: a one-time inline hint, and Timed (the most reliable mode) as the
   // starting point. The hint is marked seen as soon as it shows, so it never returns.
@@ -344,13 +392,13 @@ export default function Prepare() {
         ) : null}
         <ListRow
           title={t('micCheck.row')}
-          subtitle={t('micCheck.rowHint')}
+          subtitle={micResults ? t('micCheck.lastChecks', { list: micResults }) : t('micCheck.rowHint')}
           icon="mic-outline"
-          value={micVerdict ? t(VERDICT_SHORT[micVerdict]) : undefined}
+          value={latestMic ? t(VERDICT_SHORT[latestMic.verdict]) : undefined}
           onPress={() => setMicOpen(true)}
         />
       </Section>
-      <MicCheckSheet visible={micOpen} onClose={() => setMicOpen(false)} onResult={setMicVerdict} />
+      <MicCheckSheet visible={micOpen} onClose={() => setMicOpen(false)} onResult={onMicResult} />
     </Screen>
   );
 }

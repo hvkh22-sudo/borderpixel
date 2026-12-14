@@ -405,9 +405,7 @@ export function retimeCue(cues: Cue[], id: string, startMs: number, endMs: numbe
  * the first cue reaches 0, so cues are never dropped or squashed and a shift back restores them.
  */
 export function shiftAll(cues: Cue[], deltaMs: number): Cue[] {
-  if (cues.length === 0) return cues;
-  const earliest = Math.min(...cues.map((c) => c.startMs));
-  const d = Math.max(deltaMs, -earliest);
+  const d = clampShift(cues, deltaMs);
   if (d === 0) return cues;
   return cues.map((c) => ({ ...c, startMs: c.startMs + d, endMs: c.endMs + d, ...(c.words ? { words: shiftWords(c.words, d) } : {}) }));
 }
@@ -490,8 +488,10 @@ function fitsCue(text: string): boolean {
  * cue's span exactly, split where the next part's first word starts when word timing is valid, or by
  * characters otherwise. Returns the same array when every cue already fits.
  */
-export function capCueLines(cues: Cue[]): Cue[] {
-  if (cues.every((c) => fitsCue(c.text))) return cues;
+export function capCueLines(cues: Cue[], only?: ReadonlySet<string>): Cue[] {
+  // `only`: cap just these cues (an edit's own results); the others are left as they are.
+  const skip = (c: Cue) => (only !== undefined && !only.has(c.id)) || fitsCue(c.text);
+  if (cues.every(skip)) return cues;
   const used = new Set(cues.map((c) => c.id));
   let n = cues.length + 1;
   const freshId = () => {
@@ -502,7 +502,7 @@ export function capCueLines(cues: Cue[]): Cue[] {
   const out: Cue[] = [];
   for (const cue of cues) {
     const lines = wrapLines(cue.text, CUE_LINE_CHARS);
-    if (lines.length <= MAX_CUE_LINES) {
+    if (lines.length <= MAX_CUE_LINES || (only !== undefined && !only.has(cue.id))) {
       out.push(cue);
       continue;
     }
@@ -591,6 +591,216 @@ export function splitCue(cues: Cue[], id: string, atWord: number): Cue[] {
     rightCue.words = c.words.slice(atWord);
   }
   return [...cues.slice(0, i), leftCue, rightCue, ...cues.slice(i + 1)];
+}
+
+function freshCueId(cues: Cue[]): string {
+  const used = new Set(cues.map((x) => x.id));
+  let n = cues.length + 1;
+  while (used.has(`c${n}`)) n++;
+  return `c${n}`;
+}
+
+const isLowSurrogate = (code: number) => code >= 0xdc00 && code <= 0xdfff;
+const ZWJ = '‍';
+
+/**
+ * Split a cue where the cursor is (`offset` is a UTF-16 index into the text, as a text field's
+ * selection reports it; logical order, so right-to-left text needs nothing special). Between words,
+ * measured word timing is kept (see splitCue); inside a word, time is divided by characters and word
+ * timing is dropped. A cursor between a letter and its marks (Hebrew points, Arabic vowels) or inside
+ * an emoji moves past them, so nothing is cut apart. Returns the same array when either side would be
+ * empty. Both parts stay within the two-line cap.
+ */
+export function splitCueAt(cues: Cue[], id: string, offset: number): Cue[] {
+  const i = cues.findIndex((c) => c.id === id);
+  if (i < 0) return cues;
+  const c = cues[i]!;
+  const text = c.text;
+  let at = Math.max(0, Math.min(text.length, Math.round(offset)));
+  while (
+    at > 0 &&
+    at < text.length &&
+    (isLowSurrogate(text.charCodeAt(at)) || /\p{M}/u.test(text[at]!) || text[at] === ZWJ || text[at - 1] === ZWJ)
+  ) {
+    at++;
+  }
+  const left = text.slice(0, at).trim();
+  const right = text.slice(at).trim();
+  if (!left || !right) return cues;
+  const atSpace = /\s/.test(text[at - 1] ?? '') || /\s/.test(text[at] ?? '');
+  let out: Cue[];
+  let ids: string[];
+  if (atSpace && text === text.replace(/\s+/g, ' ').trim()) {
+    out = splitCue(cues, id, left.split(' ').length);
+    ids = [id, out[i + 1]!.id];
+  } else {
+    const span = c.endMs - c.startMs;
+    const splitMs = Math.min(c.endMs - 1, Math.max(c.startMs + 1, Math.round(c.startMs + (span * left.length) / (left.length + right.length))));
+    const { words: _w, ...base } = c;
+    const rightId = freshCueId(cues);
+    out = [...cues.slice(0, i), { ...base, endMs: splitMs, text: left }, { id: rightId, startMs: splitMs, endMs: c.endMs, text: right }, ...cues.slice(i + 1)];
+    ids = [id, rightId];
+  }
+  return capCueLines(out, new Set(ids));
+}
+
+/** Split at the cursor when it is inside the text; otherwise (no cursor, or at an end) at the middle word. */
+export function splitCueAtCursor(cues: Cue[], id: string, cursor: number | undefined): Cue[] {
+  if (cursor !== undefined) {
+    const out = splitCueAt(cues, id, cursor);
+    if (out !== cues) return out;
+  }
+  const c = cues.find((x) => x.id === id);
+  if (!c) return cues;
+  const words = c.text.trim().split(/\s+/);
+  if (words.length < 2) return cues;
+  const leading = c.text.length - c.text.trimStart().length;
+  const middle = leading + words.slice(0, Math.ceil(words.length / 2)).join(' ').length;
+  // The middle offset lands on a space only for single-spaced text; otherwise split by words.
+  return c.text[middle] === ' ' ? splitCueAt(cues, id, middle) : splitCue(cues, id, Math.ceil(words.length / 2));
+}
+
+// ---------- Per-cue timing, total shift ----------
+
+/** Step of the per-cue and shift-all timing buttons. */
+export const NUDGE_STEP_MS = 100;
+/** No cue (or neighbour) is nudged shorter than this. */
+export const MIN_CUE_MS = 100;
+export type CueEdge = 'start' | 'end';
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+function clampWords(words: CueWord[] | undefined, s: number, e: number): CueWord[] | undefined {
+  return words?.map((w) => ({ ...w, startMs: clamp(w.startMs, s, e), endMs: clamp(w.endMs, s, e) }));
+}
+
+function withSpan(c: Cue, s: number, e: number): Cue {
+  const words = clampWords(c.words, s, e);
+  return { ...c, startMs: s, endMs: e, ...(words ? { words } : {}) };
+}
+
+/** The cues at index i-1..i+1 after a nudge, or null when the nudge changes nothing. */
+function nudgeAt(cues: Cue[], i: number, edge: CueEdge, deltaMs: number): { prev?: Cue; cue: Cue; next?: Cue } | null {
+  const c = cues[i];
+  if (!c || !deltaMs) return null;
+  const prev = cues[i - 1];
+  const next = cues[i + 1];
+  if (edge === 'start') {
+    // Earlier: down to 0, or until the previous cue keeps MIN_CUE_MS (its end is pulled back).
+    const lo = Math.min(c.startMs, prev ? prev.startMs + MIN_CUE_MS : 0);
+    const hi = Math.max(c.startMs, c.endMs - MIN_CUE_MS);
+    const s = clamp(Math.round(c.startMs + deltaMs), lo, hi);
+    if (s === c.startMs) return null;
+    return { cue: withSpan(c, s, c.endMs), ...(prev && prev.endMs > s ? { prev: withSpan(prev, prev.startMs, Math.max(s, prev.startMs)) } : {}) };
+  }
+  // Later: until the next cue keeps MIN_CUE_MS (its start is pushed on); no limit for the last cue.
+  const lo = Math.min(c.endMs, c.startMs + MIN_CUE_MS);
+  const hi = Math.max(c.endMs, next ? next.endMs - MIN_CUE_MS : Number.POSITIVE_INFINITY);
+  const e = clamp(Math.round(c.endMs + deltaMs), lo, hi);
+  if (e === c.endMs) return null;
+  return { cue: withSpan(c, c.startMs, e), ...(next && next.startMs < e ? { next: withSpan(next, Math.min(e, next.endMs), next.endMs) } : {}) };
+}
+
+/**
+ * Move one edge of one cue by `deltaMs`. A neighbour that would overlap is trimmed, never below
+ * MIN_CUE_MS; nothing starts before 0. Word timing is kept inside the new span. Returns the same
+ * array when the edge cannot move.
+ */
+export function nudgeCue(cues: Cue[], id: string, edge: CueEdge, deltaMs: number): Cue[] {
+  const i = cues.findIndex((c) => c.id === id);
+  const r = i < 0 ? null : nudgeAt(cues, i, edge, deltaMs);
+  if (!r) return cues;
+  const out = [...cues];
+  out[i] = r.cue;
+  if (r.prev) out[i - 1] = r.prev;
+  if (r.next) out[i + 1] = r.next;
+  return out;
+}
+
+/** Whether the cue at `index` can be nudged (O(1), for enabling buttons in a long list). */
+export function canNudgeCue(cues: Cue[], index: number, edge: CueEdge, deltaMs: number): boolean {
+  return nudgeAt(cues, index, edge, deltaMs) !== null;
+}
+
+/** The shift shiftAll really applies: an earlier shift stops when the first cue reaches 0. */
+export function clampShift(cues: Cue[], deltaMs: number): number {
+  if (cues.length === 0) return 0;
+  return Math.max(deltaMs, -Math.min(...cues.map((c) => c.startMs)));
+}
+
+/** A cue time with tenths, e.g. "0:01.2" (Latin digits, like formatClock). */
+export function formatCueTime(ms: number): string {
+  const tenths = Math.max(0, Math.floor(ms / 100));
+  const s = Math.floor(tenths / 10);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}.${tenths % 10}`;
+}
+
+// ---------- Find and replace ----------
+
+function literalPattern(find: string): RegExp {
+  return new RegExp(find.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu');
+}
+
+/** Matches of `find` (plain text, any case) in all cue texts. */
+export function countMatches(cues: Cue[], find: string): number {
+  if (!find) return 0;
+  const re = literalPattern(find);
+  return cues.reduce((n, c) => n + (c.text.match(re)?.length ?? 0), 0);
+}
+
+/**
+ * Replace every match of `find` (plain text, any case) with `replacement` (inserted literally).
+ * Changed cues lose their word timing and have their spaces collapsed; a cue the replacement makes
+ * longer than two lines is split (capCueLines) within its own span. Unchanged cues are kept as is.
+ */
+export function replaceInCues(cues: Cue[], find: string, replacement: string): { cues: Cue[]; count: number } {
+  if (!find) return { cues, count: 0 };
+  const re = literalPattern(find);
+  let count = 0;
+  const changed = new Set<string>();
+  const out = cues.map((c) => {
+    let hits = 0;
+    const text = c.text.replace(re, () => {
+      hits++;
+      return replacement;
+    });
+    if (hits === 0) return c;
+    count += hits;
+    changed.add(c.id);
+    const { words: _w, ...rest } = c;
+    return { ...rest, text: text.replace(/\s+/g, ' ').trim() };
+  });
+  if (count === 0) return { cues, count: 0 };
+  return { cues: capCueLines(out, changed), count };
+}
+
+// ---------- Undo ----------
+
+/** What one undo step restores: the cues and the shift-all total shown next to the buttons. */
+export interface CaptionEdit {
+  cues: Cue[];
+  shiftMs: number;
+}
+
+export interface CaptionHistory {
+  present: CaptionEdit;
+  past: CaptionEdit[];
+  /** Key of the last edit: a run of edits with the same key (typing one caption) is one step. */
+  lastKey?: string;
+}
+
+const MAX_UNDO = 100;
+
+export function applyCaptionEdit(h: CaptionHistory, next: CaptionEdit, key?: string): CaptionHistory {
+  if (next.cues === h.present.cues && next.shiftMs === h.present.shiftMs) return h;
+  const fold = key !== undefined && key === h.lastKey && h.past.length > 0;
+  return { present: next, past: fold ? h.past : [...h.past, h.present].slice(-MAX_UNDO), ...(key !== undefined ? { lastKey: key } : {}) };
+}
+
+export function undoCaptionEdit(h: CaptionHistory): CaptionHistory {
+  const prev = h.past[h.past.length - 1];
+  if (!prev) return h;
+  return { present: prev, past: h.past.slice(0, -1) };
 }
 
 export function cueAt(cues: Cue[], timeMs: number): Cue | undefined {

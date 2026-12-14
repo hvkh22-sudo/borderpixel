@@ -421,3 +421,129 @@ describe('Captions editor: small UX fixes (B99)', () => {
     alert.mockRestore();
   });
 });
+
+describe('Captions editor: editing tools (B115)', () => {
+  async function openSaved(cues: { id: string; startMs: number; endMs: number; text: string }[]) {
+    const r = await setupTake();
+    await mockRepos.recordings.saveCaptions(r.id, cues, 'clean', 'lower');
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    await screen.findByDisplayValue(cues[0]!.text);
+    return r;
+  }
+  const two = [
+    { id: 'c1', startMs: 0, endMs: 1000, text: 'hello there' },
+    { id: 'c2', startMs: 1000, endMs: 2000, text: 'second one' },
+  ];
+  const undo = () => screen.getByTestId('captions-undo');
+
+  it('nudges one caption’s start and end, trimming the touching neighbour, and saves it', async () => {
+    const r = await openSaved(two);
+    await fireEvent.press(screen.getAllByLabelText('Adjust timing')[0]!);
+    expect(screen.getByText('Start 0:00.0')).toBeTruthy();
+    expect(screen.getByText('End 0:01.0')).toBeTruthy();
+    // The first caption already starts at 0.
+    expect(screen.getByLabelText('Start 0.1 seconds earlier').props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.press(screen.getByLabelText('End 0.1 seconds later'));
+    expect(screen.getByText('End 0:01.1')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Start 0.1 seconds later'));
+    expect(screen.getByText('Start 0:00.1')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Save captions'));
+    await waitFor(async () =>
+      expect((await mockRepos.recordings.get(r.id))?.cues?.map((c) => [c.startMs, c.endMs])).toEqual([
+        [100, 1100],
+        [1100, 2000],
+      ]),
+    );
+  });
+
+  it('shows the total shift and undoes shifts, nudges, text edits, deletes and merges', async () => {
+    await openSaved(two);
+    expect(undo().props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByText('Not shifted')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Shift all captions 0.1 seconds later'));
+    await fireEvent.press(screen.getByLabelText('Shift all captions 0.1 seconds later'));
+    expect(screen.getByText('Shifted 0.2 s later')).toBeTruthy();
+    // Shifting earlier stops at 0: the readout shows what was really applied.
+    for (let i = 0; i < 4; i++) await fireEvent.press(screen.getByLabelText('Shift all captions 0.1 seconds earlier'));
+    expect(screen.getByText('Not shifted')).toBeTruthy();
+    // One undo restores a run of shift taps.
+    await fireEvent.press(undo());
+    expect(screen.getByText('Not shifted')).toBeTruthy();
+    expect(undo().props.accessibilityState).toMatchObject({ disabled: true });
+
+    await fireEvent.changeText(screen.getByDisplayValue('hello there'), 'hello there!');
+    await fireEvent.changeText(screen.getByDisplayValue('hello there!'), 'hello there!!');
+    await fireEvent.press(screen.getAllByLabelText('Delete caption')[1]!);
+    expect(screen.queryByDisplayValue('second one')).toBeNull();
+    await fireEvent.press(undo());
+    expect(screen.getByDisplayValue('second one')).toBeTruthy();
+    // Typing in one caption is one step.
+    await fireEvent.press(undo());
+    expect(screen.getByDisplayValue('hello there')).toBeTruthy();
+    await fireEvent.press(screen.getAllByLabelText('Merge with next')[0]!);
+    expect(screen.getByDisplayValue('hello there second one')).toBeTruthy();
+    await fireEvent.press(undo());
+    expect(screen.getByDisplayValue('hello there')).toBeTruthy();
+
+    await fireEvent.press(screen.getAllByLabelText('Adjust timing')[1]!);
+    await fireEvent.press(screen.getByLabelText('Start 0.1 seconds earlier'));
+    expect(screen.getByText('Start 0:00.9')).toBeTruthy();
+    await fireEvent.press(undo());
+    expect(screen.getByText('Start 0:01.0')).toBeTruthy();
+  });
+
+  it('finds and replaces in every caption, and undoes it', async () => {
+    await openSaved([
+      { id: 'c1', startMs: 0, endMs: 1000, text: 'Promptly is great' },
+      { id: 'c2', startMs: 1000, endMs: 2000, text: 'use promptly daily' },
+    ]);
+    await fireEvent.press(screen.getByLabelText('Find and replace'));
+    expect(screen.getByLabelText('Replace all').props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.changeText(screen.getByLabelText('Find'), 'promptly');
+    expect(screen.getByText('2 matches')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Replace with'), 'Cue');
+    await fireEvent.press(screen.getByLabelText('Replace all'));
+    expect(screen.getByDisplayValue('Cue is great')).toBeTruthy();
+    expect(screen.getByDisplayValue('use Cue daily')).toBeTruthy();
+    expect(screen.getByText('Replaced 2')).toBeTruthy();
+    await fireEvent.press(undo());
+    expect(screen.getByDisplayValue('Promptly is great')).toBeTruthy();
+    expect(screen.getByDisplayValue('use promptly daily')).toBeTruthy();
+  });
+
+  it('splits at the cursor, falls back to the middle without one, and undoes the split', async () => {
+    await openSaved([{ id: 'c1', startMs: 0, endMs: 3000, text: 'one two three four five' }]);
+    await fireEvent.press(screen.getByLabelText('Split'));
+    expect(screen.getByDisplayValue('one two three')).toBeTruthy();
+    expect(screen.getByDisplayValue('four five')).toBeTruthy();
+    await fireEvent.press(undo());
+    const field = screen.getByDisplayValue('one two three four five');
+    await fireEvent(field, 'selectionChange', { nativeEvent: { selection: { start: 4, end: 4 } } });
+    expect(screen.getByLabelText('Split').props.accessibilityHint).toBe('Splits the caption where the cursor is, or in the middle.');
+    await fireEvent.press(screen.getByLabelText('Split'));
+    expect(screen.getByDisplayValue('one')).toBeTruthy();
+    expect(screen.getByDisplayValue('two three four five')).toBeTruthy();
+    await fireEvent.press(undo());
+    expect(screen.getByDisplayValue('one two three four five')).toBeTruthy();
+  });
+
+  it('works in Hebrew: translated controls and a split at the cursor in right-to-left text', async () => {
+    const { setLanguage } = require('../../localization/i18n');
+    const { he } = require('../../localization/he');
+    setLanguage('he');
+    try {
+      await openSaved([{ id: 'c1', startMs: 0, endMs: 2000, text: 'שלום עולם יפה' }]);
+      expect(screen.getByText(he.captions.shiftNone)).toBeTruthy();
+      await fireEvent(screen.getByDisplayValue('שלום עולם יפה'), 'selectionChange', { nativeEvent: { selection: { start: 5, end: 5 } } });
+      await fireEvent.press(screen.getByLabelText(he.captions.split));
+      expect(screen.getByDisplayValue('שלום')).toBeTruthy();
+      expect(screen.getByDisplayValue('עולם יפה')).toBeTruthy();
+      await fireEvent.press(screen.getAllByLabelText(he.captions.adjustTiming)[0]!);
+      expect(screen.getByLabelText(he.a11y.endLater)).toBeTruthy();
+      expect(screen.getByLabelText(he.captions.undo)).toBeTruthy();
+    } finally {
+      setLanguage('en');
+    }
+  });
+});

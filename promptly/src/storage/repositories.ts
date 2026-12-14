@@ -399,8 +399,11 @@ export interface Recording {
   note: string | null;
 }
 
-/** A take for lists (Home, Takes): everything but the caption text, which can be large per take. */
-export type RecordingSummary = Omit<Recording, 'cues'> & { hasCues: boolean };
+/**
+ * A take for lists (Home, Takes): everything but the caption text, which can be large per take.
+ * `scriptTitle` is the title of its script while that script exists (not deleted), else null.
+ */
+export type RecordingSummary = Omit<Recording, 'cues'> & { hasCues: boolean; scriptTitle: string | null };
 
 interface RecordingRow {
   id: string;
@@ -475,7 +478,11 @@ export function normalizeTakeNote(note: string): string | null {
 export class RecordingRepository {
   constructor(private readonly deps: Deps) {}
 
-  /** Registers a take. If its file is already registered, returns that take (check the returned id). */
+  /**
+   * Registers a take. If its file is already registered, keeps that take (check the returned id) and
+   * fills in what this save knows: its script when the take has none, 'ready' when this save is
+   * ready, and this save's audio flag when the take was only recovered. Returns the merged take.
+   */
   async add(
     input: Omit<Recording, 'id' | 'createdAt' | 'cues' | 'captionStyle' | 'captionPosition' | 'savedToLibrary' | 'audioMissing' | 'isBest' | 'note'> & { id?: string; audioMissing?: boolean },
   ): Promise<Recording> {
@@ -492,16 +499,21 @@ export class RecordingRepository {
       note: null,
     };
     // file_name is UNIQUE: a file registered meanwhile (orphan recovery racing the take's own save)
-    // resolves to that take instead of failing the save. A duplicate id still throws.
-    const r = await this.deps.db.runAsync(
+    // resolves to that take instead of failing the save. A duplicate id still throws. On a conflict
+    // the SET expressions read the existing row's values as they were before this update.
+    // RETURNING gives the stored row in both cases, in the same statement (no window for a race).
+    const row = await this.deps.db.getFirstAsync<RecordingRow>(
       `INSERT INTO recordings (id, script_id, file_name, duration_ms, width, height, created_at, status, audio_missing)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(file_name) DO NOTHING`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(file_name) DO UPDATE SET
+         script_id = COALESCE(script_id, excluded.script_id),
+         status = CASE WHEN excluded.status = 'ready' THEN 'ready' ELSE status END,
+         audio_missing = CASE WHEN status = 'recovered' THEN excluded.audio_missing ELSE audio_missing END
+       RETURNING *`,
       [rec.id, rec.scriptId, rec.fileName, rec.durationMs, rec.width, rec.height, rec.createdAt, rec.status, rec.audioMissing ? 1 : 0],
     );
-    if (r.changes > 0) return rec;
-    const existing = await this.getByFileName(rec.fileName);
-    if (!existing) throw new Error('recording insert ignored but no row has its file name');
-    return existing;
+    if (!row) throw new Error('recording insert returned no row');
+    return row.id === rec.id ? rec : toRecording(row);
   }
 
   async get(id: string): Promise<Recording | null> {
@@ -513,18 +525,27 @@ export class RecordingRepository {
    * Lists without the caption JSON (hundreds of long captioned takes would otherwise be parsed on
    * every focus of the Takes screen). `hasCues` is true when at least one caption is saved.
    */
-  async listSummaries(opts: { limit?: number } = {}): Promise<RecordingSummary[]> {
+  async listSummaries(opts: { limit?: number; scriptId?: string } = {}): Promise<RecordingSummary[]> {
     const limit = opts.limit != null ? ` LIMIT ${Math.max(0, Math.floor(opts.limit))}` : '';
-    const rows = await this.deps.db.getAllAsync<Omit<RecordingRow, 'captions_json'> & { has_cues: number }>(
-      `SELECT id, script_id, file_name, duration_ms, width, height, created_at, caption_style, caption_position, saved_to_library, status, audio_missing, is_best, note,
-         (captions_json IS NOT NULL AND captions_json NOT IN ('', '[]')) AS has_cues
-       FROM recordings ORDER BY created_at DESC${limit}`,
-      [],
+    const where = opts.scriptId !== undefined ? ' WHERE r.script_id = ?' : '';
+    const rows = await this.deps.db.getAllAsync<Omit<RecordingRow, 'captions_json'> & { has_cues: number; script_title: string | null }>(
+      `SELECT r.id, r.script_id, r.file_name, r.duration_ms, r.width, r.height, r.created_at, r.caption_style, r.caption_position,
+         r.saved_to_library, r.status, r.audio_missing, r.is_best, r.note,
+         (r.captions_json IS NOT NULL AND r.captions_json NOT IN ('', '[]')) AS has_cues, s.title AS script_title
+       FROM recordings r LEFT JOIN scripts s ON s.id = r.script_id AND s.deleted_at IS NULL${where}
+       ORDER BY r.created_at DESC${limit}`,
+      opts.scriptId !== undefined ? [opts.scriptId] : [],
     );
-    return rows.map((r) => {
+    return rows.map(({ script_title, has_cues, ...r }) => {
       const { cues: _cues, ...rest } = toRecording({ ...r, captions_json: null });
-      return { ...rest, hasCues: r.has_cues === 1 };
+      return { ...rest, hasCues: has_cues === 1, scriptTitle: script_title ?? null };
     });
+  }
+
+  /** How many takes a script has (the editor's "Takes" chip). */
+  async countForScript(scriptId: string): Promise<number> {
+    const row = await this.deps.db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM recordings WHERE script_id = ?', [scriptId]);
+    return Number(row?.n ?? 0);
   }
 
   async getByFileName(fileName: string): Promise<Recording | null> {

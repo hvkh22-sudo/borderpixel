@@ -11,7 +11,7 @@ let mockRepos: Awaited<ReturnType<typeof createRepos>>;
 jest.mock('../../services/db', () => ({ getRepositories: () => Promise.resolve(mockRepos) }));
 jest.mock('expo-router', () => {
   const React = jest.requireActual('react');
-  return { router: { push: jest.fn() }, useFocusEffect: (cb: () => void) => React.useEffect(cb, [cb]) };
+  return { router: { push: jest.fn() }, useLocalSearchParams: () => ({}), useFocusEffect: (cb: () => void) => React.useEffect(cb, [cb]) };
 });
 
 const take = (scriptId: string | null, fileName: string) => mockRepos.recordings.add({ scriptId, fileName, durationMs: 4000, width: null, height: null, status: 'ready' });

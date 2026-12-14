@@ -119,7 +119,8 @@ describe('Home first-video checklist', () => {
 
     useFirstRun.getState().complete('firstExport');
     await renderScreen(<Home />);
-    await screen.findByText('Launch');
+    // The title shows twice since B113: on the recent script and on its take.
+    await screen.findAllByText('Launch');
     expect(screen.queryByTestId('first-run-checklist')).toBeNull();
     expect(firstRunSteps()).toEqual(['exported']);
   });

@@ -1,0 +1,71 @@
+/* B113: readable SRT file names, caption text for a post description, take sizes. */
+import fc from 'fast-check';
+
+import { captionPlainText, sizeParts, srtFileName, totalBytes } from '../takeFiles';
+
+describe('srtFileName', () => {
+  const at = new Date(2026, 11, 14, 9, 5).getTime();
+
+  it('names the file after the script and the take time', () => {
+    expect(srtFileName('Product launch', at)).toBe('Product-launch_2026-12-14_0905.srt');
+  });
+
+  it('keeps Hebrew, Arabic and accented letters, drops characters file systems refuse', () => {
+    expect(srtFileName('שלום עולם', at)).toBe('שלום-עולם_2026-12-14_0905.srt');
+    expect(srtFileName('مرحبا', at)).toBe('مرحبا_2026-12-14_0905.srt');
+    expect(srtFileName('Café: "a/b"\\c?*<>|', at)).toBe('Café-a-b-c_2026-12-14_0905.srt');
+  });
+
+  it('falls back to "captions" without a usable title', () => {
+    expect(srtFileName(null, at)).toBe('captions_2026-12-14_0905.srt');
+    expect(srtFileName('  ?? // ', at)).toBe('captions_2026-12-14_0905.srt');
+  });
+
+  it('caps the title part at 40 characters without splitting a character', () => {
+    const name = srtFileName('😀'.repeat(60), at);
+    // An emoji is not a letter or digit, so it is dropped; a long word is cut.
+    expect(name).toBe('captions_2026-12-14_0905.srt');
+    const long = srtFileName('א'.repeat(60), at);
+    expect(long).toBe(`${'א'.repeat(40)}_2026-12-14_0905.srt`);
+  });
+
+  it('is always a single safe file name', () => {
+    fc.assert(
+      fc.property(fc.option(fc.string({ unit: 'grapheme', maxLength: 80 })), fc.integer({ min: 0, max: 4_102_444_800_000 }), (title, ms) => {
+        const n = srtFileName(title, ms);
+        expect(n).toMatch(/_\d{4}-\d{2}-\d{2}_\d{4}\.srt$/);
+        expect(n).not.toMatch(/[/\\:*?"<>|\s]/);
+        expect(n.startsWith('-')).toBe(false);
+      }),
+    );
+  });
+});
+
+describe('captionPlainText', () => {
+  it('joins cue texts into one paragraph, line breaks and extra spaces collapsed', () => {
+    expect(
+      captionPlainText([
+        { id: 'a', startMs: 0, endMs: 1, text: 'Hello\nthere' },
+        { id: 'b', startMs: 1, endMs: 2, text: '   ' },
+        { id: 'c', startMs: 2, endMs: 3, text: ' שלום  לכולם ' },
+      ]),
+    ).toBe('Hello there שלום לכולם');
+    expect(captionPlainText([])).toBe('');
+  });
+});
+
+describe('sizeParts / totalBytes', () => {
+  it('picks a readable unit', () => {
+    expect(sizeParts(0)).toEqual({ n: 0, unit: 'kb' });
+    expect(sizeParts(512)).toEqual({ n: 1, unit: 'kb' });
+    expect(sizeParts(300 * 1024)).toEqual({ n: 300, unit: 'kb' });
+    expect(sizeParts(5.25 * 1024 * 1024)).toEqual({ n: 5.3, unit: 'mb' });
+    expect(sizeParts(2.04 * 1024 ** 3)).toEqual({ n: 2, unit: 'gb' });
+  });
+
+  it('treats unreadable sizes as 0', () => {
+    expect(sizeParts(Number.NaN)).toEqual({ n: 0, unit: 'kb' });
+    expect(sizeParts(-5)).toEqual({ n: 0, unit: 'kb' });
+    expect(totalBytes([1, 2, Number.NaN, -3, 4])).toBe(7);
+  });
+});

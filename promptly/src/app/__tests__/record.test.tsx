@@ -6,7 +6,7 @@
  * file system are scriptable fakes; the database is real SQLite. Fake timers drive the
  * countdown, the recording timer and the Voice Follow stop delay.
  */
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { AppState, Linking, Platform } from 'react-native';
 
 import { FREE_ACCESS, LIMITS } from '../../features/monetization/entitlements';
@@ -95,6 +95,7 @@ const mockMedia = {
 };
 
 interface MockPrompterProps {
+  settings?: { fontSize: number };
   followCharOffset: number | null;
   highlightCharOffset?: number;
   playing: boolean;
@@ -1149,5 +1150,112 @@ describe('Record: funnel events', () => {
     await openRecord('voice');
     await press('record-button');
     expect(named('voice_follow_gate_hit')).toEqual([{ name: 'voice_follow_gate_hit', screen: 'record' }]);
+  });
+});
+
+/* B114: remaining time during a take (overlay only) and A- / A+ before a take. */
+describe('Record: remaining time and text size (B114)', () => {
+  // SCRIPT has 16 words.
+  const remaining = () => screen.queryByTestId('record-remaining');
+
+  it('Timed: counts down the time left at the scroll speed, hides it after a manual jump and restores it on Restart', async () => {
+    useSettings.getState().setPrompter({ wpm: 60, countdownSec: 0 });
+    await openRecord('timed');
+    expect(remaining()).toBeNull(); // not before the take
+    await startTake();
+    expect(remaining()).toHaveTextContent('0:16 left');
+    await advance(4000);
+    expect(remaining()).toHaveTextContent('0:12 left');
+
+    // A drag leaves the position unknown: no guess.
+    await act(async () => mockPrompter.props!.onUserScroll?.());
+    await advance(1000);
+    expect(remaining()).toBeNull();
+
+    // Restart puts the prompter back at the top.
+    await fireEvent.press(screen.getByLabelText('Scroll back to the start'));
+    expect(remaining()).toHaveTextContent('0:16 left');
+
+    await act(async () => mockPrompter.props!.onEnd?.());
+    expect(remaining()).toHaveTextContent('0:00 left');
+    await stopTakeAndSave();
+  });
+
+  it('Timed: no estimate when the prompter was moved before the take', async () => {
+    useSettings.getState().setPrompter({ wpm: 60, countdownSec: 0 });
+    await openRecord('timed');
+    await act(async () => mockPrompter.props!.onUserScroll?.());
+    await startTake();
+    await advance(1000);
+    expect(remaining()).toBeNull();
+  });
+
+  it('Voice Follow: the words after the speaker at the default pace', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    await openRecord('voice');
+    await startTake();
+    await waitFor(() => expect(mockSpeech.start).toHaveBeenCalledTimes(1));
+    expect(remaining()).toHaveTextContent('0:07 left'); // 16 words at 150 wpm
+    await act(async () => mockSpeech.emit('result', { isFinal: false, results: [{ transcript: 'hello and welcome to the channel today' }] }));
+    await waitFor(() => expect(remaining()).toHaveTextContent('0:04 left')); // 9 words left
+    // Voice Follow stopped: the position is no longer known.
+    await act(async () => mockSpeech.emit('error', { error: 'network', message: 'offline' }));
+    await waitFor(() => expect(remaining()).toBeNull());
+  });
+
+  it('Manual: no estimate', async () => {
+    await openRecord('manual');
+    await startTake();
+    await advance(1000);
+    expect(remaining()).toBeNull();
+  });
+
+  it('the readout is an overlay above the camera preview, not part of the camera view', async () => {
+    useSettings.getState().setPrompter({ wpm: 60, countdownSec: 0 });
+    await openRecord('timed');
+    await startTake();
+    expect(within(screen.getByTestId('camera')).queryByTestId('record-remaining')).toBeNull();
+    expect(remaining()).toBeTruthy();
+  });
+
+  it('A- / A+ change the prompter text size before a take and are hidden during it', async () => {
+    useSettings.getState().setPrompter({ fontSize: 30 });
+    await openRecord('timed');
+    await fireEvent.press(screen.getByLabelText('Larger text'));
+    await fireEvent.press(screen.getByLabelText('Larger text'));
+    expect(useSettings.getState().prompter.fontSize).toBe(34);
+    expect(mockPrompter.props?.settings?.fontSize).toBe(34);
+    await fireEvent.press(screen.getByLabelText('Smaller text'));
+    expect(useSettings.getState().prompter.fontSize).toBe(32);
+
+    await startTake();
+    expect(screen.queryByLabelText('Larger text')).toBeNull();
+    expect(screen.queryByLabelText('Smaller text')).toBeNull();
+  });
+
+  it('Hebrew (RTL): the readout and A- / A+ are translated', async () => {
+    const { setLanguage } = require('../../localization/i18n');
+    useSettings.getState().setPrompter({ wpm: 60, countdownSec: 0 });
+    setLanguage('he');
+    try {
+      await openRecord('timed');
+      expect(screen.getByLabelText('טקסט גדול יותר')).toBeTruthy();
+      expect(screen.getByLabelText('טקסט קטן יותר')).toBeTruthy();
+      await startTake();
+      expect(remaining()).toHaveTextContent('נותרו 0:16');
+      await advance(4000);
+      expect(remaining()).toHaveTextContent('נותרו 0:12');
+    } finally {
+      setLanguage('en');
+    }
+  });
+
+  it('A+ is disabled at the largest size and A- at the smallest', async () => {
+    useSettings.getState().setPrompter({ fontSize: 64 });
+    await openRecord('timed');
+    expect(screen.getByLabelText('Larger text').props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByLabelText('Smaller text').props.accessibilityState).toMatchObject({ disabled: false });
+    await act(async () => useSettings.getState().setPrompter({ fontSize: 18 }));
+    expect(screen.getByLabelText('Smaller text').props.accessibilityState).toMatchObject({ disabled: true });
   });
 });

@@ -213,3 +213,52 @@ describe('Mic check', () => {
     expect(mockCalls.at(-1)).toBe('active:false');
   });
 });
+
+/* B114: the last result for each kind of input is kept (kv) and shown on the next visit. */
+describe('Mic check: last result per input', () => {
+  const { MIC_MEMORY_KEY } = jest.requireActual('../../features/recording/micCheckMemory');
+
+  async function runCheck(metering: number[], input: typeof mockAudio.input, verdictTitle: string) {
+    mockAudio.metering = metering;
+    mockAudio.input = input;
+    await fireEvent.press(await screen.findByLabelText('Mic check'));
+    await fireEvent.press(screen.getByLabelText('Start mic check'));
+    expect(await screen.findByText(verdictTitle, {}, { timeout: 3000 })).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Done'));
+  }
+
+  async function renderPrepare(id: string) {
+    mockParams.id = id;
+    const Prepare = require('../prepare/[id]').default;
+    return renderScreen(<Prepare />);
+  }
+
+  it('remembers the result for each input kind, without the device name, and shows it on the next visit', async () => {
+    const s = await mockRepos.scripts.create({ title: 'T', body: 'Hello world' });
+    await renderPrepare(s.id);
+    await runCheck(steady(-160), { name: 'AirPods Pro', type: 'BluetoothHFP', uid: 'bt' }, 'No sound detected');
+    await runCheck(steady(-18), { name: 'iPhone Microphone', type: 'MicrophoneBuiltIn', uid: 'built-in' }, 'Sounds good');
+
+    await waitFor(async () => {
+      const stored = await mockRepos.kv.get<{ byInput: Record<string, { verdict: string }> }>(MIC_MEMORY_KEY, { byInput: {} });
+      expect(stored.byInput.builtIn?.verdict).toBe('good');
+      expect(stored.byInput.bluetooth?.verdict).toBe('silent');
+    });
+    const raw = JSON.stringify(await mockRepos.kv.get(MIC_MEMORY_KEY, null));
+    expect(raw).not.toMatch(/AirPods|iPhone Microphone|built-in"|"bt"/);
+
+    // A later visit: the newest result is the row's value and every input's last result is listed.
+    await renderPrepare(s.id);
+    expect(await screen.findByText('Last checks: Built-in mic: Good · Bluetooth mic: No sound')).toBeTruthy();
+    expect(screen.getByText('Good')).toBeTruthy();
+  });
+
+  it('shows the usual hint when no check was run yet, and survives corrupt stored data', async () => {
+    await mockRepos.kv.set(MIC_MEMORY_KEY, { version: 1, byInput: 'oops' });
+    const s = await mockRepos.scripts.create({ title: 'T', body: 'Hello world' });
+    await renderPrepare(s.id);
+    expect(await screen.findByText('Hear how you’ll sound before you record')).toBeTruthy();
+    expect(screen.queryByText(/^Last checks/)).toBeNull();
+  });
+});
+

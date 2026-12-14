@@ -12,7 +12,7 @@ import { t } from '../../localization/i18n';
 import { beginMicSession, deleteMicCheckFile, ensureMicPermission, releaseMicSession } from '../../services/micCheck';
 import { useTheme } from '../../theme/ThemeProvider';
 import { radius, spacing } from '../../theme/tokens';
-import { classifyMicInput, MIC_CHECK_DURATION_MS, MIC_CHECK_POLL_MS, meterFraction, micVerdict, type MicVerdict } from './micCheck';
+import { classifyMicInput, MIC_CHECK_DURATION_MS, MIC_CHECK_POLL_MS, meterFraction, micVerdict, type MicInputKind, type MicVerdict } from './micCheck';
 
 /** A small mono clip is enough to read levels; metering is what matters. */
 const MIC_CHECK_OPTIONS: RecordingOptions = { ...RecordingPresets.LOW_QUALITY, isMeteringEnabled: true };
@@ -22,7 +22,8 @@ type Phase = 'idle' | 'preparing' | 'listening' | 'done' | 'denied' | 'blocked' 
 interface Props {
   visible: boolean;
   onClose: () => void;
-  onResult?: (verdict: MicVerdict) => void;
+  /** `input` is the kind of mic that was checked (never its name), for the per-input memory. */
+  onResult?: (verdict: MicVerdict, input: MicInputKind) => void;
 }
 
 export const VERDICT_TITLE: Record<MicVerdict, 'micCheck.good' | 'micCheck.quiet' | 'micCheck.clipping' | 'micCheck.silent'> = {
@@ -58,13 +59,15 @@ export function MicCheckSheet({ visible, onClose, onResult }: Props) {
   );
 }
 
-function MicCheckPanel({ onClose, onResult }: { onClose: () => void; onResult?: (v: MicVerdict) => void }) {
+function MicCheckPanel({ onClose, onResult }: { onClose: () => void; onResult?: Props['onResult'] }) {
   const { colors } = useTheme();
   const recorder = useAudioRecorder(MIC_CHECK_OPTIONS);
   const [phase, setPhase] = useState<Phase>('idle');
   const [level, setLevel] = useState(0);
   const [verdict, setVerdict] = useState<MicVerdict | null>(null);
   const [input, setInput] = useState<RecordingInput | null>(null);
+  /** The input as reported during this run (state would be stale inside finish()). */
+  const inputRef = useRef<RecordingInput | null>(null);
 
   const samples = useRef<number[]>([]);
   const timers = useRef<{ poll?: ReturnType<typeof setInterval>; stop?: ReturnType<typeof setTimeout> }>({});
@@ -113,13 +116,14 @@ function MicCheckPanel({ onClose, onResult }: { onClose: () => void; onResult?: 
     setVerdict(v);
     setLevel(0);
     setPhase('done');
-    onResult?.(v);
+    onResult?.(v, classifyMicInput(inputRef.current?.type));
   };
 
   const run = async () => {
     samples.current = [];
     setLevel(0);
     setVerdict(null);
+    inputRef.current = null;
     setPhase('preparing');
     let perm;
     try {
@@ -152,7 +156,10 @@ function MicCheckPanel({ onClose, onResult }: { onClose: () => void; onResult?: 
       // Android only reports the routed device while recording; iOS once prepared.
       recorder
         .getCurrentInput()
-        .then((i) => mounted.current && setInput(i))
+        .then((i) => {
+          inputRef.current = i;
+          if (mounted.current) setInput(i);
+        })
         .catch(() => undefined);
       timers.current.poll = setInterval(() => {
         try {
