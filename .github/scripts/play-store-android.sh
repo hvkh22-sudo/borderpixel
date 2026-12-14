@@ -26,7 +26,13 @@ adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi s
 adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false >/dev/null
 maestro test -e LANG_TAG="play-$L" -e TITLE="$TITLE" -e BODY="$BODY" .maestro/11-store.yaml --test-output-dir e2e/out-play \
   || { echo "Play store flow: retrying once"; maestro test -e LANG_TAG="play-$L" -e TITLE="$TITLE" -e BODY="$BODY" .maestro/11-store.yaml --test-output-dir e2e/out-play; } \
-  || echo "Play store flow failed (non-gating)"
+  || {
+    echo "Play store flow failed (non-gating)"
+    # The en run on bd4c6fd failed twice in shared/launch.yaml (app not shown after a clear-state
+    # launch) with nothing on screen to tell why: print what was in front and Maestro's failure shots.
+    adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" | head -n 4
+    sh ../.github/scripts/print-e2e-diagnostics.sh e2e/out-play
+  }
 adb shell am broadcast -a com.android.systemui.demo -e command exit >/dev/null
 adb shell wm size reset ; adb shell settings put secure spell_checker_enabled 1 ; sleep 3
 mkdir -p e2e/play

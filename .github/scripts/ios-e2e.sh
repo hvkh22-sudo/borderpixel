@@ -59,18 +59,8 @@ if [ -d ~/.maestro/tests ]; then cp -R ~/.maestro/tests e2e-ios/maestro-home || 
 
 # --- Everything below is non-gating, except the B45 gates (flow 16's exit, Hebrew 01/10/15) ---
 sh ../.github/scripts/selftest-ios.sh "$UDID"
-# Flow 14 (stale deep links) is tagged ios-flaky: the system 'Open in app?' dialog failed it
-# 3 runs of 4 on 2026-12-02. Run it here, non-gating and once (no retry), with a screenshot
-# and the UI tree on failure, to learn why before it gates on iOS again.
-echo "--- Deep links (14, non-gating on iOS)"
-mkdir -p e2e-ios/deeplinks
-if maestro --device "$UDID" test .maestro/14-deep-links.yaml --format junit --output e2e-ios/junit/deeplinks-14.xml --test-output-dir e2e-ios/out-deeplinks --debug-output e2e-ios/debug-deeplinks; then
-  echo "flow 14 on iOS: PASS"
-else
-  echo "flow 14 on iOS: FAIL (non-gating)"
-  xcrun simctl io "$UDID" screenshot e2e-ios/deeplinks/screenshot-14-failure.png || true
-  find e2e-ios/debug-deeplinks -name '*.json' -path '*hierarchy*' 2>/dev/null | head -n 1 | xargs -I{} sh -c 'echo "--- UI tree at failure"; head -c 4000 "{}"; echo'
-fi
+# Flow 14 (stale deep links) is in the gating core run above since B62 (20 of 20 in promptly-ios-stress
+# run 49385497274). ios-flaky stays in --exclude-tags for a flow that needs the same treatment later.
 echo "--- New flows (tag new, non-gating)"
 if grep -qx '  - new' .maestro/*.yaml; then
   if maestro --device "$UDID" test .maestro/ --include-tags new --format junit --output e2e-ios/junit/new.xml --test-output-dir e2e-ios/out-new; then
@@ -236,7 +226,6 @@ done
 echo "--- results summary (report only)"
 python3 ../.github/scripts/e2e-summary.py --platform iOS \
   --junit core:gating:e2e-ios/report.xml \
-  --junit deeplinks:non-gating:e2e-ios/junit/deeplinks-14.xml \
   --junit new:non-gating:e2e-ios/junit/new.xml \
   --junit dark-tour:non-gating:e2e-ios/junit/tour-dark.xml \
   --junit large-text-tour:non-gating:e2e-ios/junit/tour-bigfont.xml \

@@ -19,7 +19,7 @@ excludeTags:
 # directory order, which differs between the Linux (Android) and macOS (iOS) runners. And when a run
 # selects some listed flows but not the first one, Maestro stops with "Could not find flows needed
 # for execution in order". So the order is: the iOS core run's flows first, then 14-deep-links (in
-# the Android core run, excluded on iOS by ios-flaky), then the camera flows (local full runs only).
+# both core runs since B62; it was excluded on iOS by ios-flaky), then the camera flows (local full runs only).
 # Each CI core run is then a prefix and runs entirely in this order. Flows tagged `new` are NOT
 # listed: the `--include-tags new` runs in .github/scripts would otherwise fail on that error.
 # src/__tests__/maestroCiCoverage.test.ts checks all of this. 13 accepts both an empty Takes list

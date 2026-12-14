@@ -43,7 +43,7 @@ camera flows, and flows tagged `new` are not listed.
 | 12 licenses, diagnostics link, copy and paste (tag `new`) | new-flows step: reported | new-flows step: reported | `--include-tags new` in both scripts |
 | 13 prepare, takes | core run | core run | `android-e2e.sh`, `ios-e2e.sh` |
 | 13 retake, delete, Voice Follow mode (tags `new`, `camera`) | new-flows step: reported (records with the emulator camera) | new-flows step: reported (camera-unavailable notice) | `--include-tags new` in both scripts |
-| 14 deep links | core run | tag `ios-flaky`: own step, reported, no retry | `android-e2e.sh`, `ios-e2e.sh` |
+| 14 deep links | core run | core run (since B62; was tag `ios-flaky`) | `android-e2e.sh`, `ios-e2e.sh` |
 | 14 deep links, not found (tag `new`) | new-flows step: reported | new-flows step: reported | `--include-tags new` in both scripts |
 | 15 settings persist | core run; in Hebrew: gate | core run; in Hebrew: gate | as for 01 |
 | 16 media self-test (tag `selftest`) | gate (flow, app report, host check) | flow exit: gate; report and host check reported | `selftest-android.sh`, `selftest-ios.sh` |

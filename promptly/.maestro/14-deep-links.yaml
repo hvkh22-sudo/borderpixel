@@ -5,12 +5,10 @@
 appId: app.promptly.placeholder
 tags:
   - core
-  # Not run on the iOS Simulator in CI: the system 'Open in app?' dialog made it fail 3 runs of 4
-  # (2026-12-02), with no failure screenshot to tell why. It gates on Android, where it is stable.
-  # Since 2026-12-08 it runs on iOS in its own non-gating CI step (screenshot + UI tree on failure).
-  # B62: shared/open-link.yaml now waits for the alert's "Open" button and taps again while the target
-  # screen is not there. Remove this tag only after flow 14 passes 20 of 20 in promptly-ios-stress.
-  - ios-flaky
+  # Gating on iOS too since B62: tagged ios-flaky (own non-gating step) after the system 'Open in
+  # app?' dialog failed it 3 runs of 4 on 2026-12-02. shared/open-link.yaml now waits for the alert's
+  # "Open" button and taps again while the target screen is not there; it then passed 20 of 20 in
+  # promptly-ios-stress (run 49385497274, bd4c6fd) and every ios-e2e run since 2026-12-08 that reached it.
 # iOS asks 'Open in "Promptly"?' for a custom-scheme link: confirm it, and clear it even when the
 # flow fails, so a dialog left on screen cannot block the flows that run after this one.
 onFlowComplete:

@@ -7,8 +7,8 @@
  * - B109: print-e2e-diagnostics.sh flags tap steps over 10 s (passed flows too); ios-stress.sh widens
  *   the tap probe (create-blank, onboarding-start, time buckets), prints PROBE-TALLY lines and the
  *   lost-tap shots; the probe adds no retap that could hide a lost tap.
- * - B62: ios-stress.sh repeats flow 14 and prints "flow 14: N/M"; ios-e2e.sh's flow 14 handling and its
- *   gates are unchanged.
+ * - B62: ios-stress.sh repeats flow 14 and prints "flow 14: N/M"; after 20 of 20 there, flow 14 runs in
+ *   ios-e2e.sh's gating core run (no separate step) and the named gates are unchanged.
  * The behaviour checks run the scripts against fake Maestro output (and a fake `maestro` on PATH).
  */
 const fs = require('fs');
@@ -73,12 +73,20 @@ describe('ios-e2e.sh (B86 AX5, B108 home screen)', () => {
     expect(section).not.toMatch(/\bexit\b|e2e-ios\/gates|CODE=/);
   });
 
-  it('keeps flow 14 non-gating and the gates unchanged (B62 stress runs do not change ios-e2e)', () => {
+  it('runs flow 14 in the gating core run (B62: 20 of 20 in promptly-ios-stress) and leaves the gates unchanged', () => {
     expect(body).toContain('GATES="selftest-flow16 hebrew-01-first-run hebrew-10-ai-hidden hebrew-15-settings-persist"');
     const core = body.split('\n').filter((l) => /maestro\b.*\btest\b.*\s\.maestro\/\s.*--exclude-tags/.test(l));
     expect(core.length).toBeGreaterThan(0);
-    for (const l of core) expect(l).toMatch(/--exclude-tags [^ ]*\bios-flaky\b/);
-    expect(body).toContain('echo "flow 14 on iOS: FAIL (non-gating)"');
+    const { tags } = yaml.loadAll(read('promptly/.maestro/14-deep-links.yaml'))[0];
+    expect(tags).toContain('core');
+    expect(tags).not.toContain('ios-flaky');
+    // Not excluded from the core run by any tag it carries.
+    for (const l of core) {
+      const excluded = l.match(/--exclude-tags ([^ ]+)/)[1].split(',');
+      for (const t of tags) expect(excluded).not.toContain(t);
+    }
+    // No second, non-gating run of the same flow.
+    expect(body).not.toContain('.maestro/14-deep-links.yaml');
     expect(body).not.toMatch(/gates\/[^ ]*14/);
   });
 });

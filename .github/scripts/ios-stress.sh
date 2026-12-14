@@ -4,8 +4,8 @@
 #     plus `create-blank` (create sheet -> editor) and `onboarding-start` (cleared data -> Home), each
 #     counting taps that were accepted but did not open the expected screen, per time bucket, and
 #     printing the lost-tap screenshots into the log;
-#  2. flow 14 (deep links, tagged ios-flaky) repeated FLOW14_ROUNDS times (B62: the tag comes off only
-#     after 20 of 20 here). This does not change ios-e2e.sh, where flow 14 stays non-gating;
+#  2. flow 14 (deep links) repeated FLOW14_ROUNDS times (B62: 20 of 20 on run 49385497274 took it out
+#     of ios-flaky, so it now gates in ios-e2e.sh's core run; it is also in part 3);
 #  3. the gating core suite repeated SUITE_ROUNDS times, counting failures per flow.
 # Prints per-flow details for every failure. Always exits 0: the printed tallies are the result.
 # Each part appends its section to GITHUB_STEP_SUMMARY as soon as it ends, so a job that is stopped
