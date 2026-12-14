@@ -191,6 +191,8 @@ and is not part of this change.
    content of about 200 pt. Jest has no layout engine, so no clipping was found or fixed by these
    tests. Not proven: the Record speed row (− number +) inside its 120 pt box at 180 % text, and long
    translated footer labels; a device or emulator screenshot at these sizes is still needed.
+   Status of check 7: open. B86 is partial (render tests added, clipping not verified). It closes only
+   when device or emulator screenshots at font_scale 2.0 / AX5 and in landscape have been reviewed.
 8. Hebrew: new strings in `a11y.*` need native-speaker review with a screen reader.
 
 ## Not fixed / follow-ups
