@@ -122,7 +122,12 @@ find e2e/out-camera screenshots \( -name '03-1-camera-ready.png' -o -name '03-3-
 
 echo "--- new flows (tag new, non-gating)"
 if grep -qx '  - new' .maestro/*.yaml; then
-  maestro test .maestro/ --include-tags new --format junit --output e2e/junit/new.xml --test-output-dir e2e/out-new && echo "new flows: PASS" || echo "new flows: FAIL (non-gating)"
+  if maestro test .maestro/ --include-tags new --format junit --output e2e/junit/new.xml --test-output-dir e2e/out-new; then
+    echo "new flows: PASS"
+  else
+    echo "new flows: FAIL (non-gating)"
+    sh ../.github/scripts/print-e2e-diagnostics.sh e2e/out-new
+  fi
 else
   echo "no flows tagged new"
 fi

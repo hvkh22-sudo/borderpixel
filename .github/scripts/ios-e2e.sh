@@ -72,7 +72,15 @@ else
   find e2e-ios/debug-deeplinks -name '*.json' -path '*hierarchy*' 2>/dev/null | head -n 1 | xargs -I{} sh -c 'echo "--- UI tree at failure"; head -c 4000 "{}"; echo'
 fi
 echo "--- New flows (tag new, non-gating)"
-if grep -qx '  - new' .maestro/*.yaml; then maestro --device "$UDID" test .maestro/ --include-tags new --format junit --output e2e-ios/junit/new.xml --test-output-dir e2e-ios/out-new && echo "new flows on iOS: PASS" || echo "new flows on iOS: FAIL (non-gating)"; else echo "no flows tagged new"; fi
+if grep -qx '  - new' .maestro/*.yaml; then
+  if maestro --device "$UDID" test .maestro/ --include-tags new --format junit --output e2e-ios/junit/new.xml --test-output-dir e2e-ios/out-new; then
+    echo "new flows on iOS: PASS"
+  else
+    echo "new flows on iOS: FAIL (non-gating)"
+    # The failing step was not printed before (14-deep-links-not-found on 52e051b: only the junit line).
+    sh ../.github/scripts/print-e2e-diagnostics.sh e2e-ios/out-new
+  fi
+else echo "no flows tagged new"; fi
 
 # B61: the tours get one retry, as on Android (dark-android.sh): in run 48443929958 both failed at
 # launch right after `simctl ui` changed the appearance. A tour that passes only on its retry prints
