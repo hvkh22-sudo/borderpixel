@@ -191,11 +191,14 @@ the non-gating android-e2e-extra job. It reads the view tree, not what TalkBack 
    camera bar. The tour has no Record screen and no landscape. iOS AX5, first run on 52e051b (job
    151937015233, iPhone Simulator, portrait, English, 7/7), screenshots reviewed: every control is
    shown; onboarding, Setup and the paywall scroll under their pinned buttons (all three are scroll
-   views). One finding, not fixed: in the editor with the keyboard up, the title (three lines), folder
-   chip, stats and fit meter leave the body about one visible line above the pinned Record button, so
-   at AX5 a creator sees almost nothing of what they type. The body still scrolls. A fix (for example
-   capping the title's height while the body is focused) changes the editor's layout and needs a
-   check on a phone, so it is left for review.
+   views). One finding: in the editor with the keyboard up, the title (three lines), folder chip,
+   stats and fit meter left the body about one visible line above the pinned Record button, so at AX5
+   a creator saw almost nothing of what they typed. Fixed in code (2026-12-14): above font scale 1.3,
+   while the keyboard is up, the chips, the fit meter and the Record footer step aside and come back
+   when it goes down (`COMPACT_EDITOR_FONT_SCALE` in `src/app/scripts/[id].tsx`, render test
+   `editorLargeText.test.tsx`, hook test `useKeyboardVisible.test.tsx`). The title and the stats line
+   (save state) stay. Not yet seen on the Simulator tours or on a phone: the next AX5 and font 2.0
+   tour screenshots show whether the body now gets enough lines, and a phone check is still needed.
    Prepare and Record (B86, render tests only, 2026-12-14): `prepareLargeText.test.tsx` and the
    "Record: large text and landscape (B86)" block in `record.test.tsx` render both screens at font
    scale 2.0, 3.12, in 844 x 390 landscape and landscape at 2.0. Every control is present, named and

@@ -6,7 +6,14 @@ import {
   useLocalSearchParams,
 } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, AppState, StyleSheet, TextInput, View } from "react-native";
+import {
+  Alert,
+  AppState,
+  StyleSheet,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from "react-native";
 
 import { Button } from "../../components/Button";
 import { Chip, folderChoiceActions } from "../../components/FolderChips";
@@ -32,6 +39,7 @@ import {
   estimateSpeakingSeconds,
 } from "../../features/voice-follow/text";
 import { announce } from "../../hooks/useAnnounce";
+import { useKeyboardVisible } from "../../hooks/useKeyboardVisible";
 import { useSingleFlight } from "../../hooks/useSingleFlight";
 import { allTranslations, formatDuration, t } from "../../localization/i18n";
 import {
@@ -51,12 +59,23 @@ const AUTOSAVE_MS = 600;
 const UNDO_SNAPSHOT_MS = 1200;
 /** After a failed save, the next attempt (unless an edit, backgrounding or leaving saves first). */
 const SAVE_RETRY_MS = 5000;
+/**
+ * Above this text size the editor makes room for the script while the keyboard is up (audit
+ * check 7): at AX5 on the iOS Simulator the header, title, chips, stats, fit meter and the Record
+ * footer left about one line of the body (CI job 151937015233). The chips, the fit meter and the
+ * footer step aside until the keyboard goes down; the stats line stays, it carries the save state.
+ * Same threshold as the tall "New video" sheet (components/sheetDetents.ts).
+ */
+export const COMPACT_EDITOR_FONT_SCALE = 1.3;
 
 export default function Editor() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors } = useTheme();
   // Personal pace when learned, else the default (not the Timed scroll speed).
   const wpm = useDurationWpm();
+  const { fontScale } = useWindowDimensions();
+  const keyboardUp = useKeyboardVisible();
+  const compact = keyboardUp && fontScale > COMPACT_EDITOR_FONT_SCALE;
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [loaded, setLoaded] = useState(false);
@@ -460,6 +479,7 @@ export default function Editor() {
       keyboard
       contentStyle={styles.content}
       footer={
+        compact ? undefined : (
         <View style={styles.footerRow}>
           {aiOn || hasVersions ? (
             <Button
@@ -483,6 +503,7 @@ export default function Editor() {
             style={styles.flex}
           />
         </View>
+        )
       }
     >
       <Stack.Screen
@@ -555,7 +576,7 @@ export default function Editor() {
         submitBehavior="blurAndSubmit"
         returnKeyType="done"
       />
-      {loaded ? (
+      {loaded && !compact ? (
         <View style={styles.chipRow}>
           <Chip
             testID="editor-folder-chip"
@@ -598,7 +619,7 @@ export default function Editor() {
           {t("create.clipboardEmpty")}
         </Text>
       ) : null}
-      {words > 0 ? <FitMeter seconds={spokenSec} /> : null}
+      {words > 0 && !compact ? <FitMeter seconds={spokenSec} /> : null}
       <TextInput
         maxFontSizeMultiplier={MAX_FONT_SCALE}
         testID="editor-body"
