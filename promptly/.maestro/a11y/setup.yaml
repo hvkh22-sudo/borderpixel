@@ -1,0 +1,7 @@
+# B87 (report only): Home › Create › Blank › type › Setup (the recording setup screen), for the
+# hierarchy dump in .github/scripts/a11y-hierarchy-android.sh. Leaves one short test script behind.
+appId: app.promptly.placeholder
+---
+- runFlow: ../shared/launch.yaml
+- runFlow: ../shared/skip-onboarding.yaml
+- runFlow: ../shared/new-script-to-prepare.yaml

@@ -1,0 +1,7 @@
+# B87 (report only): brings the app to Home so .github/scripts/a11y-hierarchy-android.sh can dump the
+# view hierarchy (`maestro hierarchy`) and list clickables without a label. Not a top-level flow:
+# `maestro test .maestro/` never picks it up. Navigation only, no assertions beyond reaching the screen.
+appId: app.promptly.placeholder
+---
+- runFlow: ../shared/launch.yaml
+- runFlow: ../shared/skip-onboarding.yaml

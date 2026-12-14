@@ -3,6 +3,8 @@
 # editor-stats. Paste is covered in 12-licenses-diagnostics.yaml (it pastes the copied report).
 # English UI (the word count is matched as "N words"). Ends with an empty script, which the editor
 # discards on leaving (B100), so it leaves nothing behind.
+# B100: then Create › Blank › Back without typing; neither path may leave an empty "Untitled script"
+# row: the Library, searched for that title, must list no script.
 # NEW, non-gating: runs in the `--include-tags new` step of android-e2e.sh and ios-e2e.sh until it has
 # a passing CI record (then drop `new` and list it in config.yaml's flowsOrder).
 appId: app.promptly.placeholder
@@ -91,3 +93,63 @@ tags:
     visible:
       id: home-create
     timeout: 10000
+
+# --- B100: Create › Blank, then Back without typing ---
+- runFlow: shared/open-create.yaml
+- tapOn:
+    id: create-blank
+- extendedWaitUntil:
+    visible:
+      id: editor-body
+    timeout: 10000
+- takeScreenshot: screenshots/02u-5-blank
+- runFlow: shared/go-back.yaml
+# The empty editor focuses its body, so on Android the first Back may only close the keyboard.
+- extendedWaitUntil:
+    notVisible:
+      id: editor-body
+    timeout: 3000
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: editor-body
+    commands:
+      - runFlow: shared/go-back.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-create
+    timeout: 10000
+# Home lists no untitled script (its card's label starts with the title).
+- assertNotVisible:
+    id: home-script-item
+    text: "Untitled script.*"
+# The Library lists every script: search for the untitled title. With no script at all Home shows no
+# "See all" link, and then nothing was left behind either.
+- extendedWaitUntil:
+    visible:
+      id: home-see-all-scripts
+    timeout: 3000
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: home-see-all-scripts
+    commands:
+      - tapOn:
+          id: home-see-all-scripts
+      - tapOn:
+          id: library-search
+      - inputText: "Untitled script"
+      - hideKeyboard:
+          optional: true
+      # Let the search settle (it filters as you type).
+      - extendedWaitUntil:
+          visible:
+            id: maestro-wait-never-present
+          timeout: 2000
+          optional: true
+      - takeScreenshot: screenshots/02u-6-no-untitled
+      - assertNotVisible:
+          id: library-script-item
+      - runFlow: shared/go-back.yaml
