@@ -150,7 +150,7 @@ rest of this audit: no VoiceOver or TalkBack session, no device.
 |---|---|---|---|---|
 | T1 | The prompter viewport sets `accessibilityRole="text"` and `accessibilityLabel={script}` (Teleprompter.tsx:322) without `accessible`. On iOS the label is then ignored and VoiceOver reaches each line's `Text` instead, including lines scrolled out of view; on Android the whole script becomes one content description that TalkBack may read in one go. | Unclear reading order on the core screen; a long script read as one block. | Decide the model, e.g. one accessible element with a short label ("Script, 120 words") and the lines hidden, since the prompter is read aloud by the user, not by the screen reader. Needs a device check first. | Open |
 | T2 | Tap-to-jump and drag are gestures only (`GestureDetector`); there is no accessibility action. | A screen-reader user cannot move the prompter by hand. Timed mode, Voice Follow, Restart and Play/Pause still work through labelled buttons. | Add `accessibilityActions` (scroll back / forward a line, increment / decrement on an adjustable element). | Open |
-| T3 | Default white text on the 45 % backdrop is 3.35:1 over a white scene (large-text minimum 3:1). Setting the backdrop to 0 % or lowering text opacity makes it scene-dependent. | Legible by default; user settings can go below 3:1. | Keep; mention High contrast in Help. | Accepted |
+| T3 | Default white text on the 45 % backdrop is 3.35:1 over a white scene (large-text minimum 3:1). Setting the backdrop to 0 % or lowering text opacity makes it scene-dependent. The record-screen shots of 71b6e9d (Android emulator's bright green test scene) agree: the script reads, but visibly lighter where the scene behind is bright; the footnote and timer pills stay clear. | Legible by default; user settings can go below 3:1. | Keep; mention High contrast in Help. | Accepted |
 | T4 | Violet emphasis and pause marks over a bright scene at the default backdrop are about 1.45:1 (`violet300`). Spoken (dimmed, 40 % opacity) text is about 1.7:1 on a bright scene. | Marks and the already-read part lose legibility in bright light. Spoken text is meant to recede. | Brighter mark colour on the prompter, or a darker default backdrop when marks are present. | Open |
 | T5 | Announcements during a Voice Follow take are spoken aloud by VoiceOver/TalkBack and can reach the microphone (same as item 4 under "Needs on-device verification"). | Could be transcribed and move the follow position. | Mute non-critical announcements while recording in Voice mode, after a device test shows it matters. | Open (needs device) |
 | T6 | `FirstTakeTip` over the prompter and the Bluetooth hint were not re-checked for focus order against the prompter. | Unknown. | Check in the device pass. | Open (needs device) |
@@ -161,8 +161,10 @@ label and state, the modal assertive countdown, the labelled non-live timer, the
 status, assertive failure and lost-sound notices, and which of these `useAnnounce` speaks on iOS vs
 Android), and `src/features/teleprompter/__tests__/Teleprompter.render.test.tsx` (the viewport's role
 and label as they are today, i.e. T1 is pinned, not fixed). They check props, not what a screen reader
-says. The CI hierarchy check for unlabeled clickables (B87's script part) belongs to `.github/scripts/`
-and is not part of this change.
+says. The CI hierarchy check for unlabeled clickables (B87's script part, `.github/scripts/a11y-hierarchy-android.sh`)
+first ran on 71b6e9d (android-e2e job 151854530770, Android emulator, English): Home 8, Setup 10,
+Record 9 and Settings 13 clickable elements, none without a label. It is report only and now runs in
+the non-gating android-e2e-extra job. It reads the view tree, not what TalkBack says; iOS is not wired.
 
 ## Needs on-device verification
 1. VoiceOver/TalkBack read order on Home, Library (rows + chips + snackbar), Editor, Prepare, Record,
@@ -183,7 +185,11 @@ and is not part of this change.
    (`src/app/__tests__/paywallLargeText.test.tsx` renders it at font scale 1, 1.3, 2.0, 3.12 and in
    landscape). CI's large-text tours now also run at font scale 2.0 on Android (in addition to 1.3) and
    at AX5 (`accessibility-extra-extra-extra-large`) on iOS (`.github/scripts/`, non-gating,
-   2026-12-14); their first CI runs and a review of their screenshots are still to do.
+   2026-12-14). Android font scale 2.0, first run on 71b6e9d (job 151854530770, emulator, portrait,
+   English), screenshots reviewed: onboarding, Home, Setup, Create, editor, Settings and Paywall show
+   every control; long editor titles end in an ellipsis; Setup's content scrolls under its pinned Open
+   camera bar. The tour has no Record screen and no landscape. The iOS AX5 tour has not run yet
+   (ios-build failed on 71b6e9d for an unrelated script error, fixed in 52e051b).
    Prepare and Record (B86, render tests only, 2026-12-14): `prepareLargeText.test.tsx` and the
    "Record: large text and landscape (B86)" block in `record.test.tsx` render both screens at font
    scale 2.0, 3.12, in 844 x 390 landscape and landscape at 2.0. Every control is present, named and
@@ -192,8 +198,9 @@ and is not part of this change.
    content of about 200 pt. Jest has no layout engine, so no clipping was found or fixed by these
    tests. Not proven: the Record speed row (− number +) inside its 120 pt box at 180 % text, and long
    translated footer labels; a device or emulator screenshot at these sizes is still needed.
-   Status of check 7: open. B86 is partial (render tests added, clipping not verified). It closes only
-   when device or emulator screenshots at font_scale 2.0 / AX5 and in landscape have been reviewed.
+   Status of check 7: open. B86 is partial (render tests, and the Android 2.0 portrait tour reviewed).
+   It closes only when screenshots of Record, of iOS at AX5 and of landscape at large text have been
+   reviewed on a device or emulator.
 8. Hebrew: new strings in `a11y.*` need native-speaker review with a screen reader.
 
 ## Not fixed / follow-ups

@@ -56,6 +56,16 @@ the CI run that executes them is green.
 | B117, B118, B119 | Not started: native changes need a phone to confirm; refactors are post-launch | — |
 | B102 | Done: `.github/actions/setup-maestro` (pinned zip, sha256, cache) replaces every curl-pipe-bash install. First CI run 49214478754: the action passed on Linux and macOS | 8d8f5ea |
 | B122 | Skipped: no native-review sign-off exists yet | — |
+| B90, B99 | Done: dates and times follow the app language on every screen; Settings asks before resetting the prompter (7 languages) | 998c398, c51d888 |
+| B91, B93, B94, B118 (note) | Done: plan, summary and runbook corrections; localized listing draft; release-notes step; research note on the iOS Simulator burn-in crash | adb2f94, 1839c81 |
+| B85 | Done for review: android-e2e prints the record-screen shots. Reviewed on 71b6e9d (job 151854530770, emulator camera scene): the footnote and timer pills read clearly; the white script text on its semi-transparent panel has weaker contrast where the scene behind is bright. Emulator only, not a phone | 0f12afa |
+| B86 | Partial: render tests, plus CI tours at font scale 2.0 (Android) and AX5 (iOS). Android 2.0 tour 7/7 on 71b6e9d, reviewed: no control cut off, long editor titles end in an ellipsis, Setup scrolls under its fixed Open camera bar. The iOS AX5 tour has not run yet (ios-build failed on 71b6e9d, see B65). Clipping on a phone not checked | 0f12afa, dac374c |
+| B87 | Done (report only): on 71b6e9d Home 8, Setup 10, Record 9 and Settings 13 clickables, none without a label (emulator, English; iOS not wired). The step took 187 s and pushed the gating android-e2e job to 56.2 of its 60 minutes, so it now runs last in android-e2e-extra; the limit is unchanged | 0f12afa, cdb609d |
+| B100 | Done: flow 02 now also checks Create › Blank › Back. On 71b6e9d it found a race (Home listed the empty script that was being discarded); Home and the Library now reload once the discard lands, with tests that fail without the fix | 0f12afa, cdb609d |
+| B58, B65 | Done; first CI run on 71b6e9d: ios-build and ios-stress failed in select-xcode.sh, whose fallback loop does not parse in macOS bash 3.2. Fixed in 52e051b, plus a Jest check that every CI shell script and run block parses the bash 3.2 way. On 52e051b Select Xcode, ccache install and pod install passed; ccache timing needs a second push | 5944eb3, 52e051b |
+| B101, B103 | Done: store-screenshot runs reuse a CI app and compare; APK size budgets now gate (71b6e9d: 79.85 of 86.25 MB, arm64 46.98 of 50.75, x86_64 47.54 of 51.50). The 71b6e9d screenshot run never got a macOS runner (GitHub capacity), so the reuse path is unproven | 5944eb3, 8a0a858 |
+| B69, B70 | B70 done: safe-zone side check PASS for he and en on 71b6e9d. B69 partial: flow 13 now gets past Retake, then failed on mode-timed (Setup kept its scroll); fixed in cdb609d, not yet re-run | 0f12afa, d168a92, cdb609d |
+| B62, B108, B109 | Partial: flow 14 x20 in ios-stress (not run yet: ios-stress also failed in select-xcode on 71b6e9d), iOS home-screen shots, SLOW-TAP flag (3 slow record-button taps over 10 s on 71b6e9d Android) | dac374c, 2563513 |
 
 ---
 
