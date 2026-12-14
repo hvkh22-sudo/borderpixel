@@ -265,6 +265,65 @@ exit 0
     expect(md).toContain('| Flow | Passed | Failed |');
   });
 
+  it('writes each part to the run summary when that part ends, so a job killed in part 3 keeps parts 1 and 2', () => {
+    const env = setup();
+    // The suite run kills the script itself (as the job's timeout would), before the suite finishes.
+    put(
+      'bin/maestro-suite-kill',
+      `#!/bin/bash
+[[ "$*" == *ios-tap-probe.yaml* || "$*" == *14-deep-links.yaml* ]] && exec "$(dirname "$0")/maestro.real" "$@"
+kill -9 $PPID; exit 1
+`,
+    );
+    fs.renameSync(path.join(tmp, 'bin/maestro'), path.join(tmp, 'bin/maestro.real'));
+    fs.renameSync(path.join(tmp, 'bin/maestro-suite-kill'), path.join(tmp, 'bin/maestro'));
+    fs.chmodSync(path.join(tmp, 'bin/maestro'), 0o755);
+    const summary = path.join(tmp, 'summary.md');
+    const r = spawnSync('bash', [path.join(tmp, '.github/scripts/ios-stress.sh'), 'UDID-1', '3', '1', '4'], {
+      encoding: 'utf8',
+      env: { ...env, GITHUB_STEP_SUMMARY: summary },
+    });
+    expect(r.signal).toBe('SIGKILL');
+    const md = fs.readFileSync(summary, 'utf8');
+    expect(md).toContain('### Tap probe (B109): 6 immediate-mode taps');
+    expect(md).toContain('| immediate | settings | 3 | 1 | 2 / 1 / 0 / 0 | 1 / 0 / 0 / 0 |');
+    expect(md).toContain('### Flow 14 (deep links) x 4: 3 passed (B62 needs 20/20)');
+    expect(md).not.toContain('per-flow tally');
+  });
+
+  it('starts no new Maestro run after STRESS_DEADLINE, says what it skipped, and still exits 0', () => {
+    const env = setup();
+    const summary = path.join(tmp, 'summary.md');
+    const r = spawnSync('bash', [path.join(tmp, '.github/scripts/ios-stress.sh'), 'UDID-1', '3', '2', '4'], {
+      encoding: 'utf8',
+      env: { ...env, GITHUB_STEP_SUMMARY: summary, STRESS_DEADLINE: String(Math.floor(Date.now() / 1000) - 1) },
+    });
+    expect(r.status).toBe(0);
+    const out = r.stdout;
+    expect(fs.existsSync(path.join(tmp, 'promptly/.f14'))).toBe(false);
+    expect(out).not.toContain('PROBE-TALLY mode=');
+    expect(out).toContain('time budget (STRESS_DEADLINE) used up: skipped probe immediate settings');
+    expect(out).toMatch(/^flow 14: 0\/0 passed \(4 planned; time budget used up\)$/m);
+    expect(out).toContain('time budget (STRESS_DEADLINE) used up: skipped suite rounds 1-2');
+    const md = fs.readFileSync(summary, 'utf8');
+    expect(md).toContain('### Flow 14 (deep links) x 0 of 4 planned (time budget used up): 0 passed (B62 needs 20/20)');
+    expect(md).toContain('### iOS core suite x 0 of 2 planned (time budget used up): per-flow tally');
+    // The deadline is optional: without it (the first test) nothing is skipped.
+    expect(read('.github/scripts/ios-stress.sh')).toContain('DEADLINE=${STRESS_DEADLINE:-}');
+  });
+
+  it('gives the script a time budget well inside the job timeout, which stays at 180 minutes', () => {
+    const wf = yaml.load(read('.github/workflows/promptly-ios-stress.yml'));
+    expect(wf.jobs['ios-stress']['timeout-minutes']).toBe(180);
+    const step = wf.jobs['ios-stress'].steps.find((s) => s.name === 'Stress on iOS Simulator');
+    const m = step.run.match(/STRESS_DEADLINE=\$\(\( \$\(date \+%s\) \+ (\d+) \* 60 \)\)/);
+    expect(m).not.toBeNull();
+    // The longest single Maestro run measured so far is a 956 s probe run (49176160037): the last run
+    // may start at the deadline, then the artifact upload still has to fit before minute 180.
+    expect(Number(m[1])).toBeLessThanOrEqual(145);
+    expect(step.run.indexOf('STRESS_DEADLINE=')).toBeLessThan(step.run.indexOf('xcrun simctl boot'));
+  });
+
   it('defaults to 20 flow 14 rounds, which the workflow passes as its 4th argument', () => {
     expect(read('.github/scripts/ios-stress.sh')).toContain('FLOW14=${4:-20}');
     const wf = yaml.load(read('.github/workflows/promptly-ios-stress.yml'));

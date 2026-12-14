@@ -8,10 +8,17 @@
 #     after 20 of 20 here). This does not change ios-e2e.sh, where flow 14 stays non-gating;
 #  3. the gating core suite repeated SUITE_ROUNDS times, counting failures per flow.
 # Prints per-flow details for every failure. Always exits 0: the printed tallies are the result.
+# Each part appends its section to GITHUB_STEP_SUMMARY as soon as it ends, so a job that is stopped
+# later (timeout, cancel) keeps the parts that finished. With STRESS_DEADLINE (epoch seconds; the
+# workflow sets it well inside the job timeout) no new Maestro run starts after that time: the rest
+# is skipped and the skip is printed and written to the summary.
 # Usage: ios-stress.sh <udid> <probe rounds per mode and target> <suite rounds> [<flow 14 rounds>]
 UDID=$1; PROBE=${2:-20}; SUITE=${3:-3}; FLOW14=${4:-20}
+DEADLINE=${STRESS_DEADLINE:-}
 cd "$(dirname "$0")/../../promptly" || exit 0
 mkdir -p e2e-stress probe
+over_budget() { [ -n "$DEADLINE" ] && [ "$(date +%s)" -ge "$DEADLINE" ]; }
+summary() { if [ -n "$GITHUB_STEP_SUMMARY" ]; then cat >> "$GITHUB_STEP_SUMMARY"; else cat > /dev/null; fi; }
 
 echo "=== part 1: tap probe, $PROBE rounds per mode and target"
 # B109 asks for at least 1,500 immediate-mode taps before reading the rate (0.2 % would then show about
@@ -21,6 +28,12 @@ IMMEDIATE_TAPS=0
 PROBE_ROWS=""
 for RUN in settings:immediate settings:delayed settings:back create-blank:immediate onboarding-start:immediate; do
   TARGET=${RUN%%:*}; MODE=${RUN#*:}; tag="$MODE-$TARGET"
+  if over_budget; then
+    echo "time budget (STRESS_DEADLINE) used up: skipped probe $MODE $TARGET"
+    PROBE_ROWS="$PROBE_ROWS| $MODE | $TARGET | - | - | skipped (time budget) | - |
+"
+    continue
+  fi
   start=$(date +%s)
   maestro --device "$UDID" test -e MODE="$MODE" -e TARGET="$TARGET" -e ROUNDS="$PROBE" .maestro/diag/ios-tap-probe.yaml \
     --test-output-dir "e2e-stress/probe-$tag" > "e2e-stress/probe-$tag.log" 2>&1
@@ -63,11 +76,19 @@ echo "immediate-mode taps in this run: $IMMEDIATE_TAPS (B109 wants at least 1,50
 # B109: the lost-tap screenshots, readable from the log alone (at most 20; the counts above are complete).
 echo "--- lost-tap screenshots (B109)"
 for d in probe e2e-stress; do sh ../.github/scripts/print-failure-shots.sh "$d" 'lost*-*.png' 20; done
+{
+  echo "### Tap probe (B109): $IMMEDIATE_TAPS immediate-mode taps"; echo
+  echo "| Mode | Target | Taps | Lost | Taps per bucket (<3 / 3-5 / 5-10 / >=10 s) | Lost per bucket |"; echo "|---|---|---|---|---|---|"
+  printf '%s' "$PROBE_ROWS"; echo
+} | summary
 
 echo "=== part 2: flow 14 (deep links) x $FLOW14 (B62; report only, ios-e2e.sh is unchanged)"
 F14_PASS=0
+F14_DONE=0
 i=1
 while [ "$i" -le "$FLOW14" ]; do
+  if over_budget; then echo "time budget (STRESS_DEADLINE) used up: skipped flow 14 rounds $i-$FLOW14"; break; fi
+  F14_DONE=$i
   maestro --device "$UDID" test .maestro/14-deep-links.yaml \
     --test-output-dir "e2e-stress/flow14-$i" --debug-output "e2e-stress/flow14-debug-$i" > "e2e-stress/flow14-$i.log" 2>&1
   code=$?
@@ -80,11 +101,21 @@ while [ "$i" -le "$FLOW14" ]; do
   fi
   i=$((i + 1))
 done
-echo "flow 14: $F14_PASS/$FLOW14 passed"
+if [ "$F14_DONE" -lt "$FLOW14" ]; then
+  echo "flow 14: $F14_PASS/$F14_DONE passed ($FLOW14 planned; time budget used up)"
+  F14_HEAD="x $F14_DONE of $FLOW14 planned (time budget used up)"
+else
+  echo "flow 14: $F14_PASS/$FLOW14 passed"
+  F14_HEAD="x $FLOW14"
+fi
+{ echo "### Flow 14 (deep links) $F14_HEAD: $F14_PASS passed (B62 needs 20/20)"; echo; } | summary
 
 echo "=== part 3: core suite x $SUITE"
+SUITE_DONE=0
 i=1
 while [ "$i" -le "$SUITE" ]; do
+  if over_budget; then echo "time budget (STRESS_DEADLINE) used up: skipped suite rounds $i-$SUITE"; break; fi
+  SUITE_DONE=$i
   maestro --device "$UDID" test .maestro/ --exclude-tags camera,hebrew,tour,store,ios-flaky,selftest,new \
     --test-output-dir "e2e-stress/suite-$i" --debug-output "e2e-stress/suite-debug-$i" > "e2e-stress/suite-$i.log" 2>&1
   echo "suite round $i: exit $?"
@@ -103,14 +134,10 @@ TABLE=$(grep -h -o -E '^\[(Passed|Failed)\] [^ ]+' e2e-stress/suite-*.log 2>/dev
   { flow=$2; if ($1=="[Passed]") p[flow]++; else f[flow]++; seen[flow]=1 }
   END { for (k in seen) printf "| %s | %d | %d |\n", k, p[k]+0, f[k]+0 }' | sort)
 echo "$TABLE"
-echo "flow 14: $F14_PASS/$FLOW14"
-if [ -n "$GITHUB_STEP_SUMMARY" ]; then
-  {
-    echo "### iOS core suite x $SUITE: per-flow tally"; echo; echo "| Flow | Passed | Failed |"; echo "|---|---|---|"; echo "$TABLE"
-    echo; echo "### Flow 14 (deep links) x $FLOW14: $F14_PASS passed (B62 needs 20/20)"
-    echo; echo "### Tap probe (B109): $IMMEDIATE_TAPS immediate-mode taps"; echo
-    echo "| Mode | Target | Taps | Lost | Taps per bucket (<3 / 3-5 / 5-10 / >=10 s) | Lost per bucket |"; echo "|---|---|---|---|---|---|"
-    printf '%s' "$PROBE_ROWS"
-  } >> "$GITHUB_STEP_SUMMARY"
-fi
+echo "flow 14: $F14_PASS/$F14_DONE"
+SUITE_HEAD="x $SUITE"
+[ "$SUITE_DONE" -lt "$SUITE" ] && SUITE_HEAD="x $SUITE_DONE of $SUITE planned (time budget used up)"
+{
+  echo "### iOS core suite $SUITE_HEAD: per-flow tally"; echo; echo "| Flow | Passed | Failed |"; echo "|---|---|---|"; echo "$TABLE"
+} | summary
 exit 0

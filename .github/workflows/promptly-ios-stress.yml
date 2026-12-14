@@ -4,7 +4,8 @@
 # Reuses the simulator app of an earlier promptly-ci run (no build). Not part of the regular CI;
 # also runs nightly and writes a per-flow pass/fail table to the run summary.
 # Last started by a push: 2026-12-09 night (flow 17 now in the core suite). Changed 2026-12-14: B109
-# wider probe and lost-tap shots, B62 flow 14 x20.
+# wider probe and lost-tap shots, B62 flow 14 x20, per-part summary and a time budget (the total
+# duration with the new parts has not been measured on CI yet).
 name: promptly-ios-stress
 
 on:
@@ -73,6 +74,10 @@ jobs:
           SUITE_ROUNDS: ${{ inputs.suite_rounds || '3' }}
           FLOW14_ROUNDS: ${{ inputs.flow14_rounds || '20' }}
         run: |
+          # Time budget: no new Maestro run starts after minute 145 of this step, so the last one (the
+          # longest so far: a 956 s probe run, 49176160037) and the artifact upload end before the job
+          # timeout; the script reports what it skipped. Each part's summary is written as it ends.
+          export STRESS_DEADLINE=$(( $(date +%s) + 145 * 60 ))
           [[ "$PROBE_ROUNDS" =~ ^[0-9]+$ && "$SUITE_ROUNDS" =~ ^[0-9]+$ && "$FLOW14_ROUNDS" =~ ^[0-9]+$ ]] || { echo "::error::rounds must be numbers"; exit 1; }
           XC=$(ls -d /Applications/Xcode_*.app | sort -V | tail -n 1); sudo xcode-select -s "$XC"
           UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print(next(x['udid'] for k,v in sorted(d.items(),reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
