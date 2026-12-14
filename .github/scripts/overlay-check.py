@@ -4,22 +4,28 @@
 Usage: overlay-check.py <recorded take .mp4> <screenshot taken while recording .png>
 
 Uses ffprobe/ffmpeg only (no Python packages), like selftest-verify.py. Text is measured as "text-edge
-density": the share of pixels that are near-white (luma >= 200) with a near-black pixel (luma <= 60)
+density": the share of pixels that are near-white (luma >= WHITE) with a pixel at least CONTRAST darker
 at most EDGE_PX pixels to the left or right of them, after scaling every image to WIDTH pixels wide.
-Dense prompter text on its dark backdrop scores high; a camera image (here the emulator's rendered
-virtual scene) scores low.
+Dense prompter text scores high; a camera image (here the emulator's rendered virtual scene, large flat
+blocks) scores low. The edge is relative, not "next to near-black": the prompter text sits on a
+semi-transparent grey panel over the camera image (B85 scrim), and with a near-black rule (luma <= 60)
+the screenshot scored 0.0013-0.0016 on every CI run, under CONTROL_MIN, so every run was INCONCLUSIVE
+although the marker was plainly visible. With the relative edge, on the CI images of job 151928162322:
+screenshot 0.0286, recorded frame 0.0008 (3 % of the control); the same frame with four lines of the
+marker drawn on a translucent grey box (ffmpeg drawtext, i.e. the prompter text alone leaking, without
+the controls the screenshot also has) 0.0100 (35 %). LEAK_RATIO sits between the two.
 
   - Positive control: the screenshot (marker text over the camera image, as the creator sees it) must
     score at least CONTROL_MIN, otherwise the detector cannot see the marker and the result is
     INCONCLUSIVE (exit 2).
   - The check: every sampled frame of the recorded file must score at most LEAK_RATIO times the
     screenshot's score. A leaked overlay would bring the same text, so a similar score: FAIL (exit 1).
+    The screenshot also holds the controls (timer, buttons, footnote), so the prompter text alone
+    scores about a third of it; LEAK_RATIO is set well under that.
   - Otherwise PASS (exit 0).
 Whole images are compared, not a band: the recorded frame and the screen are cropped differently, so
-the text would not sit at the same place. Thresholds from synthetic tests (ffmpeg drawtext over a
-generated scene, 2026-12-13): clean 0 %, leaked text 110 %, a busy test pattern full of digits 33 % of
-the control. A busy real scene could still trip LEAK_RATIO, which is one more reason this is reported,
-not gating; the printed numbers and the screenshot let a person judge. Prints one line per measurement and a final result line.
+the text would not sit at the same place. The emulator's camera scene is flat blocks; a busy real
+scene (fine print, foliage) could trip LEAK_RATIO, which is one more reason this is reported, not gating; the printed numbers and the screenshot let a person judge. Prints one line per measurement and a final result line.
 
 EMULATOR EVIDENCE ONLY: the emulator's virtual camera is not a phone's camera pipeline. The caller
 treats every exit code as non-gating.
@@ -31,9 +37,9 @@ import sys
 WIDTH = 360
 EDGE_PX = 3
 WHITE = 200
-BLACK = 60
+CONTRAST = 100
 CONTROL_MIN = 0.003
-LEAK_RATIO = 0.5
+LEAK_RATIO = 0.15
 SAMPLES = 5
 
 
@@ -83,7 +89,7 @@ def text_edge_density(img):
             if row[x] < WHITE:
                 continue
             lo, hi = max(0, x - EDGE_PX), min(w, x + EDGE_PX + 1)
-            if min(row[lo:hi]) <= BLACK:
+            if min(row[lo:hi]) <= row[x] - CONTRAST:
                 hits += 1
     return hits / float(w * h)
 
