@@ -455,8 +455,9 @@ jobs:
           set -o pipefail  # the tee below must not hide a failed pod install
           git config --global url."https://x-access-token:${GH_READ_TOKEN}@github.com/".insteadOf "https://github.com/"
           pod install | tee pod-install.log
-          # React Native prints "[Ccache]: Setting CC, LD, CXX & LDPLUSPLUS build settings" when it took effect.
-          grep -F '[Ccache]' pod-install.log || echo "::warning::pod install printed no [Ccache] line; the build runs without ccache"
+          # React Native prints "[Ccache]: Setting CC, LD, CXX & LDPLUSPLUS build settings" only when it took
+          # effect ("[Ccache]: Ccache found at ..." prints whenever ccache is on PATH, so it proves nothing).
+          grep -F '[Ccache]: Setting CC, LD, CXX & LDPLUSPLUS build settings' pod-install.log || echo "::warning::pod install did not set CC/CXX to the ccache wrappers; the build runs without ccache"
           # What the pods resolved to (for comparing runs that used the download cache with runs that did not).
           echo "Podfile.lock sha256: $(shasum -a 256 Podfile.lock | cut -d' ' -f1)"
       - name: Resolve Swift packages

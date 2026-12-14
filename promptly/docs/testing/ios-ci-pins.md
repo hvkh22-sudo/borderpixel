@@ -76,8 +76,10 @@ integration (no edit to the generated `ios/`):
 - `Pod install` runs with `USE_CCACHE=1`. Expo's Podfile passes that to `react_native_post_install`
   (`ccache_enabled?`), which sets `CC`, `LD`, `CXX` and `LDPLUSPLUS` of the projects to
   `node_modules/react-native/scripts/xcode/ccache-clang.sh` / `ccache-clang++.sh`. Those use RN's
-  `ccache.conf` (depend mode, file clone, inode cache, RN's sloppiness list). The step prints RN's
-  `[Ccache]` line, or a `::warning::` when it is missing.
+  `ccache.conf` (depend mode, file clone, inode cache, RN's sloppiness list). The step looks for RN's
+  `[Ccache]: Setting CC, LD, CXX & LDPLUSPLUS build settings` line and prints a `::warning::` when it
+  is missing. It does not accept the bare `[Ccache]` prefix: `[Ccache]: Ccache found at ...` prints
+  whenever ccache is on PATH, even when `ccache_enabled` is false and the settings were not applied.
 - `CCACHE_DIR` is `$GITHUB_WORKSPACE/.ccache` (max 2 GB), kept by step `ccache cache` with
   `actions/cache` pinned to the same SHA as the Pods cache. Key: runner OS and arch, Xcode version,
   and the hash of `package-lock.json`, `app.json`, `plugins/**` and `modules/**`.

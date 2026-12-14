@@ -183,6 +183,19 @@ describe('promptly-ci ios-build ccache (B58)', () => {
     expect(fs.existsSync(path.join(rn, 'xcode', 'ccache-clang.sh'))).toBe(true);
   });
 
+  it('warns only on the line that proves CC/CXX were set, not the bare [Ccache] prefix', () => {
+    // "[Ccache]: Ccache found at ..." prints whenever ccache is on PATH, even if ccache_enabled is false,
+    // so the check must look for the line printed only when the build settings were applied.
+    const proof = '[Ccache]: Setting CC, LD, CXX & LDPLUSPLUS build settings';
+    const rn = path.join(REPO, 'promptly', 'node_modules', 'react-native', 'scripts', 'cocoapods', 'utils.rb');
+    const utils = fs.readFileSync(rn, 'utf8');
+    expect(utils).toContain('Setting CC, LD, CXX & LDPLUSPLUS build settings');
+    expect(utils).toMatch(/if ccache_available and ccache_enabled\s+Pod::UI\.puts\("#\{message_prefix\}: Setting CC, LD, CXX & LDPLUSPLUS build settings"\)/);
+    const run = step('Pod install').run;
+    expect(run).toContain(`grep -F '${proof}' pod-install.log || echo "::warning::`);
+    expect(run).not.toMatch(/grep -F '\[Ccache\]' /);
+  });
+
   it('keeps the cache in the workspace with actions/cache pinned to the same SHA as the Pods cache, no restore-keys', () => {
     expect(job.env.CCACHE_DIR).toBe('${{ github.workspace }}/.ccache');
     const cache = step('ccache cache');
