@@ -1,0 +1,112 @@
+name: Set up Maestro
+description: >-
+  Installs a pinned Maestro CLI from the official GitHub release zip, checks the zip's sha256 against
+  a constant recorded here, caches the unpacked install, puts it on PATH and fails unless
+  `maestro --version` prints the requested version. Replaces the old installer script that the
+  workflows piped into bash (B102).
+  Needs actions/checkout first (it is a local action) and Java on the runner (ubuntu-latest and
+  macos-26 ship one; Maestro's launcher uses JAVA_HOME, else `java` on PATH).
+
+inputs:
+  version:
+    description: >-
+      Maestro CLI version. Only versions with a sha256 pinned in the "Resolve" step below are accepted;
+      to bump, download https://github.com/mobile-dev-inc/maestro/releases/download/cli-<version>/maestro.zip,
+      compute its sha256 and add a line there.
+    required: false
+    default: '2.13.0'
+
+outputs:
+  maestro-home:
+    description: Directory of the unpacked install (its bin/ is on PATH for later steps).
+    value: ${{ steps.pin.outputs.dir }}
+
+runs:
+  using: composite
+  steps:
+    - name: Resolve the pinned Maestro release
+      id: pin
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        # sha256 of the official release asset, computed when the version was pinned (two downloads
+        # with the same result). Bump on purpose: one line per version.
+        case "$VERSION" in
+          2.13.0) SHA256=ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff ;;
+          *) echo "::error::setup-maestro: no pinned sha256 for Maestro '$VERSION'. Add one to .github/actions/setup-maestro/action.yml (see the version input)."; exit 1 ;;
+        esac
+        DIR="$RUNNER_TOOL_CACHE/maestro/$VERSION"
+        {
+          echo "sha256=$SHA256"
+          echo "dir=$DIR"
+          echo "url=https://github.com/mobile-dev-inc/maestro/releases/download/cli-$VERSION/maestro.zip"
+        } >> "$GITHUB_OUTPUT"
+
+    # The unpacked install is cached under a key that holds the version, the pinned sha256 and the OS,
+    # so a new pin never reuses an old install. restore and save are actions/cache's own sub-actions at
+    # the SHA the workflows already use; save runs right after a verified install, so the cache fills
+    # even when a later step of the job fails.
+    - name: Restore the Maestro install
+      id: cache
+      uses: actions/cache/restore@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
+      with:
+        path: ${{ steps.pin.outputs.dir }}
+        key: maestro-${{ inputs.version }}-${{ steps.pin.outputs.sha256 }}-${{ runner.os }}
+
+    - name: Download and verify Maestro ${{ inputs.version }}
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        SHA256: ${{ steps.pin.outputs.sha256 }}
+        DIR: ${{ steps.pin.outputs.dir }}
+        URL: ${{ steps.pin.outputs.url }}
+      run: |
+        set -euo pipefail
+        TMP=$(mktemp -d "${RUNNER_TEMP:-/tmp}/maestro.XXXXXX")
+        curl -fsSL --retry 3 --retry-delay 5 -o "$TMP/maestro.zip" "$URL"
+        if command -v sha256sum >/dev/null; then
+          ACTUAL=$(sha256sum "$TMP/maestro.zip" | cut -d ' ' -f 1)
+        else
+          ACTUAL=$(shasum -a 256 "$TMP/maestro.zip" | cut -d ' ' -f 1)
+        fi
+        if [ "$ACTUAL" != "$SHA256" ]; then
+          echo "::error::setup-maestro: sha256 mismatch for Maestro $VERSION ($URL): expected $SHA256, got $ACTUAL"
+          exit 1
+        fi
+        echo "sha256 OK: $ACTUAL"
+        unzip -q "$TMP/maestro.zip" -d "$TMP/x"
+        [ -f "$TMP/x/maestro/bin/maestro" ] || { echo "::error::setup-maestro: maestro/bin/maestro missing from the release zip"; exit 1; }
+        rm -rf "$DIR"
+        mkdir -p "$(dirname "$DIR")"
+        mv "$TMP/x/maestro" "$DIR"
+        chmod +x "$DIR/bin/maestro"
+        rm -rf "$TMP"
+
+    - name: Save the Maestro install
+      if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
+      with:
+        path: ${{ steps.pin.outputs.dir }}
+        key: maestro-${{ inputs.version }}-${{ steps.pin.outputs.sha256 }}-${{ runner.os }}
+
+    - name: Put Maestro on PATH and check its version
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        DIR: ${{ steps.pin.outputs.dir }}
+      run: |
+        [ -x "$DIR/bin/maestro" ] || { echo "::error::setup-maestro: $DIR/bin/maestro is missing or not executable"; exit 1; }
+        if [ -n "${JAVA_HOME:-}" ] && [ -x "$JAVA_HOME/bin/java" ]; then
+          echo "Java: $JAVA_HOME"
+        elif command -v java >/dev/null; then
+          echo "Java: $(command -v java)"
+        else
+          echo "::error::setup-maestro: Maestro needs Java (JAVA_HOME or java on PATH) and neither is set on this runner"
+          exit 1
+        fi
+        echo "$DIR/bin" >> "$GITHUB_PATH"
+        OUT=$("$DIR/bin/maestro" --version 2>/dev/null || true)
+        grep -qxF "$VERSION" <<<"$OUT" || { echo "::error::Maestro is not $VERSION (maestro --version printed: $OUT)"; exit 1; }
+        echo "Maestro $VERSION ready: $DIR/bin/maestro"

@@ -56,6 +56,10 @@ jobs:
           path: app
           run-id: ${{ steps.pick.outputs.run }}
           github-token: ${{ github.token }}
+      # B102: Maestro 2.13.0 from the official release zip, sha256-pinned and cached; the action fails
+      # unless `maestro --version` prints 2.13.0, and puts it on PATH for later steps (was curl | bash).
+      - uses: ./.github/actions/setup-maestro
+        if: steps.pick.outputs.run != ''
       - name: Stress on iOS Simulator
         if: steps.pick.outputs.run != ''
         env:
@@ -64,10 +68,6 @@ jobs:
           SUITE_ROUNDS: ${{ inputs.suite_rounds || '3' }}
         run: |
           [[ "$PROBE_ROUNDS" =~ ^[0-9]+$ && "$SUITE_ROUNDS" =~ ^[0-9]+$ ]] || { echo "::error::rounds must be numbers"; exit 1; }
-          # Maestro pinned (security review: installer used to fetch the latest release); bump on purpose.
-          curl -fsSL https://get.maestro.mobile.dev | MAESTRO_VERSION=2.13.0 bash
-          "$HOME/.maestro/bin/maestro" --version 2>/dev/null | grep -qF 2.13.0 || { echo "::error::Maestro is not 2.13.0"; exit 1; }
-          export PATH="$HOME/.maestro/bin:$PATH"
           XC=$(ls -d /Applications/Xcode_*.app | sort -V | tail -n 1); sudo xcode-select -s "$XC"
           UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print(next(x['udid'] for k,v in sorted(d.items(),reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
           xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b

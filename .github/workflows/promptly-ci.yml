@@ -154,13 +154,12 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - name: Install Maestro
+      # B102: Maestro 2.13.0 from the official release zip, sha256-pinned and cached; the action fails
+      # unless `maestro --version` prints 2.13.0, and puts it on PATH for later steps (was curl | bash).
+      - uses: ./.github/actions/setup-maestro
+      - name: Install host tools
         working-directory: .
         run: |
-          # Maestro pinned (security review: installer used to fetch the latest release); bump on purpose.
-          curl -fsSL https://get.maestro.mobile.dev | MAESTRO_VERSION=2.13.0 bash
-          "$HOME/.maestro/bin/maestro" --version 2>/dev/null | grep -qF 2.13.0 || { echo "::error::Maestro is not 2.13.0"; exit 1; }
-          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
           # ImageMagick: trims Play screenshots to 2:1 and shrinks the previews printed to the log.
           command -v convert >/dev/null || command -v magick >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick; }
           # ffmpeg: host check of the media self-test outputs (selftest-verify.py).
@@ -213,13 +212,12 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - name: Install Maestro
+      # B102: Maestro 2.13.0 from the official release zip, sha256-pinned and cached; the action fails
+      # unless `maestro --version` prints 2.13.0, and puts it on PATH for later steps (was curl | bash).
+      - uses: ./.github/actions/setup-maestro
+      - name: Install host tools
         working-directory: .
         run: |
-          # Maestro pinned (security review: installer used to fetch the latest release); bump on purpose.
-          curl -fsSL https://get.maestro.mobile.dev | MAESTRO_VERSION=2.13.0 bash
-          "$HOME/.maestro/bin/maestro" --version 2>/dev/null | grep -qF 2.13.0 || { echo "::error::Maestro is not 2.13.0"; exit 1; }
-          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
           # ImageMagick shrinks the screenshots printed to the log; ffmpeg/ffprobe check recorded files (B54, B55).
           command -v convert >/dev/null || command -v magick >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick; }
           command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
@@ -278,13 +276,12 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - name: Install Maestro
+      # B102: Maestro 2.13.0 from the official release zip, sha256-pinned and cached; the action fails
+      # unless `maestro --version` prints 2.13.0, and puts it on PATH for later steps (was curl | bash).
+      - uses: ./.github/actions/setup-maestro
+      - name: Install host tools
         working-directory: .
         run: |
-          # Maestro pinned (security review: installer used to fetch the latest release); bump on purpose.
-          curl -fsSL https://get.maestro.mobile.dev | MAESTRO_VERSION=2.13.0 bash
-          "$HOME/.maestro/bin/maestro" --version 2>/dev/null | grep -qF 2.13.0 || { echo "::error::Maestro is not 2.13.0"; exit 1; }
-          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
           # ImageMagick shrinks the screenshots printed to the log.
           command -v convert >/dev/null || command -v magick >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick; }
       - name: Run wider-device checks on emulator (non-gating)
@@ -498,6 +495,9 @@ jobs:
           mkdir -p ios/build/Build/Products/Release-iphonesimulator
           ditto -x -k ios-sim-app/Promptly-sim.zip ios/build/Build/Products/Release-iphonesimulator
           test -d ios/build/Build/Products/Release-iphonesimulator/Promptly.app || { echo "::error::Promptly.app missing from promptly-ios-sim-app"; exit 1; }
+      # B102: Maestro 2.13.0 from the official release zip, sha256-pinned and cached; the action fails
+      # unless `maestro --version` prints 2.13.0, and puts it on PATH for later steps (was curl | bash in ios-e2e.sh).
+      - uses: ./.github/actions/setup-maestro
       # Simulator ≠ iPhone: no camera and simulated audio, so camera flows are skipped here.
       # The steps live in a script (B44): an inline step runs under `bash -e` (no shell set here), which
       # ended it at the first failing optional command, before the diagnostics. The step fails with the

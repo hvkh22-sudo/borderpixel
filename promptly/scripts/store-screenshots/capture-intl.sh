@@ -47,11 +47,10 @@ for lang in "$@"; do
   done
 done
 
-# Maestro pinned (security review: the installer used to fetch the latest release); bump on purpose,
-# together with the screenshots job.
-curl -fsSL https://get.maestro.mobile.dev | MAESTRO_VERSION=2.13.0 bash
-"$HOME/.maestro/bin/maestro" --version 2>/dev/null | grep -qF 2.13.0 || { echo "::error::Maestro is not 2.13.0"; exit 1; }
-export PATH="$HOME/.maestro/bin:$PATH"
+# Maestro comes from ./.github/actions/setup-maestro in the screenshots-intl job (B102: pinned release
+# zip, sha256 checked, cached; was curl | bash here). Still fail at once unless it is on PATH at the
+# pinned version; bump on purpose, together with the action.
+maestro --version 2>/dev/null | grep -qxF 2.13.0 || { echo "::error::Maestro is not 2.13.0 (run ./.github/actions/setup-maestro before this script)"; exit 1; }
 # A freshly booted simulator (the iPad above all) can need minutes before the driver answers.
 export MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
 

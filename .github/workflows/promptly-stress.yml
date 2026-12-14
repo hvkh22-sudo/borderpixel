@@ -50,12 +50,9 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - name: Install Maestro
-        run: |
-          # Maestro pinned (security review: installer used to fetch the latest release); bump on purpose.
-          curl -fsSL https://get.maestro.mobile.dev | MAESTRO_VERSION=2.13.0 bash
-          "$HOME/.maestro/bin/maestro" --version 2>/dev/null | grep -qF 2.13.0 || { echo "::error::Maestro is not 2.13.0"; exit 1; }
-          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      # B102: Maestro 2.13.0 from the official release zip, sha256-pinned and cached; the action fails
+      # unless `maestro --version` prints 2.13.0, and puts it on PATH for later steps (was curl | bash).
+      - uses: ./.github/actions/setup-maestro
       - name: Repeat camera flows
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:

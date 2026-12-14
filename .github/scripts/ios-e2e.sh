@@ -26,10 +26,9 @@ IOS_SIM_IPHONE=${IOS_SIM_IPHONE:-iPhone 17 Pro}
 IOS_SIM_IPAD=${IOS_SIM_IPAD:-iPad Pro 13-inch (M5)}
 
 # --- Setup (required) ---
-# Maestro pinned (security review: installer used to fetch the latest release); bump on purpose.
-curl -fsSL https://get.maestro.mobile.dev | MAESTRO_VERSION=2.13.0 bash
-"$HOME/.maestro/bin/maestro" --version 2>/dev/null | grep -qF 2.13.0 || { echo "::error::Maestro is not 2.13.0"; exit 1; }
-export PATH="$HOME/.maestro/bin:$PATH"
+# Maestro comes from ./.github/actions/setup-maestro in the workflow (B102: pinned release zip, sha256
+# checked, cached; was curl | bash here). Still fail at once unless it is on PATH at the pinned version.
+maestro --version 2>/dev/null | grep -qxF 2.13.0 || { echo "::error::Maestro is not 2.13.0 (run ./.github/actions/setup-maestro before this script)"; exit 1; }
 UDID=$(xcrun simctl list -j | python3 ../.github/scripts/ios-sim-udid.py "$IOS_SIM_IPHONE" "$IOS_SIM_RUNTIME")
 [ -n "$UDID" ] || { echo "::error::no available '$IOS_SIM_IPHONE' simulator on runtime '$IOS_SIM_RUNTIME' on this runner (available runtimes and devices above). Pick a model and runtime on purpose and update IOS_SIM_* in promptly-ci.yml."; exit 1; }
 echo "iPhone simulator: $IOS_SIM_IPHONE, $IOS_SIM_RUNTIME, $UDID"

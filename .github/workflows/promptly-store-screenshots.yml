@@ -188,12 +188,11 @@ jobs:
           ditto -x -k ios-sim-app/Promptly-sim.zip ios/build/Build/Products/Release-iphonesimulator
           test -d ios/build/Build/Products/Release-iphonesimulator/Promptly.app || { echo "::error::Promptly.app missing from the simulator app artifact"; exit 1; }
           if [ -n "$CI_RUN" ]; then echo "app: promptly-ci run $CI_RUN, commit $GITHUB_SHA"; else echo "app: built in this run, commit $GITHUB_SHA"; fi
+      # B102: Maestro 2.13.0 from the official release zip, sha256-pinned and cached; the action fails
+      # unless `maestro --version` prints 2.13.0, and puts it on PATH for later steps (was curl | bash).
+      - uses: ./.github/actions/setup-maestro
       - name: Capture screenshots
         run: |
-          # Maestro pinned (security review: installer used to fetch the latest release); bump on purpose.
-          curl -fsSL https://get.maestro.mobile.dev | MAESTRO_VERSION=2.13.0 bash
-          "$HOME/.maestro/bin/maestro" --version 2>/dev/null | grep -qF 2.13.0 || { echo "::error::Maestro is not 2.13.0"; exit 1; }
-          export PATH="$HOME/.maestro/bin:$PATH"
           # A freshly booted simulator (the iPad above all) can need minutes before the driver answers.
           export MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
           # Largest iPhone (App Store's main size): prefer a "Pro Max", else any iPhone.
@@ -322,6 +321,9 @@ jobs:
           ditto -x -k ios-sim-app/Promptly-sim.zip ios/build/Build/Products/Release-iphonesimulator
           test -d ios/build/Build/Products/Release-iphonesimulator/Promptly.app || { echo "::error::Promptly.app missing from the simulator app artifact"; exit 1; }
           if [ -n "$CI_RUN" ]; then echo "app: promptly-ci run $CI_RUN, commit $GITHUB_SHA"; else echo "app: built in this run, commit $GITHUB_SHA"; fi
+      # B102: Maestro 2.13.0 from the official release zip, sha256-pinned and cached; the action fails
+      # unless `maestro --version` prints 2.13.0, and puts it on PATH for later steps (was curl | bash in capture-intl.sh).
+      - uses: ./.github/actions/setup-maestro
       - name: Capture screenshots (${{ matrix.device }})
         env:
           DEVICE: ${{ matrix.device }}

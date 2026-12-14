@@ -114,7 +114,16 @@ describe('promptly-store-screenshots.yml', () => {
       expect(captureIntl).toMatch(/\nexit \$RC\n$/);
       // A pass on the retry is flagged, not hidden.
       expect(captureIntl).toMatch(/::warning::store flow \$tag passed only on the retry/);
-      expect(captureIntl).toMatch(/MAESTRO_VERSION=2\.13\.0 bash\n"\$HOME\/\.maestro\/bin\/maestro" --version 2>\/dev\/null \| grep -qF 2\.13\.0/);
+      // B102 changed this on purpose: the script used to install Maestro itself with
+      // `curl get.maestro.mobile.dev | bash` (asserted here before). The screenshots-intl job now installs
+      // it with the sha256-checked ./.github/actions/setup-maestro, and the script keeps only the
+      // fail-fast check that the pinned version is on PATH (setupMaestro.test.js covers the action).
+      expect(captureIntl).not.toMatch(/get\.maestro\.mobile\.dev/);
+      expect(captureIntl).toMatch(/\nmaestro --version 2>\/dev\/null \| grep -qxF 2\.13\.0 \|\| \{ echo "::error::Maestro is not 2\.13\.0[^"]*"; exit 1; \}\n/);
+      const setup = intl.steps.findIndex((s) => s.uses === './.github/actions/setup-maestro');
+      const capture = intl.steps.findIndex((s) => (s.run ?? '').includes('capture-intl.sh'));
+      expect(setup).toBeGreaterThan(-1);
+      expect(setup).toBeLessThan(capture);
     });
 
     it('frames and checks every set the run produces: en, he, and the intl languages unless intl=false', () => {
