@@ -54,18 +54,16 @@ maestro --version 2>/dev/null | grep -qxF 2.13.0 || { echo "::error::Maestro is 
 # A freshly booted simulator (the iPad above all) can need minutes before the driver answers.
 export MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
 
-# Same device choice as the screenshots job: the largest iPhone (prefer a "Pro Max"), or the 13-inch iPad.
-UDID=$(xcrun simctl list devices available -j | DEVICE="$DEVICE" python3 -c "
-import json, os, sys
-d = json.load(sys.stdin)['devices']
-kind = 'iPhone' if os.environ['DEVICE'] == 'iphone' else 'iPad'
-devs = [x for k, v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if x['name'].startswith(kind)]
-if kind == 'iPhone':
-    best = [x for x in devs if 'Pro Max' in x['name']] or [x for x in devs if 'Plus' in x['name']] or devs
-else:
-    best = [x for x in devs if '13-inch' in x['name']] or [x for x in devs if '12.9' in x['name']] or devs
-print(best[0]['udid'] if best else '')")
-[ -n "$UDID" ] || { echo "::error::No $DEVICE simulator available; the $* sets cannot be captured"; exit 1; }
+# B65: the same pinned simulators as the screenshots job (workflow env STORE_SIM_IPHONE,
+# STORE_SIM_IPAD, IOS_SIM_RUNTIME; the defaults below are the same values, a test keeps them equal),
+# never "the first Pro Max of the newest runtime", so the screenshot size cannot drift with the image.
+case "$DEVICE" in
+  iphone) SIM="${STORE_SIM_IPHONE:-iPhone 17 Pro Max}" ;;
+  ipad) SIM="${STORE_SIM_IPAD:-iPad Pro 13-inch (M5)}" ;;
+esac
+RUNTIME="${IOS_SIM_RUNTIME:-iOS 26.5}"
+UDID=$(xcrun simctl list -j | python3 ../.github/scripts/ios-sim-udid.py "$SIM" "$RUNTIME") || UDID=""
+[ -n "$UDID" ] || { echo "::error::No '$SIM' simulator on runtime '$RUNTIME' (see above); the $* sets cannot be captured"; exit 1; }
 xcrun simctl list devices | grep "$UDID"
 
 status_bar() {

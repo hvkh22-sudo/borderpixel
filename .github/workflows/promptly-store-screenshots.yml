@@ -1,15 +1,17 @@
-# App Store screenshot drafts from the iOS Simulator (non-camera screens), on the largest iPhone and
-# the largest iPad simulator available, with a clean status bar: English and Hebrew (job screenshots),
+# App Store screenshot drafts from the iOS Simulator (non-camera screens), on one pinned iPhone and
+# one pinned iPad simulator (B65, env below), with a clean status bar: English and Hebrew (job screenshots),
 # and Spanish, Portuguese, French, German and Arabic (job screenshots-intl, B110; machine-drafted copy
 # awaiting native review, see manifest-simulator.json native_review_pending). Manual (Actions >
 # promptly-store-screenshots > Run workflow, or `gh workflow run promptly-store-screenshots.yml
 # --ref <branch>`), or on a push to the branch below that changes this file, the store flow or the
 # store-screenshot scripts.
 # The app is the production flag set (no EXPO_PUBLIC_* flags: captions leave the app as an SRT file,
-# no AI service). B101: it is the promptly-ios-sim-app artifact of the newest successful promptly-ci
-# run for this same commit when one exists (that build has no EXPO_PUBLIC_* flags, checked by
-# scripts/__tests__/ciProductionFlags.test.js and screenshotWorkflows.test.js), else it is built here
-# as before (job build-app). Input `rebuild` forces the build, to compare the PNGs of both apps.
+# no AI service). B101: it is the promptly-ios-sim-app artifact of the promptly-ci run for this same
+# commit whose js and ios-build jobs succeeded (that build has no EXPO_PUBLIC_* flags, checked by
+# scripts/__tests__/ciProductionFlags.test.js and screenshotWorkflows.test.js); job app waits for that
+# run when it is still building. Else the app is built here as before (job build-app). Input `rebuild`
+# forces the build; job compare-apps then compares the PNGs with those of a store run of the same
+# commit that reused the promptly-ci app (and the other way round), report only.
 # Full-size PNGs go to the artifacts; small JPEG previews are printed to the log. A capture job fails
 # unless each of its sets has 5 shots of an accepted Apple size, and the frame job fails unless every
 # framed set the run produces (en, he, and with intl es, pt, fr, de, ar) has 5 shots of the exact
@@ -49,12 +51,27 @@ env:
   # B110: the languages captured by screenshots-intl, besides en and he. Each needs copy and a
   # sample script in scripts/store-screenshots/manifest-simulator.json (a test checks it).
   STORE_LANGS_INTL: es pt fr de ar
+  # B65: one exact Xcode and one exact simulator per device class, never "the newest Xcode" (can be a
+  # beta) or "the first Pro Max of the newest runtime" (changes the model and the screenshot size when
+  # the runner image changes). These are what every green run on macos-26 image 20261207 picked (run
+  # 49214478727: Xcode 26.6 17F113, iPhone 17 Pro Max and iPad Pro 13-inch (M5) on iOS 26.5, raw shots
+  # 1320x2868 on the iPhone). The same Xcode and runtime as promptly-ci; bump them together, on
+  # purpose. A missing Xcode or iPhone fails the job (no fallback: the store sizes must not drift).
+  XCODE_VERSION: '26.6'
+  IOS_SIM_RUNTIME: 'iOS 26.5'
+  STORE_SIM_IPHONE: 'iPhone 17 Pro Max'
+  STORE_SIM_IPAD: 'iPad Pro 13-inch (M5)'
 
 jobs:
-  # B101: find the simulator app of a successful promptly-ci run for this commit (no macOS time).
+  # B101: find the simulator app of promptly-ci for this commit (no macOS time). A push starts
+  # promptly-ci and this workflow together, so the promptly-ci run of the same commit is normally
+  # still building here: wait for its js and ios-build jobs (about 45-50 min on this free Linux
+  # runner) instead of spending the same time on a second macOS build. Gives up and builds when
+  # those jobs fail, the run ends without the artifact, or CI_APP_WAIT_MINUTES pass.
   app:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # The wait below (CI_APP_WAIT_MINUTES) plus a few minutes; the job does nothing else.
+    timeout-minutes: 95
     outputs:
       run: ${{ steps.pick.outputs.run }}
       intl: ${{ steps.pick.outputs.intl }}
@@ -70,20 +87,43 @@ jobs:
           REBUILD: ${{ inputs.rebuild }}
           # Pushes capture every language; a manual run can leave the intl sets out.
           INTL: ${{ github.event_name != 'workflow_dispatch' || inputs.intl }}
+          # promptly-ci ios-build has a 75 min timeout and usually takes 45-50 min.
+          CI_APP_WAIT_MINUTES: '85'
         run: |
           echo "intl=$INTL" >> "$GITHUB_OUTPUT"
           RUN=""
+          DEADLINE=$(( $(date +%s) + CI_APP_WAIT_MINUTES * 60 ))
           if [ "$REBUILD" = "true" ]; then
             echo "rebuild requested: building the app in this run"
-          elif gh api "repos/$GITHUB_REPOSITORY/actions/workflows/promptly-ci.yml/runs?head_sha=$SHA&status=success&per_page=20" > runs.json \
-            && gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=promptly-ios-sim-app&per_page=100" > artifacts.json; then
-            # A malformed API answer (exit 2) falls back to building, like a failed listing.
-            RUN=$(node promptly/scripts/store-screenshots/pickCiApp.js --sha "$SHA" --runs runs.json --artifacts artifacts.json) \
-              || { echo "::warning::pickCiApp could not read the promptly-ci listing; building the app in this run"; RUN=""; }
           else
-            # Building is always safe; it only costs the ~45 min this job tries to save.
-            echo "::warning::Could not list promptly-ci runs or artifacts; building the app in this run"
+            while :; do
+              # Building is always safe; it only costs the ~45 min this job tries to save. So a failed
+              # listing or a malformed answer (pickCiApp exit 2) builds, with a warning.
+              rm -rf jobs && mkdir jobs
+              if ! { gh api "repos/$GITHUB_REPOSITORY/actions/workflows/promptly-ci.yml/runs?head_sha=$SHA&per_page=20" > runs.json \
+                && gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=promptly-ios-sim-app&per_page=100" > artifacts.json; }; then
+                echo "::warning::Could not list promptly-ci runs or artifacts; building the app in this run"; break
+              fi
+              JOBS_OK=1
+              for id in $(jq -r '.workflow_runs[]? | select(.head_sha == env.SHA) | .id' runs.json); do
+                gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?filter=latest&per_page=100" > "jobs/$id.json" || JOBS_OK=0
+              done
+              [ "$JOBS_OK" = 1 ] || { echo "::warning::Could not list the jobs of a promptly-ci run; building the app in this run"; break; }
+              OUT=$(node promptly/scripts/store-screenshots/pickCiApp.js --sha "$SHA" --runs runs.json --artifacts artifacts.json --jobs-dir jobs) \
+                || { echo "::warning::pickCiApp could not read the promptly-ci listing; building the app in this run"; break; }
+              case "$OUT" in
+                "reuse "*) RUN=${OUT#reuse }; break ;;
+                "wait "*)
+                  if [ "$(date +%s)" -ge "$DEADLINE" ]; then
+                    echo "::warning::promptly-ci run ${OUT#wait } still has no app after $CI_APP_WAIT_MINUTES min; building the app in this run"; break
+                  fi
+                  echo "$(date -u +%H:%M:%S) waiting for promptly-ci run ${OUT#wait } (jobs js and ios-build)"
+                  sleep 60 ;;
+                *) break ;;
+              esac
+            done
           fi
+          case "$RUN" in '' | *[!0-9]*) RUN="" ;; esac
           echo "run=$RUN" >> "$GITHUB_OUTPUT"
           if [ -n "$RUN" ]; then
             echo "Simulator app: promptly-ios-sim-app from promptly-ci run $RUN (commit $SHA)" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -102,12 +142,10 @@ jobs:
         working-directory: promptly
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # B65: exactly XCODE_VERSION (workflow env), fail-loud when the runner image lacks it.
       - name: Select Xcode
         working-directory: .
-        run: |
-          XC=$(ls -d /Applications/Xcode_*.app | sort -V | tail -n 1)
-          sudo xcode-select -s "$XC"
-          xcodebuild -version
+        run: bash .github/scripts/select-xcode.sh
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
@@ -154,12 +192,10 @@ jobs:
         working-directory: promptly
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # B65: exactly XCODE_VERSION (workflow env), fail-loud when the runner image lacks it.
       - name: Select Xcode
         working-directory: .
-        run: |
-          XC=$(ls -d /Applications/Xcode_*.app | sort -V | tail -n 1)
-          sudo xcode-select -s "$XC"
-          xcodebuild -version
+        run: bash .github/scripts/select-xcode.sh
       # Node only runs checkShots.js (no dependencies), so no npm ci here.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -195,13 +231,9 @@ jobs:
         run: |
           # A freshly booted simulator (the iPad above all) can need minutes before the driver answers.
           export MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
-          # Largest iPhone (App Store's main size): prefer a "Pro Max", else any iPhone.
-          UDID=$(xcrun simctl list devices available -j | python3 -c "
-          import json,sys
-          d=json.load(sys.stdin)['devices']
-          phones=[x for k,v in sorted(d.items(),reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone')]
-          best=[x for x in phones if 'Pro Max' in x['name']] or [x for x in phones if 'Plus' in x['name']] or phones
-          print(best[0]['udid'])")
+          # The pinned iPhone (STORE_SIM_IPHONE, App Store's 6.9" class) on the pinned runtime (B65).
+          UDID=$(xcrun simctl list -j | python3 ../.github/scripts/ios-sim-udid.py "$STORE_SIM_IPHONE" "$IOS_SIM_RUNTIME") \
+            || { echo "::error::no available '$STORE_SIM_IPHONE' simulator on runtime '$IOS_SIM_RUNTIME' (see above); pick one on purpose and update STORE_SIM_IPHONE / IOS_SIM_RUNTIME"; exit 1; }
           xcrun simctl list devices | grep "$UDID"
           xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
           xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
@@ -224,12 +256,7 @@ jobs:
           # iPad (ios.supportsTablet is true, so App Store Connect asks for 13-inch iPad shots in every
           # listed language: English, then Hebrew).
           xcrun simctl shutdown "$UDID"
-          IPAD=$(xcrun simctl list devices available -j | python3 -c "
-          import json,sys
-          d=json.load(sys.stdin)['devices']
-          pads=[x for k,v in sorted(d.items(),reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPad')]
-          best=[x for x in pads if '13-inch' in x['name']] or [x for x in pads if '12.9' in x['name']] or pads
-          print(best[0]['udid'] if best else '')")
+          IPAD=$(xcrun simctl list -j | python3 ../.github/scripts/ios-sim-udid.py "$STORE_SIM_IPAD" "$IOS_SIM_RUNTIME") || IPAD=""
           if [ -n "$IPAD" ]; then
             UDID="$IPAD"
             xcrun simctl list devices | grep "$UDID"
@@ -244,7 +271,7 @@ jobs:
             run_lang ipad-he "3 הרגלים לסרטונים טובים יותר" "היי לכולם! היום אני רוצה לשתף שלושה הרגלים פשוטים ששינו את הדרך שבה אני מקליט סרטונים. ראשית, כתבו את התסריט לפני שלוחצים על הקלטה. שנית, קראו אותו בקול פעם אחת. ושלישית, שמרו על טייקים קצרים."
           else
             # The set checks below then fail the job: App Store Connect needs the iPad sets.
-            echo "::error::No iPad simulator available; iPad screenshots skipped"
+            echo "::error::No '$STORE_SIM_IPAD' simulator on runtime '$IOS_SIM_RUNTIME' (see above); iPad screenshots skipped"
           fi
           find screenshots store -name 'store-*.png' -exec cp {} store/ \; 2>/dev/null || true
           ls store/store-*.png >/dev/null 2>&1 || { echo "::error::No store screenshots were produced"; exit 1; }
@@ -287,12 +314,10 @@ jobs:
         working-directory: promptly
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # B65: exactly XCODE_VERSION (workflow env), fail-loud when the runner image lacks it.
       - name: Select Xcode
         working-directory: .
-        run: |
-          XC=$(ls -d /Applications/Xcode_*.app | sort -V | tail -n 1)
-          sudo xcode-select -s "$XC"
-          xcodebuild -version
+        run: bash .github/scripts/select-xcode.sh
       # Node only runs checkShots.js (no dependencies), so no npm ci here.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -426,3 +451,71 @@ jobs:
           name: promptly-store-screenshots-framed
           path: promptly/store-framed
           retention-days: 30
+
+  # B101, NON-GATING: proves that the reused promptly-ci app and an app built here give the same PNGs.
+  # Compares this run's raw en/he iPhone and iPad captures with those of the newest earlier store run
+  # of the same commit that used the OTHER kind of app (pickCompareRun.js). Does nothing when there is
+  # none: to get a pair, run the workflow once as usual (reuses the promptly-ci app) and once with
+  # rebuild: true on the same commit. Prints a per-shot result and both store run ids.
+  compare-apps:
+    needs: [app, screenshots]
+    if: ${{ !cancelled() && needs.screenshots.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: promptly
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          sparse-checkout: promptly/scripts/store-screenshots
+      - name: Find a store run of this commit with the other app
+        id: other
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+          CI_RUN: ${{ needs.app.outputs.run }}
+        run: |
+          THIS=built; [ -z "$CI_RUN" ] || THIS=reused
+          echo "this run $GITHUB_RUN_ID: $THIS app${CI_RUN:+ (promptly-ci run $CI_RUN)}"
+          echo "this=$THIS" >> "$GITHUB_OUTPUT"
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/promptly-store-screenshots.yml/runs?head_sha=$SHA&per_page=20" > store-runs.json \
+            || { echo "::warning::could not list the store runs of $SHA; nothing to compare"; exit 0; }
+          mkdir -p store-arts
+          for id in $(jq -r '.workflow_runs[]?.id' store-runs.json); do
+            [ "$id" = "$GITHUB_RUN_ID" ] && continue
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts?per_page=100" > "store-arts/$id.json" || rm -f "store-arts/$id.json"
+          done
+          OTHER=$(node scripts/store-screenshots/pickCompareRun.js --sha "$SHA" --this-run "$GITHUB_RUN_ID" --this-source "$THIS" \
+            --runs store-runs.json --artifacts-dir store-arts) || OTHER=""
+          RUN=${OTHER%% *}
+          case "$RUN" in '' | *[!0-9]*) echo "No other store run of $SHA with the other kind of app: nothing to compare."; exit 0 ;; esac
+          echo "run=$RUN" >> "$GITHUB_OUTPUT"
+          echo "source=${OTHER#* }" >> "$GITHUB_OUTPUT"
+      - name: Download this run's captures
+        if: steps.other.outputs.run != ''
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: promptly-store-screenshots
+          path: promptly/compare/this
+      - name: Download the other run's captures
+        if: steps.other.outputs.run != ''
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: promptly-store-screenshots
+          path: promptly/compare/other
+          run-id: ${{ steps.other.outputs.run }}
+          github-token: ${{ github.token }}
+      - name: Compare the PNGs (report only)
+        if: steps.other.outputs.run != ''
+        env:
+          THIS_SOURCE: ${{ steps.other.outputs.this }}
+          CI_RUN: ${{ needs.app.outputs.run }}
+          OTHER_RUN: ${{ steps.other.outputs.run }}
+          OTHER_SOURCE: ${{ steps.other.outputs.source }}
+        run: |
+          python3 -m pip install --quiet Pillow==12.0.0
+          python3 scripts/store-screenshots/compareShots.py \
+            --a compare/this --a-label "store run $GITHUB_RUN_ID ($THIS_SOURCE app${CI_RUN:+ from promptly-ci run $CI_RUN}), commit $GITHUB_SHA" \
+            --b compare/other --b-label "store run $OTHER_RUN ($OTHER_SOURCE app), commit $GITHUB_SHA"

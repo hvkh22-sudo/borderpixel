@@ -49,15 +49,32 @@ a launch shot (row 4 above); the others are drafts until the founder picks the f
 
 | Set | Where | Framed sizes | Check |
 |---|---|---|---|
-| en, he (iPhone) | `promptly-store-screenshots`, job `screenshots` (largest iPhone simulator) | ios-6.9, ios-6.5, ios-6.1 (job `frame`) | 5 raw shots per set at an Apple iPhone size; 5 framed per size, exact size, no alpha |
-| ipad-en, ipad-he | same job, largest iPad simulator (13-inch preferred) | ios-13 (job `frame`) | 5 raw shots per set at an Apple 13" iPad size; 5 framed, exact size, no alpha |
+| en, he (iPhone) | `promptly-store-screenshots`, job `screenshots` (pinned iPhone 17 Pro Max, iOS 26.5; B65) | ios-6.9, ios-6.5, ios-6.1 (job `frame`) | 5 raw shots per set at an Apple iPhone size; 5 framed per size, exact size, no alpha |
+| ipad-en, ipad-he | same job, pinned iPad Pro 13-inch (M5), iOS 26.5 | ios-13 (job `frame`) | 5 raw shots per set at an Apple 13" iPad size; 5 framed, exact size, no alpha |
 | play-en, play-he | `promptly-ci`, job `android-e2e` (`play-store-android.sh`), framed by job `frame-play` | play-phone, plus the feature graphic | at least 2 raw shots per language (5 expected) within Play's limits; framed 1080×1920, no alpha |
 
-The iOS screenshots workflow builds the app with no `EXPO_PUBLIC_*` flags, which is the production
-flag set. The Android CI test APK is built with the internal preview flags (captions rendered into
-the video), so its welcome screen promises more than the store build: `frame-play` checks that
-shot raw but does not frame it. Start the iOS workflow by hand: Actions > promptly-store-screenshots >
-Run workflow (choose the branch), or `gh workflow run promptly-store-screenshots.yml --ref <branch>`.
+The iOS screenshots use an app with no `EXPO_PUBLIC_*` flags, which is the production flag set.
+Since B47 (2026-12-14) the Android CI test APK has the production flag set too, so `frame-play`
+frames all five Play shots, the welcome shot included. Start the iOS workflow by hand: Actions >
+promptly-store-screenshots > Run workflow (choose the branch), or
+`gh workflow run promptly-store-screenshots.yml --ref <branch>`.
+
+Which app (B101, updated 2026-12-14 in wave 7): job `app` reuses the `promptly-ios-sim-app` of the
+promptly-ci run for the same commit once that run's `js` and `ios-build` jobs succeeded, waiting for
+them (up to 85 min on a Linux runner) when promptly-ci is still building, which is the normal case on
+a push. Until then it never reused anything: it only asked for runs that had already finished green,
+and a push starts both workflows at the same moment (store run 49214478727 looked at 04:45; its
+promptly-ci run 49214478754 finished green at 06:51). It builds the app itself (job `build-app`) when
+those jobs fail, the wait runs out, or the input `rebuild` is set. The run summary names the app.
+
+Proof that both apps give the same PNGs (B101, report only): job `compare-apps` compares this run's
+raw en/he iPhone and iPad captures pixel by pixel (Pillow, `scripts/store-screenshots/compareShots.py`)
+with those of the newest earlier store run of the same commit that used the other kind of app
+(`pickCompareRun.js`). It prints IDENTICAL / SAME (within 8 of 255 per channel) / DIFFERENT (pixel
+count, largest difference, box) / SIZE DIFFERS / ONLY IN one set for each shot, and both store run
+ids, to the log and the run summary. It never fails the run. To get a pair: run the workflow once as
+usual on a commit (reuses the promptly-ci app), then once more on the same commit with
+`rebuild: true`. Not run on CI yet, so there is no result to quote.
 
 ## 2. Preview video v3 (25–28 s, portrait, no voice-over)
 

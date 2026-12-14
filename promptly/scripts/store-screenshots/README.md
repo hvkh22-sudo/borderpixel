@@ -76,11 +76,18 @@ counts the PNGs of one set and checks each size against the store's list for tha
 ## CI: `promptly-store-screenshots` (B101, B110)
 
 - **App:** job `app` (Linux) runs `pickCiApp.js` on the GitHub API responses and reuses the
-  `promptly-ios-sim-app` artifact of the newest *successful* `promptly-ci` run for the same commit
-  (its `ios-build` sets no `EXPO_PUBLIC_*` flag, so it is the production flag set; a test checks
-  that). With no such run (for example while `promptly-ci` is still building that commit) job
-  `build-app` builds the app as before. The run summary says which app was used. Run the workflow
-  with `rebuild: true` to build anyway and compare the PNGs.
+  `promptly-ios-sim-app` artifact of the `promptly-ci` run for the same commit whose `js` and
+  `ios-build` jobs succeeded (its `ios-build` sets no `EXPO_PUBLIC_*` flag, so it is the production
+  flag set; `js` runs the tests that check that). When that run is still building (the normal case on
+  a push, both workflows start together) the job waits for it, up to `CI_APP_WAIT_MINUTES`. When those
+  jobs fail, the wait runs out, or there is no such run, job `build-app` builds the app as before. The
+  run summary says which app was used. Run the workflow with `rebuild: true` to build anyway.
+- **Reused vs built (report only):** job `compare-apps` compares the raw en/he PNGs with those of an
+  earlier store run of the same commit that used the other kind of app (`pickCompareRun.js`,
+  `compareShots.py`, Pillow) and prints a per-shot result with both run ids. It never fails the run.
+- **Simulators (B65):** Xcode `XCODE_VERSION`, iPhone `STORE_SIM_IPHONE`, iPad `STORE_SIM_IPAD` on
+  `IOS_SIM_RUNTIME` (workflow env, also read by `capture-intl.sh`), chosen with
+  `.github/scripts/select-xcode.sh` and `.github/scripts/ios-sim-udid.py`; a missing one fails the job.
 - **Languages:** job `screenshots` captures en and he (iPhone and iPad) exactly as before. Job
   `screenshots-intl` captures es, pt, fr, de and ar with `capture-intl.sh`, one runner for the
   iPhone and one for the iPad (`STORE_LANGS_INTL` in the workflow; turn it off with `intl: false`).

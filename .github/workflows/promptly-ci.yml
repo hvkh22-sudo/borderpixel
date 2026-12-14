@@ -126,11 +126,10 @@ jobs:
           [ -n "$M" ] || { echo "::warning::merged release manifest not found under android/app/build/intermediates"; exit 1; }
           node scripts/androidBackupManifest.js "$M"
       # B103: APK size in the job summary, whole file and per ABI, against scripts/apk-budget.json
-      # (warns above budget, fails above budget + 10 %). After the upload, so the APK is kept either way.
-      # The budgets are null until the first CI report gives a measured size, so this reports only
-      # for now; continue-on-error goes away together with setting them (same commit).
+      # (warns above budget, fails the job above budget + 10 %). After the upload, so the APK is kept
+      # either way. Gating since 2026-12-14: the budgets are the sizes measured on CI (android job
+      # 151401599793) plus about 8 %; raise one only on purpose, with the reason in apk-budget.json.
       - name: APK size (B103)
-        continue-on-error: true
         run: |
           rc=0
           for f in android/app/build/outputs/apk/release/*.apk; do node scripts/apkSize.js "$f" || rc=1; done
@@ -382,12 +381,41 @@ jobs:
       # B65: one exact Xcode (Expo SDK 58 needs Xcode 26.4+). 26.6 (17F113) is what macos-26 image
       # 20261207 ran in every green run so far. Bump on purpose, together with ios-e2e below.
       XCODE_VERSION: '26.6'
+      # B58: ccache for the C, C++ and Objective-C compiles of xcodebuild (Swift is not covered). React
+      # Native's own integration: `pod install` with USE_CCACHE=1 and ccache on PATH points CC, CXX, LD
+      # and LDPLUSPLUS of the app and Pods projects at node_modules/react-native/scripts/xcode/ccache-clang*.sh,
+      # which use RN's ccache.conf (depend mode, its sloppiness list); see "Pod install" and
+      # docs/testing/ios-ci-pins.md. The cache directory lives in the workspace and is kept by the
+      # "ccache cache" step below. CCACHE_COMPILERCHECK is set to the exact Xcode build in "Install ccache".
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 2G
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # Exact version, never "newest installed" (that can be a beta); a clear error when it is missing.
       - name: Select Xcode
         working-directory: .
         run: bash .github/scripts/select-xcode.sh
+      # Homebrew's ccache (not an npm dependency). The compiler identity ccache hashes is the exact Xcode
+      # (version and build), not the mtime of the clang it finds, so another Xcode can never hit.
+      - name: Install ccache
+        working-directory: .
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALL_CLEANUP: '1'
+        run: |
+          command -v ccache >/dev/null || brew install ccache
+          ccache --version | head -n 1
+          echo "CCACHE_COMPILERCHECK=string:$(xcodebuild -version | tr '\n' ' ')" >> "$GITHUB_ENV"
+      # B58: the ccache directory, keyed like the Pods download cache plus modules/ (the local native
+      # module). No restore-keys on purpose: RN's ccache.conf sets sloppiness=modules (clang module
+      # contents are not hashed), so a cache is only ever reused for the same native inputs; any change
+      # to package-lock.json, app.json, plugins/ or modules/ starts empty. A second push with no native
+      # change should show hits in "ccache statistics".
+      - name: ccache cache
+        uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: promptly-ios-ccache-v1-${{ runner.os }}-${{ runner.arch }}-xcode${{ env.XCODE_VERSION }}-${{ hashFiles('promptly/package-lock.json', 'promptly/app.json', 'promptly/plugins/**', 'promptly/modules/**') }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
@@ -405,8 +433,8 @@ jobs:
       # from Podfile.lock/podspecs as usual. Podfile.lock is not in the key because it does not exist
       # yet (ios/ is generated); package-lock.json pins every node module podspec, app.json and plugins/
       # drive the Podfile, and the Xcode version and runner arch are in the key too. No restore-keys:
-      # any change to those inputs starts from an empty cache. DerivedData, SwiftPM and ccache are NOT
-      # cached (they can change build output if keyed wrong).
+      # any change to those inputs starts from an empty cache. DerivedData and SwiftPM are NOT cached
+      # (they can change build output if keyed wrong); ccache is, see "ccache cache" above.
       - name: CocoaPods download cache
         uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
         with:
@@ -421,9 +449,15 @@ jobs:
         # masked in logs and the runner is discarded after the job.
         env:
           GH_READ_TOKEN: ${{ github.token }}
+          # B58: React Native's react_native_post_install reads this (Expo's Podfile: ccache_enabled?).
+          USE_CCACHE: '1'
         run: |
+          set -o pipefail  # the tee below must not hide a failed pod install
           git config --global url."https://x-access-token:${GH_READ_TOKEN}@github.com/".insteadOf "https://github.com/"
-          pod install
+          pod install | tee pod-install.log
+          # React Native prints "[Ccache]: Setting CC, LD, CXX & LDPLUSPLUS build settings" only when it took
+          # effect ("[Ccache]: Ccache found at ..." prints whenever ccache is on PATH, so it proves nothing).
+          grep -F '[Ccache]: Setting CC, LD, CXX & LDPLUSPLUS build settings' pod-install.log || echo "::warning::pod install did not set CC/CXX to the ccache wrappers; the build runs without ccache"
           # What the pods resolved to (for comparing runs that used the download cache with runs that did not).
           echo "Podfile.lock sha256: $(shasum -a 256 Podfile.lock | cut -d' ' -f1)"
       - name: Resolve Swift packages
@@ -433,6 +467,7 @@ jobs:
       - name: Build for simulator (unsigned)
         working-directory: promptly/ios
         run: |
+          ccache -z >/dev/null || true
           xcodebuild -workspace Promptly.xcworkspace -scheme Promptly -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 \
@@ -440,6 +475,11 @@ jobs:
                  grep -n 'Build ExpoModulesJSI' -A40 build.log | grep -v '^[0-9]*-    export' | head -120;
                  tail -n 40 build.log; exit 1; }
           tail -n 20 build.log
+      # B58: hits and misses of this build (report only), also when it failed.
+      - name: ccache statistics
+        if: always()
+        working-directory: .
+        run: ccache -s -v || true
       # The full xcodebuild log when the build fails: the step above prints only the error lines,
       # and a linker or Swift-package failure often needs the whole log (B66).
       - name: Keep the build log on failure

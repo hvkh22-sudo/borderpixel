@@ -34,6 +34,17 @@ jobs:
   ios-stress:
     runs-on: macos-26
     timeout-minutes: 180
+    env:
+      # B65: the same Xcode and simulator as promptly-ci ios-e2e (bump them together), so the stress
+      # numbers come from the device the gating flows run on, not "the first iPhone of the newest
+      # runtime" (that changes model and screen size when the runner image changes).
+      XCODE_VERSION: '26.6'
+      # Report-only run: if the image drops 26.6, keep measuring on the newest non-beta 26.x with a
+      # ::warning:: (select-xcode.sh fallback) instead of failing the nightly tally. promptly-ci and
+      # promptly-store-screenshots stay fail-loud (docs/testing/ios-ci-pins.md).
+      XCODE_FALLBACK: '26'
+      IOS_SIM_RUNTIME: 'iOS 26.5'
+      IOS_SIM_IPHONE: 'iPhone 17 Pro'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Pick the app to test
@@ -60,6 +71,9 @@ jobs:
       # unless `maestro --version` prints 2.13.0, and puts it on PATH for later steps (was curl | bash).
       - uses: ./.github/actions/setup-maestro
         if: steps.pick.outputs.run != ''
+      - name: Select Xcode
+        if: steps.pick.outputs.run != ''
+        run: bash .github/scripts/select-xcode.sh
       - name: Stress on iOS Simulator
         if: steps.pick.outputs.run != ''
         env:
@@ -68,8 +82,10 @@ jobs:
           SUITE_ROUNDS: ${{ inputs.suite_rounds || '3' }}
         run: |
           [[ "$PROBE_ROUNDS" =~ ^[0-9]+$ && "$SUITE_ROUNDS" =~ ^[0-9]+$ ]] || { echo "::error::rounds must be numbers"; exit 1; }
-          XC=$(ls -d /Applications/Xcode_*.app | sort -V | tail -n 1); sudo xcode-select -s "$XC"
-          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print(next(x['udid'] for k,v in sorted(d.items(),reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
+          # The exact model and runtime (ios-sim-udid.py prints the available ones when they are missing).
+          UDID=$(xcrun simctl list -j | python3 .github/scripts/ios-sim-udid.py "$IOS_SIM_IPHONE" "$IOS_SIM_RUNTIME") \
+            || { echo "::error::no available '$IOS_SIM_IPHONE' simulator on runtime '$IOS_SIM_RUNTIME' (see above); update IOS_SIM_* here and in promptly-ci.yml on purpose"; exit 1; }
+          echo "iPhone simulator: $IOS_SIM_IPHONE, $IOS_SIM_RUNTIME, $UDID"
           xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
           (cd app && ditto -x -k Promptly-sim.zip .)
           xcrun simctl install "$UDID" app/Promptly.app

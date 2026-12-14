@@ -57,13 +57,35 @@ describe('promptly-store-screenshots.yml', () => {
   });
 
   describe('B101: reuses the promptly-ci simulator app of the same commit', () => {
-    it('picks a successful promptly-ci run for exactly github.sha that holds promptly-ios-sim-app', () => {
-      const pick = wf.jobs.app.steps.find((s) => s.id === 'pick');
+    // Changed on purpose (2026-12-14): the query had `&status=success`, which never matched on a push
+    // (promptly-ci of the same commit is still running when this workflow starts), so every run built.
+    it('looks at every promptly-ci run of exactly github.sha and waits for its js and ios-build jobs', () => {
+      const app = wf.jobs.app;
+      const pick = app.steps.find((s) => s.id === 'pick');
       expect(pick.env.SHA).toBe('${{ github.sha }}');
-      expect(pick.run).toMatch(/actions\/workflows\/promptly-ci\.yml\/runs\?head_sha=\$SHA&status=success/);
+      expect(pick.run).toMatch(/actions\/workflows\/promptly-ci\.yml\/runs\?head_sha=\$SHA&per_page=20"/);
+      expect(pick.run).not.toMatch(/status=success/);
       expect(pick.run).toMatch(/actions\/artifacts\?name=promptly-ios-sim-app/);
-      expect(pick.run).toMatch(/pickCiApp\.js --sha "\$SHA"/);
+      expect(pick.run).toMatch(/actions\/runs\/\$id\/jobs\?filter=latest/);
+      expect(pick.run).toMatch(/pickCiApp\.js --sha "\$SHA" --runs runs\.json --artifacts artifacts\.json --jobs-dir jobs/);
+      expect(pick.run).toMatch(/"reuse "\*\) RUN=\$\{OUT#reuse \}; break ;;/);
+      expect(pick.run).toMatch(/"wait "\*\)/);
+      expect(pick.run).toMatch(/sleep 60/);
+      // The wait is bounded, and the job timeout leaves room for it.
+      const wait = Number(pick.env.CI_APP_WAIT_MINUTES);
+      expect(wait).toBeGreaterThanOrEqual(75); // promptly-ci ios-build's own timeout
+      expect(app['timeout-minutes']).toBeGreaterThan(wait);
+      expect(pick.run).toMatch(/DEADLINE=\$\(\( \$\(date \+%s\) \+ CI_APP_WAIT_MINUTES \* 60 \)\)/);
+      // Only digits reach the download step's run-id.
+      expect(pick.run).toMatch(/case "\$RUN" in '' \| \*\[!0-9\]\*\) RUN="" ;; esac/);
       expect(wf.permissions).toEqual({ contents: 'read', actions: 'read' });
+      // pickCiApp's job names are promptly-ci's job ids (the jobs API reports the id when there is no name:).
+      const ci = load('promptly-ci.yml');
+      for (const j of ['js', 'ios-build']) {
+        expect(ci.jobs).toHaveProperty(j);
+        expect(ci.jobs[j]).not.toHaveProperty('name');
+      }
+      expect(require('../pickCiApp').NEEDED_JOBS).toEqual(['js', 'ios-build']);
     });
 
     it('builds as before only when no app was found (or a rebuild was asked for)', () => {
@@ -93,8 +115,85 @@ describe('promptly-store-screenshots.yml', () => {
       const ios = load('promptly-ci.yml').jobs['ios-build'];
       const text = JSON.stringify(ios);
       expect(text).not.toMatch(/EXPO_PUBLIC_/);
+      // Neither does the store workflow's own build, nor anything else in it (B47).
+      expect(JSON.stringify(wf)).not.toMatch(/EXPO_PUBLIC_/);
       const up = ios.steps.find((s) => (s.uses ?? '').startsWith('actions/upload-artifact@') && s.with.name === 'promptly-ios-sim-app');
       expect(up.with.path).toBe('promptly/ios/Promptly-sim.zip');
+    });
+  });
+
+  describe('B101: compare-apps (reused vs built app PNGs, report only)', () => {
+    const cmp = wf.jobs['compare-apps'];
+
+    it('is non-gating and runs after the en/he captures', () => {
+      expect(cmp['continue-on-error']).toBe(true);
+      expect(cmp.needs).toEqual(['app', 'screenshots']);
+      expect(cmp['runs-on']).toBe('ubuntu-latest');
+      // Nothing waits for it: the frame job and the run result do not depend on it.
+      for (const [name, job] of Object.entries(wf.jobs)) {
+        if (name !== 'compare-apps') expect([job.needs ?? []].flat()).not.toContain('compare-apps');
+      }
+    });
+
+    it('compares only when a store run of this commit with the other kind of app exists', () => {
+      const find = cmp.steps.find((s) => s.id === 'other');
+      expect(find.env.SHA).toBe('${{ github.sha }}');
+      expect(find.run).toMatch(/THIS=built; \[ -z "\$CI_RUN" \] \|\| THIS=reused/);
+      expect(find.run).toMatch(/promptly-store-screenshots\.yml\/runs\?head_sha=\$SHA/);
+      expect(find.run).toMatch(/pickCompareRun\.js --sha "\$SHA" --this-run "\$GITHUB_RUN_ID" --this-source "\$THIS"/);
+      const later = cmp.steps.slice(cmp.steps.indexOf(find) + 1);
+      expect(later.length).toBe(3);
+      for (const s of later) expect(s.if).toBe("steps.other.outputs.run != ''");
+      const dl = later.filter((s) => (s.uses ?? '').startsWith('actions/download-artifact@'));
+      expect(dl.map((s) => s.with.name)).toEqual(['promptly-store-screenshots', 'promptly-store-screenshots']);
+      expect(dl[1].with['run-id']).toBe('${{ steps.other.outputs.run }}');
+      const compare = later.find((s) => (s.run ?? '').includes('compareShots.py'));
+      expect(compare.run).toMatch(/Pillow==12\.0\.0/);
+      // Both store run ids end up in the log and the summary.
+      expect(compare.run).toMatch(/--a-label "store run \$GITHUB_RUN_ID/);
+      expect(compare.run).toMatch(/--b-label "store run \$OTHER_RUN/);
+    });
+  });
+
+  describe('B65: pinned Xcode and simulators (screenshot sizes must not drift)', () => {
+    const macJobs = Object.entries(wf.jobs).filter(([, j]) => String(j['runs-on']).startsWith('macos'));
+
+    it('every macOS job selects XCODE_VERSION with select-xcode.sh (fail-loud, no fallback)', () => {
+      expect(macJobs.map(([n]) => n).sort()).toEqual(['build-app', 'screenshots', 'screenshots-intl']);
+      for (const [, job] of macJobs) {
+        const sel = job.steps.find((s) => s.name === 'Select Xcode');
+        expect(sel.run).toBe('bash .github/scripts/select-xcode.sh');
+        expect(sel['working-directory']).toBe('.');
+      }
+      expect(wf.env.XCODE_VERSION).toBe(load('promptly-ci.yml').jobs['ios-build'].env.XCODE_VERSION);
+      expect(JSON.stringify(wf)).not.toMatch(/XCODE_FALLBACK/);
+    });
+
+    it('never picks "the newest" Xcode or "the first Pro Max of the newest runtime"', () => {
+      const text = fs.readFileSync(path.join(WORKFLOWS, 'promptly-store-screenshots.yml'), 'utf8');
+      for (const t of [text, captureIntl]) {
+        expect(t).not.toMatch(/sort -V/);
+        expect(t).not.toMatch(/ls -d \/Applications\/Xcode_/);
+        expect(t).not.toMatch(/'Pro Max' in/);
+        expect(t).not.toMatch(/sorted\(d\.items\(\), ?reverse=True\)/);
+      }
+    });
+
+    it('the iPhone and iPad are chosen by exact name and runtime with ios-sim-udid.py', () => {
+      expect(wf.env).toMatchObject({
+        IOS_SIM_RUNTIME: 'iOS 26.5',
+        STORE_SIM_IPHONE: 'iPhone 17 Pro Max',
+        STORE_SIM_IPAD: 'iPad Pro 13-inch (M5)',
+      });
+      expect(wf.env.IOS_SIM_RUNTIME).toBe(load('promptly-ci.yml').jobs['ios-e2e'].env.IOS_SIM_RUNTIME);
+      const r = runs(shots);
+      expect(r).toMatch(/ios-sim-udid\.py "\$STORE_SIM_IPHONE" "\$IOS_SIM_RUNTIME"\) \\\n {2}\|\| \{ echo "::error::/);
+      expect(r).toMatch(/IPAD=\$\(xcrun simctl list -j \| python3 \.\.\/\.github\/scripts\/ios-sim-udid\.py "\$STORE_SIM_IPAD" "\$IOS_SIM_RUNTIME"\) \|\| IPAD=""/);
+      // capture-intl.sh: the same pins (its defaults equal the workflow env).
+      expect(captureIntl).toContain(`iphone) SIM="\${STORE_SIM_IPHONE:-${wf.env.STORE_SIM_IPHONE}}" ;;`);
+      expect(captureIntl).toContain(`ipad) SIM="\${STORE_SIM_IPAD:-${wf.env.STORE_SIM_IPAD}}" ;;`);
+      expect(captureIntl).toContain(`RUNTIME="\${IOS_SIM_RUNTIME:-${wf.env.IOS_SIM_RUNTIME}}"`);
+      expect(captureIntl).toMatch(/ios-sim-udid\.py "\$SIM" "\$RUNTIME"\) \|\| UDID=""\n\[ -n "\$UDID" \] \|\| \{ echo "::error::/);
     });
   });
 
