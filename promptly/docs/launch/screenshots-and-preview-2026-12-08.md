@@ -139,7 +139,7 @@ shot is not misleading, but the set is inconsistent with the others and must not
 Fix (2026-12-13): `.maestro/11-store.yaml` now relaunches once if the Voice Follow point is
 missing. It then asserts `onboarding-point2`, `onboarding-point3` or `onboarding-point3Srt` (new testIDs on the
 welcome points) before capturing, and `mode-voice` (scrolled to, after the Setup shot). A short capture now fails the store run instead
-of producing a short set. Not yet re-run: the next `promptly-store-screenshots` run is the check.
+of producing a short set. Re-run: see below.
 
 Cosmetic notes, not changed:
 - iPhone Set up: the Scrolling segment still shows "Voice F…" cut by the sticky "Open camera" bar,
@@ -149,3 +149,9 @@ Cosmetic notes, not changed:
   planned for v1.
 - Previews are 600×800 JPEG, too small to judge small-text sharpness. The PNG artifact is the
   source for upload.
+
+**Re-run 2026-12-14** (run 49204129186, commit 283c021, frame job 151399797056): every set passed
+`checkShots` (5 files, exact size) for en, he, es, pt, fr, de and ar at ios-6.9, 6.5, 6.1 and 13. The
+Hebrew iPad welcome now shows all three points and Set up shows the Voice Follow mode (guard passed).
+Spot-checked by eye: he iPad 01 and 05, ar 05 (RTL mirrored), de 01, fr 02. The es/pt/fr/de/ar
+headlines are machine drafts pending native review.
