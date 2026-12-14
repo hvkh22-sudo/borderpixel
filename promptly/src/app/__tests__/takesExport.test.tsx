@@ -242,4 +242,27 @@ describe('Export additions', () => {
     expect(badge.props.accessibilityLabel).toBe('Already saved to Photos');
     expect(screen.queryByTestId('export-copy-captions')).toBeNull();
   });
+
+  // Chosen behaviour: the badge describes the take as it is now, so a save in this visit shows it
+  // too (a second tap would add a duplicate to Photos). A failed save shows nothing.
+  it('shows the saved badge after Save to Photos succeeds in this visit, not after a denied one', async () => {
+    const ml = require('expo-media-library');
+    const r = await take(null, 'take.mp4');
+    mockParams.id = r.id;
+    await renderScreen(<Export />);
+    await screen.findByTestId('export-save-photos');
+    expect(screen.queryByTestId('export-saved-before')).toBeNull();
+
+    ml.requestPermissionsAsync.mockResolvedValueOnce({ granted: false, canAskAgain: true });
+    await fireEvent.press(screen.getByTestId('export-save-photos'));
+    await waitFor(() => expect(screen.getByTestId('export-status')).toHaveTextContent(/.+/));
+    expect(screen.queryByTestId('export-saved-before')).toBeNull();
+
+    ml.requestPermissionsAsync.mockResolvedValueOnce({ granted: true });
+    ml.Asset.create.mockResolvedValueOnce({});
+    await fireEvent.press(screen.getByTestId('export-save-photos'));
+    expect(await screen.findByTestId('export-saved-before')).toHaveTextContent(/Already saved to Photos$/);
+    expect(screen.getByTestId('export-status')).toHaveTextContent('Saved to your Photos');
+    expect((await mockRepos.recordings.get(r.id))?.savedToLibrary).toBe(true);
+  });
 });

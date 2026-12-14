@@ -253,6 +253,22 @@ describe('Mic check: last result per input', () => {
     expect(screen.getByText('Good')).toBeTruthy();
   });
 
+  it('builds the list through translations: French puts its space before each colon', async () => {
+    const { setLanguage } = require('../../localization/i18n');
+    await mockRepos.kv.set(MIC_MEMORY_KEY, {
+      version: 1,
+      byInput: { builtIn: { verdict: 'good', at: 2 }, bluetooth: { verdict: 'silent', at: 1 } },
+    });
+    const s = await mockRepos.scripts.create({ title: 'T', body: 'Hello world' });
+    setLanguage('fr');
+    try {
+      await renderPrepare(s.id);
+      expect(await screen.findByText('Derniers tests : Micro intégré : Bon · Micro Bluetooth : Aucun son')).toBeTruthy();
+    } finally {
+      setLanguage('en');
+    }
+  });
+
   it('shows the usual hint when no check was run yet, and survives corrupt stored data', async () => {
     await mockRepos.kv.set(MIC_MEMORY_KEY, { version: 1, byInput: 'oops' });
     const s = await mockRepos.scripts.create({ title: 'T', body: 'Hello world' });

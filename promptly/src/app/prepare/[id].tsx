@@ -105,7 +105,7 @@ export default function Prepare() {
   };
   const latestMic = latestMicResult(micMemory);
   const micResults = micResultsByRecency(micMemory)
-    .map((r) => `${t(MIC_KIND_LABEL[r.input])}: ${t(VERDICT_SHORT[r.verdict])}`)
+    .map((r) => t('micCheck.lastCheckItem', { kind: t(MIC_KIND_LABEL[r.input]), verdict: t(VERDICT_SHORT[r.verdict]) }))
     .join(' · ');
 
   // First visit before any take: a one-time inline hint, and Timed (the most reliable mode) as the

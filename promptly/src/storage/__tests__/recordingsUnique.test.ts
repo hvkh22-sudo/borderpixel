@@ -143,6 +143,48 @@ describe('RecordingRepository.add with an already registered file', () => {
     expect(again).toMatchObject({ id: 'a', status: 'ready', audioMissing: true });
   });
 
+  it('a recovered take without length or size takes them from the incoming save', async () => {
+    const db = createTestDb();
+    await migrate(db);
+    const r = repo(db);
+    await r.add({ id: 'a', scriptId: null, fileName: 'take_1.mp4', durationMs: 0, width: null, height: null, status: 'recovered' });
+    const again = await r.add({ id: 'b', scriptId: 's1', fileName: 'take_1.mp4', durationMs: 4200, width: 1080, height: 1920, status: 'ready' });
+    expect(again).toMatchObject({ id: 'a', durationMs: 4200, width: 1080, height: 1920, status: 'ready' });
+    expect(await r.get('a')).toEqual(again);
+  });
+
+  it('keeps the length and size a recovered take already read from its file', async () => {
+    const db = createTestDb();
+    await migrate(db);
+    const r = repo(db);
+    await r.add({ id: 'a', scriptId: null, fileName: 'take_1.mp4', durationMs: 4100, width: 720, height: 1280, status: 'recovered' });
+    const again = await r.add({ id: 'b', scriptId: null, fileName: 'take_1.mp4', durationMs: 4200, width: 1080, height: 1920, status: 'ready' });
+    expect(again).toMatchObject({ id: 'a', durationMs: 4100, width: 720, height: 1280 });
+  });
+
+  it('never replaces the length or size of a ready take', async () => {
+    const db = createTestDb();
+    await migrate(db);
+    const r = repo(db);
+    await r.add({ id: 'a', scriptId: 's1', fileName: 'take_1.mp4', durationMs: 0, width: null, height: null, status: 'ready' });
+    const again = await r.add({ id: 'b', scriptId: null, fileName: 'take_1.mp4', durationMs: 900, width: 1080, height: 1920, status: 'recovered' });
+    expect(again).toMatchObject({ id: 'a', durationMs: 0, width: null, height: null });
+  });
+
+  it('re-adding the same id and file returns the stored, merged take (not the input)', async () => {
+    const db = createTestDb();
+    await migrate(db);
+    let now = 50;
+    const r = new RecordingRepository({ db, now: () => now, newId: () => 'gen' });
+    await r.add({ id: 'a', scriptId: null, fileName: 'take_1.mp4', durationMs: 0, width: null, height: null, status: 'recovered' });
+    await r.setNote('a', 'keep me');
+    now = 99;
+    const again = await r.add({ id: 'a', scriptId: 's1', fileName: 'take_1.mp4', durationMs: 900, width: 1080, height: 1920, status: 'ready' });
+    expect(again).toEqual(await r.get('a'));
+    expect(again).toMatchObject({ id: 'a', createdAt: 50, note: 'keep me', scriptId: 's1', status: 'ready', durationMs: 900 });
+    expect(await r.list()).toHaveLength(1);
+  });
+
   it('still rejects a duplicate id (only file names are merged)', async () => {
     const db = createTestDb();
     await migrate(db);

@@ -319,6 +319,7 @@ export const en = {
     openSettings: 'Open Settings',
     failed: 'The mic check couldn’t start. Try again.',
     lastChecks: 'Last checks: {list}',
+    lastCheckItem: '{kind}: {verdict}',
     kindBuiltIn: 'Built-in mic',
     kindBluetooth: 'Bluetooth mic',
     kindWired: 'Wired mic',

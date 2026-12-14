@@ -13,6 +13,8 @@ interface Props {
   background?: string;
   size?: number;
   disabled?: boolean;
+  /** For a button that opens and closes a panel: screen readers announce it as expanded or collapsed. */
+  expanded?: boolean;
   style?: StyleProp<ViewStyle>;
   /** E.g. `flipInRtl()` for direction-bearing glyphs. */
   iconStyle?: StyleProp<TextStyle>;
@@ -20,7 +22,7 @@ interface Props {
   testID?: string;
 }
 
-export function IconButton({ icon, label, accessibilityHint, onPress, color, background, size = 22, disabled, style, iconStyle, testID }: Props) {
+export function IconButton({ icon, label, accessibilityHint, onPress, color, background, size = 22, disabled, expanded, style, iconStyle, testID }: Props) {
   const { colors } = useTheme();
   return (
     <Pressable
@@ -28,7 +30,7 @@ export function IconButton({ icon, label, accessibilityHint, onPress, color, bac
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled: !!disabled }}
+      accessibilityState={{ disabled: !!disabled, ...(expanded !== undefined ? { expanded } : {}) }}
       hitSlop={8}
       disabled={disabled}
       onPress={onPress}

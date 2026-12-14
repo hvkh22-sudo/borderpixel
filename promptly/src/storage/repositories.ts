@@ -481,7 +481,8 @@ export class RecordingRepository {
   /**
    * Registers a take. If its file is already registered, keeps that take (check the returned id) and
    * fills in what this save knows: its script when the take has none, 'ready' when this save is
-   * ready, and this save's audio flag when the take was only recovered. Returns the merged take.
+   * ready, and this save's audio flag when the take was only recovered (also its length and size
+   * when recovery could not read them). Returns the take as stored.
    */
   async add(
     input: Omit<Recording, 'id' | 'createdAt' | 'cues' | 'captionStyle' | 'captionPosition' | 'savedToLibrary' | 'audioMissing' | 'isBest' | 'note'> & { id?: string; audioMissing?: boolean },
@@ -508,12 +509,16 @@ export class RecordingRepository {
        ON CONFLICT(file_name) DO UPDATE SET
          script_id = COALESCE(script_id, excluded.script_id),
          status = CASE WHEN excluded.status = 'ready' THEN 'ready' ELSE status END,
-         audio_missing = CASE WHEN status = 'recovered' THEN excluded.audio_missing ELSE audio_missing END
+         audio_missing = CASE WHEN status = 'recovered' THEN excluded.audio_missing ELSE audio_missing END,
+         duration_ms = CASE WHEN status = 'recovered' AND COALESCE(duration_ms, 0) = 0 THEN excluded.duration_ms ELSE duration_ms END,
+         width = CASE WHEN status = 'recovered' AND width IS NULL THEN excluded.width ELSE width END,
+         height = CASE WHEN status = 'recovered' AND height IS NULL THEN excluded.height ELSE height END
        RETURNING *`,
       [rec.id, rec.scriptId, rec.fileName, rec.durationMs, rec.width, rec.height, rec.createdAt, rec.status, rec.audioMissing ? 1 : 0],
     );
     if (!row) throw new Error('recording insert returned no row');
-    return row.id === rec.id ? rec : toRecording(row);
+    // The stored row, also when the same id and file were registered before (merged, not inserted).
+    return toRecording(row);
   }
 
   async get(id: string): Promise<Recording | null> {

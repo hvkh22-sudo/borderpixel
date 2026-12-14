@@ -336,6 +336,7 @@ export const fr: Strings = {
     openSettings: 'Ouvrir les réglages',
     failed: 'Le test du micro n’a pas pu démarrer. Réessayez.',
     lastChecks: 'Derniers tests : {list}',
+    lastCheckItem: '{kind} : {verdict}',
     kindBuiltIn: 'Micro intégré',
     kindBluetooth: 'Micro Bluetooth',
     kindWired: 'Micro filaire',

@@ -334,6 +334,7 @@ export const es: Strings = {
     openSettings: 'Abrir Configuración',
     failed: 'No se pudo iniciar la prueba de micrófono. Inténtalo de nuevo.',
     lastChecks: 'Últimas pruebas: {list}',
+    lastCheckItem: '{kind}: {verdict}',
     kindBuiltIn: 'Micrófono integrado',
     kindBluetooth: 'Micrófono Bluetooth',
     kindWired: 'Micrófono con cable',

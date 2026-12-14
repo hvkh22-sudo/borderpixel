@@ -336,6 +336,7 @@ export const ar: Strings = {
     openSettings: 'فتح الإعدادات',
     failed: 'تعذّر بدء فحص الميكروفون. يُرجى إعادة المحاولة.',
     lastChecks: 'آخر الفحوص: {list}',
+    lastCheckItem: '{kind}: {verdict}',
     kindBuiltIn: 'الميكروفون المدمج',
     kindBluetooth: 'ميكروفون Bluetooth',
     kindWired: 'ميكروفون سلكي',

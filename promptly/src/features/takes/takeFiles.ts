@@ -45,12 +45,20 @@ const GB = MB * 1024;
 
 const valid = (bytes: number) => (Number.isFinite(bytes) && bytes > 0 ? bytes : 0);
 
-/** A size in its readable unit: whole KB below 1 MB, one decimal for MB and GB. */
+const oneDecimal = (x: number) => Math.round(x * 10) / 10;
+
+/**
+ * A size in its readable unit: whole KB below 1 MB, one decimal for MB and GB. Units are chosen
+ * after rounding, so a size just under a boundary reads "1 MB", never "1024 KB".
+ */
 export function sizeParts(bytes: number): { n: number; unit: SizeUnit } {
   const b = valid(bytes);
-  if (b >= GB) return { n: Math.round((b / GB) * 10) / 10, unit: 'gb' };
-  if (b >= MB) return { n: Math.round((b / MB) * 10) / 10, unit: 'mb' };
-  return { n: b === 0 ? 0 : Math.max(1, Math.round(b / KB)), unit: 'kb' };
+  if (b === 0) return { n: 0, unit: 'kb' };
+  const kb = Math.max(1, Math.round(b / KB));
+  if (kb < 1024) return { n: kb, unit: 'kb' };
+  const mb = oneDecimal(b / MB);
+  if (mb < 1024) return { n: mb, unit: 'mb' };
+  return { n: oneDecimal(b / GB), unit: 'gb' };
 }
 
 /** Sum of sizes; unreadable (NaN, negative) entries count as 0. */

@@ -601,6 +601,8 @@ function freshCueId(cues: Cue[]): string {
 }
 
 const isLowSurrogate = (code: number) => code >= 0xdc00 && code <= 0xdfff;
+/** Emoji skin-tone modifiers (U+1F3FB to U+1F3FF): they belong to the emoji before them. */
+const isSkinTone = (code: number | undefined) => code !== undefined && code >= 0x1f3fb && code <= 0x1f3ff;
 const ZWJ = '‍';
 
 /**
@@ -608,7 +610,7 @@ const ZWJ = '‍';
  * selection reports it; logical order, so right-to-left text needs nothing special). Between words,
  * measured word timing is kept (see splitCue); inside a word, time is divided by characters and word
  * timing is dropped. A cursor between a letter and its marks (Hebrew points, Arabic vowels) or inside
- * an emoji moves past them, so nothing is cut apart. Returns the same array when either side would be
+ * an emoji (including before its skin-tone modifier) moves past them, so nothing is cut apart. Returns the same array when either side would be
  * empty. Both parts stay within the two-line cap.
  */
 export function splitCueAt(cues: Cue[], id: string, offset: number): Cue[] {
@@ -620,7 +622,11 @@ export function splitCueAt(cues: Cue[], id: string, offset: number): Cue[] {
   while (
     at > 0 &&
     at < text.length &&
-    (isLowSurrogate(text.charCodeAt(at)) || /\p{M}/u.test(text[at]!) || text[at] === ZWJ || text[at - 1] === ZWJ)
+    (isLowSurrogate(text.charCodeAt(at)) ||
+      isSkinTone(text.codePointAt(at)) ||
+      /\p{M}/u.test(text[at]!) ||
+      text[at] === ZWJ ||
+      text[at - 1] === ZWJ)
   ) {
     at++;
   }
@@ -679,8 +685,11 @@ function withSpan(c: Cue, s: number, e: number): Cue {
   return { ...c, startMs: s, endMs: e, ...(words ? { words } : {}) };
 }
 
-/** The cues at index i-1..i+1 after a nudge, or null when the nudge changes nothing. */
-function nudgeAt(cues: Cue[], i: number, edge: CueEdge, deltaMs: number): { prev?: Cue; cue: Cue; next?: Cue } | null {
+/**
+ * The cues at index i-1..i+1 after a nudge, or null when the nudge changes nothing. `maxMs` (the take's
+ * length, when known) caps the last cue's end.
+ */
+function nudgeAt(cues: Cue[], i: number, edge: CueEdge, deltaMs: number, maxMs?: number): { prev?: Cue; cue: Cue; next?: Cue } | null {
   const c = cues[i];
   if (!c || !deltaMs) return null;
   const prev = cues[i - 1];
@@ -693,9 +702,10 @@ function nudgeAt(cues: Cue[], i: number, edge: CueEdge, deltaMs: number): { prev
     if (s === c.startMs) return null;
     return { cue: withSpan(c, s, c.endMs), ...(prev && prev.endMs > s ? { prev: withSpan(prev, prev.startMs, Math.max(s, prev.startMs)) } : {}) };
   }
-  // Later: until the next cue keeps MIN_CUE_MS (its start is pushed on); no limit for the last cue.
+  // Later: until the next cue keeps MIN_CUE_MS (its start is pushed on); the last cue up to the end of
+  // the take when it is known. A cue already past either limit is never pulled in by a nudge later.
   const lo = Math.min(c.endMs, c.startMs + MIN_CUE_MS);
-  const hi = Math.max(c.endMs, next ? next.endMs - MIN_CUE_MS : Number.POSITIVE_INFINITY);
+  const hi = Math.max(c.endMs, next ? next.endMs - MIN_CUE_MS : (maxMs ?? Number.POSITIVE_INFINITY));
   const e = clamp(Math.round(c.endMs + deltaMs), lo, hi);
   if (e === c.endMs) return null;
   return { cue: withSpan(c, c.startMs, e), ...(next && next.startMs < e ? { next: withSpan(next, Math.min(e, next.endMs), next.endMs) } : {}) };
@@ -703,12 +713,12 @@ function nudgeAt(cues: Cue[], i: number, edge: CueEdge, deltaMs: number): { prev
 
 /**
  * Move one edge of one cue by `deltaMs`. A neighbour that would overlap is trimmed, never below
- * MIN_CUE_MS; nothing starts before 0. Word timing is kept inside the new span. Returns the same
- * array when the edge cannot move.
+ * MIN_CUE_MS; nothing starts before 0, and with `maxMs` (the take's length) the last cue does not end
+ * after it. Word timing is kept inside the new span. Returns the same array when the edge cannot move.
  */
-export function nudgeCue(cues: Cue[], id: string, edge: CueEdge, deltaMs: number): Cue[] {
+export function nudgeCue(cues: Cue[], id: string, edge: CueEdge, deltaMs: number, maxMs?: number): Cue[] {
   const i = cues.findIndex((c) => c.id === id);
-  const r = i < 0 ? null : nudgeAt(cues, i, edge, deltaMs);
+  const r = i < 0 ? null : nudgeAt(cues, i, edge, deltaMs, maxMs);
   if (!r) return cues;
   const out = [...cues];
   out[i] = r.cue;
@@ -718,8 +728,8 @@ export function nudgeCue(cues: Cue[], id: string, edge: CueEdge, deltaMs: number
 }
 
 /** Whether the cue at `index` can be nudged (O(1), for enabling buttons in a long list). */
-export function canNudgeCue(cues: Cue[], index: number, edge: CueEdge, deltaMs: number): boolean {
-  return nudgeAt(cues, index, edge, deltaMs) !== null;
+export function canNudgeCue(cues: Cue[], index: number, edge: CueEdge, deltaMs: number, maxMs?: number): boolean {
+  return nudgeAt(cues, index, edge, deltaMs, maxMs) !== null;
 }
 
 /** The shift shiftAll really applies: an earlier shift stops when the first cue reaches 0. */
@@ -795,6 +805,28 @@ export function applyCaptionEdit(h: CaptionHistory, next: CaptionEdit, key?: str
   if (next.cues === h.present.cues && next.shiftMs === h.present.shiftMs) return h;
   const fold = key !== undefined && key === h.lastKey && h.past.length > 0;
   return { present: next, past: fold ? h.past : [...h.past, h.present].slice(-MAX_UNDO), ...(key !== undefined ? { lastKey: key } : {}) };
+}
+
+/**
+ * Whether two cue lists hold the same captions as saved: same timing, text (ignoring the leading or
+ * trailing spaces that typing leaves and saving trims) and word timing. Ids are ignored. Used to ask
+ * before leaving only when there is something to save.
+ */
+export function sameCues(a: Cue[], b: Cue[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  return a.every((x, i) => {
+    const y = b[i]!;
+    if (x.startMs !== y.startMs || x.endMs !== y.endMs || x.text.trim() !== y.text.trim()) return false;
+    if (!x.words || !y.words) return !x.words && !y.words;
+    return (
+      x.words.length === y.words.length &&
+      x.words.every((w, j) => {
+        const v = y.words![j]!;
+        return w.text === v.text && w.startMs === v.startMs && w.endMs === v.endMs;
+      })
+    );
+  });
 }
 
 export function undoCaptionEdit(h: CaptionHistory): CaptionHistory {

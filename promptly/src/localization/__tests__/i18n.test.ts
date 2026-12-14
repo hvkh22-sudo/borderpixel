@@ -139,6 +139,8 @@ describe("i18n", () => {
               "presets.youtube",
               "studio.title",
               "diagnostics.aiStudio",
+              // Format only ("{kind}: {verdict}"); French differs (space before the colon).
+              "micCheck.lastCheckItem",
             ]
               .concat(Object.keys(en.platform).map((k) => `platform.${k}`))
               .concat(SAME_AS_ENGLISH[code] ?? []),

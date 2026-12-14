@@ -334,6 +334,7 @@ export const de: Strings = {
     openSettings: 'Einstellungen öffnen',
     failed: 'Der Mikrofontest konnte nicht starten. Versuch es nochmal.',
     lastChecks: 'Letzte Tests: {list}',
+    lastCheckItem: '{kind}: {verdict}',
     kindBuiltIn: 'Eingebautes Mikro',
     kindBluetooth: 'Bluetooth-Mikro',
     kindWired: 'Kabel-Mikro',

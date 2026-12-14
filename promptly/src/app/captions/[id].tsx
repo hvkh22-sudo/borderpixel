@@ -25,6 +25,7 @@ import {
   NUDGE_STEP_MS,
   nudgeCue,
   replaceInCues,
+  sameCues,
   splitCueAtCursor,
   undoCaptionEdit,
   type CaptionHistory,
@@ -65,6 +66,13 @@ type Phase = 'idle' | 'working' | 'ready' | 'error';
 
 const EMPTY_HISTORY: CaptionHistory = { present: { cues: [], shiftMs: 0 }, past: [] };
 
+/** What was last loaded or saved; leaving asks first only when the screen differs from it. */
+interface SavedCaptions {
+  cues: Cue[];
+  styleId: CaptionStyleId;
+  position: CaptionPosition;
+}
+
 /** Seconds for the shift readout, e.g. "0.3" / "0,3" (Latin digits, like every other number here). */
 function formatSeconds(ms: number): string {
   const v = Math.abs(ms) / 1000;
@@ -94,6 +102,11 @@ export default function CaptionsEditor() {
   const [timingFor, setTimingFor] = useState<string | null>(null);
   /** Last cursor position reported by each cue's field (split at the cursor). */
   const cursorRef = useRef<Record<string, number>>({});
+  /** Drops cursor positions an edit made stale (all of them without ids). */
+  const forgetCursors = (...ids: (string | undefined)[]) => {
+    if (ids.length === 0) cursorRef.current = {};
+    for (const k of ids) if (k !== undefined) delete cursorRef.current[k];
+  };
   const [findOpen, setFindOpen] = useState(false);
   const [findText, setFindText] = useState('');
   const [replaceText, setReplaceText] = useState('');
@@ -107,8 +120,8 @@ export default function CaptionsEditor() {
   const [frameWidth, setFrameWidth] = useState(200);
   const [part, setPart] = useState<{ n: number; total: number } | null>(null);
   const [justGenerated, setJustGenerated] = useState(false);
-  /** Generated or edited captions not yet saved: leaving asks first (generation can take minutes). */
-  const [dirty, setDirty] = useState(false);
+  /** The captions as last loaded or saved; null for generated captions not saved yet. */
+  const [saved, setSaved] = useState<SavedCaptions | null>(() => ({ cues: [], styleId: 'clean', position: useSettings.getState().captionPosition }));
   const wordHighlight = useSettings((s) => s.captionWordHighlight);
   // Style and word highlighting reach an exported file only through burn-in. Without it (the launch
   // build) they would only change this preview, so they are neither offered nor sold here.
@@ -133,9 +146,11 @@ export default function CaptionsEditor() {
       if (r?.cues?.length) {
         // Cues saved before the two-line cap are split here, so the list matches the preview and no
         // field holds more than its maxLength (Android would cut the text to fit).
-        startFrom(capCueLines(r.cues));
+        const loaded = capCueLines(r.cues);
+        startFrom(loaded);
         setStyleId(r.captionStyle ?? 'clean');
         setPosition(r.captionPosition);
+        setSaved({ cues: loaded, styleId: r.captionStyle ?? 'clean', position: r.captionPosition });
         setPhase('ready');
       }
     })().catch((e: unknown) => {
@@ -186,7 +201,8 @@ export default function CaptionsEditor() {
       }
       setNotes(n);
       startFrom(segmentWords(words));
-      setDirty(true);
+      forgetCursors();
+      setSaved(null);
       setPhase('ready');
       setJustGenerated(true);
       track({ name: 'captions_generated', words: words.length, durationSec: Math.round((Date.now() - started) / 1000) });
@@ -205,19 +221,21 @@ export default function CaptionsEditor() {
   };
 
   // F7: every caption style and word highlighting are free (only Voice Follow locks).
-  const chooseStyle = (s: CaptionStyleId) => {
-    setStyleId(s);
-    setDirty(true);
-  };
+  const chooseStyle = (s: CaptionStyleId) => setStyleId(s);
 
   const toggleHighlight = (v: boolean) => {
     useSettings.getState().set({ captionWordHighlight: v });
   };
 
+  /** Generated or edited captions not yet saved: leaving asks first (generation can take minutes). */
+  const current: SavedCaptions = { cues, styleId, position };
+  const dirty = saved === null || saved.styleId !== styleId || saved.position !== position || !sameCues(saved.cues, cues);
   /** Saves the captions; on a failed write (e.g. a full disk) says so and keeps the edits. */
   const persist = async (): Promise<boolean> => {
+    const snapshot = current;
     try {
-      await (await getRepositories()).recordings.saveCaptions(id, capCueLines(normalizeCueTexts(cues)), styleId, position);
+      await (await getRepositories()).recordings.saveCaptions(id, capCueLines(normalizeCueTexts(snapshot.cues)), snapshot.styleId, snapshot.position);
+      setSaved(snapshot);
       return true;
     } catch (e) {
       logDiagnostic('storage', 'captions_save_failed', e);
@@ -227,7 +245,6 @@ export default function CaptionsEditor() {
   };
   const save = async () => {
     if (!(await persist())) return;
-    setDirty(false);
     router.back();
   };
   /** Back to the Generate step; hand edits not yet saved are only thrown away after asking. */
@@ -241,23 +258,25 @@ export default function CaptionsEditor() {
   /** `key`: a run of edits with the same key (typing in one caption, repeated taps) is one undo step. */
   const editCues = (f: (c: Cue[]) => Cue[], key?: string) => {
     setHistory((h) => applyCaptionEdit(h, { cues: f(h.present.cues), shiftMs: h.present.shiftMs }, key));
-    setDirty(true);
   };
   const shiftBy = (deltaMs: number) => {
     setHistory((h) => {
       const applied = clampShift(h.present.cues, deltaMs);
       return applyCaptionEdit(h, { cues: shiftAll(h.present.cues, applied), shiftMs: h.present.shiftMs + applied }, 'shift');
     });
-    setDirty(true);
   };
   const undo = () => {
+    // Restored texts no longer match the cursor positions their fields reported.
+    forgetCursors();
     setHistory(undoCaptionEdit);
-    setDirty(true);
   };
-  const nudge = (cueId: string, edge: CueEdge, deltaMs: number) => editCues((c) => nudgeCue(c, cueId, edge, deltaMs), `nudge:${cueId}:${edge}`);
+  /** The take's length when known: the last caption's end is not nudged past it. */
+  const takeMs = rec?.durationMs ? rec.durationMs : player.duration > 0 ? Math.round(player.duration * 1000) : undefined;
+  const nudge = (cueId: string, edge: CueEdge, deltaMs: number) => editCues((c) => nudgeCue(c, cueId, edge, deltaMs, takeMs), `nudge:${cueId}:${edge}`);
   const matchCount = useMemo(() => countMatches(cues, findText), [cues, findText]);
   const replaceAll = () => {
     setReplacedCount(matchCount);
+    forgetCursors();
     editCues((c) => replaceInCues(c, findText, replaceText).cues);
   };
   const findStatus = replacedCount !== null ? t('captions.replaced', { n: replacedCount }) : t('captions.matches', { n: matchCount });
@@ -270,7 +289,7 @@ export default function CaptionsEditor() {
   const backgroundSave = useRef<() => void>(() => {});
   useEffect(() => {
     backgroundSave.current = () => {
-      if (dirty && phase === 'ready') void persist().then((ok) => ok && setDirty(false));
+      if (dirty && phase === 'ready') void persist();
     };
   });
   useEffect(() => {
@@ -287,7 +306,7 @@ export default function CaptionsEditor() {
         text: t('captions.discard'),
         style: 'destructive',
         onPress: () => {
-          setDirty(false);
+          setSaved(current);
           repeat();
         },
       },
@@ -295,9 +314,7 @@ export default function CaptionsEditor() {
         text: t('captions.save'),
         onPress: () =>
           void persist().then((ok) => {
-            if (!ok) return;
-            setDirty(false);
-            repeat();
+            if (ok) repeat();
           }),
       },
     ]);
@@ -416,10 +433,7 @@ export default function CaptionsEditor() {
           <Segmented
             accessibilityLabel={t('captions.position')}
             value={position}
-            onChange={(p) => {
-              setPosition(p);
-              setDirty(true);
-            }}
+            onChange={setPosition}
             options={[
               { value: 'upper', label: t('captions.upper') },
               { value: 'middle', label: t('captions.middle') },
@@ -544,6 +558,7 @@ export default function CaptionsEditor() {
                 size={18}
                 label={t('captions.adjustTiming')}
                 color={timingFor === item.id ? colors.primary : undefined}
+                expanded={timingFor === item.id}
                 onPress={() => setTimingFor((open) => (open === item.id ? null : item.id))}
               />
               <IconButton
@@ -557,8 +572,25 @@ export default function CaptionsEditor() {
                   editCues((c) => splitCueAtCursor(c, item.id, cursor));
                 }}
               />
-              <IconButton icon="git-merge-outline" size={18} label={t('captions.merge')} disabled={!canMergeWithNext(cues, item.id)} onPress={() => editCues((c) => mergeWithNext(c, item.id))} />
-              <IconButton icon="trash-outline" size={18} label={t('captions.deleteCue')} onPress={() => editCues((c) => deleteCue(c, item.id))} />
+              <IconButton
+                icon="git-merge-outline"
+                size={18}
+                label={t('captions.merge')}
+                disabled={!canMergeWithNext(cues, item.id)}
+                onPress={() => {
+                  forgetCursors(item.id, cues[index + 1]?.id);
+                  editCues((c) => mergeWithNext(c, item.id));
+                }}
+              />
+              <IconButton
+                icon="trash-outline"
+                size={18}
+                label={t('captions.deleteCue')}
+                onPress={() => {
+                  forgetCursors(item.id);
+                  editCues((c) => deleteCue(c, item.id));
+                }}
+              />
             </View>
             {timingFor === item.id ? (
               <View style={styles.timingRow}>
@@ -572,7 +604,7 @@ export default function CaptionsEditor() {
                       size={18}
                       iconStyle={flipInRtl()}
                       label={t(edge === 'start' ? 'a11y.startEarlier' : 'a11y.endEarlier')}
-                      disabled={!canNudgeCue(cues, index, edge, -NUDGE_STEP_MS)}
+                      disabled={!canNudgeCue(cues, index, edge, -NUDGE_STEP_MS, takeMs)}
                       onPress={() => nudge(item.id, edge, -NUDGE_STEP_MS)}
                     />
                     <IconButton
@@ -580,7 +612,7 @@ export default function CaptionsEditor() {
                       size={18}
                       iconStyle={flipInRtl()}
                       label={t(edge === 'start' ? 'a11y.startLater' : 'a11y.endLater')}
-                      disabled={!canNudgeCue(cues, index, edge, NUDGE_STEP_MS)}
+                      disabled={!canNudgeCue(cues, index, edge, NUDGE_STEP_MS, takeMs)}
                       onPress={() => nudge(item.id, edge, NUDGE_STEP_MS)}
                     />
                   </View>

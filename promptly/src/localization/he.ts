@@ -335,6 +335,7 @@ export const he: Strings = {
     openSettings: 'פתיחת ההגדרות',
     failed: 'לא הצלחנו להתחיל את הבדיקה. נסו שוב.',
     lastChecks: 'בדיקות אחרונות: {list}',
+    lastCheckItem: '{kind}: {verdict}',
     kindBuiltIn: 'מיקרופון מובנה',
     kindBluetooth: 'מיקרופון Bluetooth',
     kindWired: 'מיקרופון חוטי',

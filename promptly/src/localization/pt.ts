@@ -332,6 +332,7 @@ export const pt: Strings = {
     openSettings: 'Abrir Ajustes',
     failed: 'Não foi possível iniciar o teste de microfone. Tente de novo.',
     lastChecks: 'Últimos testes: {list}',
+    lastCheckItem: '{kind}: {verdict}',
     kindBuiltIn: 'Microfone integrado',
     kindBluetooth: 'Microfone Bluetooth',
     kindWired: 'Microfone com fio',

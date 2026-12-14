@@ -55,3 +55,26 @@ it('closing the preview creates nothing and fires no script_created', async () =
   expect(events.filter((e) => e.name === 'script_created')).toHaveLength(0);
   expect(mockReplace).not.toHaveBeenCalled();
 });
+
+it('marks the first-run "first script" step only on Use, not on opening the preview or Cancel', async () => {
+  const { useFirstRun } = require('../../state/firstRun');
+  useFirstRun.getState().reset();
+  const steps = () => events.filter((e) => e.name === 'first_run_step');
+  const Templates = require('../templates').default;
+  await renderScreen(<Templates />);
+
+  fireEvent.press(screen.getByTestId('template-quickTip'));
+  expect(await screen.findByTestId('template-preview-body')).toBeTruthy();
+  expect(useFirstRun.getState().flags.firstScriptCreated).toBe(false);
+  fireEvent.press(screen.getByTestId('template-cancel'));
+  await waitFor(() => expect(screen.queryByTestId('template-preview-body')).toBeNull());
+  expect(useFirstRun.getState().flags.firstScriptCreated).toBe(false);
+  expect(steps()).toHaveLength(0);
+
+  fireEvent.press(screen.getByTestId('template-howTo'));
+  expect(await screen.findByTestId('template-preview-body')).toBeTruthy();
+  expect(useFirstRun.getState().flags.firstScriptCreated).toBe(false);
+  fireEvent.press(screen.getByRole('button', { name: 'Use template' }));
+  await waitFor(() => expect(useFirstRun.getState().flags.firstScriptCreated).toBe(true));
+  expect(steps()).toEqual([expect.objectContaining({ step: 'script_created' })]);
+});

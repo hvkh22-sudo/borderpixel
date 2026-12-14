@@ -63,6 +63,33 @@ describe('sizeParts / totalBytes', () => {
     expect(sizeParts(2.04 * 1024 ** 3)).toEqual({ n: 2, unit: 'gb' });
   });
 
+  it('promotes a value that rounds up to 1024 to the next unit', () => {
+    expect(sizeParts(1024 * 1024 - 1)).toEqual({ n: 1, unit: 'mb' });
+    expect(sizeParts(1024 * 1024 - 400)).toEqual({ n: 1, unit: 'mb' });
+    expect(sizeParts(1024 ** 3 - 1)).toEqual({ n: 1, unit: 'gb' });
+    expect(sizeParts(1023.96 * 1024 * 1024)).toEqual({ n: 1, unit: 'gb' });
+    // Still below the boundary after rounding: stays in its unit.
+    expect(sizeParts(1023 * 1024)).toEqual({ n: 1023, unit: 'kb' });
+    expect(sizeParts(1023.9 * 1024 * 1024)).toEqual({ n: 1023.9, unit: 'mb' });
+  });
+
+  it('never shows 1024 or more of a unit below GB', () => {
+    fc.assert(
+      fc.property(
+        fc.oneof(
+          fc.integer({ min: 0, max: 4 * 1024 ** 3 }),
+          // Just below each boundary, where rounding reaches 1024.
+          fc.integer({ min: 1024 ** 2 - 1024, max: 1024 ** 2 }),
+          fc.integer({ min: 1024 ** 3 - 1024 ** 2, max: 1024 ** 3 }),
+        ),
+        (b) => {
+          const { n, unit } = sizeParts(b);
+          return unit === 'gb' || n < 1024;
+        },
+      ),
+    );
+  });
+
   it('treats unreadable sizes as 0', () => {
     expect(sizeParts(Number.NaN)).toEqual({ n: 0, unit: 'kb' });
     expect(sizeParts(-5)).toEqual({ n: 0, unit: 'kb' });

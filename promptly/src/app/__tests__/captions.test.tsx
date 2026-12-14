@@ -547,3 +547,112 @@ describe('Captions editor: editing tools (B115)', () => {
     }
   });
 });
+
+describe('Captions editor: follow-ups (dirty state, cursors, timing panel, take length)', () => {
+  async function openSaved(cues: { id: string; startMs: number; endMs: number; text: string }[]) {
+    const r = await setupTake();
+    await mockRepos.recordings.saveCaptions(r.id, cues, 'clean', 'lower');
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    await screen.findByDisplayValue(cues[0]!.text);
+    return r;
+  }
+  const preventRemove = () => jest.mocked(require('expo-router/react-navigation').usePreventRemove).mock.calls.at(-1)?.[0];
+  const undo = () => screen.getByTestId('captions-undo');
+
+  it('asks before leaving only when the captions really differ from what was loaded or saved', async () => {
+    await openSaved([{ id: 'c1', startMs: 0, endMs: 1000, text: 'hello' }]);
+    expect(preventRemove()).toBe(false);
+    // Split on a one-word caption and a shift earlier that is clamped to 0 change nothing.
+    await fireEvent.press(screen.getByLabelText('Split'));
+    expect(preventRemove()).toBe(false);
+    await fireEvent.press(screen.getByLabelText('Shift all captions 0.1 seconds earlier'));
+    expect(preventRemove()).toBe(false);
+    // An edit asks; undoing back to the loaded captions does not.
+    await fireEvent.changeText(screen.getByDisplayValue('hello'), 'hello!');
+    expect(preventRemove()).toBe(true);
+    await fireEvent.press(undo());
+    expect(screen.getByDisplayValue('hello')).toBeTruthy();
+    expect(preventRemove()).toBe(false);
+    // Typing it back by hand, or a trailing space while typing, is no change either.
+    await fireEvent.changeText(screen.getByDisplayValue('hello'), 'hello ');
+    expect(preventRemove()).toBe(false);
+    // Position counts too, and choosing the saved one again is no change.
+    await fireEvent.press(screen.getByLabelText('Top'));
+    expect(preventRemove()).toBe(true);
+    await fireEvent.press(screen.getByLabelText('Bottom'));
+    expect(preventRemove()).toBe(false);
+    // After a save, the saved captions are the new reference.
+    await fireEvent.changeText(screen.getByDisplayValue('hello '), 'bye');
+    expect(preventRemove()).toBe(true);
+    await fireEvent.press(screen.getByLabelText('Save captions'));
+    await waitFor(() => expect(preventRemove()).toBe(false));
+  });
+
+  it('keeps generated captions unsaved (asks before leaving) even after an undo', async () => {
+    await setupTake();
+    mockTranscribe.mockResolvedValue(timedResult);
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    await fireEvent.press(await screen.findByLabelText('Generate captions'));
+    await screen.findByLabelText('Save captions');
+    expect(preventRemove()).toBe(true);
+    await fireEvent.press(screen.getByLabelText('Shift all captions 0.1 seconds later'));
+    await fireEvent.press(undo());
+    expect(preventRemove()).toBe(true);
+  });
+
+  it('forgets cursor positions that Replace all made stale', async () => {
+    await openSaved([{ id: 'c1', startMs: 0, endMs: 2000, text: 'aaa bbb ccc ddd' }]);
+    await fireEvent(screen.getByDisplayValue('aaa bbb ccc ddd'), 'selectionChange', { nativeEvent: { selection: { start: 4, end: 4 } } });
+    await fireEvent.press(screen.getByLabelText('Find and replace'));
+    await fireEvent.changeText(screen.getByLabelText('Find'), 'aaa');
+    await fireEvent.changeText(screen.getByLabelText('Replace with'), 'a');
+    await fireEvent.press(screen.getByLabelText('Replace all'));
+    // The old cursor (offset 4) would now cut "bbb"; without it, Split uses the middle.
+    await fireEvent.press(screen.getByLabelText('Split'));
+    expect(screen.getByDisplayValue('a bbb')).toBeTruthy();
+    expect(screen.getByDisplayValue('ccc ddd')).toBeTruthy();
+  });
+
+  it('forgets cursor positions that an undo made stale', async () => {
+    await openSaved([{ id: 'c1', startMs: 0, endMs: 2000, text: 'aaa bbb ccc ddd' }]);
+    await fireEvent.press(screen.getByLabelText('Find and replace'));
+    await fireEvent.changeText(screen.getByLabelText('Find'), 'aaa');
+    await fireEvent.changeText(screen.getByLabelText('Replace with'), 'a');
+    await fireEvent.press(screen.getByLabelText('Replace all'));
+    await fireEvent(screen.getByDisplayValue('a bbb ccc ddd'), 'selectionChange', { nativeEvent: { selection: { start: 2, end: 2 } } });
+    await fireEvent.press(undo());
+    await fireEvent.press(screen.getByLabelText('Split'));
+    expect(screen.getByDisplayValue('aaa bbb')).toBeTruthy();
+    expect(screen.getByDisplayValue('ccc ddd')).toBeTruthy();
+  });
+
+  it('forgets the cursor position of a caption that was merged', async () => {
+    await openSaved([
+      { id: 'c1', startMs: 0, endMs: 1000, text: 'hello there' },
+      { id: 'c2', startMs: 1000, endMs: 2000, text: 'second one' },
+    ]);
+    await fireEvent(screen.getByDisplayValue('hello there'), 'selectionChange', { nativeEvent: { selection: { start: 6, end: 6 } } });
+    await fireEvent.press(screen.getAllByLabelText('Merge with next')[0]!);
+    await fireEvent.press(screen.getAllByLabelText('Split')[0]!);
+    expect(screen.getByDisplayValue('hello there')).toBeTruthy();
+    expect(screen.getByDisplayValue('second one')).toBeTruthy();
+  });
+
+  it('tells screen readers whether a caption’s timing panel is open', async () => {
+    await openSaved([{ id: 'c1', startMs: 0, endMs: 1000, text: 'hello' }]);
+    expect(screen.getByLabelText('Adjust timing').props.accessibilityState).toMatchObject({ expanded: false });
+    await fireEvent.press(screen.getByLabelText('Adjust timing'));
+    expect(screen.getByLabelText('Adjust timing').props.accessibilityState).toMatchObject({ expanded: true });
+  });
+
+  it('does not move the last caption’s end past the end of the take', async () => {
+    // setupTake records a 4 s take.
+    await openSaved([{ id: 'c1', startMs: 0, endMs: 3950, text: 'hello' }]);
+    await fireEvent.press(screen.getByLabelText('Adjust timing'));
+    await fireEvent.press(screen.getByLabelText('End 0.1 seconds later'));
+    expect(screen.getByText('End 0:04.0')).toBeTruthy();
+    expect(screen.getByLabelText('End 0.1 seconds later').props.accessibilityState).toMatchObject({ disabled: true });
+  });
+});

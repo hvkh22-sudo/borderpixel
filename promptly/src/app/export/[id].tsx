@@ -211,6 +211,8 @@ export default function ExportScreen() {
         await (await getRepositories()).recordings
           .markSavedToLibrary(rec.id)
           .catch((e: unknown) => logDiagnostic("export", "mark_saved", e));
+        // The badge describes the take as it is now: a second tap would add a duplicate.
+        setRec((cur) => (cur ? { ...cur, savedToLibrary: true } : cur));
         setStatus({ kind: "done", message: t("export.saved") });
       } else {
         keepCopy = true;
