@@ -181,8 +181,9 @@ and is not part of this change.
    (Subscribe, Restore, price and renewal terms, Terms and Privacy) is no longer pinned: it scrolls
    right after the plans, so it cannot cover half the screen and the terms stay next to the button
    (`src/app/__tests__/paywallLargeText.test.tsx` renders it at font scale 1, 1.3, 2.0, 3.12 and in
-   landscape). CI's large-text tours still use font scale 1.3 on Android and `accessibility-extra-large`
-   on iOS; a 2.0 / AX5 run and its screenshots are still to do (`.github/scripts/`, not changed here).
+   landscape). CI's large-text tours now also run at font scale 2.0 on Android (in addition to 1.3) and
+   at AX5 (`accessibility-extra-extra-extra-large`) on iOS (`.github/scripts/`, non-gating,
+   2026-12-14); their first CI runs and a review of their screenshots are still to do.
    Prepare and Record (B86, render tests only, 2026-12-14): `prepareLargeText.test.tsx` and the
    "Record: large text and landscape (B86)" block in `record.test.tsx` render both screens at font
    scale 2.0, 3.12, in 844 x 390 landscape and landscape at 2.0. Every control is present, named and

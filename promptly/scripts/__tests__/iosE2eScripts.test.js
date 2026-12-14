@@ -1,0 +1,338 @@
+/**
+ * Wave 7 iOS CI scripts (report only; none of this changes a gate):
+ * - B86: ios-e2e.sh runs the large-text tour at AX5 (accessibility-extra-extra-extra-large), prints the
+ *   size actually applied, and still resets the size to `large` after the tour.
+ * - B108: ios-e2e.sh takes home-screen shots in light and dark and prints them as b108-ios-home-* SHOT
+ *   blocks, through print-failure-shots.sh's new name-pattern mode.
+ * - B109: print-e2e-diagnostics.sh flags tap steps over 10 s (passed flows too); ios-stress.sh widens
+ *   the tap probe (create-blank, onboarding-start, time buckets), prints PROBE-TALLY lines and the
+ *   lost-tap shots; the probe adds no retap that could hide a lost tap.
+ * - B62: ios-stress.sh repeats flow 14 and prints "flow 14: N/M"; ios-e2e.sh's flow 14 handling and its
+ *   gates are unchanged.
+ * The behaviour checks run the scripts against fake Maestro output (and a fake `maestro` on PATH).
+ */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawnSync } = require('child_process');
+const yaml = require('js-yaml');
+
+const REPO = path.resolve(__dirname, '..', '..', '..');
+const SCRIPTS = path.join(REPO, '.github', 'scripts');
+const read = (rel) => fs.readFileSync(path.join(REPO, rel), 'utf8');
+const code = (text) => text.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
+// A valid 1x1 PNG, so ImageMagick (when installed) converts it like a real screenshot.
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+
+let tmp;
+beforeEach(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ios-e2e-scripts-'));
+});
+afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+function put(rel, content) {
+  const p = path.join(tmp, rel);
+  fs.mkdirSync(path.dirname(p), { recursive: true });
+  fs.writeFileSync(p, content);
+  return p;
+}
+const shotsIn = (out) => [...out.matchAll(/^=== SHOT-BEGIN (.*)$/gm)].map((m) => path.basename(m[1]));
+
+describe('ios-e2e.sh (B86 AX5, B108 home screen)', () => {
+  const text = read('.github/scripts/ios-e2e.sh');
+  const body = code(text);
+
+  it('sets AX5 for the large text tour, prints the applied size, and resets to large after the tour', () => {
+    expect(body).toContain('AX5=accessibility-extra-extra-extra-large');
+    expect(body).toContain('xcrun simctl ui "$UDID" content_size "$AX5"');
+    expect(body).not.toMatch(/content_size accessibility-extra-large\b/);
+    const set = body.indexOf('content_size "$AX5"');
+    const tour = body.indexOf('run_tour bigfont');
+    const reset = body.indexOf('xcrun simctl ui "$UDID" content_size large');
+    expect(set).toBeGreaterThan(-1);
+    expect(tour).toBeGreaterThan(set);
+    expect(reset).toBeGreaterThan(tour);
+    // The applied size is read back and a mismatch is a warning, never an exit.
+    expect(body).toMatch(/NOW_SIZE=\$\(xcrun simctl ui "\$UDID" content_size /);
+    expect(body).toMatch(/\[ "\$NOW_SIZE" = "\$AX5" \] \|\| echo "::warning::/);
+  });
+
+  it('takes the B108 home-screen shots in light and dark after the text size reset, and prints them', () => {
+    const reset = body.indexOf('xcrun simctl ui "$UDID" content_size large');
+    const b108 = body.indexOf('B108: app icon on the home screen');
+    const hebrew = body.indexOf('--- Hebrew / RTL (07)');
+    expect(b108).toBeGreaterThan(reset);
+    expect(hebrew).toBeGreaterThan(b108);
+    const section = body.slice(b108, hebrew);
+    expect(section).toContain('xcrun simctl terminate "$UDID" "$BUNDLE" ||');
+    expect(section).toContain('for mode in light dark; do');
+    expect(section).toContain('screenshot "e2e-ios/b108/b108-ios-home-$mode.png" ||');
+    expect(section).toContain('xcrun simctl ui "$UDID" appearance light ||');
+    expect(section).toContain("print-failure-shots.sh e2e-ios/b108 'b108-ios-home-*.png'");
+    // Report only: nothing in the section can end the script or touch a gate.
+    expect(section).not.toMatch(/\bexit\b|e2e-ios\/gates|CODE=/);
+  });
+
+  it('keeps flow 14 non-gating and the gates unchanged (B62 stress runs do not change ios-e2e)', () => {
+    expect(body).toContain('GATES="selftest-flow16 hebrew-01-first-run hebrew-10-ai-hidden hebrew-15-settings-persist"');
+    const core = body.split('\n').filter((l) => /maestro\b.*\btest\b.*\s\.maestro\/\s.*--exclude-tags/.test(l));
+    expect(core.length).toBeGreaterThan(0);
+    for (const l of core) expect(l).toMatch(/--exclude-tags [^ ]*\bios-flaky\b/);
+    expect(body).toContain('echo "flow 14 on iOS: FAIL (non-gating)"');
+    expect(body).not.toMatch(/gates\/[^ ]*14/);
+  });
+});
+
+describe('print-failure-shots.sh name-pattern mode', () => {
+  const SCRIPT = path.join(SCRIPTS, 'print-failure-shots.sh');
+  const run = (...args) => spawnSync('sh', [SCRIPT, ...args], { encoding: 'utf8', cwd: tmp });
+
+  it('prints only the files matching the pattern, capped by the third argument', () => {
+    for (const n of ['lost-immediate-settings-1', 'lost-immediate-settings-2', 'lost2-back-settings-3', 'tally-immediate-settings-n3']) put(`probe/${n}.png`, PNG);
+    const all = run(path.join(tmp, 'probe'), 'lost*-*.png');
+    expect(all.status).toBe(0);
+    expect(shotsIn(all.stdout)).toEqual(['lost-immediate-settings-1.png', 'lost-immediate-settings-2.png', 'lost2-back-settings-3.png']);
+    expect(all.stdout).toMatch(/=== SHOT-BEGIN .*\n[A-Za-z0-9+/=]+\n=== SHOT-END/);
+    expect(shotsIn(run(path.join(tmp, 'probe'), 'lost*-*.png', '2').stdout)).toHaveLength(2);
+  });
+
+  it('without a pattern, still prints only failure screenshots (so the B108 shots are not printed twice)', () => {
+    put('e2e-ios/b108/b108-ios-home-light.png', PNG);
+    put('e2e-ios/out/screenshot-❌-1-(flow).png', PNG);
+    put('e2e-ios/launch.png', PNG);
+    const r = run(path.join(tmp, 'e2e-ios'));
+    expect(r.status).toBe(0);
+    expect(shotsIn(r.stdout)).toEqual(['screenshot-❌-1-(flow).png', 'launch.png']);
+    expect(shotsIn(run(path.join(tmp, 'e2e-ios/b108'), 'b108-ios-home-*.png').stdout)).toEqual(['b108-ios-home-light.png']);
+  });
+
+  it('exits 0 and prints nothing for a missing directory', () => {
+    const r = run(path.join(tmp, 'none'), '*.png');
+    expect(r.status).toBe(0);
+    expect(r.stdout).toBe('');
+  });
+});
+
+describe('print-e2e-diagnostics.sh slow taps (B109)', () => {
+  const SCRIPT = path.join(SCRIPTS, 'print-e2e-diagnostics.sh');
+  const step = (name, ms, status = 'COMPLETED', args = { selector: { idRegex: 'home-settings' } }) => ({
+    command: { [name]: args },
+    metadata: { status, duration: ms },
+  });
+
+  it('flags tap steps over 10 s in a passed flow, and not fast taps or slow non-tap steps', () => {
+    put(
+      'debug/flow-a/commands-(01-first-run).json',
+      JSON.stringify([
+        step('launchAppCommand', 15000, 'COMPLETED', {}),
+        step('tapOnElement', 12000),
+        step('tapOnElement', 3000),
+        step('assertConditionCommand', 20000, 'COMPLETED', {}),
+        step('tapOnPointV2Command', 10000, 'COMPLETED', { point: '50%,50%' }),
+      ]),
+    );
+    const r = spawnSync('sh', [SCRIPT, path.join(tmp, 'debug')], { encoding: 'utf8' });
+    expect(r.status).toBe(0);
+    const slow = r.stdout.split('\n').filter((l) => l.startsWith('=== SLOW-TAP'));
+    expect(slow).toHaveLength(1);
+    expect(slow[0]).toMatch(/^=== SLOW-TAP 12\.0s \(over 10 s\) step 2 COMPLETED tapOnElement .*home-settings.* in .*commands-\(01-first-run\)\.json$/);
+    // A passed flow prints no failure section.
+    expect(r.stdout).not.toContain('FLOW-FAILED');
+  });
+
+  it('flags slow taps in a failed flow too, next to its failure rows, and survives unreadable files', () => {
+    put('debug/b/commands-(12-help).json', JSON.stringify([step('tapOnElement', 96400), step('scrollUntilVisible', 20300, 'FAILED', {})]));
+    put('debug/c/commands-(bad).json', '{not json');
+    const r = spawnSync('sh', [SCRIPT, path.join(tmp, 'debug')], { encoding: 'utf8' });
+    expect(r.status).toBe(0);
+    expect(r.stdout).toMatch(/=== SLOW-TAP 96\.4s \(over 10 s\) step 1 COMPLETED tapOnElement/);
+    expect(r.stdout).toContain('=== FLOW-FAILED');
+    expect(r.stdout.indexOf('SLOW-TAP')).toBeLessThan(r.stdout.indexOf('FLOW-FAILED'));
+  });
+});
+
+describe('ios-tap-probe.yaml (B109)', () => {
+  const docs = yaml.loadAll(read('promptly/.maestro/diag/ios-tap-probe.yaml'));
+  const flow = docs[1];
+  const all = [];
+  const walk = (cmds) => {
+    for (const c of cmds ?? []) {
+      all.push(c);
+      for (const v of Object.values(c)) if (v && typeof v === 'object' && Array.isArray(v.commands)) walk(v.commands);
+    }
+  };
+  walk(flow);
+  const taps = all.filter((c) => c.tapOn);
+
+  it('supports the three targets and names a tally file with four time buckets', () => {
+    const text = read('promptly/.maestro/diag/ios-tap-probe.yaml');
+    for (const id of ['home-settings', 'create-blank', 'onboarding-start', 'appearance-system', 'editor-body']) expect(text).toContain(id);
+    const tally = all.filter((c) => typeof c.takeScreenshot === 'string' && c.takeScreenshot.startsWith('probe/tally-'));
+    expect(tally).toHaveLength(1);
+    expect(tally[0].takeScreenshot).toBe(
+      'probe/tally-${MODE}-${output.target}-n${output.n}-pre${output.pre}-t${output.t0}_${output.t1}_${output.t2}_${output.t3}-l${output.l0}_${output.l1}_${output.l2}_${output.l3}',
+    );
+  });
+
+  it('adds no retap that could hide a lost tap', () => {
+    // The tapped target once, home-create once (create sheet; a lost one is counted, never retapped),
+    // and the original settings-only optional second tap, which runs after the loss was recorded.
+    expect(taps.map((c) => c.tapOn.id)).toEqual(['home-create', '${output.tapId}', 'home-settings']);
+    for (const c of taps) expect(c.tapOn.retryTapIfNoChange).not.toBe(true);
+    expect(taps.filter((c) => c.tapOn.optional === true).map((c) => c.tapOn.id)).toEqual(['home-settings']);
+    const lostBranch = all.find((c) => c.runFlow?.when?.notVisible?.id === '${output.expectId}');
+    const cmds = lostBranch.runFlow.commands;
+    const shot = cmds.findIndex((c) => String(c.takeScreenshot ?? '').startsWith('probe/lost-'));
+    const second = cmds.findIndex((c) => c.runFlow?.commands?.some((x) => x.tapOn));
+    expect(shot).toBeGreaterThan(-1);
+    expect(second).toBeGreaterThan(shot);
+    expect(cmds[second].runFlow.when.true).toBe("${output.target === 'settings'}");
+    expect(all.some((c) => c.runFlow === '../shared/open-create.yaml' || c.runFlow?.file === '../shared/open-create.yaml')).toBe(false);
+  });
+});
+
+describe('ios-stress.sh with a fake maestro (B109 probe, B62 flow 14)', () => {
+  /** A copy of the scripts in a fake checkout, and a `maestro` that writes what the real one would. */
+  function setup() {
+    for (const f of ['ios-stress.sh', 'print-failure-shots.sh', 'print-e2e-diagnostics.sh']) {
+      put(`.github/scripts/${f}`, fs.readFileSync(path.join(SCRIPTS, f)));
+    }
+    put('promptly/.maestro/diag/ios-tap-probe.yaml', '');
+    put('promptly/.maestro/14-deep-links.yaml', '');
+    // Probe: one lost tap in the <3 s bucket for settings/immediate; create-blank/immediate never
+    // finishes (no tally). Flow 14 fails its 2nd round. The suite passes 12-help.
+    put(
+      'bin/maestro',
+      `#!/bin/bash
+args="$*"
+env_of() { echo "$args" | grep -o -E "\\b$1=[^ ]+" | head -n 1 | cut -d= -f2; }
+if [[ "$args" == *ios-tap-probe.yaml* ]]; then
+  M=$(env_of MODE); T=$(env_of TARGET); R=$(env_of ROUNDS)
+  mkdir -p probe
+  if [ "$T" = create-blank ]; then cp "$PNG_FIXTURE" "probe/lost-$M-home-create-1.png"; echo "boom"; exit 1; fi
+  if [ "$M-$T" = immediate-settings ]; then
+    cp "$PNG_FIXTURE" "probe/lost-$M-$T-2.png"
+    cp "$PNG_FIXTURE" "probe/tally-$M-$T-n$R-pre0-t2_1_0_0-l1_0_0_0.png"
+  else
+    cp "$PNG_FIXTURE" "probe/tally-$M-$T-n$R-pre0-t0_$R""_0_0-l0_0_0_0.png"
+  fi
+  echo "Tap on id: home-settings... COMPLETED"
+  exit 0
+fi
+if [[ "$args" == *14-deep-links.yaml* ]]; then
+  n=$(cat .f14 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" > .f14
+  [ "$n" = 2 ] && { echo "Assert that id: x is visible... FAILED"; exit 1; }
+  exit 0
+fi
+echo "[Passed] 12-help (10s)"
+echo "1/1 Flows Passed in 10s"
+exit 0
+`,
+    );
+    fs.chmodSync(path.join(tmp, 'bin/maestro'), 0o755);
+    const png = put('fixture.png', PNG);
+    return { PATH: `${path.join(tmp, 'bin')}:${process.env.PATH}`, PNG_FIXTURE: png, HOME: tmp };
+  }
+
+  it('prints PROBE-TALLY per run, the immediate total, lost-tap shots, and flow 14: N/M; exits 0', () => {
+    const env = setup();
+    const summary = path.join(tmp, 'summary.md');
+    const r = spawnSync('bash', [path.join(tmp, '.github/scripts/ios-stress.sh'), 'UDID-1', '3', '1', '4'], {
+      encoding: 'utf8',
+      env: { ...env, GITHUB_STEP_SUMMARY: summary },
+    });
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
+    const out = r.stdout;
+    expect(out).toContain('PROBE-TALLY mode=immediate target=settings rounds=3 taps=3 lost=1 home-create-lost=0');
+    expect(out).toMatch(/taps per bucket \(source screen seen -> end of tap step; <3s 3-5s 5-10s >=10s\): 2 1 0 0/);
+    expect(out).toContain('PROBE-TALLY mode=delayed target=settings rounds=3 taps=3 lost=0');
+    expect(out).toContain('PROBE-TALLY mode=back target=settings rounds=3 taps=3 lost=0');
+    expect(out).toContain('PROBE-TALLY mode=immediate target=create-blank none (the probe did not finish');
+    expect(out).toContain('PROBE-TALLY mode=immediate target=onboarding-start rounds=3 taps=3 lost=0');
+    expect(out).toContain('probe immediate settings: exit 0, lost first taps 1/3');
+    expect(out).toContain('immediate-mode taps in this run: 6 ');
+    // The lost-tap shots (and the lost home-create shot of the run that did not finish) are printed.
+    expect(shotsIn(out)).toEqual(expect.arrayContaining(['lost-immediate-settings-2.png', 'lost-immediate-home-create-1.png']));
+    expect(shotsIn(out).some((n) => n.startsWith('tally-'))).toBe(false);
+    expect(out).toContain('flow 14 round 2: FAIL (exit 1)');
+    expect(out).toMatch(/^flow 14: 3\/4 passed$/m);
+    expect(out).toContain('suite round 1: exit 0');
+    const md = fs.readFileSync(summary, 'utf8');
+    expect(md).toContain('### Flow 14 (deep links) x 4: 3 passed (B62 needs 20/20)');
+    expect(md).toContain('| immediate | settings | 3 | 1 | 2 / 1 / 0 / 0 | 1 / 0 / 0 / 0 |');
+    expect(md).toContain('| immediate | create-blank | - | 0 | did not finish | - |');
+    expect(md).toContain('| Flow | Passed | Failed |');
+  });
+
+  it('writes each part to the run summary when that part ends, so a job killed in part 3 keeps parts 1 and 2', () => {
+    const env = setup();
+    // The suite run kills the script itself (as the job's timeout would), before the suite finishes.
+    put(
+      'bin/maestro-suite-kill',
+      `#!/bin/bash
+[[ "$*" == *ios-tap-probe.yaml* || "$*" == *14-deep-links.yaml* ]] && exec "$(dirname "$0")/maestro.real" "$@"
+kill -9 $PPID; exit 1
+`,
+    );
+    fs.renameSync(path.join(tmp, 'bin/maestro'), path.join(tmp, 'bin/maestro.real'));
+    fs.renameSync(path.join(tmp, 'bin/maestro-suite-kill'), path.join(tmp, 'bin/maestro'));
+    fs.chmodSync(path.join(tmp, 'bin/maestro'), 0o755);
+    const summary = path.join(tmp, 'summary.md');
+    const r = spawnSync('bash', [path.join(tmp, '.github/scripts/ios-stress.sh'), 'UDID-1', '3', '1', '4'], {
+      encoding: 'utf8',
+      env: { ...env, GITHUB_STEP_SUMMARY: summary },
+    });
+    expect(r.signal).toBe('SIGKILL');
+    const md = fs.readFileSync(summary, 'utf8');
+    expect(md).toContain('### Tap probe (B109): 6 immediate-mode taps');
+    expect(md).toContain('| immediate | settings | 3 | 1 | 2 / 1 / 0 / 0 | 1 / 0 / 0 / 0 |');
+    expect(md).toContain('### Flow 14 (deep links) x 4: 3 passed (B62 needs 20/20)');
+    expect(md).not.toContain('per-flow tally');
+  });
+
+  it('starts no new Maestro run after STRESS_DEADLINE, says what it skipped, and still exits 0', () => {
+    const env = setup();
+    const summary = path.join(tmp, 'summary.md');
+    const r = spawnSync('bash', [path.join(tmp, '.github/scripts/ios-stress.sh'), 'UDID-1', '3', '2', '4'], {
+      encoding: 'utf8',
+      env: { ...env, GITHUB_STEP_SUMMARY: summary, STRESS_DEADLINE: String(Math.floor(Date.now() / 1000) - 1) },
+    });
+    expect(r.status).toBe(0);
+    const out = r.stdout;
+    expect(fs.existsSync(path.join(tmp, 'promptly/.f14'))).toBe(false);
+    expect(out).not.toContain('PROBE-TALLY mode=');
+    expect(out).toContain('time budget (STRESS_DEADLINE) used up: skipped probe immediate settings');
+    expect(out).toMatch(/^flow 14: 0\/0 passed \(4 planned; time budget used up\)$/m);
+    expect(out).toContain('time budget (STRESS_DEADLINE) used up: skipped suite rounds 1-2');
+    const md = fs.readFileSync(summary, 'utf8');
+    expect(md).toContain('### Flow 14 (deep links) x 0 of 4 planned (time budget used up): 0 passed (B62 needs 20/20)');
+    expect(md).toContain('### iOS core suite x 0 of 2 planned (time budget used up): per-flow tally');
+    // The deadline is optional: without it (the first test) nothing is skipped.
+    expect(read('.github/scripts/ios-stress.sh')).toContain('DEADLINE=${STRESS_DEADLINE:-}');
+  });
+
+  it('gives the script a time budget well inside the job timeout, which stays at 180 minutes', () => {
+    const wf = yaml.load(read('.github/workflows/promptly-ios-stress.yml'));
+    expect(wf.jobs['ios-stress']['timeout-minutes']).toBe(180);
+    const step = wf.jobs['ios-stress'].steps.find((s) => s.name === 'Stress on iOS Simulator');
+    const m = step.run.match(/STRESS_DEADLINE=\$\(\( \$\(date \+%s\) \+ (\d+) \* 60 \)\)/);
+    expect(m).not.toBeNull();
+    // The longest single Maestro run measured so far is a 956 s probe run (49176160037): the last run
+    // may start at the deadline, then the artifact upload still has to fit before minute 180.
+    expect(Number(m[1])).toBeLessThanOrEqual(145);
+    expect(step.run.indexOf('STRESS_DEADLINE=')).toBeLessThan(step.run.indexOf('xcrun simctl boot'));
+  });
+
+  it('defaults to 20 flow 14 rounds, which the workflow passes as its 4th argument', () => {
+    expect(read('.github/scripts/ios-stress.sh')).toContain('FLOW14=${4:-20}');
+    const wf = yaml.load(read('.github/workflows/promptly-ios-stress.yml'));
+    expect(wf.on.workflow_dispatch.inputs.flow14_rounds.default).toBe('20');
+    const step = wf.jobs['ios-stress'].steps.find((s) => s.name === 'Stress on iOS Simulator');
+    expect(step.env.FLOW14_ROUNDS).toBe("${{ inputs.flow14_rounds || '20' }}");
+    expect(step.run).toContain('"$FLOW14_ROUNDS" =~ ^[0-9]+$');
+    expect(step.run).toContain('bash .github/scripts/ios-stress.sh "$UDID" "$PROBE_ROUNDS" "$SUITE_ROUNDS" "$FLOW14_ROUNDS"');
+    // A change to the probe still starts the stress workflow on a push (path filter).
+    expect(wf.on.push.paths).toEqual(expect.arrayContaining(['.github/scripts/ios-stress.sh', 'promptly/.maestro/diag/**']));
+  });
+});

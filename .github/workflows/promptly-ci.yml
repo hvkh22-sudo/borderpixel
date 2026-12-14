@@ -403,9 +403,14 @@ jobs:
           HOMEBREW_NO_AUTO_UPDATE: '1'
           HOMEBREW_NO_INSTALL_CLEANUP: '1'
         run: |
-          command -v ccache >/dev/null || brew install ccache
-          ccache --version | head -n 1
-          echo "CCACHE_COMPILERCHECK=string:$(xcodebuild -version | tr '\n' ' ')" >> "$GITHUB_ENV"
+          # ccache only speeds the build up: if Homebrew cannot install it, the build runs without it
+          # (pod install then leaves CC/CXX alone) and says so, instead of failing the gating job.
+          if command -v ccache >/dev/null || brew install ccache; then
+            ccache --version | head -n 1
+            echo "CCACHE_COMPILERCHECK=string:$(xcodebuild -version | tr '\n' ' ')" >> "$GITHUB_ENV"
+          else
+            echo "::warning::brew install ccache failed; building without ccache"
+          fi
       # B58: the ccache directory, keyed like the Pods download cache plus modules/ (the local native
       # module). No restore-keys on purpose: RN's ccache.conf sets sloppiness=modules (clang module
       # contents are not hashed), so a cache is only ever reused for the same native inputs; any change

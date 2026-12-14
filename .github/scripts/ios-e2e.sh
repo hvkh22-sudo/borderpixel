@@ -98,13 +98,36 @@ run_tour dark "Dark tour"
 find e2e-ios/out-dark screenshots -name '08-dark-*.png' 2>/dev/null | while read -r f; do cp "$f" "e2e-ios/dark/screenshot-$(basename "$f")"; done
 xcrun simctl ui "$UDID" appearance light || echo "::warning::could not switch the simulator back to light mode"
 
-echo "--- Large text tour (08, accessibility-extra-large)"
-xcrun simctl ui "$UDID" content_size accessibility-extra-large || echo "::warning::could not set the large text size"
+# B86: the largest Dynamic Type size (AX5), the size Apple's large-text bar is checked at. The app caps
+# its text at 1.8x (MAX_FONT_SCALE), so this shows the layouts at that cap. The size actually applied
+# is printed (simctl prints the current size when given none), so a silently ignored change shows.
+AX5=accessibility-extra-extra-extra-large
+echo "--- Large text tour (08, AX5 $AX5)"
+xcrun simctl ui "$UDID" content_size "$AX5" || echo "::warning::could not set the large text size ($AX5)"
 sleep 3
+NOW_SIZE=$(xcrun simctl ui "$UDID" content_size 2>/dev/null | tr -d '[:space:]')
+echo "content size now: ${NOW_SIZE:-unknown}"
+[ "$NOW_SIZE" = "$AX5" ] || echo "::warning::the simulator content size is '${NOW_SIZE:-unknown}', not $AX5 (the large text tour below is non-gating)"
 mkdir -p e2e-ios/bigfont
 run_tour bigfont "Large text tour"
 find e2e-ios/out-bigfont screenshots -name '08-bigfont-*.png' 2>/dev/null | while read -r f; do cp "$f" "e2e-ios/bigfont/screenshot-$(basename "$f")"; done
 xcrun simctl ui "$UDID" content_size large || echo "::warning::could not reset the text size"
+
+# B108: the app icon on the home screen, light and dark, for human review (non-gating, no check:
+# nothing here can fail the job). Terminating the app leaves SpringBoard on screen. simctl install puts
+# a new app in the first free home-screen slot, which can be on a later page; then the shot shows
+# page 1 only and says so to the reviewer. Printed into the log as SHOT blocks (b108-ios-home-*).
+echo "--- B108: app icon on the home screen (light and dark; for review, non-gating)"
+mkdir -p e2e-ios/b108
+xcrun simctl terminate "$UDID" "$BUNDLE" || echo "simctl terminate exited non-zero (app not running?)"
+for mode in light dark; do
+  xcrun simctl ui "$UDID" appearance "$mode" || echo "::warning::could not switch the simulator to $mode mode"
+  sleep 3
+  xcrun simctl io "$UDID" screenshot "e2e-ios/b108/b108-ios-home-$mode.png" || echo "::warning::B108: no $mode home-screen screenshot"
+done
+xcrun simctl ui "$UDID" appearance light || echo "::warning::could not switch the simulator back to light mode"
+sh ../.github/scripts/print-failure-shots.sh e2e-ios/b108 'b108-ios-home-*.png'
+echo "B108: review the b108-ios-home-light/dark shots above (if Promptly is not on page 1, it is on a later page)"
 
 echo "--- Hebrew / RTL (07)"
 xcrun simctl spawn "$UDID" defaults write NSGlobalDomain AppleLanguages -array he en || echo "::warning::could not set AppleLanguages"
