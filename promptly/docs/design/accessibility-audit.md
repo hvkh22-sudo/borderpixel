@@ -188,8 +188,14 @@ the non-gating android-e2e-extra job. It reads the view tree, not what TalkBack 
    2026-12-14). Android font scale 2.0, first run on 71b6e9d (job 151854530770, emulator, portrait,
    English), screenshots reviewed: onboarding, Home, Setup, Create, editor, Settings and Paywall show
    every control; long editor titles end in an ellipsis; Setup's content scrolls under its pinned Open
-   camera bar. The tour has no Record screen and no landscape. The iOS AX5 tour has not run yet
-   (ios-build failed on 71b6e9d for an unrelated script error, fixed in 52e051b).
+   camera bar. The tour has no Record screen and no landscape. iOS AX5, first run on 52e051b (job
+   151937015233, iPhone Simulator, portrait, English, 7/7), screenshots reviewed: every control is
+   shown; onboarding, Setup and the paywall scroll under their pinned buttons (all three are scroll
+   views). One finding, not fixed: in the editor with the keyboard up, the title (three lines), folder
+   chip, stats and fit meter leave the body about one visible line above the pinned Record button, so
+   at AX5 a creator sees almost nothing of what they type. The body still scrolls. A fix (for example
+   capping the title's height while the body is focused) changes the editor's layout and needs a
+   check on a phone, so it is left for review.
    Prepare and Record (B86, render tests only, 2026-12-14): `prepareLargeText.test.tsx` and the
    "Record: large text and landscape (B86)" block in `record.test.tsx` render both screens at font
    scale 2.0, 3.12, in 844 x 390 landscape and landscape at 2.0. Every control is present, named and
@@ -198,9 +204,10 @@ the non-gating android-e2e-extra job. It reads the view tree, not what TalkBack 
    content of about 200 pt. Jest has no layout engine, so no clipping was found or fixed by these
    tests. Not proven: the Record speed row (− number +) inside its 120 pt box at 180 % text, and long
    translated footer labels; a device or emulator screenshot at these sizes is still needed.
-   Status of check 7: open. B86 is partial (render tests, and the Android 2.0 portrait tour reviewed).
-   It closes only when screenshots of Record, of iOS at AX5 and of landscape at large text have been
-   reviewed on a device or emulator.
+   Status of check 7: open. B86 is partial (render tests, the Android 2.0 and iOS AX5 portrait tours
+   reviewed, the AX5 editor finding above open). It closes only when screenshots of Record and of
+   landscape at large text have been reviewed on a device or emulator, and the editor finding is
+   resolved.
 8. Hebrew: new strings in `a11y.*` need native-speaker review with a screen reader.
 
 ## Not fixed / follow-ups
