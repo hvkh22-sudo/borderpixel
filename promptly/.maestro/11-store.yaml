@@ -69,8 +69,16 @@ tags:
     optional: true
 
 # Setup with the teleprompter preview of that script.
-- tapOn:
-    id: editor-record
+# On the iPad Simulator in landscape, hideKeyboard itself landed on the record button (CI job
+# 151417782277, flow 20 landscape: the app was already on Setup and "editor-record" was not found).
+# Tap it only while the editor is still shown; Setup is asserted right after either way.
+- runFlow:
+    when:
+      notVisible:
+        id: prepare-start
+    commands:
+      - tapOn:
+          id: editor-record
 - extendedWaitUntil:
     visible:
       id: prepare-start
