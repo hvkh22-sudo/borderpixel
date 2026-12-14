@@ -23,6 +23,33 @@ spend or paid infrastructure (including `AI_ENABLED=true`), the final app name, 
 
 **Counts.** 142 items: 122 autonomous in six waves and 20 founder-blocked.
 
+## Status (overnight 2026-12-13 to 12-14)
+
+"Done" means implemented with local checks passing (typecheck, lint, Jest, server tests,
+storeClaims). CI evidence is per commit in `QUALITY_CHECKLIST.md`; e2e items count only once
+the CI run that executes them is green.
+
+| Items | Status | Commit |
+|---|---|---|
+| B2, B3, B5 | Done | df3fddc |
+| B4, B6–B19, F7 | Done | 1285a12 |
+| B20–B22, B24–B40, B42 | Done | 0f5b903 |
+| B41 | Partial: exact free-take count and a used-up message; the rest needs F6 | 0f5b903 |
+| B23 | Done: reviewed run 49170628105. The Hebrew iPad set was short (no Voice Follow at that launch); the store flow now fails on a short set. Re-run pending | ecb4d50 |
+| B43–B46, B48, B50, B52, B57 | Done (B45/B46 gates are new; first CI run on 7e1d525) | 7e1d525 |
+| B49, B51, B53–B56 | Done as non-gating flows (android-e2e-extra, offline, upgrade) | 7e1d525 |
+| B47 | Partial: export flow updated; CI APK still sets the burn-in flag on Android | 7e1d525 |
+| B1 | Ongoing: every commit tonight is checked in CI | — |
+| B64, B71–B75, B77–B82, B84, B88, B92, B95–B98 | Done | 7e35644 |
+| B76 | Partial: Counters tests; no coverage script (needs a new dev dependency) | 7e35644 |
+| B85, B99 | Partial: the scrim and permission copy done; some sub-items left (see the commit) | 7e35644 |
+| B86, B87 | Partial: app part / doc part only; the CI large-text run is not added | 7e35644 |
+| B90, B91, B93, B94, B100 | Partial: see the commit message; store locale texts are machine drafts that need native review | 7e35644 |
+| B83 | Deferred by me: a Keychain counter that survives a reinstall has privacy implications. Founder decision | — |
+| B89 | Deferred: landscape takes are a scope change and need a phone | — |
+| B58–B63, B65–B70 | Not started (CI-file work; waits for green CI on the new gates) | — |
+| B101–B122 | Not started (Wave 6) | — |
+
 ---
 
 ## Wave 1: release configuration, CI evidence and silent data-loss paths

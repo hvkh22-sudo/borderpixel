@@ -90,6 +90,15 @@ jobs:
           ./gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,x86_64 > gradle.log 2>&1 \
             || { grep -n -E '^e: |^w: .*promptly|error:|What went wrong' -A3 gradle.log | head -200; tail -n 60 gradle.log; exit 1; }
           tail -n 20 gradle.log
+      # The full Gradle log when the build fails (the step above prints only the error lines) (B66).
+      - name: Keep the build log on failure
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: promptly-android-build-log
+          path: promptly/android/gradle.log
+          retention-days: 7
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: success()
         with:
@@ -322,6 +331,18 @@ jobs:
                  grep -n 'Build ExpoModulesJSI' -A40 build.log | grep -v '^[0-9]*-    export' | head -120;
                  tail -n 40 build.log; exit 1; }
           tail -n 20 build.log
+      # The full xcodebuild log when the build fails: the step above prints only the error lines,
+      # and a linker or Swift-package failure often needs the whole log (B66).
+      - name: Keep the build log on failure
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: promptly-ios-build-log
+          path: |
+            promptly/ios/build.log
+            promptly/ios/Podfile.lock
+          retention-days: 7
+          if-no-files-found: ignore
       # The built simulator app, for ios-e2e below and for the manual iOS stress workflow
       # (promptly-ios-stress), so both can run flows without rebuilding.
       - name: Keep the simulator app
