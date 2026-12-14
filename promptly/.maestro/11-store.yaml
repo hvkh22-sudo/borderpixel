@@ -33,8 +33,10 @@ tags:
           timeout: 30000
 - assertVisible:
     id: onboarding-point2
+# The captions point: point3Srt in store builds; point3 where burn-in is on (the Android CI test
+# APK). frame-play does not frame that welcome shot (its copy is not the store build's).
 - assertVisible:
-    id: onboarding-point3Srt
+    id: "onboarding-point3(Srt)?"
 - takeScreenshot: screenshots/store-${LANG_TAG}-1-welcome
 - tapOn:
     id: onboarding-start
