@@ -35,7 +35,7 @@ the CI run that executes them is green.
 | B4, B6–B19, F7 | Done | 1285a12 |
 | B20–B22, B24–B40, B42 | Done | 0f5b903 |
 | B41 | Partial: exact free-take count and a used-up message; the rest needs F6 | 0f5b903 |
-| B23 | Done: reviewed run 49170628105. The Hebrew iPad set was short (no Voice Follow at that launch); the store flow now fails on a short set. Re-run pending | ecb4d50 |
+| B23 | Done: reviewed run 49170628105. The Hebrew iPad set was short (no Voice Follow at that launch); the store flow now fails on a short set. Re-run on 283c021 (run 49204129186) passed: 7 languages, iPhone and iPad, every set 5/5 | ecb4d50 |
 | B43–B46, B48, B50, B52, B57 | Done (B45/B46 gates are new; first CI run on 7e1d525) | 7e1d525 |
 | B49, B51, B53–B56 | Done as non-gating flows (android-e2e-extra, offline, upgrade) | 7e1d525 |
 | B47 | Partial: export flow updated; CI APK still sets the burn-in flag on Android | 7e1d525 |
@@ -54,7 +54,7 @@ the CI run that executes them is green.
 | B104, B105 | Deferred: no honest simulator first-frame metric without app code / a new token permission | — |
 | B109 | Not done: needs CI artifacts this container cannot download | — |
 | B117, B118, B119 | Not started: native changes need a phone to confirm; refactors are post-launch | — |
-| B102 | Not started | — |
+| B102 | Done: `.github/actions/setup-maestro` (pinned zip, sha256, cache) replaces every curl-pipe-bash install. First CI run 49214478754: the action passed on Linux and macOS | 8d8f5ea |
 | B122 | Skipped: no native-review sign-off exists yet | — |
 
 ---
