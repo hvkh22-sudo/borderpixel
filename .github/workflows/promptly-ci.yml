@@ -480,6 +480,12 @@ jobs:
                  grep -n 'Build ExpoModulesJSI' -A40 build.log | grep -v '^[0-9]*-    export' | head -120;
                  tail -n 40 build.log; exit 1; }
           tail -n 20 build.log
+          # B58: on 52e051b and cdb609d ccache counted 0 reads in a 40-minute build although pod install
+          # set CC/CXX to RN's wrappers. Show how many C-family compiles ran and which compiler they
+          # used, to tell "Xcode ignored CC" from "nothing compiled through clang" (report only).
+          echo "CompileC steps: $(grep -c '^CompileC ' build.log || true); SwiftCompile steps: $(grep -c '^SwiftCompile ' build.log || true)"
+          echo "compile commands through ccache-clang: $(grep -c 'ccache-clang' build.log || true)"
+          grep -A3 -m 1 '^CompileC ' build.log | grep -E '^ +(cd|/|builtin|\$)' | head -n 3 | cut -c1-300 || true
       # B58: hits and misses of this build (report only), also when it failed.
       - name: ccache statistics
         if: always()
