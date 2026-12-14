@@ -7,6 +7,12 @@ import { Alert } from 'react-native';
 
 import { useSettings } from '../../state/settings';
 import { createRepos, renderScreen } from './testUtils';
+// Screens load with the module (babel-jest hoists the jest.mock calls below above these imports), so
+// the cold import of a screen and its dependencies is not charged to the first test's 5 s timeout.
+import Create from '../create';
+import Paywall from '../paywall';
+import Editor from '../scripts/[id]';
+import Privacy from '../settings/privacy';
 
 let mockRepos: Awaited<ReturnType<typeof createRepos>>;
 const mockParams: Record<string, string> = {};
@@ -57,7 +63,6 @@ describe('Editor after Studio', () => {
   it('shows the applied AI draft on return and does not overwrite it with stale text', async () => {
     const s = await mockRepos.scripts.create({ title: 'Draft', body: 'Original text' });
     mockParams.id = s.id;
-    const Editor = require('../scripts/[id]').default;
     await renderScreen(<Editor />);
     await screen.findByDisplayValue('Original text');
 
@@ -73,7 +78,6 @@ describe('Editor after Studio', () => {
   it('keeps pending local edits when the screen regains focus', async () => {
     const s = await mockRepos.scripts.create({ title: 'Draft', body: 'Original text' });
     mockParams.id = s.id;
-    const Editor = require('../scripts/[id]').default;
     await renderScreen(<Editor />);
     await fireEvent.changeText(await screen.findByDisplayValue('Original text'), 'Typed locally');
     await refocus();
@@ -87,7 +91,6 @@ describe('Editor autosave', () => {
     mockParams.id = s.id;
     const realUpdate = mockRepos.scripts.update.bind(mockRepos.scripts);
     const update = jest.spyOn(mockRepos.scripts, 'update').mockRejectedValueOnce(new Error('disk full')).mockImplementation(realUpdate);
-    const Editor = require('../scripts/[id]').default;
     const view = await renderScreen(<Editor />);
     await fireEvent.changeText(await screen.findByDisplayValue('Original text'), 'Edited once');
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1), { timeout: 2000 });
@@ -101,7 +104,6 @@ describe('Editor auto title', () => {
   it('keeps deriving the title from the first line until the user edits the title', async () => {
     const s = await mockRepos.scripts.create({ title: 'Untitled script', body: '' });
     mockParams.id = s.id;
-    const Editor = require('../scripts/[id]').default;
     await renderScreen(<Editor />);
     await screen.findByTestId('editor-folder-chip'); // loaded
     const body = screen.getByTestId('editor-body');
@@ -118,7 +120,6 @@ describe('Editor auto title', () => {
   it('never replaces a title the user chose', async () => {
     const s = await mockRepos.scripts.create({ title: 'Launch plan', body: 'Hello' });
     mockParams.id = s.id;
-    const Editor = require('../scripts/[id]').default;
     await renderScreen(<Editor />);
     await fireEvent.changeText(await screen.findByDisplayValue('Hello'), 'Hello there');
     expect(screen.getByTestId('editor-title').props.value).toBe('Launch plan');
@@ -129,7 +130,6 @@ describe('Editor auto title after Undo and Studio', () => {
   it('re-derives the title when Undo replaces the body', async () => {
     const s = await mockRepos.scripts.create({ title: 'Untitled script', body: '' });
     mockParams.id = s.id;
-    const Editor = require('../scripts/[id]').default;
     await renderScreen(<Editor />);
     await screen.findByTestId('editor-folder-chip'); // loaded
     await fireEvent.changeText(screen.getByTestId('editor-body'), 'Wrong opening line');
@@ -143,7 +143,6 @@ describe('Editor auto title after Undo and Studio', () => {
   it('re-derives the title when Studio rewrites the first line', async () => {
     const s = await mockRepos.scripts.create({ title: 'Old opening', body: 'Old opening\nThe rest' });
     mockParams.id = s.id;
-    const Editor = require('../scripts/[id]').default;
     await renderScreen(<Editor />);
     await screen.findByDisplayValue('Old opening\nThe rest');
     await mockRepos.scripts.update(s.id, { body: 'New opening\nThe rest' });
@@ -159,7 +158,6 @@ describe('Editor auto title after Undo and Studio', () => {
     mockParams.id = s.id;
     setLanguage('he');
     try {
-      const Editor = require('../scripts/[id]').default;
       await renderScreen(<Editor />);
       await screen.findByTestId('editor-folder-chip'); // loaded
       await fireEvent.changeText(screen.getByTestId('editor-body'), 'שלום לכולם');
@@ -175,7 +173,6 @@ describe('Editor redo', () => {
   it('does not throw away text typed after Undo', async () => {
     const s = await mockRepos.scripts.create({ title: 'T', body: 'Hello' });
     mockParams.id = s.id;
-    const Editor = require('../scripts/[id]').default;
     await renderScreen(<Editor />);
     const body = await screen.findByDisplayValue('Hello');
     await fireEvent.changeText(body, 'Hello world');
@@ -201,7 +198,6 @@ describe('Editor template blanks', () => {
   it('counts the [blanks] left and drops the note once they are filled', async () => {
     const s = await mockRepos.scripts.create({ title: 'Quick tip', body: 'Stop [the mistake]. Do [this] instead.' });
     mockParams.id = s.id;
-    const Editor = require('../scripts/[id]').default;
     await renderScreen(<Editor />);
     const body = await screen.findByDisplayValue('Stop [the mistake]. Do [this] instead.');
     expect(screen.getByTestId('editor-stats')).toHaveTextContent(/2 \[blanks\] to fill in/);
@@ -218,7 +214,6 @@ describe('Editor fit meter', () => {
     // 50 words at 150 wpm = 20 s: over 15, fits 30/60/90.
     const s = await mockRepos.scripts.create({ title: 'T', body: Array.from({ length: 50 }, () => 'word').join(' ') });
     mockParams.id = s.id;
-    const Editor = require('../scripts/[id]').default;
     await renderScreen(<Editor />);
     expect(await screen.findByLabelText('Fits a 30-second video, 10 s to spare')).toBeTruthy();
     expect(screen.getByTestId('editor-fit-15-over')).toBeTruthy();
@@ -235,7 +230,6 @@ describe('Editor pause mark', () => {
   it('inserts // at the cursor, and Undo takes it back', async () => {
     const s = await mockRepos.scripts.create({ title: 'T', body: 'Hello world' });
     mockParams.id = s.id;
-    const Editor = require('../scripts/[id]').default;
     await renderScreen(<Editor />);
     const body = await screen.findByDisplayValue('Hello world');
     await fireEvent(body, 'selectionChange', { nativeEvent: { selection: { start: 5, end: 5 } } });
@@ -257,7 +251,6 @@ describe('Editor pause mark', () => {
       await gate;
       return markOpened(sid);
     });
-    const Editor = require('../scripts/[id]').default;
     await renderScreen(<Editor />);
     expect(screen.getByTestId('editor-pause').props.accessibilityState?.disabled).toBe(true);
     expect(screen.getByTestId('editor-paste').props.accessibilityState?.disabled).toBe(true);
@@ -275,7 +268,6 @@ describe('Editor pause mark', () => {
   it('appends at the end after the text was replaced from Studio', async () => {
     const s = await mockRepos.scripts.create({ title: 'T', body: 'Original text that is fairly long here' });
     mockParams.id = s.id;
-    const Editor = require('../scripts/[id]').default;
     await renderScreen(<Editor />);
     const body = await screen.findByDisplayValue('Original text that is fairly long here');
     await fireEvent(body, 'selectionChange', { nativeEvent: { selection: { start: 12, end: 12 } } });
@@ -289,7 +281,6 @@ describe('Editor pause mark', () => {
   it('appends at the end after Undo', async () => {
     const s = await mockRepos.scripts.create({ title: 'T', body: 'Alpha beta gamma delta' });
     mockParams.id = s.id;
-    const Editor = require('../scripts/[id]').default;
     await renderScreen(<Editor />);
     const body = await screen.findByDisplayValue('Alpha beta gamma delta');
     await fireEvent.changeText(body, 'Alpha');
@@ -303,7 +294,6 @@ describe('Editor pause mark', () => {
 
 describe('Delete all my data', () => {
   const confirmDelete = async () => {
-    const Privacy = require('../settings/privacy').default;
     await renderScreen(<Privacy />);
     await fireEvent.press(screen.getByLabelText('Delete all my data'));
     const buttons = (Alert.alert as jest.Mock).mock.calls[0][2] as { style?: string; onPress?: () => Promise<void> }[];
@@ -341,7 +331,6 @@ describe('Delete all my data', () => {
     await mockRepos.kv.set(USAGE_VF_KEY, 3);
     await mockRepos.kv.set('settings', { appearance: 'dark' });
     await mockRepos.scripts.create({ title: 'T', body: 'x' });
-    const Privacy = require('../settings/privacy').default;
     await renderScreen(<Privacy />);
     await fireEvent.press(screen.getByLabelText('Delete all my data'));
     const buttons = (Alert.alert as jest.Mock).mock.calls[0][2] as { style?: string; onPress?: () => Promise<void> }[];
@@ -361,8 +350,6 @@ describe('Delete all my data', () => {
     await useDiagnosticsOverrides.getState().set({ iosVoiceFollowAudio: 'separate', integrityHeaders: false });
     diagnosticsLog.record('mux', 'mux_failed_ios');
     await waitFor(async () => expect(await mockRepos.kv.get('diagnostics.log.v1', [])).toHaveLength(1));
-
-    const Privacy = require('../settings/privacy').default;
     await renderScreen(<Privacy />);
     await fireEvent.press(screen.getByLabelText('Delete all my data'));
     const buttons = (Alert.alert as jest.Mock).mock.calls[0][2] as { style?: string; onPress?: () => Promise<void> }[];
@@ -387,7 +374,6 @@ describe('Paywall', () => {
   it('offers Retry after an offline load failure and shows the plans once it works', async () => {
     const monthly = { identifier: 'm', product: { priceString: '$4.99' } };
     mockFetchPackages.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ monthly, annual: null, lifetime: null });
-    const Paywall = require('../paywall').default;
     await renderScreen(<Paywall />);
     await fireEvent.press(await screen.findByTestId('paywall-retry'));
     expect(await screen.findByLabelText('Monthly, $4.99/month')).toBeTruthy();
@@ -398,7 +384,6 @@ describe('Paywall', () => {
     const monthly = { identifier: 'm', product: { priceString: '$4.99' } };
     mockFetchPackages.mockResolvedValue({ monthly, annual: null, lifetime: null });
     mockPurchase.mockResolvedValue({ status: 'cancelled' });
-    const Paywall = require('../paywall').default;
     await renderScreen(<Paywall />);
     const option = await screen.findByLabelText('Monthly, $4.99/month');
     expect(option.props.accessibilityState).toMatchObject({ selected: true });
@@ -410,7 +395,6 @@ describe('Paywall', () => {
     const monthly = { identifier: 'm', product: { priceString: '$4.99' } };
     const lifetime = { identifier: 'l', product: { priceString: '$59.99' } };
     mockFetchPackages.mockResolvedValue({ monthly, annual: null, lifetime });
-    const Paywall = require('../paywall').default;
     await renderScreen(<Paywall />);
     await screen.findByLabelText('Monthly, $4.99/month');
     expect(screen.getByTestId('paywall-legal')).toHaveTextContent(/^\$4\.99\/month, charged to your .* Renews automatically/);
@@ -427,7 +411,6 @@ describe('Paywall plan values (from store prices only)', () => {
 
   it('shows the yearly saving and the monthly equivalent, but legal text keeps the billed price', async () => {
     mockFetchPackages.mockResolvedValue({ monthly, annual, lifetime: null });
-    const Paywall = require('../paywall').default;
     await renderScreen(<Paywall />);
     // 29.99 vs 12 x 4.99 = 59.88: 49.9% saved, shown rounded down.
     expect(await screen.findByLabelText('Yearly, $29.99/year, Just $2.49/month, billed yearly, Save 49%')).toBeTruthy();
@@ -436,7 +419,6 @@ describe('Paywall plan values (from store prices only)', () => {
 
   it('falls back to "Best value" when there is no monthly price to compare', async () => {
     mockFetchPackages.mockResolvedValue({ monthly: null, annual: { ...annual, product: { ...annual.product, pricePerMonthString: null } }, lifetime: null });
-    const Paywall = require('../paywall').default;
     await renderScreen(<Paywall />);
     expect(await screen.findByLabelText('Yearly, $29.99/year, Best value')).toBeTruthy();
   });
@@ -447,7 +429,6 @@ describe('Paywall plan values (from store prices only)', () => {
     setAnalyticsSink((e: { name: string }) => events.push(e));
     mockFetchPackages.mockResolvedValue({ monthly, annual, lifetime: null });
     mockPurchase.mockResolvedValue({ status: 'cancelled' });
-    const Paywall = require('../paywall').default;
     await renderScreen(<Paywall />);
     await screen.findByLabelText(/^Yearly/);
     await fireEvent.press(screen.getByTestId('paywall-subscribe'));
@@ -460,14 +441,12 @@ describe('Paywall plan values (from store prices only)', () => {
 describe('Builds without the AI service (App Review: nothing that says "not available")', () => {
   it('the paywall does not advertise AI requests', async () => {
     mockFetchPackages.mockResolvedValue({ monthly: { identifier: 'm', product: { priceString: '$4.99' } }, annual: null, lifetime: null });
-    const Paywall = require('../paywall').default;
     await renderScreen(<Paywall />);
     await screen.findByLabelText('Monthly, $4.99/month');
     expect(screen.queryByText(/AI script requests/)).toBeNull();
   });
 
   it('the create sheet has no "Write with AI"', async () => {
-    const Create = require('../create').default;
     await renderScreen(<Create />);
     await screen.findByTestId('create-blank');
     expect(screen.queryByTestId('create-ai')).toBeNull();
@@ -476,7 +455,6 @@ describe('Builds without the AI service (App Review: nothing that says "not avai
   it('the editor shows Versions instead of AI, and only when the script has versions', async () => {
     const s = await mockRepos.scripts.create({ title: 'T', body: 'x' });
     mockParams.id = s.id;
-    const Editor = require('../scripts/[id]').default;
     const r = await renderScreen(<Editor />);
     await screen.findByDisplayValue('x');
     expect(screen.queryByTestId('editor-ai')).toBeNull();
@@ -491,7 +469,6 @@ describe('Builds without the AI service (App Review: nothing that says "not avai
 describe('Editor for a script that no longer exists', () => {
   it('says so and offers Back (a stale link is not a dead end)', async () => {
     mockParams.id = 'does-not-exist';
-    const Editor = require('../scripts/[id]').default;
     await renderScreen(<Editor />);
     expect(await screen.findByText('This item no longer exists.')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('editor-not-found-back'));

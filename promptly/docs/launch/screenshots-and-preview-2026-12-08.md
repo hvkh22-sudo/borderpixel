@@ -112,3 +112,40 @@ Cosmetic notes, not changed:
   barely visible.
 - These are simulator captures for layout review; final store images still need the real
   captures in section 1 (camera, Voice Follow, captions, export).
+
+## 5. Review of the re-captured set (2026-12-13)
+
+Run `promptly-store-screenshots` 49170628105 (commit 0f5b903), frame job 151289609392. Reviewed by
+eye from the 600×800 JPEG previews the frame job prints into its log: EN and HE, iPhone 6.9" and
+iPad 13", shots 01–05 (20 frames). `checkShots.js` reported "5 file(s) OK" for every set.
+
+| Check | iPhone EN | iPhone HE | iPad EN | iPad HE |
+|---|---|---|---|---|
+| Welcome uses the 2026-12-13 copy ("Captions made on your device, exported as an SRT file", "stored on your phone") | ✅ | ✅ | ✅ | ⚠️ see below |
+| No burn-in, styled-caption or AI Studio claim on any screen | ✅ | ✅ | ✅ | ✅ |
+| Setup hint names the 10 free Voice Follow takes | ✅ | ✅ | ✅ (small) | ❌ mode missing |
+| Headline + subline fit, no truncation | ✅ | ✅ | ✅ | ✅ |
+| Mirroring (back chevron, card arrow, 3-step strip, segmented order, undo/redo) | n/a | ✅ | n/a | ✅ |
+| No real names or personal content (store sample script only) | ✅ | ✅ | ✅ | ✅ |
+
+**Finding — the Hebrew iPad set is short.** Welcome shows one point of three (only
+"Teleprompter over your camera"), and Set up shows only Manual / Timed, with no Voice Follow mode.
+Both follow `support.voiceFollow()` / `support.captions()`, which read
+`isRecognitionAvailable()`. At that launch the iPad simulator, freshly rebooted into he_IL,
+reported no speech recognition. The English iPad run and both iPhone runs on the same commit had all
+three points. It is a capture-time condition of the simulator, not a layout bug. An under-claiming
+shot is not misleading, but the set is inconsistent with the others and must not ship.
+
+Fix (2026-12-13): `.maestro/11-store.yaml` now relaunches once if the Voice Follow point is
+missing. It then asserts `onboarding-point2`, `onboarding-point3Srt` (new testIDs on the
+welcome points) and `mode-voice` before capturing. A short capture now fails the store run instead
+of producing a short set. Not yet re-run: the next `promptly-store-screenshots` run is the check.
+
+Cosmetic notes, not changed:
+- iPhone Set up: the Scrolling segment still shows "Voice F…" cut by the sticky "Open camera" bar,
+  the same capture-position note as §4.
+- iPad shots show the phone layout widened to tablet width (no tablet-specific layout). It is
+  readable, but the editor and templates leave a lot of white space. A tablet layout is not
+  planned for v1.
+- Previews are 600×800 JPEG, too small to judge small-text sharpness. The PNG artifact is the
+  source for upload.

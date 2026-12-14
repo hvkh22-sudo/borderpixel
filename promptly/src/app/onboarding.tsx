@@ -50,7 +50,7 @@ export default function Onboarding() {
         <Text muted>{t(subtitle)}</Text>
         <View style={styles.points}>
           {points.map((p) => (
-            <View key={p.key} style={styles.point}>
+            <View key={p.key} testID={`onboarding-${p.key.slice('onboarding.'.length)}`} style={styles.point}>
               <View {...decorative} style={[styles.pointIcon, { backgroundColor: colors.primarySoft }]}>
                 <Ionicons name={p.icon} size={20} color={colors.primary} />
               </View>
