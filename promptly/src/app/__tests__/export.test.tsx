@@ -293,3 +293,58 @@ describe('Export: upgrade moment after the first export', () => {
     expect(screen.queryByTestId('export-upgrade-moment')).toBeNull();
   });
 });
+
+/* B97: export and Photos-permission funnel events, one per action, enum-only. */
+describe('Export: funnel events', () => {
+  const { setAnalyticsEnabled, setAnalyticsSink } = require('../../services/analytics');
+  let events: Record<string, unknown>[] = [];
+  beforeEach(() => {
+    events = [];
+    setAnalyticsSink((e: Record<string, unknown>) => events.push(e));
+    setAnalyticsEnabled(true);
+  });
+  afterEach(() => setAnalyticsEnabled(false));
+  const named = (n: string) => events.filter((e) => e.name === n).map(({ t: _t, ...rest }) => rest);
+
+  it('a video saved to Photos reports the Photos permission answer and the destination', async () => {
+    const ml = require('expo-media-library');
+    ml.requestPermissionsAsync.mockResolvedValue({ granted: true });
+    ml.Asset.create.mockResolvedValue({});
+    const Export = require('../export/[id]').default;
+    await renderScreen(<Export />);
+    await fireEvent.press(await screen.findByTestId('export-save-photos'));
+    await screen.findByTestId('export-progress');
+    mockJob.resolve!('file:///cache/exports/captioned_3.mp4');
+    await waitFor(() => expect(named('export_completed')).toHaveLength(1));
+    expect(named('export_completed')).toEqual([{ name: 'export_completed', captions: true, kind: 'video', destination: 'photos' }]);
+    expect(named('permission_result')).toEqual([{ name: 'permission_result', permission: 'photos', granted: true }]);
+  });
+
+  it('a denied Photos permission is reported once and nothing is exported', async () => {
+    const ml = require('expo-media-library');
+    await mockRepos.recordings.saveCaptions(mockParams.id!, [] as never, 'clean');
+    ml.requestPermissionsAsync.mockResolvedValue({ granted: false, canAskAgain: true });
+    const Export = require('../export/[id]').default;
+    await renderScreen(<Export />);
+    await fireEvent.press(await screen.findByTestId('export-save-photos'));
+    await waitFor(() => expect(screen.getByTestId('export-status')).toBeTruthy());
+    expect(named('permission_result')).toEqual([{ name: 'permission_result', permission: 'photos', granted: false }]);
+    expect(named('export_completed')).toEqual([]);
+  });
+
+  it('shared video and SRT report the share destination', async () => {
+    const Export = require('../export/[id]').default;
+    await renderScreen(<Export />);
+    await fireEvent.press(await screen.findByTestId('export-share-video'));
+    await screen.findByTestId('export-progress');
+    mockJob.resolve!('file:///cache/exports/captioned_4.mp4');
+    await waitFor(() => expect(named('export_completed')).toHaveLength(1));
+    await fireEvent.press(screen.getByTestId('export-share-srt'));
+    await waitFor(() => expect(named('export_completed')).toHaveLength(2));
+    expect(named('export_completed')).toEqual([
+      { name: 'export_completed', captions: true, kind: 'video', destination: 'share' },
+      { name: 'export_completed', captions: true, kind: 'srt', destination: 'share' },
+    ]);
+    expect(named('permission_result')).toEqual([]);
+  });
+});

@@ -49,9 +49,31 @@ export function entitlementFromRevenueCat(body: RcSubscriberResponse, now: numbe
   return { plan: 'free', creditPacks };
 }
 
-export async function fetchEntitlement(appUserId: string, secretKey: string, now: number, allowSandbox = false): Promise<Entitlement> {
-  const res = await fetch(`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(appUserId)}`, {
+/** The fetch signature the RevenueCat call needs; injectable so tests never touch the network. */
+export type Fetcher = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+
+/** A hanging RevenueCat call is abandoned after this long, so it cannot hold the Worker request. */
+export const REVENUECAT_TIMEOUT_MS = 5000;
+
+export interface FetchEntitlementOptions {
+  fetcher?: Fetcher;
+  timeoutMs?: number;
+}
+
+/**
+ * Throws on a non-2xx answer, a body that is not JSON, a network error or the timeout; the handler
+ * maps any throw to 503 `entitlement_unavailable`.
+ */
+export async function fetchEntitlement(
+  appUserId: string,
+  secretKey: string,
+  now: number,
+  allowSandbox = false,
+  { fetcher = (input, init) => fetch(input, init), timeoutMs = REVENUECAT_TIMEOUT_MS }: FetchEntitlementOptions = {},
+): Promise<Entitlement> {
+  const res = await fetcher(`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(appUserId)}`, {
     headers: { authorization: `Bearer ${secretKey}`, accept: 'application/json' },
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) throw new Error(`revenuecat ${res.status}`);
   return entitlementFromRevenueCat((await res.json()) as RcSubscriberResponse, now, allowSandbox);

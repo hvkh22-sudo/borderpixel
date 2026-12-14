@@ -231,7 +231,7 @@ These are table stakes: every profiled paid competitor offers them, or their abs
 3. **Recording with reliable audio, including external mics.** Audio and mic problems are the top 1–2★ theme for the closest competitor (§1.1) and a recurring BIGVU complaint (§1.2). Promptly: mic check built, with input-type detection (`src/features/recording/micCheck.ts`); thresholds not calibrated on devices.
 4. **Billing you can understand and cancel.** Trial charges and cancel friction appear at BIGVU (§1.2), Teleprompter.com (§1.4) and Norton Five (`user-pain-points.md` §8). A purchase must survive updates; PromptSmart is the counter-example (§1.3). Promptly: restore and manage screens built; RevenueCat not configured yet.
 5. **Captions that are on time and editable on the phone.** BIGVU reviewers complain about mistimed captions, fixed placement and hard editing (§1.2). A Norton Five user finishes subtitle colours on a computer (§1.1). Promptly: editor with retime and styles built (CAP-1).
-6. **Scripts that do not get lost.** A BIGVU script made on PC never appeared in the app (§1.2). Promptly has no sync (a deliberate non-goal), so the local library and backup must be solid. Backup **import has no UI** yet (`PROJECT_SUMMARY.md` §3).
+6. **Scripts that do not get lost.** A BIGVU script made on PC never appeared in the app (§1.2). Promptly has no sync (a deliberate non-goal), so the local library and backup must be solid. Backup import now has a UI (Settings › Privacy › Import, `src/services/backupImport.ts`; update 2026-12-13).
 7. **Remote control.** Offered by Norton Five, PromptSmart (paid Extended), Teleprompter.com and Speakflow (§1.1, §1.3–1.5). Promptly: Bluetooth/keyboard remote built.
 
 ### (b) Where steps or effort can be cut
@@ -243,13 +243,13 @@ These are table stakes: every profiled paid competitor offers them, or their abs
 | Finish subtitle styling on a computer | Norton Five (§1.1) | 5 styles + editor in the app | Already cut. Keep "edit a word" to ≤ 2 taps (REQ-CAP-3 in `product-opportunities.md`). |
 | Re-record the whole script after a slip late in the take | Implied by all single-take apps; BIGVU user wants auto-advance (https://www.capterra.com/p/158095/BIGVU/reviews/?page=2) | Tap-to-jump exists during a take (`src/app/record/[id].tsx`, `onTapChar`) | Let the creator start a new take from any line (improvement 2). |
 | Create an account before the first recording | Teleprompter Apps' app could not get past account creation in one test (BIGVU-authored: https://bigvu.tv/blog/de/die-besten-teleprompter-apps-im-jahr-456/) | No account (PRD non-goal) | Already cut. Keep it out of v1. |
-| Type the script again, or paste one chunk at a time | BIGVU PC→app sync failure (§1.2) | Paste-append in the editor; no file import | Plain-text file import (improvement 4). |
+| Type the script again, or paste one chunk at a time | BIGVU PC→app sync failure (§1.2) | Paste-append in the editor; .txt / .md import through the system file picker (shipped, `src/services/scriptFileImport.ts`; update 2026-12-13) | .docx / .pdf import later. |
 | A mic check on every take | n/a | Mic check before recording | **Recommendation (not verified in code):** keep it one tap and skippable, and remember the last good result per input. |
 
 ### (c) Recurring competitor problems Promptly can avoid
 
 1. **Paying to remove your own watermark.** Teleprompter.com's free exports are watermarked (§1.4); so are BIGVU's free exports, as of October. Promptly's free tier has no watermark (`pricing-model.md`). **Keep that.**
-2. **Paying to get captions processed.** BIGVU limits cloud captions to subscribers (§1.2). Promptly includes on-device captions, Clean style, SRT and burn-in for free. **Keep that.**
+2. **Paying to get captions processed.** BIGVU limits cloud captions to subscribers (§1.2). Promptly includes on-device captions, every caption style and SRT export for free (burn-in too in builds that turn it on; it is off in the 1.0 store build). **Keep that.**
 3. **Voice follow that is quietly worse on Bluetooth and external mics.** PromptSmart recommends a wired mic (§1.3). There are AirPods and DJI failures (§1.1). Promptly already warns that Bluetooth sound quality is worse (`src/localization/en.ts`, `mic.bluetoothNote`). It does not yet tie that warning to **Voice Follow** accuracy (improvement 1).
 4. **Purchases lost after an update, and dead-end support.** Both are reported at PromptSmart (§1.3). Ways to avoid them:
    - one RevenueCat entitlement with Restore (already designed);
@@ -361,5 +361,5 @@ All five are offline and on-device. None needs the AI proxy or a new vendor.
   A warning without a mic check would need the audio route before recording. Deferred until device
   tests show whether Bluetooth actually hurts Voice Follow.
 - **d3, start captions automatically:** deferred until device tests show the mic is free in time.
-- **d4, import a .txt script:** needs a new dependency (document picker), which needs approval.
+- **d4, import a .txt script:** ~~needs a new dependency (document picker), which needs approval.~~ Shipped since (expo-document-picker approved; .txt and .md, `src/services/scriptFileImport.ts`; update 2026-12-13).
 - **Pricing:** the points above went into `docs/launch/decisions-2026-12-06.md` §6.

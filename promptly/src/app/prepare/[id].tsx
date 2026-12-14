@@ -85,6 +85,7 @@ export default function Prepare() {
 
   const chooseMode = (mode: ScrollMode) => {
     if (mode === 'voice' && !voiceGate.allowed) {
+      track({ name: 'voice_follow_gate_hit', screen: 'prepare' });
       router.push('/paywall?trigger=voiceFollow');
       return;
     }

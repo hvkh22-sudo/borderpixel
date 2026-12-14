@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Stack } from 'expo-router';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, FlatList, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { decorative } from '../../components/a11y';
 import { Button } from '../../components/Button';
@@ -18,12 +18,14 @@ import { estimateSpeakingSeconds } from '../../features/voice-follow/text';
 import { useFocusData } from '../../hooks/useAsyncData';
 import { useSingleFlight } from '../../hooks/useSingleFlight';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
-import { formatDuration, t } from '../../localization/i18n';
+import { formatDate, formatDuration, t } from '../../localization/i18n';
+import { track } from '../../services/analytics';
 import { getRepositories } from '../../services/db';
 import { logDiagnostic } from '../../services/diagnosticsLog';
 import { useAnnounce } from '../../hooks/useAnnounce';
+import { useFirstRun } from '../../state/firstRun';
 import { useDurationWpm } from '../../state/speakingRate';
-import type { FolderWithCount, Script, ScriptSort } from '../../storage/repositories';
+import { FolderNameTakenError, type FolderWithCount, type Script, type ScriptSort } from '../../storage/repositories';
 import { useTheme } from '../../theme/ThemeProvider';
 import { MAX_FONT_SCALE, radius, readable, spacing } from '../../theme/tokens';
 
@@ -59,7 +61,7 @@ interface ScriptRowProps {
 const ScriptRow = memo(function ScriptRow({ item, folderLabel, paceWpm, colors, onOpen, onActions, onA11yAction }: ScriptRowProps) {
   // Tokenizes the whole body: only redo it when the body or pace changes.
   const seconds = useMemo(() => estimateSpeakingSeconds(item.body, paceWpm), [item.body, paceWpm]);
-  const label = [item.title, item.favorite ? t('a11y.favorited') : null, `~${formatDuration(seconds)}`, new Date(item.updatedAt).toLocaleDateString(), folderLabel]
+  const label = [item.title, item.favorite ? t('a11y.favorited') : null, `~${formatDuration(seconds)}`, formatDate(item.updatedAt), folderLabel]
     .filter(Boolean)
     .join(', ');
   return (
@@ -91,7 +93,7 @@ const ScriptRow = memo(function ScriptRow({ item, folderLabel, paceWpm, colors, 
           {item.body || ' '}
         </Text>
         <Text variant="caption" muted numberOfLines={1}>
-          ~{formatDuration(seconds)} · {new Date(item.updatedAt).toLocaleDateString()}
+          ~{formatDuration(seconds)} · {formatDate(item.updatedAt)}
           {folderLabel ? ` · ${folderLabel}` : ''}
         </Text>
       </View>
@@ -145,8 +147,12 @@ export default function Library() {
     try {
       await fn(await getRepositories());
     } catch (e) {
-      logDiagnostic('storage', 'library_action_failed', e);
-      Alert.alert(t('errors.generic'));
+      // The name form already refuses taken names; this covers a folder list that changed meanwhile.
+      if (e instanceof FolderNameTakenError) Alert.alert(t('folders.nameTaken'));
+      else {
+        logDiagnostic('storage', 'library_action_failed', e);
+        Alert.alert(t('errors.generic'));
+      }
     }
     // Reloaded either way, so the list shows what storage really holds.
     reload();
@@ -250,6 +256,8 @@ export default function Library() {
           cancelLabel={t('common.cancel')}
           onCancel={closeSheet}
           onSubmit={(name) => void createFolder(name, moveScript)}
+          takenNames={folders.map((x) => x.name)}
+          takenMessage={t('folders.nameTaken')}
         />
       );
     }
@@ -273,6 +281,8 @@ export default function Library() {
         cancelLabel={t('common.cancel')}
         onCancel={closeSheet}
         onSubmit={(name) => void act((r) => r.folders.rename(f.id, name))}
+        takenNames={folders.filter((x) => x.id !== f.id).map((x) => x.name)}
+        takenMessage={t('folders.nameTaken')}
       />
     );
   };
@@ -300,7 +310,12 @@ export default function Library() {
   ) : activeFilter.kind === 'folder' ? (
     <EmptyState icon="folder-open-outline" title={t('folders.emptyTitle')} body={t('folders.emptyBody')} />
   ) : (
-    <EmptyState icon="document-text-outline" title={t('library.empty')} />
+    <EmptyState
+      icon="document-text-outline"
+      title={t('library.empty')}
+      body={t('library.emptyBody')}
+      action={<Button testID="library-empty-new" label={t('library.newScript')} icon="add" onPress={() => router.push('/create')} />}
+    />
   );
 
   return (
@@ -316,6 +331,8 @@ export default function Library() {
                 // A new script starts in the folder being viewed.
                 const folderId = activeFilter.kind === 'folder' ? activeFilter.id : null;
                 const s = await (await getRepositories()).scripts.create({ title: t('common.untitled'), body: '', folderId });
+                track({ name: 'script_created', source: 'library' });
+                useFirstRun.getState().complete('firstScriptCreated');
                 router.push(`/scripts/${s.id}`);
               }, 'create_script')}
             />
@@ -323,7 +340,7 @@ export default function Library() {
         }}
       />
       <View style={styles.controls}>
-        <View style={[styles.search, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <View style={[styles.search, { backgroundColor: colors.surface, borderColor: colors.inputBorder }]}>
           <Ionicons {...decorative} name="search" size={18} color={colors.textMuted} />
           <TextInput
             maxFontSizeMultiplier={MAX_FONT_SCALE}
@@ -337,6 +354,10 @@ export default function Library() {
             returnKeyType="search"
             clearButtonMode="while-editing"
           />
+          {/* iOS draws its own clear button (clearButtonMode); Android has none. */}
+          {Platform.OS === 'android' && query !== '' ? (
+            <IconButton testID="library-search-clear" icon="close-circle" label={t('library.clearSearch')} onPress={() => setQuery('')} />
+          ) : null}
         </View>
       </View>
       <FolderChips
@@ -394,7 +415,7 @@ export default function Library() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   controls: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.md },
-  search: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: radius.pill, paddingHorizontal: spacing.lg, borderWidth: StyleSheet.hairlineWidth, minHeight: 48 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: radius.pill, paddingHorizontal: spacing.lg, borderWidth: 1, minHeight: 48 },
   searchInput: { flex: 1, fontSize: 16, paddingVertical: spacing.sm },
   list: { paddingHorizontal: spacing.lg, paddingBottom: 120, gap: spacing.md, ...readable },
   item: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.lg, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },

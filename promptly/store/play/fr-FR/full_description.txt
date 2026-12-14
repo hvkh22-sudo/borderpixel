@@ -1,0 +1,33 @@
+Lisez votre script naturellement pendant que vous filmez. Promptly affiche vos mots juste sous la caméra, et ils n’apparaissent jamais dans la vidéo.
+
+IL SUIT VOTRE VOIX
+• Le Suivi vocal fait avancer le script pendant que vous parlez, et attend quand vous marquez une pause
+• Ou faites-le défiler à la vitesse fixe de votre choix, ou du doigt
+• Touchez une ligne pour y aller ; les télécommandes et claviers Bluetooth fonctionnent aussi
+
+FILMEZ EN CONFIANCE
+• Caméra avant ou arrière, compte à rebours, mode miroir
+• Taille du texte, vitesse, largeur et guide de lecture réglables
+• Un test du micro avant de commencer
+
+DES SOUS-TITRES EN QUELQUES MINUTES
+• Les sous-titres sont créés sur votre téléphone et respectent l’orthographe de votre script
+• Modifiez, coupez et fusionnez les lignes, et ajustez le minutage
+• Exportez votre vidéo, et vos sous-titres à part en fichier SRT
+
+VOS SCRIPTS, BIEN RANGÉS
+• Collez ou rédigez vos scripts, partez d’un modèle ou importez un fichier .txt ou .md
+• Classez-les en dossiers et faites une recherche
+• Marquez les pauses et les mots à appuyer directement dans le script
+• Exportez et importez une sauvegarde quand vous le souhaitez
+
+CONFIDENTIEL PAR CONCEPTION
+• Aucun compte requis
+• Vos scripts et vos vidéos sont stockés sur votre téléphone
+• Pas de statistiques d’utilisation, pas de publicité
+
+GRATUIT ET PRO
+Filmez et exportez gratuitement, sans filigrane. Le Suivi vocal est gratuit pour vos 10 premières prises ; Pro le débloque sans limite. Les abonnements se renouvellent automatiquement sauf résiliation au moins 24 heures avant la fin de la période ; gérez-les dans Google Play, sous Paiements et abonnements.
+
+Conditions d’utilisation : https://hvkh22-sudo.github.io/borderpixel/apps/promptly/terms/
+Confidentialité : https://hvkh22-sudo.github.io/borderpixel/apps/promptly/privacy/

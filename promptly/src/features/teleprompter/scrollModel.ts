@@ -74,6 +74,80 @@ export function splitScript(script: string): ScriptChunk[] {
   return chunks;
 }
 
+/** Longest render chunk: what one Voice Follow word may make the native side re-measure. */
+export const RENDER_CHUNK_MAX_CHARS = 600;
+/** A soft break is looked for in the second half of a chunk, so chunks stay a useful size. */
+const RENDER_CHUNK_MIN_CHARS = RENDER_CHUNK_MAX_CHARS / 2;
+
+/** Sentence end followed by space, or a full-width terminator (Chinese/Japanese use no spaces). */
+const SENTENCE_BREAK_RE = /[.!?…]["'”’»)\]]*\s+|[。！？]["'”’」』）]*\s*/gu;
+const SPACE_BREAK_RE = /\s+/gu;
+const EMPHASIS_SPAN_RE = /(?<![*\p{L}\p{N}])\*(?![\s*])([^*\n]{1,120}?)(?<![\s*])\*(?![*\p{L}\p{N}])/gu;
+/** A combining mark (niqqud, harakat, accents) or the second half of a surrogate pair. */
+const CONTINUATION_RE = /[\p{M}\uDC00-\uDFFF]/u;
+/** Characters reading marks are made of (`*emphasis*`, `//` pause). */
+const MARK_CHAR_RE = /[*/]/;
+
+/**
+ * Splits one hard line into contiguous pieces of at most RENDER_CHUNK_MAX_CHARS. A piece ends
+ * after a sentence end (and its spaces) when one is in reach, else after a space, else between
+ * two characters. Never inside an `*emphasis*` mark (marks are styled per chunk) and never
+ * between a letter and its combining mark or inside a surrogate pair.
+ */
+function splitLongLine(line: string, base: number, out: ScriptChunk[]): void {
+  if (line.length <= RENDER_CHUNK_MAX_CHARS) {
+    out.push({ start: base, end: base + line.length, text: line });
+    return;
+  }
+  const emphasis = [...line.matchAll(EMPHASIS_SPAN_RE)].map((m) => [m.index, m.index + m[0].length] as const);
+  const insideMark = (cut: number) => emphasis.some(([s, e]) => cut > s && cut < e);
+  const ends = (re: RegExp) => [...line.matchAll(re)].map((m) => m.index + m[0].length);
+  const sentenceCuts = ends(SENTENCE_BREAK_RE);
+  const spaceCuts = ends(SPACE_BREAK_RE);
+  let pos = 0;
+  while (line.length - pos > RENDER_CHUNK_MAX_CHARS) {
+    const lo = pos + RENDER_CHUNK_MIN_CHARS;
+    const hi = pos + RENDER_CHUNK_MAX_CHARS;
+    const pick = (cuts: number[]) => {
+      for (let i = cuts.length - 1; i >= 0; i--) {
+        const c = cuts[i]!;
+        if (c > hi) continue;
+        if (c < lo) return -1;
+        if (!insideMark(c)) return c;
+      }
+      return -1;
+    };
+    let cut = pick(sentenceCuts);
+    if (cut < 0) cut = pick(spaceCuts);
+    if (cut < 0) {
+      cut = hi;
+      const mark = emphasis.find(([s, e]) => cut > s && cut < e);
+      if (mark) cut = mark[0] > pos ? mark[0] : mark[1];
+      // Next to a `*` or `/`, a cut changes how marks parse (the chunk is parsed on its own: `abc*d*`
+      // or `https://` would become a mark). Step back past them when a cut is in reach.
+      let c = cut;
+      while (c > lo && (CONTINUATION_RE.test(line[c]!) || MARK_CHAR_RE.test(line[c]!) || MARK_CHAR_RE.test(line[c - 1]!))) c--;
+      if (c > lo) cut = c;
+      else while (cut > pos + 1 && CONTINUATION_RE.test(line[cut]!)) cut--;
+    }
+    out.push({ start: base + pos, end: base + cut, text: line.slice(pos, cut) });
+    pos = cut;
+  }
+  out.push({ start: base + pos, end: base + line.length, text: line.slice(pos) });
+}
+
+/**
+ * The chunks the teleprompter renders: the hard lines of splitScript, with any line longer than
+ * RENDER_CHUNK_MAX_CHARS split into contiguous soft chunks. A script pasted as one paragraph then
+ * re-renders and re-measures one piece per Voice Follow word instead of all of it. Each soft
+ * chunk is its own <Text>, so it starts on a new line (after a sentence end when possible).
+ */
+export function splitRenderChunks(script: string): ScriptChunk[] {
+  const out: ScriptChunk[] = [];
+  for (const hard of splitScript(script)) splitLongLine(hard.text, hard.start, out);
+  return out;
+}
+
 /** Layout reported by one chunk: its top inside the content view and its lines. */
 export interface ChunkLayout {
   y?: number;

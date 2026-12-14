@@ -292,3 +292,30 @@ describe('parseWavHeader errors and chunk walking', () => {
     expect(parseWavHeader(wavHeader(0xffffffff, 16_000), 44 + 2_000).dataBytes).toBe(2_000);
   });
 });
+
+// B80 (a): bug hunt 2026-12-10 follow-up. A part without timing arrives as one estimated phrase, the
+// part next to it as timed words: the repeated overlap words span several segments on one side.
+describe('mergeChunkResults across timed and estimated parts', () => {
+  const est = (text: string, startMs: number, endMs: number): RecognizedSegment => ({ text, startMs, endMs, confidence: -1, estimated: true });
+
+  it('drops overlap words an estimated phrase repeats from the timed words before it', () => {
+    const a = { startMs: 0, endMs: 50_000, segments: [seg('the', 48_600, 48_900), seg('quick', 48_950, 49_150), seg('brown', 49_160, 49_300), seg('fox', 49_310, 49_450)] };
+    const b = { startMs: 49_000, endMs: 99_000, segments: [est('brown fox jumps over the lazy dog', 49_500, 99_000)] };
+    expect(mergeChunkResults([a, b]).map((s) => s.text)).toEqual(['the', 'quick', 'brown', 'fox', 'jumps over the lazy dog']);
+  });
+
+  it('drops timed words that repeat the end of the estimated phrase before them', () => {
+    const a = { startMs: 0, endMs: 50_000, segments: [est('so and then we went', 0, 49_500)] };
+    const b = { startMs: 49_000, endMs: 99_000, segments: [seg('we', 49_520, 49_680), seg('went', 49_700, 49_900), seg('home', 50_000, 50_300)] };
+    const out = mergeChunkResults([a, b]);
+    expect(out.map((s) => s.text)).toEqual(['so and then we went', 'home']);
+    expect(out[1]!.startMs).toBe(50_000);
+  });
+
+  it('compares only words heard in the overlap, so a genuine repeat said earlier is kept', () => {
+    // "we go … we go": the first "we" is long before the overlap that part 2 heard.
+    const a = { startMs: 0, endMs: 50_000, segments: [seg('we', 47_000, 47_200), seg('go', 49_200, 49_400)] };
+    const b = { startMs: 49_000, endMs: 99_000, segments: [seg('we', 49_500, 49_650), seg('go', 49_700, 49_900)] };
+    expect(mergeChunkResults([a, b]).map((s) => s.text)).toEqual(['we', 'go', 'we', 'go']);
+  });
+});

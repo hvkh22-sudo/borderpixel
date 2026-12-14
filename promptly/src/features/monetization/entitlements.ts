@@ -3,13 +3,15 @@
  * RevenueCat CustomerInfo, and decides feature access. No entitlement is ever
  * hardcoded; the only input is what the purchase SDK reports.
  *
- * Product offer (PROVISIONAL — prices and allowances need founder approval):
- *  - Free: everything except unlimited Voice Follow (founder decision F7, 2026-12-13: "only Voice
- *    Follow locks"): scripts, prompter, recording, export without watermark, captions in every
- *    style with word highlighting, SRT, a Voice Follow trial, small AI quota.
- *  - Pro (monthly/annual): unlimited Voice Follow, monthly AI allowance.
- *  - Lifetime: every on-device Pro feature permanently + one-time AI credit
- *    grant. Cloud AI beyond that uses optional credit packs. Never "unlimited".
+ * Product offer:
+ *  - Free (DECIDED, founder decision F7, 2026-12-13: "only Voice Follow locks"): everything except
+ *    unlimited Voice Follow: scripts, prompter, recording, export without watermark, captions in
+ *    every style with word highlighting, SRT, and 10 free Voice Follow takes.
+ *  - Pro (monthly/annual): unlimited Voice Follow.
+ *  - Lifetime: unlimited Voice Follow permanently.
+ * Prices are set in the stores (not here) and still need founder approval.
+ * AI allowances (PROVISIONAL, AI is OFF in the launch build): small free quota, monthly allowance on
+ * subscriptions, one-time credit grant on lifetime plus optional credit packs. Never "unlimited".
  */
 
 export const ENTITLEMENT_PRO = 'pro';
@@ -88,19 +90,16 @@ export function deriveAccess(info: CustomerInfoLike | null): AccessState {
   return FREE_ACCESS;
 }
 
-export type Feature =
-  | 'voiceFollow'
-  | 'captions'
-  | 'captionStylePremium'
-  | 'captionWordHighlight'
-  | 'burnInCaptions'
-  | 'srtExport'
-  | 'advancedDisplay'
-  | 'recording4k'
-  | 'scriptFolders'
-  | 'aiScript';
+/**
+ * Features the client checks. Only Voice Follow is gated (F7); `captionWordHighlight` is still asked
+ * about by the take and export screens and is always free.
+ */
+export type Feature = 'voiceFollow' | 'captionWordHighlight';
 
-/** PROVISIONAL limits — see docs/business/pricing-model.md. */
+/**
+ * `freeVoiceFollowSessions` is DECIDED (F7, 2026-12-13: 10 free takes, then Pro).
+ * The AI values are PROVISIONAL (AI is OFF at launch) — see docs/business/pricing-model.md.
+ */
 export const LIMITS = {
   freeVoiceFollowSessions: 10,
   freeAiRequestsPerMonth: 5,
@@ -118,17 +117,7 @@ export type GateResult =
   | { allowed: false; reason: 'pro_required' | 'trial_exhausted' };
 
 /** F7: only Voice Follow locks (after its free trial); every other feature is free. */
-const FREE_FEATURES: ReadonlySet<Feature> = new Set<Feature>([
-  'captions',
-  'captionStylePremium',
-  'captionWordHighlight',
-  'burnInCaptions',
-  'srtExport',
-  'advancedDisplay',
-  'recording4k',
-  'scriptFolders',
-  'aiScript',
-]);
+const FREE_FEATURES: ReadonlySet<Feature> = new Set<Feature>(['captionWordHighlight']);
 
 export function checkFeature(feature: Feature, access: AccessState, usage: UsageState): GateResult {
   if (access.isPro) return { allowed: true };

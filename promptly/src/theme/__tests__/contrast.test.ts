@@ -18,6 +18,8 @@ const PAIRS: [Key | string, Key, number][] = [
     // Icons and selected outlines (non-text, 1.4.11).
     ['primary', bg, AA.nonText],
     ['textMuted', bg, AA.nonText],
+    // Text-field outlines (1.4.11 input boundaries): against the fill and the screen around the field.
+    ['inputBorder', bg, AA.nonText],
   ]),
   ['onPrimary', 'primary', AA.text], // primary buttons, selected chips/segments, hero text
   ['#FFFFFF', 'record', AA.text], // Record button label

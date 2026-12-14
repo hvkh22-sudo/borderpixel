@@ -9,7 +9,7 @@ import { EmptyState } from '../components/EmptyState';
 import { LoadError } from '../components/LoadError';
 import { Text } from '../components/Text';
 import { useFocusData } from '../hooks/useAsyncData';
-import { formatClock, t } from '../localization/i18n';
+import { formatClock, formatDateTime, t } from '../localization/i18n';
 import { flipInRtl } from '../localization/layoutDirection';
 import { getRepositories } from '../services/db';
 import { logDiagnostic } from '../services/diagnosticsLog';
@@ -23,7 +23,7 @@ const openTake = (id: string) => router.push(`/take/${id}`);
 
 /** Memoized row: list re-renders (focus reloads) only touch rows whose recording changed. */
 const TakeRow = memo(function TakeRow({ item, colors }: { item: RecordingSummary; colors: Colors }) {
-  const when = new Date(item.createdAt).toLocaleString();
+  const when = formatDateTime(item.createdAt);
   return (
     <Pressable
       testID="takes-item"

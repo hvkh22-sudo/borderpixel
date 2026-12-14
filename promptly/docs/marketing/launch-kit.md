@@ -1,8 +1,9 @@
 # Launch kit — drafts (2026-11-30)
 
 Drafts for the founder. "Promptly" is a working name; no prices here (founder decision). Claims
-must stay true for the build that ships: **no AI wording** while the AI service is off; captions
-are made on the phone; Voice Follow depends on the phone and language (say "on supported phones").
+must stay true for the build that ships (launch build 1.0: AI off, burn-in off, captions exported as
+SRT; `docs/business/pricing-model.md`, "Launch build 1.0"): **no AI wording** while the AI service is
+off; **no burned-in captions or caption styles** while burn-in is off; captions are made on the phone; Voice Follow depends on the phone and language (say "on supported phones").
 
 ## 1. App Store / Play preview video (15–30 s, portrait, no voice-over needed)
 Apple: 15–30 s, captured from the app itself (screen recording of the real app on a phone, no
@@ -14,7 +15,7 @@ Simulator has no camera. Play: a YouTube link, same footage works.
 | 0–3 s | Home → tap "Create a video", paste a script | Paste your script / מדביקים תסריט |
 | 3–9 s | Record screen: script scrolls under the camera while the creator speaks (Voice Follow) | It follows your voice / הוא עוקב אחרי הקול שלכם |
 | 9–13 s | Creator pauses — script waits; resumes — script moves | Pause anytime. It waits. / עוצרים — והוא מחכה |
-| 13–19 s | Take screen → Add captions → captions appear on the video, pick a style | Captions in minutes / כתוביות בדקות |
+| 13–19 s | Take screen → Add captions → captions appear over the take preview (the 1.0 build shows one plain style; styles come with burn-in builds) | Captions in minutes / כתוביות בדקות |
 | 19–24 s | Export → Save to Photos → "Saved" | Ready to post / מוכן לפרסום |
 | 24–27 s | App icon + name | Teleprompter that follows you |
 
@@ -30,8 +31,10 @@ your words out of the video.
 1. *Follows your voice* — Voice Follow moves the script as you speak and waits when you pause
    (on supported phones). Prefer a steady pace? Set the speed, or scroll by hand.
 2. *Captions in minutes* — Captions are made on your phone and matched to your script's spelling.
-   Edit, pick a style, export with captions burned in or as an SRT file.
-3. *Private by design* — No account. Your scripts and videos stay on your phone.
+   Edit them and export them as an SRT file next to your video. (Launch build 1.0: captions are not
+   burned into the video and there is no style picker; "burned in" and "pick a style" come back only
+   with a build that turns burn-in on.)
+3. *Private by design* — No account needed. Your scripts and videos are stored on your phone.
 
 **Call to action:** Download on the App Store · Get it on Google Play
 **Footer:** Terms · Privacy · Support (same URLs as the app)

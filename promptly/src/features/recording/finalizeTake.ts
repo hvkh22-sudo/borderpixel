@@ -158,7 +158,8 @@ async function finalizeNamed(input: FinalizeInput, id: string, inPlace: string |
   // then reported finished) is never added twice.
   const existing = await repos.recordings.getByFileName(fileName);
   if (existing) return { recordingId: existing.id, audioMergeFailed };
-  await repos.recordings.add({
+  // A file registered in the meantime (orphan recovery) resolves to that take: open that one.
+  const saved = await repos.recordings.add({
     id,
     scriptId: input.scriptId,
     fileName,
@@ -168,7 +169,7 @@ async function finalizeNamed(input: FinalizeInput, id: string, inPlace: string |
     status: input.status ?? 'ready',
     audioMissing: audioMergeFailed,
   });
-  return { recordingId: id, audioMergeFailed };
+  return { recordingId: saved.id, audioMergeFailed };
 }
 
 export type RestoreAudioError = 'unavailable' | 'no_audio' | 'failed' | 'busy';

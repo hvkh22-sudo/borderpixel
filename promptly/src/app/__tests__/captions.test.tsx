@@ -344,3 +344,80 @@ describe('Captions editor', () => {
     expect(screen.getByText(/^Captions stop at 2:00\./)).toBeTruthy();
   });
 });
+
+describe('Captions editor: long cues (B79)', () => {
+  const LONG = 'This is a very long caption that an older build allowed and that would grow past the edge of the video frame';
+
+  it('previews and saves a cue from an older build split into parts of at most two lines', async () => {
+    const { wrapCueLines, MAX_CUE_LINES } = jest.requireActual('../../features/captions/captions');
+    const r = await setupTake();
+    await mockRepos.recordings.saveCaptions(r.id, [{ id: 'c1', startMs: 0, endMs: 6000, text: LONG }], 'clean', 'lower');
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    const hidden = { includeHiddenElements: true };
+    // The overlay shows only the first part at 0 ms, as the exported video and SRT will.
+    await screen.findByLabelText('Save captions');
+    expect(screen.queryByText(LONG, hidden)).toBeNull();
+    expect(screen.getByText(/^This is a very long caption/, hidden)).toBeTruthy();
+    // The list is split on load too: no field holds more than its maxLength (Android cuts the rest).
+    expect(screen.queryByDisplayValue(LONG)).toBeNull();
+    const fields = screen.getAllByLabelText(/^Caption \d+, starts at/);
+    expect(fields.length).toBeGreaterThan(1);
+    for (const field of fields) expect(wrapCueLines(field.props.value).length).toBeLessThanOrEqual(MAX_CUE_LINES);
+    await fireEvent.press(screen.getByLabelText('Save captions'));
+    await waitFor(async () => expect((await mockRepos.recordings.get(r.id))?.cues?.length).toBeGreaterThan(1));
+    const saved = (await mockRepos.recordings.get(r.id))!.cues!;
+    for (const c of saved) expect(wrapCueLines(c.text).length).toBeLessThanOrEqual(MAX_CUE_LINES);
+    expect(saved.map((c) => c.text).join(' ')).toBe(LONG);
+    expect(saved[0]!.startMs).toBe(0);
+    expect(saved.at(-1)!.endMs).toBe(6000);
+  });
+});
+
+describe('Captions editor: small UX fixes (B99)', () => {
+  it('shows a loading state, not a Generate button that does nothing, until the take is read', async () => {
+    await setupTake();
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const get = mockRepos.recordings.get.bind(mockRepos.recordings);
+    jest.spyOn(mockRepos.recordings, 'get').mockImplementation(async (id: string) => {
+      await gate;
+      return get(id);
+    });
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    expect(screen.queryByLabelText('Generate captions')).toBeNull();
+    expect(await screen.findByTestId('captions-loading')).toBeTruthy();
+    await act(async () => release());
+    expect(await screen.findByLabelText('Generate captions')).toBeTruthy();
+    expect(screen.queryByTestId('captions-loading')).toBeNull();
+  });
+
+  it('asks before Generate again throws away hand edits, and goes straight back when nothing was edited', async () => {
+    const { Alert } = require('react-native');
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const r = await setupTake();
+    await mockRepos.recordings.saveCaptions(r.id, [{ id: 'c1', startMs: 0, endMs: 1000, text: 'saved words' }], 'clean', 'lower');
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    // Nothing edited since loading: no question.
+    await fireEvent.press(await screen.findByLabelText('Generate again'));
+    expect(alert).not.toHaveBeenCalled();
+    expect(await screen.findByLabelText('Generate captions')).toBeTruthy();
+    await screen.unmount();
+
+    await renderScreen(<Captions />);
+    await fireEvent.changeText(await screen.findByDisplayValue('saved words'), 'my own words');
+    await fireEvent.press(screen.getByLabelText('Generate again'));
+    expect(alert).toHaveBeenCalledTimes(1);
+    const [title, message, buttons] = alert.mock.calls[0] as [string, string, { text: string; style?: string; onPress?: () => void }[]];
+    expect(title).toBe('Generate the captions again?');
+    expect(message).toBe('Your edits will be replaced by new captions.');
+    // Cancel keeps the edits on screen.
+    expect(buttons.find((b) => b.style === 'cancel')).toBeTruthy();
+    expect(screen.getByDisplayValue('my own words')).toBeTruthy();
+    await act(async () => buttons.find((b) => b.style === 'destructive')!.onPress!());
+    expect(await screen.findByLabelText('Generate captions')).toBeTruthy();
+    alert.mockRestore();
+  });
+});

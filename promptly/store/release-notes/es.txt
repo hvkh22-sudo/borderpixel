@@ -1,0 +1,5 @@
+Novedades de esta versión:
+• [CHANGE]
+• Corrección de errores y mejoras de estabilidad.
+
+¿Preguntas o ideas? Escríbenos desde “Ayuda y soporte” en la app.

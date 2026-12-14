@@ -150,7 +150,8 @@ export function segmentWords(words: TimedWord[], opts: SegmentationOptions = VER
     current.push(w);
   }
   flush();
-  return fixOverlaps(cues);
+  // A single recognizer token longer than a line (a URL, a run without spaces) is split here too.
+  return fixOverlaps(capCueLines(cues));
 }
 
 /** Ensures cues are ordered and non-overlapping (min-duration padding can overlap). */
@@ -421,16 +422,138 @@ function shiftWords(words: CueWord[], deltaMs: number): CueWord[] {
 }
 
 /**
- * Longest caption a cue may hold. About three lines in a vertical video; the burned-in box has no
- * line limit of its own, so a longer cue would grow past the edge of the frame.
+ * Line cap. A cue is shown in at most MAX_CUE_LINES lines of about CUE_LINE_CHARS characters (the
+ * vertical segmentation's line length). The burned-in box and the preview have no line limit of their
+ * own, so a longer cue would grow past the edge of the frame; SRT players expect two lines at most.
+ * Character counts are an approximation of the rendered width (fonts differ by style and platform).
  */
-export const MAX_CUE_CHARS = 120;
+export const CUE_LINE_CHARS = VERTICAL_SEGMENTATION.maxChars;
+export const MAX_CUE_LINES = 2;
+/** Most characters two full lines can hold (with the space between them); the cue field's maxLength. */
+export const MAX_CUE_CHARS = MAX_CUE_LINES * (CUE_LINE_CHARS + 1) - 1;
 
-/** Whether merging this cue with the next stays within MAX_CUE_CHARS. */
+interface WrappedLine {
+  text: string;
+  /** This line continues a word broken at the end of the previous line (no space between them). */
+  glued: boolean;
+}
+
+const codePoints = (s: string) => Array.from(s).length;
+
+function wrapLines(text: string, lineChars: number): WrappedLine[] {
+  const lines: WrappedLine[] = [];
+  let line = '';
+  let glued = false;
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    let rest = word;
+    let continues = false;
+    // A word longer than a line is broken inside the word.
+    while (codePoints(rest) > lineChars) {
+      if (line) lines.push({ text: line, glued });
+      const all = Array.from(rest);
+      let at = lineChars;
+      // Keep a combining mark (Hebrew points, Arabic vowel marks) with its letter.
+      while (at > 1 && /\p{M}/u.test(all[at]!)) at--;
+      lines.push({ text: all.slice(0, at).join(''), glued: continues });
+      rest = all.slice(at).join('');
+      line = '';
+      glued = false;
+      continues = true;
+    }
+    if (!line) {
+      line = rest;
+      glued = continues;
+    } else if (codePoints(line) + 1 + codePoints(rest) <= lineChars) {
+      line += ` ${rest}`;
+    } else {
+      lines.push({ text: line, glued });
+      line = rest;
+      glued = false;
+    }
+  }
+  if (line) lines.push({ text: line, glued });
+  return lines;
+}
+
+/** The lines a cue's text wraps into (greedy, at spaces; a word longer than a line is broken). */
+export function wrapCueLines(text: string, lineChars = CUE_LINE_CHARS): string[] {
+  return wrapLines(text, lineChars).map((l) => l.text);
+}
+
+function fitsCue(text: string): boolean {
+  return wrapLines(text, CUE_LINE_CHARS).length <= MAX_CUE_LINES;
+}
+
+/**
+ * Splits every cue that would need more than MAX_CUE_LINES lines into consecutive cues that fit
+ * (cues saved by older builds, a recognizer token without spaces). Timing is kept: the parts share the
+ * cue's span exactly, split where the next part's first word starts when word timing is valid, or by
+ * characters otherwise. Returns the same array when every cue already fits.
+ */
+export function capCueLines(cues: Cue[]): Cue[] {
+  if (cues.every((c) => fitsCue(c.text))) return cues;
+  const used = new Set(cues.map((c) => c.id));
+  let n = cues.length + 1;
+  const freshId = () => {
+    while (used.has(`c${n}`)) n++;
+    used.add(`c${n}`);
+    return `c${n}`;
+  };
+  const out: Cue[] = [];
+  for (const cue of cues) {
+    const lines = wrapLines(cue.text, CUE_LINE_CHARS);
+    if (lines.length <= MAX_CUE_LINES) {
+      out.push(cue);
+      continue;
+    }
+    const parts: { text: string; startsInsideWord: boolean }[] = [];
+    for (let i = 0; i < lines.length; i += MAX_CUE_LINES) {
+      const group = lines.slice(i, i + MAX_CUE_LINES);
+      parts.push({
+        text: group.map((l, k) => (k > 0 && !l.glued ? ` ${l.text}` : l.text)).join(''),
+        startsInsideWord: group[0]!.glued,
+      });
+    }
+    const timed = cueHasWordTiming(cue) && !/[^\S ]| {2}|^ | $/.test(cue.text) && !parts.some((p) => p.startsInsideWord);
+    const span = Math.max(0, cue.endMs - cue.startMs);
+    const total = parts.reduce((s, p) => s + codePoints(p.text), 0);
+    // Boundaries between parts: non-decreasing, inside [startMs, endMs].
+    const bounds: number[] = [cue.startMs];
+    let wordIndex = 0;
+    let chars = 0;
+    for (let k = 0; k < parts.length - 1; k++) {
+      const prev = bounds[k]!;
+      let at: number;
+      if (timed) {
+        wordIndex += parts[k]!.text.split(' ').length;
+        at = cue.words![wordIndex]!.startMs;
+      } else {
+        chars += codePoints(parts[k]!.text);
+        at = cue.startMs + Math.round((span * chars) / total);
+      }
+      bounds.push(Math.min(cue.endMs, Math.max(prev, at)));
+    }
+    bounds.push(cue.endMs);
+    const { words: _w, ...base } = cue;
+    let w = 0;
+    parts.forEach((p, k) => {
+      const part: Cue = { ...base, id: k === 0 ? cue.id : freshId(), startMs: bounds[k]!, endMs: bounds[k + 1]!, text: p.text };
+      if (timed) {
+        const count = p.text.split(' ').length;
+        part.words = cue.words!.slice(w, w + count);
+        w += count;
+      }
+      out.push(part);
+    });
+  }
+  return out;
+}
+
+/** Whether merging this cue with the next still fits in MAX_CUE_LINES lines. */
 export function canMergeWithNext(cues: Cue[], id: string): boolean {
   const i = cues.findIndex((c) => c.id === id);
   if (i < 0 || i >= cues.length - 1) return false;
-  return cues[i]!.text.length + 1 + cues[i + 1]!.text.length <= MAX_CUE_CHARS;
+  return fitsCue(`${cues[i]!.text} ${cues[i + 1]!.text}`);
 }
 
 export function mergeWithNext(cues: Cue[], id: string): Cue[] {
@@ -493,7 +616,8 @@ function srtLine(text: string): string {
 
 export function toSrt(cues: Cue[]): string {
   return (
-    cues
+    // Cues saved before the line cap existed are split here, so no block is longer than two lines.
+    capCueLines(cues)
       .filter((c) => c.text.trim().length > 0)
       .map((c, i) => `${i + 1}\n${formatSrtTime(c.startMs)} --> ${formatSrtTime(c.endMs)}\n${srtLine(c.text.trim())}\n`)
       .join('\n')

@@ -122,7 +122,7 @@ iPad 13", shots 01–05 (20 frames). `checkShots.js` reported "5 file(s) OK" for
 | Check | iPhone EN | iPhone HE | iPad EN | iPad HE |
 |---|---|---|---|---|
 | Welcome uses the 2026-12-13 copy ("Captions made on your device, exported as an SRT file", "stored on your phone") | ✅ | ✅ | ✅ | ⚠️ see below |
-| No burn-in, styled-caption or AI Studio claim on any screen | ✅ | ✅ | ✅ | ✅ |
+| No claim of captions inside the video, caption looks or the AI Studio on any screen | ✅ | ✅ | ✅ | ✅ |
 | Setup hint names the 10 free Voice Follow takes | ✅ | ✅ | ✅ (small) | ❌ mode missing |
 | Headline + subline fit, no truncation | ✅ | ✅ | ✅ | ✅ |
 | Mirroring (back chevron, card arrow, 3-step strip, segmented order, undo/redo) | n/a | ✅ | n/a | ✅ |

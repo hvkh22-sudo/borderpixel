@@ -75,6 +75,19 @@ Status key: **VERIFIED**: matches the source named. **FIXED**: was wrong or risk
 
 ## Remaining compile and runtime risks
 
+**Status 2026-12-13 (B91).** The two risk lists below are kept as written; this table says what has
+happened since. "Fixed" means changed in the source and compiled in CI, not run on a phone.
+
+| Risk | Now |
+|---|---|
+| 1. No real build yet | Done: the module and the whole app compile in CI (Android `assembleDebug` / release APK, iOS simulator build), since 2026-10-21 (QUALITY_CHECKLIST.md, "`modules/promptly-media` ... native build"). |
+| 3. Media3 1.11.1 resolution | Done: resolves from Google Maven in the CI Android build (`android/build.gradle` of the module pins `1.11.1`). |
+| 5. Android `extractWav` assumes 16-bit PCM | **Open**: no `KEY_PCM_ENCODING` check in `PromptlyMediaModule.kt` yet; a float-PCM decoder would produce bad audio. |
+| 6. Multi-sequence `muxAudio` with gaps | Partly checked: the media self-test (flow 16) muxes on the Android emulator and the iOS simulator in CI and checks audio timing (QUALITY_CHECKLIST.md, "Night 2026-12-08/09 additions"); gaps and a leading gap are not covered. Phone test still needed. |
+| Re-review 1. iOS memory with highlight | Mitigated: text and word layers use `contentsScale = 1` (`PromptlyMediaModule.swift:371,395`). Burn-in is off in the 1.0 build; a long take still needs a phone test before burn-in ships. |
+| Re-review 3. `extractWav` cleanup | Fixed: decoder and extractor are released in `finally`, and `decoder.stop()` is guarded so it cannot mask the original error (`PromptlyMediaModule.kt`, `extractWav`). |
+| 2, 4, 7 and re-review 2 | Unchanged (Swift 6 mode, lint opt-in, main-thread metadata read, stroke width difference). |
+
 1. **No real build yet.** The first `expo prebuild` plus Xcode/Gradle build is still needed. Likely warnings: `exportAsynchronously` is deprecated on iOS 18, `AVMutableVideoComposition` initialisers may be deprecated on the iOS 26 SDK, and Sendable captures in `@Sendable` closures warn in Swift 5 mode.
 2. **Swift 6 mode.** The podspec pins Swift 5.9. Moving to Swift 6 would turn the non-Sendable `self` captures in `AsyncFunction` closures and the timer handler into errors.
 3. **Media3 resolution.** `1.11.1` must exist on Google Maven; it was confirmed only as a GitHub tag. Media3's Guava (33.x-android) may need conflict resolution with the app's other dependencies.

@@ -83,3 +83,21 @@ describe('Voice Follow trial copy', () => {
     expect(screen.queryByTestId('prepare-voice-trial-used')).toBeNull();
   });
 });
+
+/* B97: choosing Voice Follow with the free takes used up is reported once, with the screen. */
+describe('Voice Follow gate event', () => {
+  it('reports voice_follow_gate_hit from the setup screen and opens the paywall', async () => {
+    const { fireEvent } = require('@testing-library/react-native');
+    const { setAnalyticsEnabled, setAnalyticsSink } = require('../../services/analytics');
+    const events: { name: string }[] = [];
+    setAnalyticsSink((e: { name: string }) => events.push(e));
+    setAnalyticsEnabled(true);
+    useAccess.setState({ usage: { voiceFollowSessionsUsed: LIMITS.freeVoiceFollowSessions } });
+    await openPrepare();
+    await fireEvent.press(screen.getByTestId('mode-voice'));
+    expect(require('expo-router').router.push).toHaveBeenCalledWith('/paywall?trigger=voiceFollow');
+    expect(events.filter((e) => e.name === 'voice_follow_gate_hit').map(({ t: _t, ...rest }: { t?: number; name: string }) => rest)).toEqual([
+      { name: 'voice_follow_gate_hit', screen: 'prepare' },
+    ]);
+  });
+});

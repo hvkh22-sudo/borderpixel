@@ -1,0 +1,5 @@
+What's new in this version:
+• [CHANGE]
+• Bug fixes and stability improvements.
+
+Questions or ideas? Write to us from Help & support in the app.

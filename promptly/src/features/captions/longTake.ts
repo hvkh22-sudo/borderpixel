@@ -79,12 +79,31 @@ export function mergeChunkResults(chunks: ChunkResult[]): RecognizedSegment[] {
     const kept = c.segments.filter((s) => mid(s) >= from && mid(s) < to).sort((a, b) => a.startMs - b.startMs);
     const first = kept[0];
     const last = out[out.length - 1];
-    if (first && last && first.startMs - last.endMs < 400) {
-      // Phrase segments (e.g. a whole part without timing) can repeat several overlap words: drop only those.
-      const lead = wordsOf(first);
-      const k = repeatedLead(wordsOf(last), lead);
-      if (k === lead.length) kept.shift();
-      else if (k > 0) kept[0] = { ...first, text: lead.slice(k).join(' ') };
+    if (first && last && prev && first.startMs - last.endMs < 400) {
+      // The repeated words can span several segments on either side: timed words next to a part
+      // without timing (one estimated phrase). Only segments heard in the overlap are compared, so a
+      // genuine repeat said earlier is kept. Phrase segments lose only the repeated words.
+      const tail: string[] = [];
+      for (let j = out.length - 1; j >= 0 && tail.length < MAX_REPEATED_WORDS; j--) {
+        if (j < out.length - 1 && out[j]!.endMs < c.startMs - 400) break;
+        tail.unshift(...wordsOf(out[j]!));
+      }
+      const lead: string[] = [];
+      for (let j = 0; j < kept.length && lead.length < MAX_REPEATED_WORDS; j++) {
+        if (j > 0 && kept[j]!.startMs > prev.endMs + 400) break;
+        lead.push(...wordsOf(kept[j]!));
+      }
+      let k = repeatedLead(tail.slice(-MAX_REPEATED_WORDS), lead.slice(0, MAX_REPEATED_WORDS));
+      while (k > 0 && kept.length > 0) {
+        const words = wordsOf(kept[0]!);
+        if (words.length <= k) {
+          kept.shift();
+          k -= words.length;
+        } else {
+          kept[0] = { ...kept[0]!, text: words.slice(k).join(' ') };
+          k = 0;
+        }
+      }
     }
     out.push(...kept);
   }

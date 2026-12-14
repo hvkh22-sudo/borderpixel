@@ -722,6 +722,91 @@ describe('Record: Voice Follow (Android)', () => {
   });
 });
 
+describe('Record: Voice Follow fails mid-take (Android, B82)', () => {
+  beforeEach(() => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+  });
+
+  it('says at once that sound stopped, keeps recording, and flags the saved take', async () => {
+    await openRecord('voice');
+    await startTake();
+    await waitFor(() => expect(mockSpeech.start).toHaveBeenCalled());
+    const startedAt = Date.now();
+    await act(async () => {
+      mockSpeech.emit('audiostart', { uri: 'file:///cache/a1.wav', timestamp: startedAt + 100 });
+      mockSpeech.emit('audioend', { uri: 'file:///cache/a1.wav' });
+    });
+    expect(screen.queryByTestId('record-vf-audio-stopped')).toBeNull();
+    await act(async () => mockSpeech.emit('error', { error: 'network', message: 'offline' }));
+    const banner = await screen.findByTestId('record-vf-audio-stopped');
+    expect(banner).toHaveTextContent('Voice Follow stopped, and sound is no longer being recorded. Stop and record again to keep your voice.');
+    // Non-destructive: the take goes on until the creator stops it.
+    expect(screen.getByTestId('record-timer')).toBeTruthy();
+    expect(recorder().stopCalls).toBe(0);
+    await press('record-button');
+    await advance(500);
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith(expect.stringMatching(/notice=audio_partial/)));
+  });
+});
+
+// B85: these texts sit on the live camera; a dark pill keeps them readable over a white scene too.
+describe('Record: readable status texts over the camera (B85)', () => {
+  const { StyleSheet } = jest.requireActual('react-native');
+  const { contrastRatio, AA } = jest.requireActual('../../theme/contrast');
+
+  /** The text's colour against its pill, with the pill over a pure white scene (the worst case). */
+  function worstContrast(text: string, pillTestID: string) {
+    const pill = screen.getByTestId(pillTestID);
+    const bg = StyleSheet.flatten(pill.props.style).backgroundColor as string;
+    const fg = StyleSheet.flatten(screen.getByText(text).props.style).color as string;
+    expect(bg).toMatch(/^rgba\(0, ?0, ?0,/);
+    return contrastRatio(fg, bg, '#FFFFFF');
+  }
+
+  it('puts the Voice Follow status, the footnote and the low-storage warning on a pill', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    mockDisk.free = 400 * 1024 * 1024;
+    await openRecord('voice');
+    expect(worstContrast('The script is visible to you only — it is not recorded.', 'record-footnote')).toBeGreaterThanOrEqual(AA.text);
+    expect(screen.getByTestId('record-low-storage')).toBeTruthy();
+    expect(worstContrast(screen.getByTestId('record-low-storage-text').props.children, 'record-low-storage')).toBeGreaterThanOrEqual(AA.text);
+    await startTake();
+    await waitFor(() => expect(mockSpeech.start).toHaveBeenCalled());
+    expect(worstContrast('Listening', 'record-vf-status')).toBeGreaterThanOrEqual(AA.text);
+    // The amber error status too.
+    await act(async () => mockSpeech.emit('error', { error: 'network', message: 'offline' }));
+    const msg = 'Voice Follow stopped for this take. Scroll by hand to keep going.';
+    await screen.findByText(msg);
+    expect(worstContrast(msg, 'record-vf-status')).toBeGreaterThanOrEqual(AA.text);
+    await stopTakeAndSave();
+  });
+});
+
+describe('Record: small UX fixes (B99)', () => {
+  it.each([
+    [{ camera: true, mic: false }, 'Microphone', 'Promptly needs the microphone to record your voice. Recordings are stored on your phone.'],
+    [{ camera: false, mic: true }, 'Camera', 'Promptly needs the camera to record your video. Recordings are stored on your phone.'],
+    [{ camera: false, mic: false }, 'Camera and microphone', 'Promptly needs the camera and microphone to record your video. Recordings are stored on your phone.'],
+  ])('the permission screen names what is missing (%o)', async (granted, title, body) => {
+    mockCam.perms = { camera: { has: granted.camera, canRequest: !granted.camera }, mic: { has: granted.mic, canRequest: !granted.mic } };
+    mockParams.id = (await mockRepos.scripts.create({ title: 'T', body: SCRIPT })).id;
+    await renderScreen(<RecordWithScript />);
+    expect(screen.getByText(title)).toBeTruthy();
+    expect(screen.getByText(body)).toBeTruthy();
+  });
+
+  it('keeps a speed changed during a take for the next one', async () => {
+    useSettings.getState().setPrompter({ wpm: 150, countdownSec: 0 });
+    await openRecord('timed');
+    await startTake();
+    await fireEvent.press(screen.getByLabelText('Scroll faster'));
+    await fireEvent.press(screen.getByLabelText('Scroll faster'));
+    expect(useSettings.getState().prompter.wpm).toBe(150); // not written on every tap
+    await stopTakeAndSave();
+    expect(useSettings.getState().prompter.wpm).toBe(170);
+  });
+});
+
 describe('Record: failures and interruptions', () => {
   it('saves a partial file as a recovered take after a recorder error', async () => {
     await openRecord();
@@ -880,6 +965,34 @@ describe('Record: learned speaking rate (Voice Follow)', () => {
     expect(Math.abs((await finishTake()) - 150)).toBeLessThanOrEqual(15);
   });
 
+  it('does not count skipped words when the aligner jump and the next advance land in one render (B80)', async () => {
+    await openVoice();
+    await startTake();
+    await waitFor(() => expect(mockSpeech.start).toHaveBeenCalledTimes(1));
+    await read(0, 100);
+    // Skipped a paragraph: reading on from word 200, the aligner jumps ahead on word 225. Here the
+    // next word arrives before React renders, so the screen sees only the last snapshot (a plain advance).
+    for (let i = 200; i < 300; i++) {
+      await advance(MS_PER_WORD);
+      const emit = (w: number) => {
+        const start = 200 + Math.floor((w - 200) / 10) * 10;
+        mockSpeech.emit('result', { isFinal: w === 299 || (w - 200) % 10 === 9, results: [{ transcript: WORDS.slice(start, w + 1).join(' ') }] });
+      };
+      if (i === 225) {
+        await advance(MS_PER_WORD);
+        await act(async () => {
+          emit(225);
+          emit(226);
+        });
+        i++;
+      } else {
+        await act(async () => emit(i));
+      }
+    }
+    expect(mockPrompter.props!.followCharOffset).toBeGreaterThan(BODY.indexOf(WORDS[290]!));
+    expect(Math.abs((await finishTake()) - 150)).toBeLessThanOrEqual(15);
+  });
+
   it('does not count the pause before speech when the take starts from a tapped line', async () => {
     await openVoice();
     await act(async () => mockPrompter.props!.onTapChar(BODY.indexOf(WORDS[40]!)));
@@ -992,5 +1105,49 @@ describe('Record: first-take tip', () => {
     useFirstRun.getState().hydrate({ ...INITIAL_FIRST_RUN, firstScriptCreated: true, firstTakeRecorded: true });
     await openRecord();
     expect(screen.queryByTestId('record-first-take-tip')).toBeNull();
+  });
+});
+
+/* B97: record-screen funnel events, one per action, enum-only. */
+describe('Record: funnel events', () => {
+  const named = (n: string) => events.filter((e) => e.name === n).map(({ t: _t, ...rest }) => rest);
+
+  it('reports each camera and microphone prompt answer once', async () => {
+    mockCam.perms = { camera: { has: false, canRequest: true }, mic: { has: false, canRequest: true } };
+    mockParams.id = (await mockRepos.scripts.create({ title: 'T', body: SCRIPT })).id;
+    await renderScreen(<RecordWithScript />);
+    await press('record-permission-allow');
+    await screen.findByTestId('camera');
+    expect(named('permission_result')).toEqual([
+      { name: 'permission_result', permission: 'camera', granted: true },
+      { name: 'permission_result', permission: 'microphone', granted: true },
+    ]);
+  });
+
+  it('a free Voice Follow take reports one trial take used and what is left', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    useAccess.setState({ usage: { voiceFollowSessionsUsed: 3 } });
+    await mockRepos.kv.set(USAGE_VF_KEY, 3);
+    await openRecord('voice');
+    await startTake();
+    await waitFor(() => expect(named('voice_follow_trial_used')).toHaveLength(1));
+    expect(named('voice_follow_trial_used')).toEqual([{ name: 'voice_follow_trial_used', remaining: LIMITS.freeVoiceFollowSessions - 4 }]);
+  });
+
+  it('a Pro Voice Follow take uses no trial take', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    useAccess.setState({ access: { ...FREE_ACCESS, isPro: true, source: 'subscription' } });
+    await openRecord('voice');
+    await startTake();
+    await waitFor(() => expect(mockSpeech.start).toHaveBeenCalled());
+    await advance(300);
+    expect(named('voice_follow_trial_used')).toEqual([]);
+  });
+
+  it('the used-up trial gate is reported once per tap, with the screen', async () => {
+    useAccess.setState({ usage: { voiceFollowSessionsUsed: LIMITS.freeVoiceFollowSessions } });
+    await openRecord('voice');
+    await press('record-button');
+    expect(named('voice_follow_gate_hit')).toEqual([{ name: 'voice_follow_gate_hit', screen: 'record' }]);
   });
 });

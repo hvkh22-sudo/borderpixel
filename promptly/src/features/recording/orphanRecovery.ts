@@ -7,6 +7,7 @@
  * - single-flight: concurrent calls (React StrictMode runs effects twice,
  *   a remounted root) share one run;
  * - names are re-checked against what this run already registered;
+ * - recordings.file_name is UNIQUE, so a take saved in the last instant resolves to its own row;
  * - when a raw take `X.mp4` and its muxed `X_av.mp4` are both orphaned (killed
  *   between moving the mux into place and deleting the raw file), only the
  *   muxed one — the complete take with audio — is registered. A muxed file
@@ -33,6 +34,7 @@ export interface OrphanRecoveryDeps {
   findOrphans(known: ReadonlySet<string>): OrphanFile[];
   /** Best effort; null when the file cannot be read (e.g. cut off mid-write). */
   videoInfo(uri: string): Promise<OrphanVideoInfo | null>;
+  /** Resolves to the take registered for the file: an existing one if the file was already known. */
   add(rec: {
     scriptId: null;
     fileName: string;
@@ -76,6 +78,13 @@ export function isRecordingActive(name: string): boolean {
   return belongsTo(name, activeStems.keys());
 }
 
+/** A row add() resolved to that recovery did not write (it writes status 'recovered' with no script). */
+function isOtherTake(saved: unknown): boolean {
+  if (typeof saved !== 'object' || saved === null || !('status' in saved)) return false;
+  const row = saved as { status: unknown; scriptId?: unknown };
+  return row.status !== 'recovered' || row.scriptId != null;
+}
+
 let inFlight: Promise<number> | null = null;
 
 export function recoverOrphanRecordings(deps: OrphanRecoveryDeps): Promise<number> {
@@ -103,9 +112,9 @@ async function run(deps: OrphanRecoveryDeps): Promise<number> {
     const info = await deps.videoInfo(f.uri).catch(() => null);
     if (isRecordingActive(f.name)) continue;
     // A take that finished while this loop ran is registered by its own save: re-read right before
-    // adding, or it would appear twice (file_name has no UNIQUE index).
+    // adding (cheap, and skips the insert in the common case).
     if ((await deps.knownFileNames()).has(f.name)) continue;
-    await deps.add({
+    const saved = await deps.add({
       scriptId: null,
       fileName: f.name,
       durationMs: Math.round(info?.durationMs ?? 0),
@@ -117,6 +126,8 @@ async function run(deps: OrphanRecoveryDeps): Promise<number> {
       audioMissing: info?.hasAudio === false ? true : undefined,
     });
     known.add(f.name);
+    // file_name is UNIQUE: if the take's own save still won the race, add() resolved to that take.
+    if (isOtherTake(saved)) continue;
     recovered++;
   }
   return recovered;

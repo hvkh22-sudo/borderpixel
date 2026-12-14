@@ -1,0 +1,33 @@
+Lies dein Skript ganz natürlich, während du aufnimmst. Promptly zeigt deine Worte direkt unter der Kamera – und sie landen nie im Video.
+
+FOLGT DEINER STIMME
+• Stimm-Tracking bewegt das Skript, während du sprichst, und wartet, wenn du eine Pause machst
+• Oder scrolle in einem festen Tempo, das du wählst, oder von Hand
+• Tippe auf eine Zeile, um dorthin zu springen; Bluetooth-Fernbedienungen und -Tastaturen funktionieren auch
+
+ENTSPANNT AUFNEHMEN
+• Front- oder Rückkamera, Vorlauf, Spiegelmodus
+• Textgröße, Tempo, Breite und Lesehilfe einstellbar
+• Ein Mikrofontest vor dem Start
+
+UNTERTITEL IN MINUTEN
+• Untertitel entstehen auf deinem Handy und übernehmen die Schreibweise deines Skripts
+• Zeilen bearbeiten, teilen und zusammenführen, Timing feinjustieren
+• Exportiere dein Video und deine Untertitel separat als SRT-Datei
+
+DEINE SKRIPTE, ORDENTLICH SORTIERT
+• Skripte einfügen oder schreiben, mit einer Vorlage starten oder eine .txt- oder .md-Datei importieren
+• In Ordnern sortieren und durchsuchen
+• Pausen und betonte Wörter direkt im Skript markieren
+• Jederzeit ein Backup exportieren und importieren
+
+DATENSCHUTZ VON ANFANG AN
+• Kein Konto nötig
+• Deine Skripte und Videos werden auf deinem Handy gespeichert
+• Keine Nutzungsstatistiken und keine Werbung
+
+KOSTENLOS UND PRO
+Kostenlos aufnehmen und exportieren, ohne Wasserzeichen. Stimm-Tracking ist für deine ersten 10 Takes kostenlos; Pro schaltet es unbegrenzt frei. Abos verlängern sich automatisch, wenn sie nicht mindestens 24 Stunden vor Ende des Zeitraums gekündigt werden; verwalte sie in Google Play unter Zahlungen und Abos.
+
+Nutzungsbedingungen: https://hvkh22-sudo.github.io/borderpixel/apps/promptly/terms/
+Datenschutz: https://hvkh22-sudo.github.io/borderpixel/apps/promptly/privacy/

@@ -28,7 +28,7 @@ shows only editor/library screens and needs no device-behavior claim.
 |---|---|---|
 | G1 | Prompter text never appears in the video | REC-02, per platform (release blocker) |
 | G2 | Voice Follow follows speech and waits on pauses — say "on supported phones" | VF-01 / VF-02 / VF-04 |
-| G3 | Captions made on the phone; burned-in look matches the preview | CAP-01, CAP-03, CAP-07 |
+| G3 | Captions made on the phone; burned-in look matches the preview (burn-in builds only; 1.0 exports SRT) | CAP-01, CAP-03, CAP-07 |
 | G4 | Hebrew Voice Follow and Hebrew captions work | Hebrew VF + captions on iOS and Android |
 | G5 | Safe-zone shading lines up with the real preview | safe-zone device check |
 | G6 | Bluetooth page-turner / keyboard scrolls the script | RC-01 |
@@ -108,10 +108,13 @@ shows only editor/library screens and needs no device-behavior claim.
 - **Hook (0–2 s):** A brand or name word in the script; text "Auto-captions always get this wrong."
 - **Shots:** (1) in-app take reading a line with an unusual name; (2) Add captions; (3) the caption shows the script's spelling; (4) a quick edit of one cue.
 - **On-screen text:** "Captions made on your phone, matched to your script"
-- **Caption / CTA:** Captions that use your script's spelling. Edit, style, export. Link in bio.
+- **Caption / CTA:** Captions that use your script's spelling. Edit them, export an SRT. Link in bio.
 - **Record:** in-app take + screen rec.
 
-### 11. Pick your caption look — 20 s · Shows: caption styles · Gate: G3
+### 11. Pick your caption look — 20 s · Shows: caption styles · Gate: G3 · **BURN-IN BUILD ONLY**
+- **Not for launch build 1.0:** burn-in is off in the store build, so there is no style picker and no
+  captions in the exported video. Since F7 (2026-12-13) every style and word highlighting are free: drop
+  the "— Pro" line when this is used with a burn-in build.
 - **Hook (0–2 s):** Same sentence flicking through five styles.
 - **Shots:** (1) Clean; (2) Soft Box; (3) Creator Bold; (4) Pop; (5) High Contrast; (6) export with captions burned in.
 - **On-screen text:** "Clean · Soft Box — free" / "Creator Bold · Pop · High Contrast + word highlight — Pro"
@@ -199,7 +202,9 @@ shows only editor/library screens and needs no device-behavior claim.
 - **Caption / CTA:** Same script. Different video.
 - **Record:** "before" with the phone's own camera app; "after" as an in-app take.
 
-### 23. No captions vs. captions — 15 s · Shows: captions + burn-in · Gate: G3
+### 23. No captions vs. captions — 15 s · Shows: captions + burn-in · Gate: G3 · **BURN-IN BUILD ONLY**
+- **Not for launch build 1.0** (no captions inside the exported video). A 1.0 version would show the
+  captions over the take preview, then the SRT file uploaded with the video on the platform.
 - **Hook (0–2 s):** Muted video with no text. Text: "Most people watch on mute."
 - **Shots:** (1) the take without captions; (2) the same take with Creator Bold captions burned in.
 - **On-screen text:** "Before" / "After"

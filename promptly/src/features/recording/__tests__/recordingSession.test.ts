@@ -474,3 +474,75 @@ it('marks the take file as in progress (hidden from orphan recovery) until the t
   expect(activeWhileFinalizing).toBe(true);
   expect(isRecordingActive('take_vis.mp4')).toBe(false);
 });
+
+// B82: Android (separate audio) records sound only through the recognizer. When it fails mid-take the
+// rest of the take is silent: the take is flagged and the user told at once, but nothing is stopped.
+describe('RecordingSession: Voice Follow fails mid-take', () => {
+  const withVf = (vf: VoiceFollowLike, separateAudio: boolean): TakeOptions => ({ scriptId: 's1', voiceFollow: vf, separateAudio });
+
+  it('separate audio: tells the user the sound stopped, keeps recording, and flags the saved take', async () => {
+    const h = setup();
+    const onVoiceFollowFailed = jest.fn();
+    h.session.configure({ ...h.deps, onVoiceFollowFailed });
+    // The recognizer's own "gave up" flag is not set (e.g. a 'network' error it treats as transient).
+    const vf = fakeVoiceFollow({ stoppedEarly: () => false });
+    const rec = await startRecording(h, withVf(vf, true));
+    h.session.voiceFollowFailed();
+    h.session.voiceFollowFailed(); // the same failure reported again is told once
+    expect(onVoiceFollowFailed).toHaveBeenCalledTimes(1);
+    expect(onVoiceFollowFailed).toHaveBeenCalledWith({ audioStopped: true });
+    // Non-destructive: the recorder is not stopped and the take goes on.
+    expect(rec.stopCalls).toBe(0);
+    expect(h.status()).toBe('recording');
+    expect(vf.stop).not.toHaveBeenCalled();
+    await h.session.stop();
+    rec.finish();
+    await flush();
+    expect(h.deps.onTakeSaved).toHaveBeenCalledWith(expect.objectContaining({ notice: 'audio_partial', salvaged: false }));
+  });
+
+  it('shared audio: the camera keeps its own sound, so only Voice Follow is reported and the take is not flagged', async () => {
+    const h = setup();
+    const onVoiceFollowFailed = jest.fn();
+    h.session.configure({ ...h.deps, onVoiceFollowFailed });
+    const rec = await startRecording(h, withVf(fakeVoiceFollow(), false));
+    h.session.voiceFollowFailed();
+    expect(onVoiceFollowFailed).toHaveBeenCalledWith({ audioStopped: false });
+    await h.session.stop();
+    rec.finish();
+    await flush();
+    expect(h.deps.onTakeSaved).toHaveBeenCalledWith(expect.objectContaining({ notice: null }));
+  });
+
+  it('separate audio: a recognizer that does not start means a take without sound, said at once', async () => {
+    const h = setup();
+    const onVoiceFollowFailed = jest.fn();
+    h.session.configure({ ...h.deps, onVoiceFollowFailed });
+    await startRecording(h, withVf(fakeVoiceFollow({ start: jest.fn(async () => false) }), true));
+    expect(onVoiceFollowFailed).toHaveBeenCalledWith({ audioStopped: true });
+    expect(h.status()).toBe('recording');
+  });
+
+  it('ignores a failure with no take, a take without Voice Follow, a take already stopping, or an unmounted screen', async () => {
+    const h = setup();
+    const onVoiceFollowFailed = jest.fn();
+    h.session.configure({ ...h.deps, onVoiceFollowFailed });
+    h.session.voiceFollowFailed();
+    const manualRec = await startRecording(h);
+    h.session.voiceFollowFailed();
+    await h.session.stop();
+    manualRec.finish();
+    await flush();
+
+    const rec = await startRecording(h, withVf(fakeVoiceFollow(), true));
+    await h.session.stop();
+    h.session.voiceFollowFailed(); // late error while stopping: the recognizer is being stopped anyway
+    rec.finish();
+    await flush();
+
+    await startRecording(h, withVf(fakeVoiceFollow(), true));
+    h.session.dispose();
+    h.session.voiceFollowFailed();
+    expect(onVoiceFollowFailed).not.toHaveBeenCalled();
+  });
+});

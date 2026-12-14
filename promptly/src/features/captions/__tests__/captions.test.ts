@@ -12,6 +12,7 @@ import {
   formatSrtTime,
   hasWordLevelTiming,
   MAX_CUE_CHARS,
+  CUE_LINE_CHARS,
   canMergeWithNext,
   mergeWithNext,
   parseSrt,
@@ -546,11 +547,12 @@ describe('cue editing edges', () => {
 
   it('allows a merge up to exactly MAX_CUE_CHARS and refuses unknown ids', () => {
     const pair = (bLength: number): Cue[] => [
-      { id: 'a', startMs: 0, endMs: 1000, text: 'x'.repeat(100) },
+      // One full line, then the next cue (B79: the cap is two lines of CUE_LINE_CHARS).
+      { id: 'a', startMs: 0, endMs: 1000, text: 'x'.repeat(CUE_LINE_CHARS) },
       { id: 'b', startMs: 1000, endMs: 2000, text: 'y'.repeat(bLength) },
     ];
-    expect(canMergeWithNext(pair(MAX_CUE_CHARS - 101), 'a')).toBe(true);
-    expect(canMergeWithNext(pair(MAX_CUE_CHARS - 100), 'a')).toBe(false);
+    expect(canMergeWithNext(pair(MAX_CUE_CHARS - CUE_LINE_CHARS - 1), 'a')).toBe(true);
+    expect(canMergeWithNext(pair(MAX_CUE_CHARS - CUE_LINE_CHARS), 'a')).toBe(false);
     expect(canMergeWithNext(pair(5), 'nope')).toBe(false);
   });
 

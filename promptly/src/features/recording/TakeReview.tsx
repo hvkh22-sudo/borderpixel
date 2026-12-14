@@ -125,7 +125,7 @@ export function TakeReview({ id, isBest, note, onChanged }: Props) {
         accessibilityLabel={t('preview.noteLabel')}
         maxLength={TAKE_NOTE_MAX}
         multiline
-        style={[styles.input, { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border }, contentDirectionStyle(text)]}
+        style={[styles.input, { color: colors.text, backgroundColor: colors.surface, borderColor: colors.inputBorder }, contentDirectionStyle(text)]}
       />
     </View>
   );
@@ -133,5 +133,5 @@ export function TakeReview({ id, isBest, note, onChanged }: Props) {
 
 const styles = StyleSheet.create({
   wrap: { gap: spacing.sm },
-  input: { minHeight: 48, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, fontSize: 16 },
+  input: { minHeight: 48, borderRadius: radius.md, borderWidth: 1, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, fontSize: 16 },
 });

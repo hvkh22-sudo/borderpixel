@@ -3,6 +3,8 @@ import {
   buildLineIndex,
   lineAtY,
   splitScript,
+  splitRenderChunks,
+  RENDER_CHUNK_MAX_CHARS,
   timedStep,
   clampWpm,
   followAnimationMs,
@@ -12,6 +14,7 @@ import {
   remapOffset,
   scrollOffsetForChar,
 } from '../scrollModel';
+import { markSpans } from '../marks';
 
 const lines = [
   { text: 'Hello world, ', y: 0, height: 40 },
@@ -132,6 +135,110 @@ describe('scrollModel', () => {
       expect(idx.lines).toHaveLength(5000);
       expect(performance.now() - t0).toBeLessThan(50);
       expect(lineForChar(idx, big[1234]!.start + 12)).toBe(2469);
+    });
+  });
+
+  describe('render chunks (long lines without line breaks)', () => {
+    const MAX = RENDER_CHUNK_MAX_CHARS;
+    const contiguous = (script: string) => {
+      const chunks = splitRenderChunks(script);
+      for (const c of chunks) {
+        expect(script.slice(c.start, c.end)).toBe(c.text);
+        expect(c.text.length).toBeLessThanOrEqual(MAX);
+      }
+      return chunks;
+    };
+    const sentences = (n: number, words = 12) =>
+      Array.from({ length: n }, (_, i) => `${Array.from({ length: words }, (_, w) => `word${(i * words + w) % 97}`).join(' ')}.`).join(' ');
+
+    it('leaves ordinary hard lines exactly as splitScript does', () => {
+      const script = 'Hello world, this is\n\nteleprompter.\n' + 'x '.repeat(MAX / 2 - 1);
+      expect(splitRenderChunks(script)).toEqual(splitScript(script));
+      expect(splitRenderChunks('')).toEqual([]);
+    });
+
+    it('splits a long paragraph after a sentence end, keeping every character and offset', () => {
+      const para = sentences(200);
+      const chunks = contiguous(para);
+      expect(chunks.length).toBeGreaterThan(para.length / MAX);
+      expect(chunks.map((c) => c.text).join('')).toBe(para);
+      // Every soft break follows a sentence end and its space; the next chunk starts on a word.
+      for (const c of chunks.slice(0, -1)) expect(c.text).toMatch(/\. $/);
+      for (const c of chunks.slice(1)) expect(c.text).toMatch(/^word/);
+    });
+
+    it('keeps the hard lines around a long one, and their newlines, untouched', () => {
+      const script = `Intro\n${sentences(100)}\n\nOutro`;
+      const chunks = contiguous(script);
+      expect(chunks[0]).toEqual({ start: 0, end: 5, text: 'Intro' });
+      expect(chunks.at(-1)).toEqual({ start: script.length - 5, end: script.length, text: 'Outro' });
+      expect(chunks.at(-2)).toEqual({ start: script.length - 6, end: script.length - 6, text: '' });
+      // Soft chunks are contiguous; only hard lines skip their newline.
+      for (let i = 1; i < chunks.length; i++) expect(chunks[i]!.start - chunks[i - 1]!.end).toBeLessThanOrEqual(1);
+      expect(chunks.filter((c, i) => i > 0 && c.start === chunks[i - 1]!.end + 1)).toHaveLength(3);
+    });
+
+    it('falls back to a space when no sentence ends in reach', () => {
+      const para = Array.from({ length: 900 }, (_, i) => `w${i}`).join(' ');
+      const chunks = contiguous(para);
+      expect(chunks.length).toBeGreaterThan(1);
+      for (const c of chunks.slice(0, -1)) expect(c.text).toMatch(/ $/);
+      expect(chunks.map((c) => c.text).join('')).toBe(para);
+    });
+
+    it('never cuts inside an emphasis mark', () => {
+      const emph = `*${'stress these words '.repeat(5).trim()}*`;
+      const para = Array.from({ length: 60 }, (_, i) => (i % 3 === 0 ? emph : `plain words here number ${i}`)).join(' ');
+      const chunks = contiguous(para);
+      expect(chunks.length).toBeGreaterThan(1);
+      for (const c of chunks) {
+        const stars = (c.text.match(/\*/g) ?? []).length;
+        expect(stars % 2).toBe(0);
+      }
+    });
+
+    it('splits text without spaces (Chinese, Japanese) after its punctuation, else between characters', () => {
+      const zh = '这是一个很长的句子没有空格'.repeat(10) + '。';
+      const para = zh.repeat(20);
+      const chunks = contiguous(para);
+      expect(chunks.length).toBeGreaterThan(1);
+      for (const c of chunks.slice(0, -1)) expect(c.text.endsWith('。')).toBe(true);
+      const noPunct = '字'.repeat(MAX * 3);
+      expect(contiguous(noPunct).map((c) => c.text.length)).toEqual([MAX, MAX, MAX]);
+    });
+
+    it('a cut between characters never changes how reading marks parse', () => {
+      const kinds = (text: string) => markSpans(text).flatMap((s) => Array.from({ length: s.end - s.start }, () => s.kind));
+      for (const line of [
+        `${'a'.repeat(MAX)}*b*-${'c'.repeat(MAX)}`, // `*` after a letter is no mark in the whole line
+        `${'x'.repeat(MAX - 6)}https://${'y'.repeat(MAX)}`, // `//` after `:` is a URL, not a pause
+      ]) {
+        const chunks = contiguous(line);
+        expect(chunks.flatMap((c) => kinds(c.text))).toEqual(kinds(line));
+      }
+    });
+
+    it('never splits a surrogate pair or a combining mark from its letter', () => {
+      const emoji = '😀'.repeat(MAX);
+      for (const c of contiguous(emoji)) expect(c.text.length % 2).toBe(0);
+      const hebrew = 'שָׁ'.repeat(MAX);
+      for (const c of contiguous(hebrew).slice(1)) expect(c.text).toMatch(/^ש/u);
+    });
+
+    it('maps characters to lines across soft chunks like the single-text index', () => {
+      const para = sentences(60);
+      const chunks = splitRenderChunks(para);
+      // Each chunk reports two lines of half its text.
+      const layouts = chunks.map((c, i) => {
+        const h = Math.ceil(c.text.length / 2);
+        return { y: i * 80, lines: [{ text: c.text.slice(0, h), y: 0, height: 40 }, { text: c.text.slice(h), y: 40, height: 40 }] };
+      });
+      const idx = buildChunkedLineIndex(chunks, layouts)!;
+      const single = buildLineIndex(layouts.flatMap((l) => l.lines.map((x) => ({ ...x, y: l.y + x.y }))));
+      expect(idx.starts).toEqual(single.starts);
+      for (let c = 0; c <= para.length; c += 7) {
+        expect(scrollOffsetForChar(idx, c, 400, 0.3, 120)).toBe(scrollOffsetForChar(single, c, 400, 0.3, 120));
+      }
     });
   });
 

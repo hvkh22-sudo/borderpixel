@@ -63,8 +63,10 @@ material scope change):
   this. Merging needs a native concat step.
 - **Gaze nudge back to the lens** (Prompty, on the device). It would need face tracking.
 - **Vertical and horizontal versions in one take** (Creator Cam). This is a different camera pipeline.
-- **SRT export.** Promptly has a caption burn-in path, and a gate exists in `entitlements.ts`. Whether a
-  user-facing .srt file export ships was not re-checked tonight.
+- ~~**SRT export.**~~ **Shipped** (re-checked 2026-12-13, B91): the export screen shares the captions as an
+  .srt file (`export-share-srt` in `src/app/export/[id].tsx`, flow 05), free for everyone, and it is the
+  1.0 build's only captions export (burn-in is off in the store build). No gate in `entitlements.ts`
+  covers it.
 
 ## Where Promptly is ahead (claims to verify on a device before marketing)
 

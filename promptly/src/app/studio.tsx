@@ -216,7 +216,7 @@ export default function Studio() {
     if (config.supportEmail) void Linking.openURL(`mailto:${config.supportEmail}?subject=${encodeURIComponent(`AI draft report (${tool})`)}`);
   };
 
-  const inputStyle = [styles.input, typography.body, { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border }];
+  const inputStyle = [styles.input, typography.body, { color: colors.text, backgroundColor: colors.surface, borderColor: colors.inputBorder }];
 
   return (
     <Screen keyboard>
@@ -374,7 +374,7 @@ function VersionList({ versions, onRestore }: { versions: ScriptVersionRow[]; on
 const styles = StyleSheet.create({
   tools: { gap: spacing.md },
   form: { gap: spacing.md },
-  input: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.md, padding: spacing.md, minHeight: 48 },
+  input: { borderWidth: 1, borderRadius: radius.md, padding: spacing.md, minHeight: 48 },
   multi: { minHeight: 96, textAlignVertical: 'top' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: { paddingHorizontal: spacing.md, minHeight: touchTarget, justifyContent: 'center', borderRadius: radius.pill, borderWidth: 1 },

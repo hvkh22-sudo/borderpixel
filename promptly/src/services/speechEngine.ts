@@ -21,6 +21,7 @@ import { Platform } from 'react-native';
 
 import { type AudioTiming, serializeAudioTiming, withSegment } from '../features/recording/audioTiming';
 import type { PersistedAudio, SpeechEngine, SpeechErrorCode, SpeechStartOptions } from '../features/voice-follow/voiceFollowController';
+import { track } from './analytics';
 
 /** Writes text to a file URI (replaced in tests). Best effort: a failure only loses the timing file. */
 export type TimingWriter = (uri: string, text: string) => void;
@@ -246,6 +247,7 @@ export async function ensureSpeechPermission(): Promise<boolean> {
   if (current.granted) return true;
   if (!current.canAskAgain) return false;
   const res = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+  track({ name: 'permission_result', permission: 'speech', granted: res.granted });
   return res.granted;
 }
 

@@ -2,10 +2,11 @@ import { useEvent } from 'expo';
 import { router, useLocalSearchParams } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, FlatList, Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button } from '../../components/Button';
+import { DelayedLoading } from '../../components/DelayedLoading';
 import { IconButton } from '../../components/IconButton';
 import { ListRow } from '../../components/ListRow';
 import { Segmented } from '../../components/Segmented';
@@ -15,6 +16,7 @@ import { CaptionStylePicker } from '../../features/captions/CaptionStylePicker';
 import {
   activeWordIndex,
   assessTranscript,
+  capCueLines,
   cueHasWordTiming,
   correctWithScript,
   cueAt,
@@ -92,7 +94,9 @@ export default function CaptionsEditor() {
       if (r?.scriptId) setScriptBody((await repos.scripts.get(r.scriptId).catch(() => null))?.body ?? '');
       // Saved with no cues left: start over from "Generate" instead of an empty editor.
       if (r?.cues?.length) {
-        setCues(r.cues);
+        // Cues saved before the two-line cap are split here, so the list matches the preview and no
+        // field holds more than its maxLength (Android would cut the text to fit).
+        setCues(capCueLines(r.cues));
         setStyleId(r.captionStyle ?? 'clean');
         setPosition(r.captionPosition);
         setPhase('ready');
@@ -176,7 +180,7 @@ export default function CaptionsEditor() {
   /** Saves the captions; on a failed write (e.g. a full disk) says so and keeps the edits. */
   const persist = async (): Promise<boolean> => {
     try {
-      await (await getRepositories()).recordings.saveCaptions(id, normalizeCueTexts(cues), styleId, position);
+      await (await getRepositories()).recordings.saveCaptions(id, capCueLines(normalizeCueTexts(cues)), styleId, position);
       return true;
     } catch (e) {
       logDiagnostic('storage', 'captions_save_failed', e);
@@ -188,6 +192,14 @@ export default function CaptionsEditor() {
     if (!(await persist())) return;
     setDirty(false);
     router.back();
+  };
+  /** Back to the Generate step; hand edits not yet saved are only thrown away after asking. */
+  const regenerate = () => {
+    if (!dirty) return setPhase('idle');
+    Alert.alert(t('captions.regenerateTitle'), t('captions.regenerateBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('captions.regenerate'), style: 'destructive', onPress: () => setPhase('idle') },
+    ]);
   };
   const editCues = (f: (c: Cue[]) => Cue[]) => {
     setCues(f);
@@ -233,6 +245,9 @@ export default function CaptionsEditor() {
 
   const nowMs = time.currentTime * 1000;
   const active = cueAt(cues, nowMs);
+  // The overlay shows what the video and the SRT will get: cues longer than two lines are split there.
+  const shownCues = useMemo(() => capCueLines(cues), [cues]);
+  const shown = cueAt(shownCues, nowMs);
   const highlightOn = burnInOk && wordHighlight;
   const anyWordTiming = cues.some(cueHasWordTiming);
   const highlightHint = !CAPTION_STYLES[styleId].highlightColor
@@ -270,18 +285,21 @@ export default function CaptionsEditor() {
       <View style={styles.video} onLayout={(e) => setFrameWidth(e.nativeEvent.layout.width)}>
         {uri ? <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls /> : null}
         <CaptionPreview
-          text={active?.text ?? null}
+          text={shown?.text ?? null}
           // Without burn-in the style picker is hidden, so a style saved earlier (e.g. a Pro one) is not
           // shown here either; it stays stored for a build that can burn it in.
           styleId={burnInOk ? styleId : 'clean'}
           position={position}
           frameWidth={frameWidth}
-          activeWord={highlightOn && active ? activeWordIndex(active, nowMs) : -1}
+          activeWord={highlightOn && shown ? activeWordIndex(shown, nowMs) : -1}
         />
       </View>
       {phase !== 'ready' ? (
         <View style={styles.generate}>
-          {phase === 'working' ? (
+          {!rec ? (
+            // Still reading the take: a Generate button now would do nothing.
+            <DelayedLoading testID="captions-loading" />
+          ) : phase === 'working' ? (
             <>
               <ActivityIndicator color={colors.primary} />
               <Text testID="captions-working" muted accessibilityLiveRegion="polite">
@@ -353,7 +371,7 @@ export default function CaptionsEditor() {
             <IconButton icon="play-back" iconStyle={flipInRtl()} label={t('a11y.shiftEarlier')} onPress={() => editCues((c) => shiftAll(c, -100))} />
             <IconButton icon="play-forward" iconStyle={flipInRtl()} label={t('a11y.shiftLater')} onPress={() => editCues((c) => shiftAll(c, 100))} />
           </View>
-          <Button testID="captions-regenerate" label={t('captions.regenerate')} icon="refresh" variant="ghost" onPress={() => setPhase('idle')} />
+          <Button testID="captions-regenerate" label={t('captions.regenerate')} icon="refresh" variant="ghost" onPress={regenerate} />
         </View>
       )}
     </View>
@@ -402,7 +420,9 @@ export default function CaptionsEditor() {
             <TextInput
               maxFontSizeMultiplier={MAX_FONT_SCALE}
               value={item.text}
-              maxLength={MAX_CUE_CHARS}
+              // Never shorter than the text already there: maxLength counts UTF-16 units, so a cue with
+              // emoji can fit two lines and still be longer, and Android cuts text past maxLength.
+              maxLength={Math.max(MAX_CUE_CHARS, item.text.length)}
               onChangeText={(v) => editCues((c) => updateCueText(c, item.id, v))}
               style={[styles.cueInput, { color: colors.text }, contentDirectionStyle(item.text)]}
               multiline

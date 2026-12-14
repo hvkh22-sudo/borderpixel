@@ -1,0 +1,272 @@
+/**
+ * Teleprompter interaction contract: the imperative handle (restart, nudgeLines, jumpToChar),
+ * tap-to-jump, dragging, timed scrolling to the end and the reflow remap after a layout change.
+ * Layout is reported by hand (Jest has no native text layout); scrolling is read back from the
+ * live animated style.
+ */
+import { createRef } from 'react';
+import { act, render, screen } from '@testing-library/react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { createGestureController } from 'react-native-gesture-handler/jest-utils';
+
+import { DEFAULT_PROMPTER, type PrompterSettings, type ScrollMode } from '../../../state/settings';
+import { Teleprompter, type TeleprompterHandle } from '../Teleprompter';
+
+const mockReducedMotion = { value: false };
+jest.mock('react-native-reanimated', () => {
+  const actual = jest.requireActual('react-native-reanimated');
+  return { __esModule: true, ...actual, default: actual.default, useReducedMotion: () => mockReducedMotion.value };
+});
+
+const SHORT = 'One two three four\n\nFive six';
+const LH = 40;
+const VIEWPORT = 500;
+const TOP_PAD = VIEWPORT * DEFAULT_PROMPTER.readingLine;
+/** Chunk 0 wraps into two lines, chunk 1 is the blank line, chunk 2 one line: content 160 high. */
+const LAYOUT = (lh = LH) => [
+  { y: 0, lines: [{ text: 'One two ', y: 0, height: lh }, { text: 'three four', y: lh, height: lh }] },
+  { y: 2 * lh, lines: [{ text: ' ', y: 0, height: lh }] },
+  { y: 3 * lh, lines: [{ text: 'Five six', y: 0, height: lh }] },
+];
+
+interface Opts {
+  mode?: ScrollMode;
+  playing?: boolean;
+  settings?: Partial<PrompterSettings>;
+  onTapChar?: (c: number) => void;
+  onUserScroll?: () => void;
+  onEnd?: () => void;
+}
+
+function chunkTexts() {
+  return screen.root!.queryAll((n) => typeof n.type === 'string' && typeof n.props.onTextLayout === 'function');
+}
+
+function offset(): number {
+  const n = screen.root!.queryAll((x) => x.props.jestAnimatedStyle != null)[0]!;
+  const transform = n.props.jestAnimatedStyle.value.transform as { translateY?: number }[];
+  return TOP_PAD - transform.find((t) => 'translateY' in t)!.translateY!;
+}
+
+/** Runs synchronous work (handle calls, gesture events) inside an awaited act scope. */
+const run = (fn: () => void) =>
+  act(async () => {
+    fn();
+  });
+
+const settle = (ms = 500) => act(async () => new Promise((res) => setTimeout(res, ms)));
+
+async function reportLayout(layout = LAYOUT()) {
+  await act(async () => {
+    chunkTexts().forEach((n, i) => {
+      n.props.onLayout({ nativeEvent: { layout: { x: 0, y: layout[i]!.y, width: 300, height: layout[i]!.lines.length * LH } } });
+      n.props.onTextLayout({ nativeEvent: { lines: layout[i]!.lines } });
+    });
+    await new Promise((res) => setTimeout(res, 5));
+  });
+}
+
+async function mount(opts: Opts = {}) {
+  const ref = createRef<TeleprompterHandle>();
+  const ui = (o: Opts) => (
+    <GestureHandlerRootView>
+      <Teleprompter
+        ref={ref}
+        script={SHORT}
+        settings={{ ...DEFAULT_PROMPTER, ...o.settings }}
+        mode={o.mode ?? 'manual'}
+        playing={o.playing ?? false}
+        followCharOffset={null}
+        onTapChar={o.onTapChar}
+        onUserScroll={o.onUserScroll}
+        onEnd={o.onEnd}
+      />
+    </GestureHandlerRootView>
+  );
+  const r = await render(ui(opts));
+  const viewport = screen.root!.queryAll((n) => typeof n.props.onLayout === 'function' && n.props.accessibilityRole === 'text')[0]!;
+  await act(async () => viewport.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 300, height: VIEWPORT } } }));
+  await reportLayout();
+  return { ref, rerender: (o: Opts) => act(async () => r.rerender(ui({ ...opts, ...o }))) };
+}
+
+describe('Teleprompter imperative handle', () => {
+  it('restart glides back to the top from anywhere', async () => {
+    const { ref } = await mount();
+    await run(() => ref.current!.jumpToChar(SHORT.indexOf('Five')));
+    await settle();
+    expect(offset()).toBeCloseTo(140);
+    await run(() => ref.current!.restart());
+    await settle();
+    expect(offset()).toBeCloseTo(0);
+  });
+
+  it('nudgeLines moves by whole prompter lines and stays inside the script', async () => {
+    const { ref } = await mount();
+    const lh = DEFAULT_PROMPTER.fontSize * DEFAULT_PROMPTER.lineHeight;
+    await run(() => ref.current!.nudgeLines(2));
+    await settle();
+    expect(offset()).toBeCloseTo(2 * lh);
+    await run(() => ref.current!.nudgeLines(-1));
+    await settle();
+    expect(offset()).toBeCloseTo(lh);
+    await run(() => ref.current!.nudgeLines(100));
+    await settle();
+    expect(offset()).toBeCloseTo(160); // the content height
+    await run(() => ref.current!.nudgeLines(-100));
+    await settle();
+    expect(offset()).toBeCloseTo(0);
+  });
+
+  it('jumpToChar does nothing before the layout is known', async () => {
+    const ref = createRef<TeleprompterHandle>();
+    await render(
+      <GestureHandlerRootView>
+        <Teleprompter ref={ref} script={SHORT} settings={DEFAULT_PROMPTER} mode="manual" playing={false} followCharOffset={null} />
+      </GestureHandlerRootView>,
+    );
+    await run(() => ref.current!.jumpToChar(SHORT.indexOf('Five')));
+    await settle();
+    // No viewport yet either (top padding 0): the content has not moved.
+    expect(TOP_PAD - offset()).toBe(0);
+  });
+
+  it('jumps instantly with reduced motion', async () => {
+    mockReducedMotion.value = true;
+    try {
+      const { ref } = await mount();
+      await run(() => ref.current!.jumpToChar(SHORT.indexOf('Five')));
+      await settle(20);
+      expect(offset()).toBeCloseTo(140);
+    } finally {
+      mockReducedMotion.value = false;
+    }
+  });
+});
+
+describe('Teleprompter tap-to-jump', () => {
+  it('reports the first character of the tapped line, counting the current scroll', async () => {
+    const onTapChar = jest.fn();
+    const { ref } = await mount({ onTapChar });
+    const tap = createGestureController('teleprompter-tap');
+    // The reading line is the top of the first line at offset 0: y = TOP_PAD + 50 is 'three four'.
+    await run(() => {
+      tap.begin({ x: 10, y: TOP_PAD + 50 });
+      tap.activate({ x: 10, y: TOP_PAD + 50 });
+      tap.end({ x: 10, y: TOP_PAD + 50 });
+    });
+    expect(onTapChar).toHaveBeenLastCalledWith(SHORT.indexOf('three'));
+
+    await run(() => ref.current!.jumpToChar(SHORT.indexOf('Five')));
+    await settle();
+    // Scrolled by 140: a point 10 above the reading line is content y 130, inside 'Five six' (120..160).
+    await run(() => {
+      tap.begin({ x: 10, y: TOP_PAD - 10 });
+      tap.activate({ x: 10, y: TOP_PAD - 10 });
+      tap.end({ x: 10, y: TOP_PAD - 10 });
+    });
+    expect(onTapChar).toHaveBeenLastCalledWith(SHORT.indexOf('Five'));
+  });
+
+  it('ignores a tap above the text', async () => {
+    const onTapChar = jest.fn();
+    await mount({ onTapChar });
+    const tap = createGestureController('teleprompter-tap');
+    await run(() => {
+      tap.begin({ x: 10, y: 5 });
+      tap.activate({ x: 10, y: 5 });
+      tap.end({ x: 10, y: 5 });
+    });
+    expect(onTapChar).not.toHaveBeenCalled();
+  });
+
+  it('does not throw for a tap without an onTapChar handler', async () => {
+    await mount();
+    const tap = createGestureController('teleprompter-tap');
+    await expect(
+      run(() => {
+        tap.begin({ x: 10, y: TOP_PAD + 10 });
+        tap.activate({ x: 10, y: TOP_PAD + 10 });
+        tap.end({ x: 10, y: TOP_PAD + 10 });
+      }),
+    ).resolves.toBeUndefined();
+  });
+});
+
+describe('Teleprompter drag', () => {
+  it('drags the text with the finger, clamped to the script, and reports the end of the drag', async () => {
+    const onUserScroll = jest.fn();
+    await mount({ mode: 'timed', onUserScroll });
+    const pan = createGestureController('teleprompter-pan');
+    await run(() => {
+      pan.begin({ translationY: 0 });
+      pan.activate({ translationY: 0 });
+      pan.update({ translationY: -60 });
+    });
+    expect(offset()).toBeCloseTo(60);
+    await run(() => pan.update({ translationY: -10 }));
+    expect(offset()).toBeCloseTo(10);
+    await run(() => pan.update({ translationY: 290 }));
+    expect(offset()).toBe(0);
+    await run(() => pan.update({ translationY: -1000 }));
+    expect(offset()).toBeCloseTo(160);
+    expect(onUserScroll).not.toHaveBeenCalled();
+    await run(() => pan.end({ translationY: -1000, velocityY: 0 }));
+    await settle(20);
+    expect(onUserScroll).toHaveBeenCalledTimes(1);
+    // Timed mode: no fling, the text stays where the finger left it.
+    expect(offset()).toBeCloseTo(160);
+  });
+
+  it('flings with decay in manual mode, inside the script', async () => {
+    const onUserScroll = jest.fn();
+    await mount({ mode: 'manual', onUserScroll });
+    const pan = createGestureController('teleprompter-pan');
+    await run(() => {
+      pan.begin({ translationY: 0 });
+      pan.activate({ translationY: 0 });
+      pan.update({ translationY: -20 });
+      pan.end({ translationY: -20, velocityY: -3000 });
+    });
+    await settle(1500);
+    expect(onUserScroll).toHaveBeenCalledTimes(1);
+    expect(offset()).toBeGreaterThan(20);
+    expect(offset()).toBeLessThanOrEqual(160);
+  });
+});
+
+describe('Teleprompter timed mode', () => {
+  it('scrolls while playing and reports the end once', async () => {
+    const onEnd = jest.fn();
+    const { rerender } = await mount({ mode: 'timed', playing: false, onEnd, settings: { wpm: 600 } });
+    await settle(100);
+    expect(offset()).toBe(0);
+    await rerender({ playing: true });
+    await settle(2500);
+    expect(offset()).toBeCloseTo(160);
+    expect(onEnd).toHaveBeenCalledTimes(1);
+    await settle(200);
+    expect(onEnd).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Teleprompter reflow', () => {
+  it('stays on the same text when the lines get taller (font size or rotation)', async () => {
+    const { ref } = await mount();
+    await run(() => ref.current!.jumpToChar(SHORT.indexOf('Five')));
+    await settle();
+    expect(offset()).toBeCloseTo(140);
+    // Same text, every line twice as tall: 'Five six' is now 240..320, its centre 280.
+    await reportLayout(LAYOUT(2 * LH));
+    expect(offset()).toBeCloseTo(280);
+  });
+
+  it('does not move the view on a layout report that changes nothing', async () => {
+    const { ref } = await mount();
+    await run(() => ref.current!.nudgeLines(1));
+    await settle();
+    const before = offset();
+    await reportLayout();
+    expect(offset()).toBeCloseTo(before);
+  });
+});

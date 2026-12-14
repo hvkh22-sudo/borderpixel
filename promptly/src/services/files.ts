@@ -5,8 +5,6 @@
  */
 import { Directory, File, Paths } from 'expo-file-system';
 
-import { MIN_FREE_BYTES_TO_RECORD } from '../features/recording/recordingMachine';
-
 export function recordingsDir(): Directory {
   const dir = new Directory(Paths.document, 'recordings');
   if (!dir.exists) dir.create({ intermediates: true });
@@ -84,10 +82,6 @@ export function availableBytes(): number {
   } catch {
     return Number.POSITIVE_INFINITY;
   }
-}
-
-export function hasRoomToRecord(): boolean {
-  return availableBytes() >= MIN_FREE_BYTES_TO_RECORD;
 }
 
 /**

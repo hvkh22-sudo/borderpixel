@@ -7,7 +7,6 @@ import {
   deleteRecordingFile,
   fileSizeAt,
   findOrphanRecordings,
-  hasRoomToRecord,
   isAudioSidecarOf,
   isInsideRecordings,
   recordingNameIfInside,
@@ -74,7 +73,6 @@ jest.mock('expo-file-system', () => {
   };
   return { File, Directory, Paths };
 });
-jest.mock('../../features/recording/recordingMachine', () => ({ MIN_FREE_BYTES_TO_RECORD: 0 }));
 
 const dir = 'file:///docs/recordings/';
 const names = () => [...mockFs.keys()].map((u) => u.slice(dir.length)).sort();
@@ -291,7 +289,6 @@ test('paths, scratch files and free space helpers', () => {
   expect(scratchFile('x.mp4').uri).toBe('file:///cache/scratch/x.mp4');
   mockDisk.free = 123;
   expect(availableBytes()).toBe(123);
-  expect(hasRoomToRecord()).toBe(true);
   mockDisk.free = () => {
     throw new Error('unsupported');
   };

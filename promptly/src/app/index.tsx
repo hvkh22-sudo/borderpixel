@@ -16,7 +16,7 @@ import { FirstRunChecklist } from '../features/onboarding/FirstRunChecklist';
 import { sampleScriptFor } from '../features/scripts/sample';
 import { estimateSpeakingSeconds } from '../features/voice-follow/text';
 import { useFocusData } from '../hooks/useAsyncData';
-import { currentLanguage, formatClock, formatDuration, t } from '../localization/i18n';
+import { currentLanguage, formatClock, formatDateTime, formatDuration, t } from '../localization/i18n';
 import { flipInRtl } from '../localization/layoutDirection';
 import { track } from '../services/analytics';
 import { APP_NAME } from '../services/config';
@@ -204,13 +204,13 @@ export default function Home() {
               <Button testID="home-see-all-takes" label={t('home.seeAll')} variant="ghost" onPress={() => router.push('/takes')} />
             </View>
             {data.takes.map((r) => (
-              <Card key={r.id} testID="home-take-item" onPress={() => router.push(`/take/${r.id}`)} accessibilityLabel={[new Date(r.createdAt).toLocaleString(), formatClock(r.durationMs), r.hasCues ? t('takes.captioned') : null].filter(Boolean).join(', ')}>
+              <Card key={r.id} testID="home-take-item" onPress={() => router.push(`/take/${r.id}`)} accessibilityLabel={[formatDateTime(r.createdAt), formatClock(r.durationMs), r.hasCues ? t('takes.captioned') : null].filter(Boolean).join(', ')}>
                 <View style={styles.takeRow}>
                   <View style={[styles.thumb, { backgroundColor: colors.surfaceRaised }]}>
                     <Ionicons name="play" size={18} color={colors.text} />
                   </View>
                   <View style={styles.flex}>
-                    <Text variant="callout">{new Date(r.createdAt).toLocaleString()}</Text>
+                    <Text variant="callout">{formatDateTime(r.createdAt)}</Text>
                     <Text variant="caption" muted>
                       {formatClock(r.durationMs)}
                       {r.hasCues ? ` · ${t('takes.captioned')}` : ''}

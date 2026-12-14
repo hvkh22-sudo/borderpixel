@@ -57,6 +57,33 @@ export const MIGRATIONS: string[] = [
   // Take review: one "best take" per script and a short private note per take.
   `ALTER TABLE recordings ADD COLUMN is_best INTEGER NOT NULL DEFAULT 0;
    ALTER TABLE recordings ADD COLUMN note TEXT;`,
+  // One row per recording file. A race between orphan recovery and a take's own save could
+  // register a file twice. Keep the earliest row (the one getByFileName, and so the take screen,
+  // resolved), fill in what only a duplicate knew (script, length, size, captions, note, marks),
+  // drop the duplicate rows (never a file), then let the database refuse a second row.
+  `UPDATE recordings SET
+     script_id = COALESCE(script_id, (SELECT d.script_id FROM recordings d WHERE d.file_name = recordings.file_name AND d.script_id IS NOT NULL ORDER BY d.rowid LIMIT 1)),
+     duration_ms = (SELECT MAX(d.duration_ms) FROM recordings d WHERE d.file_name = recordings.file_name),
+     width = COALESCE(width, (SELECT d.width FROM recordings d WHERE d.file_name = recordings.file_name AND d.width IS NOT NULL ORDER BY d.rowid LIMIT 1)),
+     height = COALESCE(height, (SELECT d.height FROM recordings d WHERE d.file_name = recordings.file_name AND d.height IS NOT NULL ORDER BY d.rowid LIMIT 1)),
+     captions_json = CASE WHEN captions_json IS NOT NULL AND captions_json NOT IN ('', '[]') THEN captions_json
+       ELSE COALESCE((SELECT d.captions_json FROM recordings d WHERE d.file_name = recordings.file_name AND d.captions_json IS NOT NULL AND d.captions_json NOT IN ('', '[]') ORDER BY d.rowid LIMIT 1), captions_json) END,
+     caption_style = CASE WHEN captions_json IS NOT NULL AND captions_json NOT IN ('', '[]') THEN caption_style
+       WHEN EXISTS (SELECT 1 FROM recordings d WHERE d.file_name = recordings.file_name AND d.captions_json IS NOT NULL AND d.captions_json NOT IN ('', '[]'))
+         THEN (SELECT d.caption_style FROM recordings d WHERE d.file_name = recordings.file_name AND d.captions_json IS NOT NULL AND d.captions_json NOT IN ('', '[]') ORDER BY d.rowid LIMIT 1)
+       ELSE caption_style END,
+     caption_position = CASE WHEN captions_json IS NOT NULL AND captions_json NOT IN ('', '[]') THEN caption_position
+       WHEN EXISTS (SELECT 1 FROM recordings d WHERE d.file_name = recordings.file_name AND d.captions_json IS NOT NULL AND d.captions_json NOT IN ('', '[]'))
+         THEN (SELECT d.caption_position FROM recordings d WHERE d.file_name = recordings.file_name AND d.captions_json IS NOT NULL AND d.captions_json NOT IN ('', '[]') ORDER BY d.rowid LIMIT 1)
+       ELSE caption_position END,
+     note = COALESCE(note, (SELECT d.note FROM recordings d WHERE d.file_name = recordings.file_name AND d.note IS NOT NULL ORDER BY d.rowid LIMIT 1)),
+     saved_to_library = (SELECT MAX(d.saved_to_library) FROM recordings d WHERE d.file_name = recordings.file_name),
+     is_best = (SELECT MAX(d.is_best) FROM recordings d WHERE d.file_name = recordings.file_name),
+     audio_missing = (SELECT MAX(d.audio_missing) FROM recordings d WHERE d.file_name = recordings.file_name),
+     status = CASE WHEN EXISTS (SELECT 1 FROM recordings d WHERE d.file_name = recordings.file_name AND d.status = 'ready') THEN 'ready' ELSE status END
+   WHERE rowid IN (SELECT MIN(rowid) FROM recordings GROUP BY file_name HAVING COUNT(*) > 1);
+   DELETE FROM recordings WHERE rowid NOT IN (SELECT MIN(rowid) FROM recordings GROUP BY file_name);
+   CREATE UNIQUE INDEX IF NOT EXISTS idx_recordings_file_name ON recordings(file_name);`,
 ];
 
 export async function migrate(db: SqlExecutor): Promise<number> {

@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { PurchasesPackage } from 'react-native-purchases';
 
@@ -13,7 +13,7 @@ import { LIMITS, annualSavingsPercent, deriveAccess, paywallPlan } from '../feat
 import { announce, useAnnounce } from '../hooks/useAnnounce';
 import { t, type TKey } from '../localization/i18n';
 import { aiAvailable } from '../services/ai';
-import { track } from '../services/analytics';
+import { track, type PaywallTrigger } from '../services/analytics';
 import { config } from '../services/config';
 import { support } from '../services/deviceSupport';
 import { logDiagnostic } from '../services/diagnosticsLog';
@@ -29,9 +29,17 @@ type PlanKey = 'monthly' | 'annual' | 'lifetime';
 const KNOWN_TRIGGERS = ['voiceFollow', 'firstExport'] as const;
 const isKnownTrigger = (v: string | undefined): v is (typeof KNOWN_TRIGGERS)[number] => (KNOWN_TRIGGERS as readonly (string | undefined)[]).includes(v);
 
+// B86: above this text scale (same threshold as the sheets' large-text detents) or below this window
+// height (a phone in landscape), a pinned purchase area would cover about half the screen, so it
+// scrolls with the plans instead, right after them.
+const INLINE_PURCHASE_FONT_SCALE = 1.3;
+const INLINE_PURCHASE_MAX_HEIGHT = 500;
+
 export default function Paywall() {
   const { trigger } = useLocalSearchParams<{ trigger?: string }>();
   const { colors } = useTheme();
+  const { fontScale, height } = useWindowDimensions();
+  const inlinePurchase = fontScale > INLINE_PURCHASE_FONT_SCALE || height < INLINE_PURCHASE_MAX_HEIGHT;
   const access = useAccess((s) => s.access);
   const plan = paywallPlan(access);
   const [packages, setPackages] = useState<PaywallPackages | null>(null);
@@ -40,6 +48,16 @@ export default function Paywall() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   useAnnounce(message);
+  // B97: a close without a purchase or a restore that found Pro is reported once, on unmount.
+  const trackedTrigger: PaywallTrigger = isKnownTrigger(trigger) ? trigger : 'general';
+  const triggerRef = useRef(trackedTrigger);
+  const gotProRef = useRef(false);
+  useEffect(
+    () => () => {
+      if (!gotProRef.current) track({ name: 'paywall_dismissed', trigger: triggerRef.current });
+    },
+    [],
+  );
 
   const fetchOffering = () =>
     fetchPackages()
@@ -57,9 +75,10 @@ export default function Paywall() {
     void fetchOffering();
   };
   useEffect(() => {
-    track({ name: 'paywall_viewed', trigger: isKnownTrigger(trigger) ? trigger : 'general' });
+    triggerRef.current = trackedTrigger;
+    track({ name: 'paywall_viewed', trigger: trackedTrigger });
     void fetchOffering();
-  }, [trigger]);
+  }, [trackedTrigger]);
 
   const options: { key: PlanKey; pkg: PurchasesPackage | null; label: string; price: string; detail?: string; badge?: string }[] = [];
   if (packages && plan.showSubscriptions) {
@@ -101,6 +120,7 @@ export default function Paywall() {
     setBusy(false);
     if (res.status !== 'purchased') track({ name: 'purchase_failed', product: selected, reason: res.status });
     if (res.status === 'purchased') {
+      gotProRef.current = true;
       useAccess.getState().setAccess(deriveAccess(res.info));
       track({ name: 'purchase_completed', product: selected });
       router.back();
@@ -125,6 +145,7 @@ export default function Paywall() {
       useAccess.getState().setAccess(a);
       track({ name: 'purchase_restored', found: a.isPro });
       if (a.isPro) {
+        gotProRef.current = true;
         // Pro is back: this paywall would only sell what the user owns. Announced here because the
         // screen closes before a message on it could be read (TalkBack has no live region left).
         announce(t('paywall.restored'), 'all');
@@ -149,6 +170,26 @@ export default function Paywall() {
     ...(support.voiceFollow().ok ? [t('paywall.benefit1')] : []),
     ...(aiOn ? [selected === 'lifetime' ? t('paywall.benefitLifetimeAi', { n: LIMITS.lifetimeAiCreditGrant }) : t('paywall.benefit3')] : []),
   ];
+
+  // Guideline 3.1.2: the purchase button, the selected plan's terms and the legal links stay together,
+  // pinned below the plans or (B86, large text and landscape) at the end of the scroll view.
+  const purchaseArea = (
+    <View style={inlinePurchase ? styles.purchaseInline : [styles.footer, { borderTopColor: colors.border }]}>
+      <Button
+        testID="paywall-subscribe"
+        // Says what the tap does (App Review and Play police vague purchase buttons).
+        label={!chosen ? t('paywall.subscribe') : chosen.key === 'lifetime' ? t('paywall.buyLifetime') : t('paywall.subscribeNow')}
+        size="lg" onPress={buy} loading={busy} disabled={options.length === 0} />
+      <Button testID="paywall-restore" label={t('paywall.restore')} variant="ghost" onPress={doRestore} disabled={busy} />
+      <Text testID="paywall-legal" variant="caption" muted center>
+        {legal}
+      </Text>
+      <View style={styles.links}>
+        {config.termsUrl ? <Button testID="paywall-terms" label={t('paywall.terms')} variant="ghost" onPress={() => Linking.openURL(config.termsUrl)} /> : null}
+        {config.privacyUrl ? <Button testID="paywall-privacy" label={t('paywall.privacy')} variant="ghost" onPress={() => Linking.openURL(config.privacyUrl)} /> : null}
+      </View>
+    </View>
+  );
 
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: colors.background }]}>
@@ -233,22 +274,9 @@ export default function Paywall() {
             {message}
           </Text>
         ) : null}
+        {inlinePurchase ? purchaseArea : null}
       </ScrollView>
-      <View style={[styles.footer, { borderTopColor: colors.border }]}>
-        <Button
-          testID="paywall-subscribe"
-          // Says what the tap does (App Review and Play police vague purchase buttons).
-          label={!chosen ? t('paywall.subscribe') : chosen.key === 'lifetime' ? t('paywall.buyLifetime') : t('paywall.subscribeNow')}
-          size="lg" onPress={buy} loading={busy} disabled={options.length === 0} />
-        <Button testID="paywall-restore" label={t('paywall.restore')} variant="ghost" onPress={doRestore} disabled={busy} />
-        <Text testID="paywall-legal" variant="caption" muted center>
-          {legal}
-        </Text>
-        <View style={styles.links}>
-          {config.termsUrl ? <Button testID="paywall-terms" label={t('paywall.terms')} variant="ghost" onPress={() => Linking.openURL(config.termsUrl)} /> : null}
-          {config.privacyUrl ? <Button testID="paywall-privacy" label={t('paywall.privacy')} variant="ghost" onPress={() => Linking.openURL(config.privacyUrl)} /> : null}
-        </View>
-      </View>
+      {inlinePurchase ? null : purchaseArea}
     </SafeAreaView>
   );
 }
@@ -264,7 +292,9 @@ const styles = StyleSheet.create({
   options: { gap: spacing.md },
   option: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, borderWidth: 2 },
   badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.sm },
-  // Hairline marks where the plans scroll under the fixed purchase area (tall at large text sizes).
+  // Hairline marks where the plans scroll under the pinned purchase area (normal text, portrait).
   footer: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm, paddingBottom: spacing.md, gap: spacing.xs, borderTopWidth: StyleSheet.hairlineWidth, ...readable },
   links: { flexDirection: 'row', justifyContent: 'center' },
+  // Inside the scroll view: the content's own padding and width apply, and nothing scrolls under it.
+  purchaseInline: { gap: spacing.xs, paddingTop: spacing.sm },
 });

@@ -5,11 +5,14 @@ are none yet). Prices, trial length and the analytics provider are founder decis
 sets them. Related: `pricing-model.md`, `ai-unit-economics.md`, `../research/pricing-research.md`.
 
 ## What the app does today
-- Free tier: scripts, manual and timed prompter, recording, export; **10 Voice Follow takes** (founder decision 2026-12-13; was 3);
-  basic caption style (`LIMITS` in `src/features/monetization/entitlements.ts`).
-- The paywall opens only when a free user hits a gate: Voice Follow used up (prepare, record),
-  a premium caption style or word highlighting (captions), the AI quota (studio, AI off today), or
-  from Settings › Subscription. **Home never offers Pro.**
+- Free tier (updated 2026-12-13, F7): everything except unlimited Voice Follow: scripts, manual and
+  timed prompter, recording, export, captions with every style; **10 Voice Follow takes** (was 3;
+  `LIMITS` and `checkFeature` in `src/features/monetization/entitlements.ts`). The 1.0 store build has
+  burn-in and AI off for everyone (`pricing-model.md`, "Launch build 1.0").
+- The paywall opens when a free user has used the Voice Follow takes (prepare, record), from the
+  one-time upgrade note after the first export (`trigger=firstExport`, `src/app/export/[id].tsx`), or
+  from Settings › Subscription. Caption styles no longer open it (F7); the AI quota would, in a build
+  with AI on. **Home never offers Pro.**
 - Plans come from the RevenueCat offering (monthly, yearly, lifetime); prices are the store's.
 - Analytics: the event list exists (`src/services/analytics.ts`) but **no provider is connected**, so
   no funnel can be measured yet. RevenueCat's own dashboard will show purchases, trials and renewals.
@@ -25,9 +28,9 @@ sets them. Related: `pricing-model.md`, `ai-unit-economics.md`, `../research/pri
 | # | Lever | Why it matters | Effort | Needs |
 |---|---|---|---|---|
 | 1 | **Connect an analytics provider** (or start with RevenueCat charts only) | Without it, nothing below can be measured or tuned | S | Founder: provider choice; privacy labels change |
-| 2 | **Free trial on the yearly plan** (store-side intro offer) + paywall shows "N days free, then …" and the button says "Start free trial" | Trials are the usual way creator apps convert; the paywall must state trial terms clearly when one exists | S (code reads `introPrice`) | Founder: trial length; trial wording is a legal representation |
-| 3 | **A calm upgrade moment after the first successful export** (one card on Home or the export result, not a blocking paywall) | The user has just seen the product work; today a free user who never hits a gate is never asked | S | Founder: approve the placement (scope) |
-| 4 | **Ask for a store rating after the 2nd–3rd successful export** (`expo-store-review`) | Ratings drive store ranking and conversion of store visitors | S | New native dependency (approval) |
+| 2 | **Free trial on the yearly plan** (store-side intro offer) + paywall shows "N days free, then …" and the button says "Start free trial" | Trials are the usual way creator apps convert; the paywall must state trial terms clearly when one exists | S, but **not built**: no code reads `introPrice` yet (grep 2026-12-13 finds none), so a store-side trial today would show no trial terms on the paywall | Code: read `product.introPrice` and show its terms by the button; founder: trial length; trial wording is a legal representation |
+| 3 | ~~A calm upgrade moment after the first successful export~~ **DONE** (2026-12-09): one card on the export result after the first export, opening the paywall with `trigger=firstExport` (`src/app/export/[id].tsx`, `export-upgrade-open`) | The user has just seen the product work | — | Not seen on a device |
+| 4 | ~~Ask for a store rating after successful exports~~ **DONE** (2026-12-09): `noteExportForReview` (`src/services/storeReview.ts`, limits in `src/features/monetization/reviewPrompt.ts`, `expo-store-review`) | Ratings drive store ranking and conversion of store visitors | — | The OS dialog has not been seen on a device |
 | 5 | Free-tier export watermark ("Made with …"), removable with Pro | Common in the category; doubles as free marketing | M | Founder: brand and scope; needs the final name |
 | 6 | Per-country prices (store price tiers) | Israel and other markets differ from US pricing | S (store console) | Founder: prices |
 | 7 | Win-back: when a subscription lapses, Home shows what Pro features they used | Recovers churned subscribers | M | Analytics first (1) |

@@ -1,0 +1,208 @@
+/**
+ * @jest-environment node
+ */
+/* B98: small Library and editor fixes. B100: an untouched empty script is not left behind.
+ * Real storage (node:sqlite). */
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import * as Clipboard from 'expo-clipboard';
+import { AccessibilityInfo, Platform } from 'react-native';
+
+import { INITIAL_FIRST_RUN } from '../../features/onboarding/firstRun';
+import { setAnalyticsSink, type AnalyticsEvent } from '../../services/analytics';
+import { useFirstRun } from '../../state/firstRun';
+import { createRepos, renderScreen } from './testUtils';
+
+let mockRepos: Awaited<ReturnType<typeof createRepos>>;
+const mockPush = jest.fn();
+const mockParams: Record<string, string> = {};
+
+jest.mock('../../services/db', () => ({ getRepositories: () => Promise.resolve(mockRepos) }));
+jest.mock('expo-router', () => {
+  const React = jest.requireActual('react');
+  return {
+    router: { push: (...a: unknown[]) => mockPush(...a), replace: (...a: unknown[]) => mockPush(...a), back: jest.fn() },
+    useLocalSearchParams: () => mockParams,
+    useFocusEffect: (cb: () => void | (() => void)) => React.useEffect(cb, [cb]),
+    // Render header buttons so they can be pressed like any other control.
+    Stack: { Screen: ({ options }: { options?: { headerRight?: () => unknown } }) => options?.headerRight?.() ?? null },
+  };
+});
+
+let events: AnalyticsEvent[] = [];
+beforeEach(async () => {
+  mockRepos = await createRepos();
+  mockPush.mockClear();
+  for (const k of Object.keys(mockParams)) delete mockParams[k];
+  events = [];
+  setAnalyticsSink((e) => events.push(e));
+  useFirstRun.getState().hydrate(INITIAL_FIRST_RUN);
+});
+afterEach(() => jest.restoreAllMocks());
+
+const Library = () => {
+  const Screen = require('../scripts/index').default;
+  return <Screen />;
+};
+const Editor = () => {
+  const Screen = require('../scripts/[id]').default;
+  return <Screen />;
+};
+const strip = (e: AnalyticsEvent) => {
+  const { t: _t, ...rest } = e as AnalyticsEvent & { t?: number };
+  return rest;
+};
+
+describe('Library + button', () => {
+  it('tracks script_created with source library and completes the first-run step', async () => {
+    await renderScreen(<Library />);
+    await screen.findByText('No scripts yet');
+    await fireEvent.press(screen.getByTestId('library-new-script'));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith(expect.stringMatching(/^\/scripts\//)));
+    expect(events.filter((e) => e.name === 'script_created').map(strip)).toEqual([{ name: 'script_created', source: 'library' }]);
+    expect(useFirstRun.getState().flags.firstScriptCreated).toBe(true);
+  });
+});
+
+describe('Library empty state', () => {
+  it('explains what to do and offers a button that opens the create screen', async () => {
+    await renderScreen(<Library />);
+    expect(await screen.findByText('No scripts yet')).toBeTruthy();
+    expect(screen.getByText('Write, paste or import a script, then read it from the prompter while you record.')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('library-empty-new'));
+    expect(mockPush).toHaveBeenCalledWith('/create');
+  });
+
+  it('is not shown with a search that matches nothing', async () => {
+    await mockRepos.scripts.create({ title: 'Morning', body: 'wake up' });
+    await renderScreen(<Library />);
+    await screen.findByText('Morning');
+    await fireEvent.changeText(screen.getByLabelText('Search scripts'), 'zzz');
+    expect(await screen.findByText('No scripts match “zzz”')).toBeTruthy();
+    expect(screen.queryByTestId('library-empty-new')).toBeNull();
+  });
+});
+
+describe('Library search clear button', () => {
+  it('Android: a clear button appears with text and empties the search', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await mockRepos.scripts.create({ title: 'Morning', body: 'wake up' });
+    await renderScreen(<Library />);
+    await screen.findByText('Morning');
+    expect(screen.queryByTestId('library-search-clear')).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText('Search scripts'), 'zzz');
+    await fireEvent.press(await screen.findByTestId('library-search-clear'));
+    expect(screen.getByLabelText('Search scripts').props.value).toBe('');
+    expect(await screen.findByText('Morning')).toBeTruthy();
+    expect(screen.queryByTestId('library-search-clear')).toBeNull();
+  });
+
+  it('iOS keeps the native clear button instead', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    await renderScreen(<Library />);
+    await screen.findByText('No scripts yet');
+    await fireEvent.changeText(screen.getByLabelText('Search scripts'), 'zzz');
+    expect(screen.getByLabelText('Search scripts').props.clearButtonMode).toBe('while-editing');
+    expect(screen.queryByTestId('library-search-clear')).toBeNull();
+  });
+});
+
+describe('Duplicate folder names', () => {
+  it('a name already used (any letter case) is refused with an inline message', async () => {
+    await mockRepos.folders.create('Drafts');
+    await renderScreen(<Library />);
+    await fireEvent.press(await screen.findByLabelText('New folder'));
+    await fireEvent.changeText(await screen.findByLabelText('Folder name'), '  drafts ');
+    expect(await screen.findByText('A folder with this name already exists.')).toBeTruthy();
+    expect(screen.getByTestId('name-form-submit')).toBeDisabled();
+    await fireEvent(screen.getByLabelText('Folder name'), 'submitEditing');
+    expect((await mockRepos.folders.list()).map((f) => f.name)).toEqual(['Drafts']);
+
+    await fireEvent.changeText(screen.getByLabelText('Folder name'), 'Drafts 2');
+    expect(screen.queryByText('A folder with this name already exists.')).toBeNull();
+    expect(screen.getByTestId('name-form-submit')).not.toBeDisabled();
+  });
+
+  it('renaming a folder to its own name in another case is allowed', async () => {
+    const f = await mockRepos.folders.create('drafts');
+    await renderScreen(<Library />);
+    await fireEvent(await screen.findByLabelText('drafts, 0 scripts'), 'longPress');
+    await fireEvent.press(await screen.findByLabelText('Rename'));
+    await fireEvent.changeText(await screen.findByDisplayValue('drafts'), 'Drafts');
+    expect(screen.queryByText('A folder with this name already exists.')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Save'));
+    await waitFor(async () => expect((await mockRepos.folders.get(f.id))?.name).toBe('Drafts'));
+  });
+});
+
+describe('Editor paste with an empty clipboard', () => {
+  it('says the clipboard is empty and changes nothing', async () => {
+    const s = await mockRepos.scripts.create({ title: 'Draft', body: 'Hello there' });
+    mockParams.id = s.id;
+    jest.mocked(Clipboard.getStringAsync).mockResolvedValueOnce('');
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    await renderScreen(<Editor />);
+    await screen.findByDisplayValue('Hello there');
+    await fireEvent.press(screen.getByTestId('editor-paste'));
+    expect(await screen.findByTestId('editor-paste-empty')).toHaveTextContent('Your clipboard is empty.');
+    expect(announce).toHaveBeenCalledWith('Your clipboard is empty.');
+    expect(screen.getByTestId('editor-body').props.value).toBe('Hello there');
+    // The note goes away with the next edit.
+    await fireEvent.changeText(screen.getByTestId('editor-body'), 'Hello there!');
+    expect(screen.queryByTestId('editor-paste-empty')).toBeNull();
+  });
+});
+
+describe('Untouched empty scripts (B100)', () => {
+  // The untitled text the Library + button and Create › Blank give a new script.
+  const UNTITLED = 'Untitled script';
+  const openAndLeave = async (id: string, edit?: (s: typeof screen) => Promise<void>) => {
+    mockParams.id = id;
+    const view = await renderScreen(<Editor />);
+    await waitFor(() => expect(screen.getByTestId('editor-body').props.editable).toBe(true));
+    if (edit) await edit(screen);
+    await view.unmount();
+    // Let the discard reach storage.
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+  };
+
+  it('Blank then Back: the empty Untitled script is soft-deleted (restorable)', async () => {
+    const remove = jest.spyOn(mockRepos.scripts, 'remove');
+    const s = await mockRepos.scripts.create({ title: UNTITLED, body: '' });
+    await openAndLeave(s.id);
+    expect(remove).toHaveBeenCalledWith(s.id);
+    expect(await mockRepos.scripts.get(s.id)).toBeNull();
+    await mockRepos.scripts.restore(s.id);
+    expect(await mockRepos.scripts.get(s.id)).toMatchObject({ title: UNTITLED, body: '' });
+  });
+
+  it('a script with any text is never removed', async () => {
+    const remove = jest.spyOn(mockRepos.scripts, 'remove');
+    const typed = await mockRepos.scripts.create({ title: UNTITLED, body: '' });
+    await openAndLeave(typed.id, async (s) => void (await fireEvent.changeText(s.getByTestId('editor-body'), 'Hi')));
+    const existing = await mockRepos.scripts.create({ title: 'Kept', body: 'Some text' });
+    await openAndLeave(existing.id);
+    const titled = await mockRepos.scripts.create({ title: UNTITLED, body: '' });
+    await openAndLeave(titled.id, async (s) => void (await fireEvent.changeText(s.getByTestId('editor-title'), 'My idea')));
+    expect(remove).not.toHaveBeenCalled();
+    expect(await mockRepos.scripts.get(typed.id)).toMatchObject({ body: 'Hi' });
+    expect(await mockRepos.scripts.get(existing.id)).toMatchObject({ body: 'Some text' });
+    expect(await mockRepos.scripts.get(titled.id)).toMatchObject({ title: 'My idea' });
+  });
+
+  it('an empty script with stored versions (Studio history) is kept: those versions are user text', async () => {
+    const remove = jest.spyOn(mockRepos.scripts, 'remove');
+    const s = await mockRepos.scripts.create({ title: UNTITLED, body: '' });
+    await mockRepos.scripts.addVersion(s.id, 'my earlier draft', 'before_ai');
+    await openAndLeave(s.id);
+    expect(remove).not.toHaveBeenCalled();
+    expect(await mockRepos.scripts.get(s.id)).not.toBeNull();
+  });
+
+  it('an existing script the user emptied is kept (only scripts that were empty when opened go)', async () => {
+    const remove = jest.spyOn(mockRepos.scripts, 'remove');
+    const s = await mockRepos.scripts.create({ title: UNTITLED, body: 'old text' });
+    await openAndLeave(s.id, async (sc) => void (await fireEvent.changeText(sc.getByTestId('editor-body'), '')));
+    expect(remove).not.toHaveBeenCalled();
+    expect(await mockRepos.scripts.get(s.id)).not.toBeNull();
+  });
+});

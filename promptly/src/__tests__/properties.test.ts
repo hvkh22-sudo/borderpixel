@@ -5,7 +5,10 @@
 import fc from 'fast-check';
 
 import {
+  capCueLines,
   correctWithScript,
+  MAX_CUE_LINES,
+  wrapCueLines,
   fixOverlaps,
   mergeWithNext,
   parseSrt,
@@ -95,12 +98,14 @@ describe('captions (properties)', () => {
     fc.assert(
       fc.property(cuesArb, (cues) => {
         const back = parseSrt(toSrt(cues));
-        expect(back).toHaveLength(cues.length);
+        // Export writes cues longer than two lines as several cues (B79); cues that fit are unchanged.
+        const written = capCueLines(cues);
+        expect(back).toHaveLength(written.length);
         back.forEach((c, i) => {
-          expect(c.startMs).toBe(cues[i]!.startMs);
-          expect(c.endMs).toBe(cues[i]!.endMs);
+          expect(c.startMs).toBe(written[i]!.startMs);
+          expect(c.endMs).toBe(written[i]!.endMs);
           // An RLM may be added in front of right-to-left lines that start with a Latin word.
-          expect(c.text.replace(/^‏/, '')).toBe(cues[i]!.text.trim());
+          expect(c.text.replace(/^‏/, '')).toBe(written[i]!.text.trim());
         });
       }),
       RUNS,
@@ -119,7 +124,8 @@ describe('captions (properties)', () => {
         assertOrderedNoOverlap(split);
         const merged = mergeWithNext(split, target.id);
         const back = merged.find((c) => c.id === target.id)!;
-        if (target.text.length <= 120) {
+        // Any cue within the line cap (B79) can be merged back.
+        if (wrapCueLines(target.text).length <= MAX_CUE_LINES) {
           expect(back.text).toBe(target.text);
           expect(back.startMs).toBe(target.startMs);
           expect(back.endMs).toBe(target.endMs);

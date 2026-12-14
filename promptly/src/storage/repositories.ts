@@ -297,12 +297,32 @@ export function normalizeFolderName(name: string): string {
   return name.replace(/\s+/g, ' ').trim().slice(0, FOLDER_NAME_MAX).trim();
 }
 
+/** Comparison key for folder names: letter case is ignored (in every script, not only ASCII). */
+export const folderNameKey = (name: string): string => normalizeFolderName(name).toLocaleLowerCase();
+
+/** Another folder already has this name (ignoring letter case). */
+export class FolderNameTakenError extends Error {
+  constructor() {
+    super('A folder with this name already exists');
+    this.name = 'FolderNameTakenError';
+  }
+}
+
 export class FolderRepository {
   constructor(private readonly deps: Deps) {}
+
+  /** Throws FolderNameTakenError when a folder other than `exceptId` already has this name. */
+  private async assertNameFree(clean: string, exceptId?: string): Promise<void> {
+    const key = folderNameKey(clean);
+    // SQLite's lower() only folds ASCII, so the comparison runs here.
+    const rows = await this.deps.db.getAllAsync<{ id: string; name: string }>('SELECT id, name FROM folders', []);
+    if (rows.some((r) => r.id !== exceptId && folderNameKey(r.name) === key)) throw new FolderNameTakenError();
+  }
 
   async create(name: string): Promise<Folder> {
     const clean = normalizeFolderName(name);
     if (!clean) throw new Error('Folder name is empty');
+    await this.assertNameFree(clean);
     const max = await this.deps.db.getFirstAsync<{ m: number | null }>('SELECT MAX(sort_order) AS m FROM folders', []);
     const folder: Folder = { id: this.deps.newId(), name: clean, createdAt: this.deps.now(), sortOrder: (max?.m ?? -1) + 1 };
     await this.insert(folder);
@@ -322,6 +342,7 @@ export class FolderRepository {
   async rename(id: string, name: string): Promise<void> {
     const clean = normalizeFolderName(name);
     if (!clean) return;
+    await this.assertNameFree(clean, id);
     await this.deps.db.runAsync('UPDATE folders SET name = ? WHERE id = ?', [clean, id]);
   }
 
@@ -454,6 +475,7 @@ export function normalizeTakeNote(note: string): string | null {
 export class RecordingRepository {
   constructor(private readonly deps: Deps) {}
 
+  /** Registers a take. If its file is already registered, returns that take (check the returned id). */
   async add(
     input: Omit<Recording, 'id' | 'createdAt' | 'cues' | 'captionStyle' | 'captionPosition' | 'savedToLibrary' | 'audioMissing' | 'isBest' | 'note'> & { id?: string; audioMissing?: boolean },
   ): Promise<Recording> {
@@ -469,12 +491,17 @@ export class RecordingRepository {
       isBest: false,
       note: null,
     };
-    await this.deps.db.runAsync(
+    // file_name is UNIQUE: a file registered meanwhile (orphan recovery racing the take's own save)
+    // resolves to that take instead of failing the save. A duplicate id still throws.
+    const r = await this.deps.db.runAsync(
       `INSERT INTO recordings (id, script_id, file_name, duration_ms, width, height, created_at, status, audio_missing)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(file_name) DO NOTHING`,
       [rec.id, rec.scriptId, rec.fileName, rec.durationMs, rec.width, rec.height, rec.createdAt, rec.status, rec.audioMissing ? 1 : 0],
     );
-    return rec;
+    if (r.changes > 0) return rec;
+    const existing = await this.getByFileName(rec.fileName);
+    if (!existing) throw new Error('recording insert ignored but no row has its file name');
+    return existing;
   }
 
   async get(id: string): Promise<Recording | null> {
@@ -527,6 +554,11 @@ export class RecordingRepository {
 
   /** The take now lives in `fileName` with its sound merged (Restore sound). False if the take is gone. */
   async replaceWithMerged(id: string, fileName: string): Promise<boolean> {
+    if (!(await this.deps.db.getFirstAsync<{ id: string }>('SELECT id FROM recordings WHERE id = ?', [id]))) return false;
+    // file_name is UNIQUE. A row already naming this take's merged file was registered by orphan
+    // recovery after an interrupted earlier merge of this same take; the file now belongs to this
+    // take, so only that duplicate row goes (the file is kept).
+    await this.deps.db.runAsync('DELETE FROM recordings WHERE file_name = ? AND id != ?', [fileName, id]);
     const r = await this.deps.db.runAsync('UPDATE recordings SET file_name = ?, audio_missing = 0 WHERE id = ?', [fileName, id]);
     return r.changes > 0;
   }

@@ -21,7 +21,7 @@ import { decorative } from '../../components/a11y';
 import { Button } from '../../components/Button';
 import { IconButton } from '../../components/IconButton';
 import { Text } from '../../components/Text';
-import { checkFeature } from '../../features/monetization/entitlements';
+import { checkFeature, LIMITS } from '../../features/monetization/entitlements';
 import { FirstTakeTip } from '../../features/onboarding/FirstTakeTip';
 import { SafeZoneGuide } from '../../features/recording/SafeZoneGuide';
 import { usesSeparateAudio } from '../../features/platform/audioStrategy';
@@ -33,6 +33,7 @@ import { acceptRecordToggle, mapRemoteKey } from '../../features/teleprompter/re
 import { clampWpm } from '../../features/teleprompter/scrollModel';
 import { breakPaceSegment, startPaceTracker, timedSample, trackCursor, voiceSample } from '../../features/teleprompter/speakingRate';
 import { Teleprompter, type TeleprompterHandle } from '../../features/teleprompter/Teleprompter';
+import { DEFAULT_ALIGNER_CONFIG } from '../../features/voice-follow/aligner';
 import { countWords } from '../../features/voice-follow/text';
 import { useVoiceFollow } from '../../features/voice-follow/useVoiceFollow';
 import { useAnnounce } from '../../hooks/useAnnounce';
@@ -73,6 +74,8 @@ export default function RecordScreen() {
   const [notice, setNotice] = useState<string | null>(null);
   const [appActive, setAppActive] = useState(AppState.currentState !== 'background');
   const [bluetoothHintDismissed, setBluetoothHintDismissed] = useState(false);
+  /** Separate audio: the recognizer failed mid-take, so the take records no sound from here on (B82). */
+  const [audioStopped, setAudioStopped] = useState(false);
   const { width: winW, height: winH } = useWindowDimensions();
   const landscape = winW > winH;
 
@@ -126,6 +129,7 @@ export default function RecordScreen() {
       // A take that starts mid-script would teach a too-fast pace (whole script, part of the time).
       manualScrollRef.current = movedBeforeTakeRef.current;
       setElapsed(0);
+      setAudioStopped(false);
       track({ name: 'recording_started', mode });
       if (mode === 'timed') setPlaying(true);
     },
@@ -133,7 +137,13 @@ export default function RecordScreen() {
       // Read at the moment of use: purchases may have loaded since this screen rendered.
       if (useAccess.getState().access.isPro) return;
       const repos = await getRepositories();
-      useAccess.getState().setUsage({ voiceFollowSessionsUsed: await repos.kv.increment(USAGE_VF_KEY) });
+      const used = await repos.kv.increment(USAGE_VF_KEY);
+      useAccess.getState().setUsage({ voiceFollowSessionsUsed: used });
+      track({ name: 'voice_follow_trial_used', remaining: Math.max(0, LIMITS.freeVoiceFollowSessions - used) });
+    },
+    onVoiceFollowFailed: ({ audioStopped: lost }) => {
+      // Shared audio: the camera keeps its own sound and the Voice Follow status already says it stopped.
+      if (lost) setAudioStopped(true);
     },
     onTakeCompleted: (durationMs) => track({ name: 'recording_completed', mode, durationSec: Math.round(durationMs / 1000) }),
     onFailure: (code) => {
@@ -158,12 +168,41 @@ export default function RecordScreen() {
   // Voice Follow: the snapshot only changes when the cursor/status changes, so this is cheap.
   const vfCursor = vf.snapshot.cursor;
   const vfJumped = vf.snapshot.jumped;
+  const lastSeenCursorRef = useRef<number | null>(null);
   useEffect(() => {
-    if (!(voice && isRecording)) return;
-    // The speaker skipped a section: the words jumped over were not read.
-    if (vfJumped) paceRef.current = breakPaceSegment(paceRef.current);
+    if (!(voice && isRecording)) {
+      lastSeenCursorRef.current = null;
+      return;
+    }
+    const seen = lastSeenCursorRef.current;
+    lastSeenCursorRef.current = vfCursor;
+    // The speaker skipped a section: the words jumped over were not read. A jump and the next advance
+    // can reach the screen in one render (only the advance's snapshot, jumped=false), so a forward move
+    // past the aligner's jump threshold counts as a jump too. One advance may exceed it when several
+    // new words arrive at once (step limit = threshold + new words - 1); breaking the segment then
+    // only drops that stretch's words and time together, so the learned pace is not biased.
+    const skipped = seen != null && seen >= 0 && vfCursor - seen > DEFAULT_ALIGNER_CONFIG.jumpThreshold;
+    if (vfJumped || skipped) paceRef.current = breakPaceSegment(paceRef.current);
     paceRef.current = trackCursor(paceRef.current, vfCursor, Date.now());
   }, [voice, isRecording, vfCursor, vfJumped]);
+
+  // A recognizer error during the take: the session flags it (never stops the take) and says so.
+  const vfFailed = voice && isRecording && vf.snapshot.status === 'error';
+  useEffect(() => {
+    if (vfFailed) session.voiceFollowFailed();
+  }, [vfFailed, session]);
+
+  // A speed changed during a take is kept for the next one (written when the take ends, not per tap).
+  const wasRecordingRef = useRef(false);
+  useEffect(() => {
+    if (isRecording) {
+      wasRecordingRef.current = true;
+      return;
+    }
+    if (!wasRecordingRef.current) return;
+    wasRecordingRef.current = false;
+    if (useSettings.getState().prompter.wpm !== wpm) useSettings.getState().setPrompter({ wpm });
+  }, [isRecording, wpm]);
 
   // Timed: time actually spent scrolling (pauses excluded).
   useEffect(() => {
@@ -301,6 +340,8 @@ export default function RecordScreen() {
   useAnnounce(state.status === 'countdown' && countdown > 0 ? String(countdown) : null);
   useAnnounce(vfMessage);
   useAnnounce(noticeMessage);
+  const audioStoppedMessage = audioStopped && (isRecording || stoppingTake) ? t('record.voiceAudioStopped') : null;
+  useAnnounce(audioStoppedMessage);
   const showBluetoothHint = voice && bluetoothAudio && !bluetoothHintDismissed && state.status === 'ready' && !noticeMessage;
   useAnnounce(showBluetoothHint ? t('record.bluetoothHint') : null);
 
@@ -312,6 +353,7 @@ export default function RecordScreen() {
     if (script === null) return;
     // Purchases not loaded yet: the answer is unknown, so a paying user is never sent to the paywall.
     if (voice && useAccess.getState().loaded && !checkFeature('voiceFollow', useAccess.getState().access, usage).allowed) {
+      track({ name: 'voice_follow_gate_hit', screen: 'record' });
       router.push('/paywall?trigger=voiceFollow');
       return;
     }
@@ -403,22 +445,30 @@ export default function RecordScreen() {
     // Blocked only when a permission that is still missing can no longer be asked for in-app.
     // (VisionCamera's canRequestPermission is false once granted, so a granted one must not count.)
     const blocked = (!camPerm.hasPermission && !camPerm.canRequestPermission) || (!micPerm.hasPermission && !micPerm.canRequestPermission);
+    // Say which one is missing: after granting one, a body asking for both reads as if nothing happened.
+    const missingPerm = camPerm.hasPermission ? 'Mic' : micPerm.hasPermission ? 'Camera' : '';
     return (
       <SafeAreaView style={styles.permission}>
         <Ionicons {...decorative} name="videocam-outline" size={44} color={palette.violet300} />
         <Text variant="title" color="#fff" center accessibilityRole="header">
-          {t('record.permissionTitle')}
+          {t(`record.permissionTitle${missingPerm}`)}
         </Text>
         <Text color={palette.ink200} center>
-          {t('record.permissionBody')}
+          {t(`record.permissionBody${missingPerm}`)}
         </Text>
         <Button
           testID="record-permission-allow"
           label={blocked ? t('record.permissionSettings') : t('record.permissionAllow')}
           onPress={async () => {
             if (blocked) return void Linking.openSettings();
-            const cam = camPerm.hasPermission || (await camPerm.requestPermission());
-            if (cam && !micPerm.hasPermission) await micPerm.requestPermission();
+            let cam = camPerm.hasPermission;
+            if (!cam) {
+              cam = await camPerm.requestPermission();
+              track({ name: 'permission_result', permission: 'camera', granted: cam });
+            }
+            if (cam && !micPerm.hasPermission) {
+              track({ name: 'permission_result', permission: 'microphone', granted: await micPerm.requestPermission() });
+            }
           }}
         />
         <Button testID="record-permission-back" label={t('common.back')} variant="ghost" onPress={() => router.back()} />
@@ -438,13 +488,17 @@ export default function RecordScreen() {
         : null;
   const footnote =
     state.status === 'finalizing' || state.status === 'stopping' ? (
-      <Text testID="record-finalizing" variant="caption" color="#fff" center accessibilityLiveRegion="polite">
-        {t('record.finalizing')}
-      </Text>
+      <View testID="record-footnote" style={styles.scrim}>
+        <Text testID="record-finalizing" variant="caption" color="#fff" center accessibilityLiveRegion="polite">
+          {t('record.finalizing')}
+        </Text>
+      </View>
     ) : (
-      <Text variant="caption" color={palette.ink200} center>
-        {rotateHint ?? t('record.overlayNote')}
-      </Text>
+      <View testID="record-footnote" style={styles.scrim}>
+        <Text variant="caption" color={palette.ink200} center>
+          {rotateHint ?? t('record.overlayNote')}
+        </Text>
+      </View>
     );
 
   return (
@@ -492,9 +546,11 @@ export default function RecordScreen() {
                 </View>
               ) : null}
               {vfMessage ? (
-                <Text variant="caption" color={vfStatus === 'error' || vfStatus === 'lost' ? palette.amber500 : palette.ink100} accessibilityLiveRegion="polite">
-                  {vfMessage}
-                </Text>
+                <View testID="record-vf-status" style={styles.scrim}>
+                  <Text variant="caption" center color={vfStatus === 'error' || vfStatus === 'lost' ? palette.amber500 : palette.ink100} accessibilityLiveRegion="polite">
+                    {vfMessage}
+                  </Text>
+                </View>
               ) : null}
             </View>
             <IconButton
@@ -546,6 +602,14 @@ export default function RecordScreen() {
             </View>
           ) : null}
 
+          {audioStoppedMessage ? (
+            <View testID="record-vf-audio-stopped" style={styles.notice}>
+              <Text variant="callout" color="#fff" center accessibilityLiveRegion="assertive">
+                {audioStoppedMessage}
+              </Text>
+            </View>
+          ) : null}
+
           {noticeMessage ? (
             <View testID="record-notice" style={styles.notice}>
               <Text variant="callout" color="#fff" center accessibilityLiveRegion="assertive">
@@ -566,9 +630,11 @@ export default function RecordScreen() {
               ) : null}
             </View>
           ) : !recording && lowStorageSec < 300 ? (
-            <Text variant="caption" color={palette.amber500} center>
-              {t('record.lowStorageSoon', { n: Math.max(0, Math.floor(lowStorageSec / 60)) })}
-            </Text>
+            <View testID="record-low-storage" style={styles.scrim}>
+              <Text testID="record-low-storage-text" variant="caption" color={palette.amber500} center>
+                {t('record.lowStorageSoon', { n: Math.max(0, Math.floor(lowStorageSec / 60)) })}
+              </Text>
+            </View>
           ) : null}
           {landscape ? footnote : null}
         </View>
@@ -656,6 +722,8 @@ const styles = StyleSheet.create({
   recDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: palette.rec500 },
   tabular: { fontVariant: ['tabular-nums'] },
   prompter: { flex: 1, marginHorizontal: spacing.sm, borderRadius: radius.lg, overflow: 'hidden' },
+  // Texts on the live camera: dark enough that ink200 and amber500 keep 4.5:1 over a white scene.
+  scrim: { alignSelf: 'center', maxWidth: '100%', backgroundColor: 'rgba(0,0,0,0.75)', paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radius.md, marginHorizontal: spacing.md },
   notice: { marginHorizontal: spacing.lg, padding: spacing.md, gap: spacing.sm, borderRadius: radius.md, backgroundColor: 'rgba(0,0,0,0.7)' },
   controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.xl, paddingVertical: spacing.sm },
   controlsLandscape: { width: 150, alignItems: 'center', justifyContent: 'space-between', paddingVertical: spacing.md },

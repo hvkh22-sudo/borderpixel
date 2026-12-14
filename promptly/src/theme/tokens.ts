@@ -9,6 +9,8 @@ export const palette = {
   ink800: '#1C2030',
   ink700: '#2A2F42',
   ink500: '#5B6178',
+  /** Text-field outlines: ≥ 3:1 on every light and dark surface (WCAG 1.4.11). */
+  ink450: '#6B7188',
   ink400: '#8A90A6',
   ink200: '#C9CCD8',
   ink100: '#E6E8EF',
@@ -33,6 +35,8 @@ export interface ColorTokens {
   surface: string;
   surfaceRaised: string;
   border: string;
+  /** Text-field outline (input boundary, WCAG 1.4.11): ≥ 3:1 on every surface. `border` stays for dividers and cards. */
+  inputBorder: string;
   text: string;
   textMuted: string;
   textInverse: string;
@@ -54,6 +58,7 @@ export const lightColors: ColorTokens = {
   surface: palette.white,
   surfaceRaised: palette.white,
   border: palette.ink100,
+  inputBorder: palette.ink450,
   text: palette.ink900,
   textMuted: palette.ink500,
   textInverse: palette.white,
@@ -75,6 +80,7 @@ export const darkColors: ColorTokens = {
   surface: palette.ink900,
   surfaceRaised: palette.ink850,
   border: palette.ink800,
+  inputBorder: palette.ink450,
   text: palette.ink50,
   textMuted: palette.ink400,
   textInverse: palette.ink900,
@@ -114,12 +120,6 @@ export const typography = {
 };
 
 export type TypographyVariant = keyof typeof typography;
-
-export const motion = {
-  fast: 150,
-  base: 220,
-  slow: 320,
-};
 
 /** Largest Dynamic Type / font-scale multiplier any app text grows to (Text and TextInput). */
 export const MAX_FONT_SCALE = 1.8;

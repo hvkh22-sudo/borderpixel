@@ -212,3 +212,33 @@ describe('wantsOnDeviceRecognition', () => {
     expect(wantsOnDeviceRecognition('android')).toBe(true);
   });
 });
+
+/* B97: the answer to the speech-recognition prompt is a funnel event; no prompt, no event. */
+describe('ensureSpeechPermission funnel event', () => {
+  const { ensureSpeechPermission } = require('../speechEngine') as typeof import('../speechEngine');
+  const { setAnalyticsSink } = require('../analytics') as typeof import('../analytics');
+  const mod = ExpoSpeechRecognitionModule as unknown as Record<string, jest.Mock>;
+  let events: { name: string }[] = [];
+  const results = () => events.filter((e) => e.name === 'permission_result').map(({ t: _t, ...rest }: { t?: number; name: string }) => rest);
+  beforeEach(() => {
+    events = [];
+    setAnalyticsSink((e) => events.push(e));
+  });
+
+  it.each([true, false])('reports the prompt answer (granted: %s) once', async (granted) => {
+    mod.getPermissionsAsync = jest.fn(async () => ({ granted: false, canAskAgain: true }));
+    mod.requestPermissionsAsync = jest.fn(async () => ({ granted }));
+    await expect(ensureSpeechPermission()).resolves.toBe(granted);
+    expect(results()).toEqual([{ name: 'permission_result', permission: 'speech', granted }]);
+  });
+
+  it('reports nothing when no prompt is shown (already granted, or denied for good)', async () => {
+    mod.requestPermissionsAsync = jest.fn();
+    mod.getPermissionsAsync = jest.fn(async () => ({ granted: true, canAskAgain: true }));
+    await ensureSpeechPermission();
+    mod.getPermissionsAsync = jest.fn(async () => ({ granted: false, canAskAgain: false }));
+    await ensureSpeechPermission();
+    expect(mod.requestPermissionsAsync).not.toHaveBeenCalled();
+    expect(results()).toEqual([]);
+  });
+});

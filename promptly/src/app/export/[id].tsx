@@ -188,6 +188,7 @@ export default function ExportScreen() {
       }
       if (action === "photos") {
         const perm = await MediaLibrary.requestPermissionsAsync(true);
+        track({ name: "permission_result", permission: "photos", granted: perm.granted });
         if (!perm.granted) {
           // Denied for good: only the system setting can change it.
           setPhotosBlocked(!perm.canAskAgain);
@@ -212,6 +213,7 @@ export default function ExportScreen() {
         name: "export_completed",
         captions: burnIn && hasCaptions,
         kind: "video",
+        destination: action === "photos" ? "photos" : "share",
       });
       exported();
     } catch (e) {
@@ -250,7 +252,7 @@ export default function ExportScreen() {
         mimeType: "application/x-subrip",
         UTI: "public.plain-text",
       });
-      track({ name: "export_completed", captions: true, kind: "srt" });
+      track({ name: "export_completed", captions: true, kind: "srt", destination: "share" });
       exported();
     } catch (e) {
       logDiagnostic("export", "srt", e);

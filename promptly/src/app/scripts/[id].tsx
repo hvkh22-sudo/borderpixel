@@ -31,6 +31,7 @@ import {
   countWords,
   estimateSpeakingSeconds,
 } from "../../features/voice-follow/text";
+import { announce } from "../../hooks/useAnnounce";
 import { useSingleFlight } from "../../hooks/useSingleFlight";
 import { allTranslations, formatDuration, t } from "../../localization/i18n";
 import {
@@ -40,7 +41,7 @@ import {
 import { aiAvailable } from "../../services/ai";
 import { getRepositories } from "../../services/db";
 import { logDiagnostic } from "../../services/diagnosticsLog";
-import { deriveTitle, type Folder } from "../../storage/repositories";
+import { deriveTitle, FolderNameTakenError, type Folder } from "../../storage/repositories";
 import { useDurationWpm } from "../../state/speakingRate";
 import { useTheme } from "../../theme/ThemeProvider";
 import { MAX_FONT_SCALE, spacing, typography } from "../../theme/tokens";
@@ -82,6 +83,13 @@ export default function Editor() {
   const [folderId, setFolderId] = useState<string | null>(null);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [folderSheet, setFolderSheet] = useState<"pick" | "new" | null>(null);
+  /** Paste found nothing: said until the next edit. */
+  const [pasteEmpty, setPasteEmpty] = useState(false);
+  /** B100: the script had no text when opened (Create › Blank, Library +); see `discardIfUntouchedEmpty`. */
+  const emptyAtLoad = useRef(false);
+  const discarded = useRef(false);
+  /** Set when this screen opens Studio or Prepare on top of itself: that blur is not "leaving" (B100). */
+  const leavingForward = useRef(false);
 
   // Untitled (or auto-titled) scripts keep taking their title from the first line until the user edits the title.
   const autoTitle = useRef(false);
@@ -94,10 +102,11 @@ export default function Editor() {
   useFocusEffect(
     useCallback(() => {
       let alive = true;
+      leavingForward.current = false;
       void (async () => {
         try {
           const repos = await getRepositories();
-          const s = await repos.scripts.get(id);
+          let s = await repos.scripts.get(id);
           // Without the AI service the Studio button only opens version history: shown when there is some.
           if (!aiOn) {
             const versions = await repos.scripts
@@ -107,6 +116,14 @@ export default function Editor() {
           }
           if (!alive) return;
           if (loadedOnce.current) {
+            // Back on a script discarded when the screen was left (B100): it is kept after all.
+            // Falls through to the reload below, so text written meanwhile (e.g. by Studio) is shown.
+            if (discarded.current) {
+              discarded.current = false;
+              await repos.scripts.restore(id);
+              s = await repos.scripts.get(id);
+              if (!alive) return;
+            }
             if (!s || latest.current.dirty) return;
             if (
               s.body === latest.current.body &&
@@ -131,7 +148,8 @@ export default function Editor() {
             setTitle(nextTitle);
             setBody(s.body);
             // The stored text becomes the newest history version, so undo returns to the pre-AI text.
-            setHistory((h) => pushVersion(h, s.body, "manual", Date.now()));
+            const storedBody = s.body;
+            setHistory((h) => pushVersion(h, storedBody, "manual", Date.now()));
             return;
           }
           if (!s) {
@@ -140,6 +158,10 @@ export default function Editor() {
           }
           await repos.scripts.markOpened(id);
           const allFolders = await repos.folders.list();
+          // A script with stored versions (Studio history) is never discarded: those versions are user text.
+          const storedVersions = s.body.trim() === ""
+            ? await repos.scripts.listVersions(id).then((v) => v.length, () => 1)
+            : 0;
           if (!alive) return;
           loadedOnce.current = true;
           const untitled = t("common.untitled");
@@ -148,6 +170,7 @@ export default function Editor() {
             s.title === "" ||
             allTranslations("common.untitled").includes(s.title) ||
             s.title === deriveTitle(s.body, untitled);
+          emptyAtLoad.current = s.body.trim() === "" && storedVersions === 0;
           setFolders(allFolders);
           setFolderId(s.folderId);
           setTitle(s.title);
@@ -201,14 +224,34 @@ export default function Editor() {
     flushRef.current = flush;
   }, [flush]);
 
+  /**
+   * B100: a script that was empty when opened and is still empty with an automatic title (Create ›
+   * Blank or Library +, then Back) is soft-deleted instead of leaving an empty "Untitled" row. Never
+   * a script with any text or a typed title, nor an existing script the user emptied. Restorable
+   * (`scripts.restore`), and restored if the user comes back to this screen. True when discarded.
+   */
+  const discardIfUntouchedEmpty = useCallback((): boolean => {
+    const { body: b } = latest.current;
+    if (!loadedOnce.current || !emptyAtLoad.current || discarded.current || !autoTitle.current || b.trim() !== "") return false;
+    discarded.current = true;
+    latest.current.dirty = false;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    void getRepositories()
+      .then((repos) => repos.scripts.remove(id))
+      .catch((e: unknown) => logDiagnostic("storage", "discard_empty_failed", e));
+    return true;
+  }, [id]);
+
   // Leaving the screen (it may stay mounted under the next one): save now, so the library shows
-  // the new title and preview instead of waiting for the debounce or the unmount.
+  // the new title and preview instead of waiting for the debounce or the unmount. An untouched empty
+  // script goes now, before the library reloads (the unmount comes after the transition).
   useFocusEffect(
     useCallback(
       () => () => {
-        void flush();
+        if (leavingForward.current || !discardIfUntouchedEmpty()) void flush();
       },
-      [flush],
+      [flush, discardIfUntouchedEmpty],
     ),
   );
 
@@ -225,9 +268,9 @@ export default function Editor() {
       if (saveTimer.current) clearTimeout(saveTimer.current);
       saveTimer.current = null;
       if (snapTimer.current) clearTimeout(snapTimer.current);
-      void flush();
+      if (!discardIfUntouchedEmpty()) void flush();
     };
-  }, [flush]);
+  }, [flush, discardIfUntouchedEmpty]);
 
   const schedule = (nextTitle: string, nextBody: string) => {
     // Nothing is written before the stored script has loaded: an early edit would overwrite it
@@ -243,6 +286,7 @@ export default function Editor() {
   };
 
   const onBody = (text: string) => {
+    setPasteEmpty(false);
     setBody(text);
     const nextTitle = autoTitle.current
       ? deriveTitle(text, t("common.untitled"))
@@ -271,7 +315,11 @@ export default function Editor() {
 
   const pasteAppend = async () => {
     const clip = await Clipboard.getStringAsync();
-    if (!clip) return;
+    if (!clip) {
+      setPasteEmpty(true);
+      announce(t("create.clipboardEmpty"), "all");
+      return;
+    }
     const next = body ? `${body}\n\n${clip}` : clip;
     selection.current = null;
     setHistory((h) =>
@@ -315,10 +363,21 @@ export default function Editor() {
   };
 
   const createFolderAndMove = async (name: string) => {
-    const repos = await getRepositories();
-    const f = await repos.folders.create(name);
-    setFolders(await repos.folders.list());
-    await moveTo(f.id);
+    try {
+      const repos = await getRepositories();
+      const f = await repos.folders.create(name);
+      setFolders(await repos.folders.list());
+      await moveTo(f.id);
+    } catch (e) {
+      // The form already refuses taken names; this covers a list that changed meanwhile and storage errors.
+      setFolderSheet(null);
+      if (e instanceof FolderNameTakenError) {
+        Alert.alert(t("folders.nameTaken"));
+        return;
+      }
+      logDiagnostic("storage", "folder_create_failed", e);
+      Alert.alert(t("errors.generic"));
+    }
   };
 
   const once = useSingleFlight();
@@ -328,6 +387,7 @@ export default function Editor() {
       return;
     }
     await flush();
+    leavingForward.current = true;
     router.push(`/prepare/${id}`);
   };
 
@@ -387,6 +447,7 @@ export default function Editor() {
               variant="secondary"
               onPress={async () => (
                 await flush(),
+                (leavingForward.current = true),
                 router.push(`/studio?scriptId=${id}`)
               )}
             />
@@ -497,6 +558,11 @@ export default function Editor() {
             ? t("editor.notSaved")
             : t("editor.saving")}
       </Text>
+      {pasteEmpty ? (
+        <Text testID="editor-paste-empty" variant="caption" muted>
+          {t("create.clipboardEmpty")}
+        </Text>
+      ) : null}
       {words > 0 ? <FitMeter seconds={spokenSec} /> : null}
       <TextInput
         maxFontSizeMultiplier={MAX_FONT_SCALE}
@@ -535,6 +601,8 @@ export default function Editor() {
             cancelLabel={t("common.cancel")}
             onCancel={() => setFolderSheet(null)}
             onSubmit={(name) => void createFolderAndMove(name)}
+            takenNames={folders.map((f) => f.name)}
+            takenMessage={t("folders.nameTaken")}
           />
         ) : (
           <SheetActions

@@ -14,6 +14,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { DEFAULT_PROMPTER } from '../../../state/settings';
 import { VoiceFollowController } from '../../voice-follow/voiceFollowController';
 import { Teleprompter, type TeleprompterHandle } from '../Teleprompter';
+import { RENDER_CHUNK_MAX_CHARS } from '../scrollModel';
 
 const WORDS = 'alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike'.split(' ');
 
@@ -74,6 +75,40 @@ describe('Teleprompter render cost', () => {
     // The boundary chunk, plus the previous one when the boundary crosses a line.
     expect(maxChanged).toBeLessThanOrEqual(2);
     expect(maxChanged).toBeGreaterThanOrEqual(1);
+  });
+
+  it('splits a 3000-word script without line breaks into render chunks: a follow update re-renders O(1) of them', async () => {
+    // One paragraph, sentences of 12 words, no newline anywhere.
+    const words = Array.from({ length: 3000 }, (_, i) => `${WORDS[i % WORDS.length]}${i % 7}${i % 12 === 11 ? '.' : ''}`);
+    const single = words.join(' ');
+    expect(single).not.toContain('\n');
+    const one = (offset: number) => (
+      <GestureHandlerRootView>
+        <Teleprompter script={single} settings={DEFAULT_PROMPTER} mode="voice" playing={false} followCharOffset={offset} highlightCharOffset={offset} />
+      </GestureHandlerRootView>
+    );
+    const r = await render(one(0));
+    const texts = () => chunkTexts().map((t) => t.children.flatMap((c) => (typeof c === 'string' ? [c] : c.children)).join(''));
+    // Every character is rendered once, in order, in chunks small enough to re-measure cheaply.
+    expect(texts().join('')).toBe(single);
+    expect(chunkTexts().length).toBeGreaterThan(10);
+    for (const t of texts()) expect(t.length).toBeLessThanOrEqual(RENDER_CHUNK_MAX_CHARS);
+
+    let before = chunkTexts().map((t) => t.props);
+    let maxChanged = 0;
+    let maxChars = 0;
+    for (let offset = 3; offset < 6000; offset += 37) {
+      await act(async () => r.rerender(one(offset)));
+      const nodes = chunkTexts();
+      const changed = nodes.filter((n, i) => n.props !== before[i]);
+      maxChanged = Math.max(maxChanged, changed.length);
+      maxChars = Math.max(maxChars, changed.reduce((n, c) => n + c.children.flatMap((x) => (typeof x === 'string' ? [x] : x.children)).join('').length, 0));
+      before = nodes.map((n) => n.props);
+    }
+    expect(maxChanged).toBeGreaterThanOrEqual(1);
+    expect(maxChanged).toBeLessThanOrEqual(2);
+    // Text re-measured per word: at most two chunks, not the 20,000-character paragraph.
+    expect(maxChars).toBeLessThanOrEqual(2 * RENDER_CHUNK_MAX_CHARS);
   });
 
   it('dims exactly the spoken text across chunks', async () => {

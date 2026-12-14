@@ -70,9 +70,7 @@ describe('checkFeature', () => {
   const pro = deriveAccess(info({ pro: {} }));
 
   it('free users keep core value', () => {
-    for (const f of ['captions', 'burnInCaptions', 'srtExport', 'aiScript'] as const) {
-      expect(checkFeature(f, free, { voiceFollowSessionsUsed: 0 }).allowed).toBe(true);
-    }
+    expect(checkFeature('captionWordHighlight', free, { voiceFollowSessionsUsed: 0 }).allowed).toBe(true);
   });
 
   it('voice follow trial counts down then requires Pro', () => {
@@ -89,8 +87,9 @@ describe('checkFeature', () => {
 
   // Founder decision F7 (2026-12-13): only Voice Follow locks; everything else is free.
   it('gates only Voice Follow: every other feature is free, caption styles and word highlight included', () => {
-    const others: Feature[] = ['captions', 'captionStylePremium', 'captionWordHighlight', 'burnInCaptions', 'srtExport', 'advancedDisplay', 'recording4k', 'scriptFolders', 'aiScript'];
-    for (const f of others) {
+    // `satisfies` makes this list exhaustive: a new Feature fails to compile until it is listed here.
+    const others = { captionWordHighlight: true } satisfies Record<Exclude<Feature, 'voiceFollow'>, true>;
+    for (const f of Object.keys(others) as Exclude<Feature, 'voiceFollow'>[]) {
       expect(checkFeature(f, free, { voiceFollowSessionsUsed: 999 })).toEqual({ allowed: true });
       expect(checkFeature(f, pro, { voiceFollowSessionsUsed: 999 })).toEqual({ allowed: true });
     }

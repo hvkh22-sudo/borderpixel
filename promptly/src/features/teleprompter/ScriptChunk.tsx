@@ -1,5 +1,5 @@
 /**
- * One hard line of the script. Memoized: during Voice Follow only the chunk
+ * One hard line of the script, or one piece of a very long line (splitRenderChunks). Memoized: during Voice Follow only the chunk
  * whose spoken/unspoken boundary moves gets new props, so React re-renders and
  * the native text layout re-measures one paragraph instead of the whole script
  * (see docs/architecture/performance.md).

@@ -1,6 +1,6 @@
 /** Builds the native burn-in payload (shared contract in modules/promptly-media). */
 import type { NativeCaptionStyle, NativeCue } from '../../../modules/promptly-media';
-import { cueHasWordTiming, type Cue } from './captions';
+import { capCueLines, cueHasWordTiming, type Cue } from './captions';
 import { CAPTION_POSITION_Y, CAPTION_STYLES, type CaptionPosition, type CaptionStyleId } from './captionStyles';
 import { RLM, detectDirection, majorityDirection } from '../teleprompter/textDirection';
 
@@ -14,8 +14,9 @@ export function burnInPayload(
   const s = CAPTION_STYLES[styleId];
   const lit = highlight && !!s.highlightColor;
   return {
-    // An emptied cue would still draw its background pill in the video.
-    cues: cues.filter((c) => c.text.trim()).map((c) => ({
+    // An emptied cue would still draw its background pill in the video. Cues saved before the line
+    // cap existed are split first, so the box never grows past two lines.
+    cues: capCueLines(cues).filter((c) => c.text.trim()).map((c) => ({
       startMs: c.startMs,
       endMs: c.endMs,
       // A right-to-left line that starts with a Latin word: the native renderers pick the paragraph

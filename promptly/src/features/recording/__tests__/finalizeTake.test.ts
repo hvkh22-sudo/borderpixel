@@ -9,6 +9,8 @@ const mockTexts = new Map<string, string>(); // uri -> written text
 const mockFail = { copy: false, move: false };
 const mockRecordings: { id: string; fileName: string; status: string; audioMissing?: boolean }[] = [];
 const mockRepoFail = { add: false, replace: false };
+/** A row that orphan recovery registers between finalizeTake's lookup and its insert. */
+const mockAddRace: { row: { id: string; fileName: string; status: string } | null } = { row: null };
 const mockMux = jest.fn<Promise<string>, [string, { uri: string; offsetMs: number }[], string]>();
 const mockMuxAvailable = { value: true };
 const mockLog = jest.fn();
@@ -83,6 +85,11 @@ jest.mock('../../../services/db', () => ({
       getByFileName: async (f: string) => mockRecordings.find((r) => r.fileName === f) ?? null,
       add: async (r: { id: string; fileName: string; status: string; audioMissing?: boolean }) => {
         if (mockRepoFail.add) throw new Error('db');
+        if (mockAddRace.row) mockRecordings.push(mockAddRace.row);
+        mockAddRace.row = null;
+        // Like the repository: file_name is UNIQUE, an already registered file resolves to its take.
+        const existing = mockRecordings.find((x) => x.fileName === r.fileName);
+        if (existing) return existing;
         mockRecordings.push(r);
         return r;
       },
@@ -122,6 +129,7 @@ beforeEach(() => {
   mockFail.move = false;
   mockRepoFail.add = false;
   mockRepoFail.replace = false;
+  mockAddRace.row = null;
   mockMuxAvailable.value = true;
   mockMux.mockReset();
   mockLog.mockReset();
@@ -170,6 +178,14 @@ describe('finalizeTake', () => {
     mockRecordings.push({ id: 'old', fileName: 'take_1.mp4', status: 'recovered' });
     const r = await finalizeTake({ ...base, status: 'recovered' });
     expect(r.recordingId).toBe('old');
+    expect(mockRecordings).toHaveLength(1);
+  });
+
+  it('opens the take that won a last-instant race with orphan recovery instead of a missing id', async () => {
+    mockFs.set(`${REC}/take_1.mp4`, 100);
+    mockAddRace.row = { id: 'recovered-row', fileName: 'take_1.mp4', status: 'recovered' };
+    const r = await finalizeTake(base);
+    expect(r.recordingId).toBe('recovered-row');
     expect(mockRecordings).toHaveLength(1);
   });
 

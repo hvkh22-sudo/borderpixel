@@ -1,0 +1,149 @@
+/**
+ * @jest-environment node
+ */
+/* Settings screen: remote-control switches, subscription label, navigation rows and the hidden unlock. */
+import { fireEvent, screen } from '@testing-library/react-native';
+
+import { diagnosticsUnlocked } from '../../features/diagnostics/tapUnlock';
+import { FREE_ACCESS } from '../../features/monetization/entitlements';
+import { t } from '../../localization/i18n';
+import { useAccess } from '../../state/access';
+import { DEFAULT_PROMPTER, useSettings } from '../../state/settings';
+import { renderScreen } from './testUtils';
+
+const mockPush = jest.fn();
+const mockRemoteKeys = { available: true };
+
+jest.mock('../../services/db', () => ({ getRepositories: () => Promise.reject(new Error('no db in this test')) }));
+jest.mock('expo-router', () => ({ router: { push: (...a: unknown[]) => mockPush(...a), back: jest.fn() } }));
+jest.mock('../../services/nativeMedia', () => ({ PromptlyMedia: { remoteKeysAvailable: () => mockRemoteKeys.available } }));
+
+beforeEach(() => {
+  mockPush.mockReset();
+  mockRemoteKeys.available = true;
+  useSettings.getState().reset();
+  useSettings.getState().hydrate({ speechLocale: 'en-US', remoteEnabled: true, remoteRecordToggle: false });
+  useAccess.getState().setAccess(FREE_ACCESS);
+});
+
+async function open() {
+  const Settings = require('../settings/index').default;
+  await renderScreen(<Settings />);
+}
+
+describe('Settings remote control', () => {
+  it('turns the remote off and hides the record option until it is back on', async () => {
+    await open();
+    expect(screen.getByTestId('settings-remote-record')).toBeTruthy();
+    await fireEvent(screen.getByTestId('settings-remote-enabled'), 'valueChange', false);
+    expect(useSettings.getState().remoteEnabled).toBe(false);
+    expect(screen.queryByTestId('settings-remote-record')).toBeNull();
+    await fireEvent(screen.getByTestId('settings-remote-enabled'), 'valueChange', true);
+    expect(screen.getByTestId('settings-remote-record')).toBeTruthy();
+  });
+
+  it('lets the remote start and stop recording when asked', async () => {
+    await open();
+    await fireEvent(screen.getByTestId('settings-remote-record'), 'valueChange', true);
+    expect(useSettings.getState().remoteRecordToggle).toBe(true);
+    expect(screen.getByTestId('settings-remote-record').props.value).toBe(true);
+  });
+
+  it('says whether this build can use a remote at all', async () => {
+    await open();
+    expect(screen.getByText(t('settings.remoteSupported'))).toBeTruthy();
+    await screen.unmount();
+    mockRemoteKeys.available = false;
+    await open();
+    expect(screen.getByText(t('settings.remoteUnavailable'))).toBeTruthy();
+    expect(screen.queryByText(t('settings.remoteSupported'))).toBeNull();
+  });
+});
+
+describe('Settings rows', () => {
+  it('shows Free, Pro or Lifetime on the subscription row', async () => {
+    await open();
+    expect(screen.getByText(t('subscription.free'))).toBeTruthy();
+    await screen.unmount();
+    useAccess.getState().setAccess({ ...FREE_ACCESS, isPro: true, source: 'subscription' });
+    await open();
+    expect(screen.getByText(t('subscription.pro'))).toBeTruthy();
+    await screen.unmount();
+    useAccess.getState().setAccess({ ...FREE_ACCESS, isPro: true, source: 'lifetime' });
+    await open();
+    expect(screen.getByText(t('subscription.lifetime'))).toBeTruthy();
+  });
+
+  it('opens each settings page', async () => {
+    await open();
+    for (const [id, route] of [
+      ['settings-subscription', '/settings/subscription'],
+      ['settings-privacy', '/settings/privacy'],
+      ['settings-help', '/settings/help'],
+      ['settings-licenses', '/settings/licenses'],
+    ] as const) {
+      await fireEvent.press(screen.getByTestId(id));
+      expect(mockPush).toHaveBeenLastCalledWith(route);
+    }
+  });
+
+  it('resets the teleprompter settings to the defaults', async () => {
+    useSettings.getState().setPrompter({ fontSize: 60, mirror: true });
+    await open();
+    await fireEvent.press(screen.getByTestId('settings-reset-prompter'));
+    expect(useSettings.getState().prompter).toEqual(DEFAULT_PROMPTER);
+  });
+
+  it('switches appearance and speech language', async () => {
+    await open();
+    await fireEvent.press(screen.getByTestId('appearance-dark'));
+    expect(useSettings.getState().appearance).toBe('dark');
+    await fireEvent.press(screen.getByTestId('settings-speech-he-IL'));
+    expect(useSettings.getState().speechLocale).toBe('he-IL');
+  });
+
+  it('names a speech region without its own entry by language and region, and an unknown language by its code', async () => {
+    useSettings.getState().hydrate({ speechLocale: 'fr-CA' });
+    await open();
+    expect(screen.getByText(`${t('settings.speechLanguageNames.fr')} (CA)`)).toBeTruthy();
+    await screen.unmount();
+    useSettings.getState().hydrate({ speechLocale: 'es-419' });
+    await open();
+    // A numeric region would be read out as a number: the language name alone.
+    expect(screen.getByText(t('settings.speechLanguageNames.es'))).toBeTruthy();
+    await screen.unmount();
+    useSettings.getState().hydrate({ speechLocale: 'xx-YY' });
+    await open();
+    expect(screen.getByText('xx-YY')).toBeTruthy();
+  });
+});
+
+describe('Settings hidden diagnostics unlock', () => {
+  it('needs five quick taps: slow taps start over, and the unlock lasts for the session', async () => {
+    const now = jest.spyOn(Date, 'now');
+    try {
+      await open();
+      const version = screen.getByTestId('settings-version');
+      let clock = 1_000_000;
+      // Four quick taps, a pause, then four more: never five in a row.
+      for (let i = 0; i < 4; i++) {
+        now.mockReturnValue((clock += 300));
+        await fireEvent.press(version);
+      }
+      clock += 5_000;
+      for (let i = 0; i < 4; i++) {
+        now.mockReturnValue((clock += 300));
+        await fireEvent.press(version);
+      }
+      expect(mockPush).not.toHaveBeenCalled();
+      expect(diagnosticsUnlocked(false)).toBe(false);
+      now.mockReturnValue((clock += 300));
+      await fireEvent.press(version);
+      expect(mockPush).toHaveBeenCalledWith('/settings/diagnostics');
+      // Release builds then accept the diagnostics deep link for the rest of the session.
+      expect(diagnosticsUnlocked(false)).toBe(true);
+    } finally {
+      now.mockRestore();
+    }
+  });
+});

@@ -1,0 +1,88 @@
+/**
+ * @jest-environment node
+ */
+/* getRepositories(): one shared open, migrations once, and a failed open is retried. */
+import type { SqlValue } from '../../storage/sql';
+
+const mockOpen = jest.fn();
+const mockMigrate = jest.fn();
+
+jest.mock('expo-sqlite', () => ({ openDatabaseAsync: (...a: unknown[]) => mockOpen(...a) }));
+jest.mock('expo-crypto', () => ({ randomUUID: () => 'uuid-1' }));
+jest.mock('../../storage/migrations', () => ({ migrate: (...a: unknown[]) => mockMigrate(...a) }));
+
+function fakeDb() {
+  return {
+    execAsync: jest.fn(async (_sql: string) => undefined),
+    runAsync: jest.fn(async (_sql: string, _p: SqlValue[]) => ({ changes: 3, lastInsertRowId: 9 })),
+    getAllAsync: jest.fn(async (_sql: string, _p: SqlValue[]) => [{ a: 1 }]),
+    getFirstAsync: jest.fn(async (_sql: string, _p: SqlValue[]) => ({ a: 2 })),
+  };
+}
+
+function load(): typeof import('../db') {
+  let mod!: typeof import('../db');
+  jest.isolateModules(() => {
+    mod = require('../db');
+  });
+  return mod;
+}
+
+beforeEach(() => {
+  mockOpen.mockReset();
+  mockMigrate.mockReset().mockResolvedValue(5);
+});
+
+describe('getRepositories', () => {
+  it('opens the database once, enables WAL and foreign keys, and migrates once', async () => {
+    const db = fakeDb();
+    mockOpen.mockResolvedValue(db);
+    const { getRepositories } = load();
+    const [a, b] = await Promise.all([getRepositories(), getRepositories()]);
+    expect(a).toBe(b);
+    expect(await getRepositories()).toBe(a);
+    expect(mockOpen).toHaveBeenCalledTimes(1);
+    expect(mockOpen).toHaveBeenCalledWith('promptly.db');
+    expect(db.execAsync).toHaveBeenCalledWith('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+    expect(mockMigrate).toHaveBeenCalledTimes(1);
+    expect(Object.keys(a).sort()).toEqual(['folders', 'kv', 'recordings', 'scripts']);
+  });
+
+  it('retries after a failed open: the second call opens again and migrates once', async () => {
+    const db = fakeDb();
+    mockOpen.mockRejectedValueOnce(new Error('disk I/O error')).mockResolvedValueOnce(db);
+    const { getRepositories } = load();
+    await expect(getRepositories()).rejects.toThrow('disk I/O error');
+    // The rejected promise is dropped on the next microtask; wait for it.
+    await Promise.resolve();
+    const repos = await getRepositories();
+    expect(repos.scripts).toBeDefined();
+    expect(mockOpen).toHaveBeenCalledTimes(2);
+    expect(mockMigrate).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries after a failed migration instead of caching the failure', async () => {
+    mockOpen.mockResolvedValue(fakeDb());
+    mockMigrate.mockRejectedValueOnce(new Error('migration failed')).mockResolvedValueOnce(5);
+    const { getRepositories } = load();
+    await expect(getRepositories()).rejects.toThrow('migration failed');
+    await Promise.resolve();
+    await expect(getRepositories()).resolves.toBeDefined();
+    expect(mockMigrate).toHaveBeenCalledTimes(2);
+  });
+
+  it('adapts expo-sqlite to SqlExecutor (changes only, rows passed through)', async () => {
+    const db = fakeDb();
+    mockOpen.mockResolvedValue(db);
+    const { getRepositories } = load();
+    await getRepositories();
+    const exec = mockMigrate.mock.calls[0]![0] as import('../../storage/sql').SqlExecutor;
+    await exec.execAsync('SELECT 1');
+    expect(db.execAsync).toHaveBeenLastCalledWith('SELECT 1');
+    expect(await exec.runAsync('UPDATE t SET a = ?', [1])).toEqual({ changes: 3 });
+    expect(db.runAsync).toHaveBeenCalledWith('UPDATE t SET a = ?', [1]);
+    expect(await exec.getAllAsync('SELECT a FROM t', [])).toEqual([{ a: 1 }]);
+    expect(await exec.getFirstAsync('SELECT a FROM t WHERE a = ?', [2])).toEqual({ a: 2 });
+    expect(db.getFirstAsync).toHaveBeenCalledWith('SELECT a FROM t WHERE a = ?', [2]);
+  });
+});

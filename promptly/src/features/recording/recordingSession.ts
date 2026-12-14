@@ -10,7 +10,9 @@
  * - The first terminal recorder callback (finished / error / stop watchdog)
  *   wins; later ones are ignored, so a take is finalized at most once.
  * - Voice Follow failures never stop or fail the recording, and a hanging
- *   Voice Follow stop cannot block finalizing (timeout).
+ *   Voice Follow stop cannot block finalizing (timeout). A failure during a
+ *   take is reported once (with separate audio the sound stops there) and a
+ *   take with separate audio is then flagged 'audio_partial'.
  * - A file that exists on disk is always registered (as 'recovered' after a
  *   recorder error) or left in the documents directory for orphan recovery.
  * - After dispose() (screen unmounted) an in-flight take is still stopped and
@@ -77,6 +79,11 @@ export interface RecordingSessionDeps {
   /** UI hooks; not called after dispose(). */
   onRecordingStarted?(at: number): void;
   onVoiceFollowStarted?(): void | Promise<void>;
+  /**
+   * Voice Follow failed (or did not start) during a take. `audioStopped`: separate audio, so the take
+   * records no sound from here on. The take keeps recording; whether to stop is the user's choice.
+   */
+  onVoiceFollowFailed?(info: { audioStopped: boolean }): void;
   onTakeSaved?(take: SavedTake): void;
   /** Analytics hooks; called even after dispose(). */
   onTakeCompleted?(durationMs: number): void;
@@ -112,6 +119,8 @@ interface Take {
   phase: Phase;
   stopRequested: boolean;
   notice: TakeNotice | null;
+  /** Voice Follow failed during the take (reported once). */
+  voiceFollowFailed: boolean;
   watchdog: ReturnType<typeof setTimeout> | null;
 }
 
@@ -231,6 +240,7 @@ export class RecordingSession {
       phase: 'starting',
       stopRequested: false,
       notice: null,
+      voiceFollowFailed: false,
       watchdog: null,
     };
     this.take = take;
@@ -292,6 +302,18 @@ export class RecordingSession {
       return;
     }
     if (take.phase === 'recording') await this.requestStop(take);
+  }
+
+  /**
+   * The recognizer reported an error during the take (e.g. Android 'network'). Never stops the
+   * recording: with separate audio the user is told the sound stopped and the saved take is flagged.
+   */
+  voiceFollowFailed(): void {
+    const take = this.take;
+    if (!take || take.phase !== 'recording' || !take.opts.voiceFollow || take.voiceFollowFailed) return;
+    take.voiceFollowFailed = true;
+    this.deps.log?.('voice follow failed during the take');
+    if (!this.disposed) this.deps.onVoiceFollowFailed?.({ audioStopped: take.opts.separateAudio });
   }
 
   /** (Re)attach to a mounted screen. React StrictMode disposes and re-attaches on mount. */
@@ -379,7 +401,7 @@ export class RecordingSession {
   private async complete(take: Take, path: string, finishedAt: number, salvaged: boolean): Promise<void> {
     // Read before stopping: with separate audio the recognizer is the only microphone, so if it gave
     // up mid-take the sound ends there and the take screen must say so.
-    const audioCutShort = take.opts.separateAudio && take.opts.voiceFollow?.stoppedEarly?.() === true;
+    const audioCutShort = take.opts.separateAudio && (take.voiceFollowFailed || take.opts.voiceFollow?.stoppedEarly?.() === true);
     const audio = await this.stopVoiceFollow(take);
     // No audio at all is reported by finalize as 'saved without sound'; this notice is for sound that stops.
     if (audioCutShort && audio.length > 0 && !take.notice) take.notice = 'audio_partial';
@@ -421,6 +443,8 @@ export class RecordingSession {
       if (ok) void vf.stop().catch(() => {});
       return;
     }
+    // Not started: with separate audio the take has no sound at all.
+    if (!ok) this.voiceFollowFailed();
     if (ok && !this.disposed) {
       try {
         await this.deps.onVoiceFollowStarted?.();

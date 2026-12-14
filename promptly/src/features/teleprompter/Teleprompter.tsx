@@ -9,7 +9,9 @@
  *
  * The script is rendered as one memoized <Text> per hard line (ScriptChunk),
  * not one giant <Text>: a Voice Follow highlight update then re-renders and
- * re-measures only the chunk whose spoken boundary moved. Per-chunk layouts
+ * re-measures only the chunk whose spoken boundary moved. A line longer than
+ * RENDER_CHUNK_MAX_CHARS (a script pasted as one paragraph) is split into
+ * soft chunks, preferably after a sentence end (splitRenderChunks). Per-chunk layouts
  * are merged into one script-wide LineIndex (buildChunkedLineIndex), so the
  * charOffset → scroll offset contract is unchanged.
  */
@@ -41,7 +43,7 @@ import {
   pixelsPerSecond,
   remapOffset,
   scrollOffsetForChar,
-  splitScript,
+  splitRenderChunks,
   timedStep,
 } from './scrollModel';
 
@@ -80,7 +82,7 @@ export const Teleprompter = forwardRef<TeleprompterHandle, Props>(function Telep
   const [viewport, setViewport] = useState(0);
   const [contentHeight, setContentHeight] = useState(0);
   const lineIndexRef = useRef<LineIndex | null>(null);
-  const chunks = useMemo(() => splitScript(script), [script]);
+  const chunks = useMemo(() => splitRenderChunks(script), [script]);
   const blockStarts = useMemo(() => Array.from({ length: Math.ceil(chunks.length / BLOCK_SIZE) }, (_, b) => b * BLOCK_SIZE), [chunks]);
   const chunksRef = useRef(chunks);
   // Kept by chunk index: a chunk whose text and position did not change does
@@ -263,6 +265,7 @@ export const Teleprompter = forwardRef<TeleprompterHandle, Props>(function Telep
   const userScrolled = useCallback(() => onUserScroll?.(), [onUserScroll]);
 
   const pan = usePanGesture({
+    testID: 'teleprompter-pan',
     minDistance: 6,
     onActivate: () => {
       'worklet';
@@ -285,6 +288,7 @@ export const Teleprompter = forwardRef<TeleprompterHandle, Props>(function Telep
   });
 
   const tap = useTapGesture({
+    testID: 'teleprompter-tap',
     runOnJS: true,
     onActivate: (e) => handleTap(e.y),
   });

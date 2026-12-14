@@ -12,7 +12,7 @@
  */
 import { ScriptAligner, type AlignerConfig } from '../aligner';
 import { tokenize } from '../text';
-import { ADLIBS, CONFUSIONS, FILLERS, NUMBER_WORDS, SENTENCES, type BenchLanguage } from './corpus';
+import { ADLIBS, BENCH_LANGUAGES, CONFUSIONS, FILLERS, NUMBER_WORDS, SENTENCES, type BenchLanguage } from './corpus';
 
 export type Condition = 'clean' | 'asrErrors' | 'spelling' | 'adLibs' | 'riffs' | 'repeats' | 'restarts' | 'skips' | 'pauses' | 'numbers' | 'combined';
 export const CONDITIONS: Condition[] = ['clean', 'asrErrors', 'spelling', 'adLibs', 'riffs', 'repeats', 'restarts', 'skips', 'pauses', 'numbers', 'combined'];
@@ -20,7 +20,9 @@ export const CONDITIONS: Condition[] = ['clean', 'asrErrors', 'spelling', 'adLib
 /**
  * - clean: every word heard as written.
  * - asrErrors: 12% of words misheard (known confusions or one letter off), 8% missed, fillers.
- * - spelling: Hebrew full/defective spelling (an added or dropped ו/י), English US/UK and one-letter variants.
+ * - spelling: Hebrew full/defective spelling (an added or dropped ו/י); Arabic final ة/ه and ى/ي and a
+ *   dropped or added long vowel; German ß/ss and ä/ae; Spanish, Portuguese and French accents left off;
+ *   English US/UK (-or/-our, -ize/-ise, English only); otherwise a one-letter variant.
  * - adLibs: a short unrelated phrase after a third of the sentences.
  * - riffs: off-script talk made of words from later in the script, in a scrambled order (the hard
  *   case for false forward jumps).
@@ -36,6 +38,9 @@ export const CONDITIONS: Condition[] = ['clean', 'asrErrors', 'spelling', 'adLib
 export const ON_LINE_WORDS = 3;
 /** Further ahead than this is a false forward jump (REQ-VT-2: no jump of more than one line). */
 export const AHEAD_JUMP_WORDS = 6;
+
+/** The letter a near-miss ends in (one letter off) when no known confusion applies. */
+const NEAR_MISS_LETTER: Record<BenchLanguage, string> = { en: 'e', he: 'ה', es: 'e', pt: 'e', fr: 'e', de: 'e', ar: 'ه' };
 
 export function rng(seed: number): () => number {
   let a = seed >>> 0;
@@ -71,8 +76,34 @@ interface Spoken {
   movedBack?: boolean;
 }
 
-/** A spelling variant a recognizer may write: Hebrew full/defective spelling, English one-letter variants. */
+const stripAccents = (w: string) => w.normalize('NFD').replace(/\p{M}/gu, '').normalize('NFC');
+const ARABIC_FINAL_SWAP: Record<string, string> = { ة: 'ه', ه: 'ة', ى: 'ي', ي: 'ى' };
+const GERMAN_SPELLING: [RegExp, string][] = [
+  [/ß/, 'ss'],
+  [/ä/, 'ae'],
+  [/ö/, 'oe'],
+  [/ü/, 'ue'],
+];
+
+/** A spelling variant a recognizer may write (see the `spelling` condition above). */
 function respell(word: string, lang: BenchLanguage, r: () => number): string {
+  if (lang === 'ar') {
+    const last = word[word.length - 1]!;
+    if (ARABIC_FINAL_SWAP[last] && r() < 0.6) return word.slice(0, -1) + ARABIC_FINAL_SWAP[last];
+    const at = 1 + Math.floor(r() * (word.length - 2));
+    const ch = word[at];
+    // A long vowel (ا و ي) dropped, or one added, as in colloquial or careless spelling.
+    if (ch === 'ا' || ch === 'و' || ch === 'ي') return word.slice(0, at) + word.slice(at + 1);
+    return word.slice(0, at) + pick(r, ['ا', 'و', 'ي']) + word.slice(at);
+  }
+  if (lang === 'de') {
+    const lower = word.toLowerCase();
+    const rule = GERMAN_SPELLING.find(([re]) => re.test(lower));
+    if (rule && r() < 0.7) return lower.replace(rule[0], rule[1]);
+  }
+  if ((lang === 'es' || lang === 'pt' || lang === 'fr') && stripAccents(word) !== word && r() < 0.5) {
+    return stripAccents(word.toLowerCase());
+  }
   if (lang === 'he') {
     const at = 1 + Math.floor(r() * (word.length - 2));
     const ch = word[at];
@@ -81,8 +112,8 @@ function respell(word: string, lang: BenchLanguage, r: () => number): string {
     return word.slice(0, at) + (r() < 0.5 ? 'ו' : 'י') + word.slice(at);
   }
   const lower = word.toLowerCase();
-  if (lower.endsWith('or')) return `${lower.slice(0, -2)}our`;
-  if (lower.endsWith('ize')) return `${lower.slice(0, -3)}ise`;
+  if (lang === 'en' && lower.endsWith('or')) return `${lower.slice(0, -2)}our`;
+  if (lang === 'en' && lower.endsWith('ize')) return `${lower.slice(0, -3)}ise`;
   const at = 1 + Math.floor(r() * (lower.length - 2));
   return lower.slice(0, at) + lower.slice(at + 1);
 }
@@ -156,7 +187,7 @@ export function simulate(script: string, lang: BenchLanguage, condition: Conditi
       const lower = bare.toLowerCase();
       const confused = CONFUSIONS[lang][lower];
       // A known confusion, else a near-miss spelling (one letter off), as recognizers produce.
-      heard = [confused ?? (lower.length > 3 ? lower.slice(0, -1) + (lang === 'he' ? 'ה' : 'e') : lower)];
+      heard = [confused ?? (lower.length > 3 ? lower.slice(0, -1) + NEAR_MISS_LETTER[lang] : lower)];
     }
     push({ heard, truth });
     if (asr && r() < fillerRate) push({ heard: pick(r, FILLERS[lang]).split(' '), truth });
@@ -261,10 +292,14 @@ const p90 = (xs: number[]) => {
   return s[Math.min(s.length - 1, Math.floor(s.length * 0.9))]!;
 };
 
-/** 25 scripts per language (50 in all), every condition. */
-export function runBenchmark(config?: Partial<AlignerConfig>, scriptsPerLanguage = 25): Summary[] {
+/** 25 scripts per language, every condition, in every bench language unless `languages` says otherwise. */
+export function runBenchmark(
+  config?: Partial<AlignerConfig>,
+  scriptsPerLanguage = 25,
+  languages: BenchLanguage[] = BENCH_LANGUAGES,
+): Summary[] {
   const out: Summary[] = [];
-  for (const lang of ['en', 'he'] as BenchLanguage[]) {
+  for (const lang of languages) {
     for (const condition of CONDITIONS) {
       let steps = 0;
       let onLine = 0;

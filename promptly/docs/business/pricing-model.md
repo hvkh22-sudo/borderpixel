@@ -20,6 +20,25 @@
 
 \* See `ai-unit-economics.md` §3: allowance depends on the model decision.
 
+### Launch build 1.0 (what the store build gives, B92)
+
+The table above is the full offer. The 1.0 store build (EAS profiles `production`, `testflight` and
+`play` set no env, see `eas.json`) turns two rows off for everyone, so Pro in 1.0 is **unlimited
+Voice Follow and nothing else**. Every ✓ below traces to a gate in the code:
+
+| | Free | Pro | Gate |
+|---|---|---|---|
+| Scripts, prompter, 1080p recording, export without watermark | ✓ | ✓ | No gate (nothing calls `checkFeature` for them) |
+| On-device captions, edit, SRT export | ✓ | ✓ | No gate; captions flag on by default (`src/services/config.ts`) |
+| Captions inside the video (burn-in) | — | — | `config.burnIn` needs `EXPO_PUBLIC_FLAG_BURN_IN=on` (`src/services/config.ts:59`); unset in the store profiles |
+| Caption styles, word highlighting | — (no visible effect) | — (no visible effect) | They style the burned-in video only; free when burn-in returns (`FREE_FEATURES`, `entitlements.ts:120`) |
+| Voice Follow | 10 takes | Unlimited | `checkFeature('voiceFollow')` and `LIMITS.freeVoiceFollowSessions` (`entitlements.ts:104,122-133`) |
+| AI Script Studio | — | — | Needs `EXPO_PUBLIC_AI_BASE_URL` (`config.ts:33`, unset in the store profiles) and `AI_ENABLED=true` on the server (off; founder approval) |
+
+The AI allowances (5 / 150 / 300 credits) and the lifetime AI wording below apply only to a later build
+that turns the AI service on; the paywall and store copy of 1.0 do not mention them (`aiAvailable()`
+hides them, `scripts/storeClaims.js` checks the store texts).
+
 Implementation: `src/features/monetization/entitlements.ts` (client gates) and `server/src/handler.ts`
 (server-enforced AI quota). Product IDs: `promptly_pro_monthly`, `promptly_pro_annual`,
 `promptly_lifetime` (non-consumable), `promptly_ai_credits_100` (consumable credit pack). One RevenueCat

@@ -5,8 +5,9 @@
 import { DurableObject } from 'cloudflare:workers';
 
 import { handleAdmin } from './admin';
+import { configFromEnv, envNumber } from './config';
 import { fetchEntitlement } from './entitlements';
-import { handle, type HandlerConfig } from './handler';
+import { handle } from './handler';
 import { aiGate } from './gate';
 import { INTEGRITY_DEFAULTS, parseIntegrityMode, type IntegrityDeps } from './integrity';
 import { AnthropicLlm } from './llm';
@@ -220,11 +221,6 @@ class DurableQuotaStore implements QuotaStore {
   }
 }
 
-const num = (v: string | undefined, fallback: number) => {
-  const n = Number(v);
-  return Number.isFinite(n) && n >= 0 ? n : fallback;
-};
-
 function integrityDeps(env: Env): IntegrityDeps {
   const sa = env.PLAY_INTEGRITY_SA_JSON ? parseServiceAccount(env.PLAY_INTEGRITY_SA_JSON) : null;
   return {
@@ -235,7 +231,7 @@ function integrityDeps(env: Env): IntegrityDeps {
       androidPackage: env.ANDROID_PACKAGE || null,
       androidCertDigests: (env.ANDROID_CERT_SHA256 ?? '').split(',').map((d) => d.trim()).filter(Boolean),
       ...INTEGRITY_DEFAULTS,
-      unverifiedPaidPerDay: num(env.UNVERIFIED_PAID_PER_DAY, INTEGRITY_DEFAULTS.unverifiedPaidPerDay),
+      unverifiedPaidPerDay: envNumber(env.UNVERIFIED_PAID_PER_DAY, INTEGRITY_DEFAULTS.unverifiedPaidPerDay),
       paidRequiresIntegrity: env.PAID_REQUIRES_INTEGRITY === 'true',
     },
     decodePlayToken: sa ? (token, pkg) => decodeIntegrityToken(token, pkg, sa, Date.now()) : undefined,
@@ -253,24 +249,12 @@ export default {
     if (!gate.open) {
       return new Response(JSON.stringify({ error: gate.error }), { status: gate.status, headers: { 'content-type': 'application/json' } });
     }
-    const config: HandlerConfig = {
-      freePerMonth: num(env.FREE_PER_MONTH, 5),
-      proPerMonth: num(env.PRO_PER_MONTH, 150),
-      lifetimeGrant: num(env.LIFETIME_GRANT, 300),
-      creditPackSize: num(env.CREDIT_PACK_SIZE, 100),
-      ipPerDay: num(env.IP_PER_DAY, 40),
-      dailyBudgetUsd: num(env.DAILY_BUDGET_USD, 5),
-      inputUsdPerMTok: num(env.INPUT_USD_PER_MTOK, 4),
-      outputUsdPerMTok: num(env.OUTPUT_USD_PER_MTOK, 20),
-      maxOutputTokens: num(env.MAX_OUTPUT_TOKENS, 4000),
-      freeBudgetShare: Math.min(1, num(env.FREE_BUDGET_SHARE, 0.5)),
-    };
     return handle(req, {
       store: new DurableQuotaStore(env.COUNTERS),
       llm: new AnthropicLlm(env.ANTHROPIC_API_KEY, env.MODEL),
       entitlement: (id) => fetchEntitlement(id, env.REVENUECAT_SECRET_KEY, Date.now(), env.ALLOW_SANDBOX_PURCHASES === 'true'),
       now: Date.now,
-      config,
+      config: configFromEnv(env),
       log,
       integrity: integrityDeps(env),
     });

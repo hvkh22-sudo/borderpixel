@@ -41,7 +41,9 @@ describe('Google Play listing', () => {
   const PLAY = { 'title.txt': 30, 'short_description.txt': 80, 'full_description.txt': 4000 };
   const playLocales = fs.readdirSync(DIR).filter((d) => fs.statSync(path.join(DIR, d)).isDirectory());
 
-  it('has English and Hebrew', () => expect(playLocales.sort()).toEqual(['en-US', 'he-IL']));
+  // Play's own codes (es-419 = Spanish, Latin America; ar = Arabic). Hebrew stays he-IL here; Play's
+  // tools call it iw-IL (store/README.md, B95).
+  it('has the app\'s seven languages', () => expect(playLocales.sort()).toEqual(['ar', 'de-DE', 'en-US', 'es-419', 'fr-FR', 'he-IL', 'pt-BR']));
 
   describe.each(playLocales)('%s', (locale) => {
     const read = (f) => fs.readFileSync(path.join(DIR, locale, f), 'utf8').trim();
@@ -126,7 +128,8 @@ describe('store URLs, copyright and contact', () => {
   };
   const { supportEmailFallback } = require('../releaseProfiles');
   const footer = /©\s*(\d{4})\s+([^<]+?)\s*</.exec(fs.readFileSync(path.resolve(__dirname, '../../../apps/promptly/index.html'), 'utf8'));
-  const MARKETING = { 'en-US': `${site}/`, he: `${site}/he/` };
+  // The landing page exists in English and Hebrew; the other languages link to the English one.
+  const MARKETING = { he: `${site}/he/` };
 
   it('reads the defaults from config.ts and the site footer', () => {
     expect(site).toMatch(/^https:\/\//);
@@ -140,7 +143,7 @@ describe('store URLs, copyright and contact', () => {
       expect(read('privacy_url.txt')).toBe(fallback('EXPO_PUBLIC_PRIVACY_URL'));
     });
     it('marketing URL is the landing page in that language', () => {
-      expect(read('marketing_url.txt')).toBe(MARKETING[locale]);
+      expect(read('marketing_url.txt')).toBe(MARKETING[locale] ?? `${site}/`);
     });
     it('copyright is "<year> <name>" as in the site footer, without a URL', () => {
       expect(read('copyright.txt')).toBe(`${footer[1]} ${footer[2]}`);
@@ -196,6 +199,75 @@ describe('TestFlight "What to Test" fits the distributed build', () => {
       const quoted = [...text.matchAll(/"([^"\n]+)"/g)].map((m) => m[1].replace(/[‎‏]/g, ''));
       expect(quoted.length).toBeGreaterThan(0);
       expect(quoted.filter((q) => !ui.has(q))).toEqual([]);
+    });
+  });
+});
+
+// B93: the app ships seven languages, so the listing does too. es, pt-BR, fr, de and ar are machine
+// translations: each folder says so in review-status.md (not a pasted field), until a native speaker
+// signs it off (F15, B122).
+describe('listings in the app\'s seven languages (B93)', () => {
+  const PLAY = path.resolve(__dirname, '../../store/play');
+  const config = fs.readFileSync(path.resolve(__dirname, '../../src/services/config.ts'), 'utf8');
+  const site = /EXPO_PUBLIC_SITE_URL \|\| '([^']+)'/.exec(config)[1];
+  const { LIMITS } = require('../../src/features/monetization/entitlements');
+  const REVIEWED = new Set(['en-US', 'he', 'he-IL']);
+  const playLocales = fs.readdirSync(PLAY).filter((d) => fs.statSync(path.join(PLAY, d)).isDirectory());
+  const folders = [...locales.map((l) => ['App Store', ROOT, l, 'description.txt']), ...playLocales.map((l) => ['Google Play', PLAY, l, 'full_description.txt'])];
+
+  it('App Store has the app\'s seven languages', () => {
+    expect([...locales].sort()).toEqual(['ar-SA', 'de-DE', 'en-US', 'es-MX', 'fr-FR', 'he', 'pt-BR']);
+  });
+
+  describe.each(folders)('%s %s', (_store, dir, locale, descFile) => {
+    const desc = fs.readFileSync(path.join(dir, locale, descFile), 'utf8');
+
+    it('the description links the Terms and the Privacy policy and states the free Voice Follow takes', () => {
+      expect(desc).toContain(`${site}/terms/`);
+      expect(desc).toContain(`${site}/privacy/`);
+      expect(desc).toMatch(new RegExp(`(^|\\D)${LIMITS.freeVoiceFollowSessions}(\\D|$)`));
+      expect(desc).toMatch(/24/); // renewal: cancel at least 24 hours before the period ends
+    });
+
+    it('names its own store only', () => {
+      if (_store === 'App Store') expect(desc).not.toMatch(/Google Play/);
+      else expect(desc).not.toMatch(/App Store|Apple/);
+    });
+
+    const status = path.join(dir, locale, 'review-status.md');
+    if (REVIEWED.has(locale)) return;
+    it('is marked as a machine translation awaiting native review', () => {
+      expect(fs.existsSync(status)).toBe(true);
+      const md = fs.readFileSync(status, 'utf8');
+      expect(md).toMatch(/machine translation/i);
+      expect(md).toMatch(/native review pending/i);
+    });
+  });
+});
+
+// B94: Play asks for release notes on every update (500 characters per language) and the App Store
+// asks for "What's New" from 1.0.1 on (4000). One template per app language: replace the [CHANGE] line
+// with one line per change (or delete it for a fix-only release) and paste.
+describe('release notes templates (B94)', () => {
+  const DIR = path.resolve(__dirname, '../../store/release-notes');
+  const LANGS = ['en', 'he', 'es', 'pt', 'fr', 'de', 'ar'];
+  const { CLAIMS } = require('../storeClaims');
+
+  it('has one template per app language', () => {
+    expect(fs.readdirSync(DIR).filter((f) => f.endsWith('.txt')).sort()).toEqual(LANGS.map((l) => `${l}.txt`).sort());
+  });
+
+  describe.each(LANGS)('%s', (lang) => {
+    const text = fs.readFileSync(path.join(DIR, `${lang}.txt`), 'utf8').trim();
+    it('has exactly one [CHANGE] line to fill in', () => {
+      expect(text.match(/\[CHANGE\]/g)).toHaveLength(1);
+    });
+    it('fits Play\'s 500 characters with room for the filled-in changes', () => {
+      expect([...text].length).toBeLessThanOrEqual(300);
+    });
+    it('promises nothing the launch build leaves out (AI, burned-in captions)', () => {
+      expect(text).not.toMatch(CLAIMS.aiStudio.words);
+      expect(text).not.toMatch(CLAIMS.burnIn.words);
     });
   });
 });

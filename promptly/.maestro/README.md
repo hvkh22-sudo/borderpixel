@@ -5,28 +5,58 @@ a person watches and judges what automation cannot (overlay absent from the expo
 audio/lip sync, Voice Follow quality, caption accuracy, Hebrew layout) using
 `docs/testing/founder-checklist-he.md`.
 
-**Status: written, never executed on a device.** Expect to fix a selector or a timeout on the
-first run. YAML keys were checked against the Maestro source (`YamlFluentCommand`,
-`YamlElementSelector`, `YamlCondition`, `WorkspaceConfig` on `main`, CLI 2.11.0) because
-docs.maestro.dev was not reachable from the authoring environment.
+**Status: runs in CI** on pushes that change `promptly/` (`.github/workflows/promptly-ci.yml`, jobs `android-e2e` on an API 34
+emulator and `ios-e2e` on an iPhone simulator, steps in `.github/scripts/`). Physical phones are not in
+CI: on an Android phone run the flows by hand as below; Maestro does **not** drive physical iPhones
+("Physical iOS devices are not yet supported", Maestro README), so on an iPhone follow the same steps
+by hand using the flow files and `docs/testing/device-poc-runbook.md` as the script.
 
 ## What runs where (read first)
 
-| Flow | Android phone | iPhone (physical) | iOS Simulator |
-|---|---|---|---|
-| 01 first run, 02 scripts, 06 paywall | yes | **no** | yes |
-| 03 record, 04 captions, 05 export | yes | **no** | no (no camera) |
-| 07 Hebrew | yes (phone in Hebrew) | **no** | yes (`--device-locale he_IL`) |
+"Core run" is the whole-folder run (`maestro test .maestro/ --exclude-tags ...`): its exit code fails
+the job. "Gate" means a separate step whose result is folded into the job's exit (B45); "reported"
+means the result is printed but never fails the job. Which groups gate, and the run IDs behind each
+promotion: `docs/plans/2026-12-13-e2e-gating-tally.md`. A Jest test
+(`src/__tests__/maestroCiCoverage.test.ts`) fails when a top-level flow has no CI path, or when a CI
+folder run would not run all its flows in `config.yaml`'s `flowsOrder` order. Maestro runs in sequence
+only the longest prefix of `flowsOrder` that the run selected, and refuses a run that selects listed
+flows but not the first one; so the iOS core flows come first, then 14 (Android core only), then the
+camera flows, and flows tagged `new` are not listed.
 
-Maestro does **not** drive physical iPhones ("Physical iOS devices are not yet supported",
-Maestro README). On the iPhone, follow the same steps by hand using the flow files and
-`docs/testing/device-poc-runbook.md` as the script.
+| Flow | Android emulator (`android-e2e`) | iOS simulator (`ios-e2e`) | CI step |
+|---|---|---|---|
+| 01 first run | core run; in Hebrew: gate | core run; in Hebrew: gate | `android-e2e.sh`, `ios-e2e.sh`; Hebrew: `hebrew-android.sh`, `ios-e2e.sh` |
+| 02 scripts | core run | core run | `android-e2e.sh`, `ios-e2e.sh` |
+| 03 record | camera loop: gate | not run (no camera) | `android-e2e.sh` (camera loop, one retry) |
+| 04 captions | camera loop: gate | not run (no camera) | `android-e2e.sh` (camera loop, one retry) |
+| 05 export | camera loop: reported | not run (no camera) | `android-e2e.sh` (camera loop, one retry) |
+| 06 paywall | core run; in Hebrew: reported | core run; in Hebrew: reported | `android-e2e.sh`, `ios-e2e.sh`; Hebrew as for 01 |
+| 06 paywall links (tag `new`) | new-flows step: reported | new-flows step: reported | `--include-tags new` in both scripts |
+| 07 Hebrew | gate (one retry) | reported (one retry) | `hebrew-android.sh`, `ios-e2e.sh` |
+| 08 tour (tag `tour`) | dark and large-text tours: reported | dark, large-text and iPad tours: reported | `dark-android.sh`, `ios-e2e.sh` |
+| 09 settings, privacy | core run | core run | `android-e2e.sh`, `ios-e2e.sh` |
+| 10 AI hidden | core run; in Hebrew: gate | core run; in Hebrew: gate | as for 01 |
+| 11 store (tag `store`) | Play screenshots, en and he: reported (framed and checked by job `frame-play`) | App Store screenshots: workflow `promptly-store-screenshots.yml` | `play-store-android.sh` |
+| 12 help | core run | core run | `android-e2e.sh`, `ios-e2e.sh` |
+| 13 prepare, takes | core run | core run | `android-e2e.sh`, `ios-e2e.sh` |
+| 14 deep links | core run | tag `ios-flaky`: own step, reported, no retry | `android-e2e.sh`, `ios-e2e.sh` |
+| 14 deep links, not found (tag `new`) | new-flows step: reported | new-flows step: reported | `--include-tags new` in both scripts |
+| 15 settings persist | core run; in Hebrew: gate | core run; in Hebrew: gate | as for 01 |
+| 16 media self-test (tag `selftest`) | gate (flow, app report, host check) | flow exit: gate; report and host check reported | `selftest-android.sh`, `selftest-ios.sh` |
+| 17 templates, marks | core run | core run | `android-e2e.sh`, `ios-e2e.sh` |
+| 18 best take (tag `camera`) | camera loop: gate | not run (no camera) | `android-e2e.sh` (camera loop) |
+| 19 safe zone (tags `camera`, `hebrew`) | he and en: gate (screenshot judged by a person) | not run (no camera) | `hebrew-android.sh` |
+| 20 iPad (tag `ipad`) | not run | iPad simulator, portrait and landscape: reported | `ios-e2e.sh` (outside `config.yaml`'s globs; needs `ORIENT`) |
+
+Flows in `extra/`, `offline/` and `upgrade/` are not top-level flows: `android-e2e-extra.sh` (job
+`android-e2e-extra`) and `upgrade-android.sh` / `offline-android.sh` (workflow `promptly-upgrade.yml`)
+run them, all non-gating.
 
 ## Files
 
 ```
 .maestro/
-  config.yaml              # which flows run, order, Hebrew flow excluded by tag
+  config.yaml              # which flows run (globs 0*, 1*), flowsOrder (core flows, then camera; `new` flows unlisted), tags excluded from a full run
   01-first-run.yaml        # CLEARS APP DATA. onboarding → Home → sample script → setup
   02-script-crud.yaml      # type a script, rename via title, search, folder create/move, delete + undo, cleanup
   03-record-timed.yaml     # camera + permissions, 3 s countdown, ~8 s take, stop, take preview
@@ -46,6 +76,9 @@ Maestro README). On the iPhone, follow the same steps by hand using the flow fil
   17-templates-marks.yaml  # template → editor blanks + fit meter, pause mark button (gating since 2026-12-09)
   18-best-take.yaml        # (camera, Android CI, gating since B45) best take + note survive a restart
   19-safe-zone.yaml        # (camera, Android CI, gating since B45) safe-zone guide screenshot in Hebrew and English: wide band on the right
+  20-ipad.yaml             # (ipad, iPad simulator, non-gating) store path, record entry, paywall; ORIENT=PORTRAIT|LANDSCAPE_LEFT
+  06-paywall-links.yaml    # (new, non-gating) Terms and Privacy links leave the app and come back to the paywall
+  14-deep-links-not-found.yaml # (new, non-gating) stale take, captions, editor and record links; unknown path → +not-found
   shared/                  # helpers used with runFlow (launch, onboarding, dialogs, back, record)
   extra/                   # NEW, non-gating Android checks run by .github/scripts/android-e2e-extra.sh: permissions refused (B51),
                            # backup round-trip (B53), killed mid-recording (B54), overlay absent from the file (B55), file-picker import (B56)
@@ -81,7 +114,7 @@ used as a pause.
    Leave it running. Open the app on the phone once by hand and confirm it loads the JS bundle.
 2. In a second terminal, from `promptly/`:
    ```bash
-   maestro test .maestro/                                  # 01–06 in order
+   maestro test .maestro/                                  # flowsOrder in that order, then the `new` flows
    maestro test .maestro/03-record-timed.yaml              # one flow
    maestro test .maestro/07-hebrew-rtl.yaml                # Hebrew (phone set to Hebrew first)
    ```
@@ -125,5 +158,9 @@ Then force-stop and reopen Promptly so the layout flips to right-to-left. Switch
 ## Adding a flow
 
 Add a `testID` to the element (it is not visible and changes no behavior), reference it with
-`id:`, run `npx jest src/__tests__/maestroTestIds.test.ts`, and name the file `0N-name.yaml`
-so `config.yaml` picks it up (add it to `flowsOrder`).
+`id:`, and name the file `NN-name.yaml` (`0*` and `1*` are picked up by `config.yaml`). Tag it `new`
+so CI runs it in the non-gating new-flows step until it has passed there (see the gating tally).
+Do not list a `new` flow in `flowsOrder` (the `--include-tags new` run would fail); when the tag is
+dropped, add it to `flowsOrder` among the core flows, before 14-deep-links. Then run `npx jest src/__tests__/maestroTestIds.test.ts src/__tests__/maestroCiCoverage.test.ts`.
+A flow that needs its own setup (locale, camera, orientation) gets a tag the core run excludes and
+must be named in a script under `.github/scripts/`, or the coverage test fails.

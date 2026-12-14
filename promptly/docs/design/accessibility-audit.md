@@ -2,8 +2,9 @@
 
 Scope: `src/components/*`, every screen in `src/app/**`, and the feature components MicCheckSheet,
 CaptionStylePicker, CaptionPreview, FolderChips and Sheet. Checked against iOS VoiceOver and Android
-TalkBack conventions and WCAG 2.2 AA where it applies to native apps. Out of scope by agreement:
-`src/features/teleprompter/Teleprompter.tsx`, `src/features/voice-follow/*`, `modules/*`.
+TalkBack conventions and WCAG 2.2 AA where it applies to native apps. The Teleprompter and the Voice
+Follow parts of the record screen were added on 2026-12-13 (B87, section "Teleprompter and Voice
+Follow" below). Still out of scope: `modules/*` (native code with no UI).
 
 **Status: code-level only.** Nothing below has been checked with VoiceOver or TalkBack on a device. Node
 tests (`@testing-library/react-native`) confirm the props are set; they cannot confirm what a screen
@@ -73,6 +74,15 @@ Ratios before → after (WCAG AA: 4.5 text, 3 icons/outlines):
 The brand violet 500 is unchanged for fills, icons and selection outlines. Dark theme semantic colours
 already passed except brand-hue text.
 
+**Input boundaries (B84, 2026-12-13).** Outlined text fields (folder / name sheet, take note, Library
+search, Studio fields) used the `border` divider token in a hairline (≈ 1.2:1). They now use the
+`inputBorder` token (ink 450 `#6B7188`) at 1 pt: 4.48 / 4.84 on the light background / surface and
+4.09 / 3.90 / 3.66 on the dark background / surface / raised surface, all ≥ 3:1. Checked by
+`contrast.test.ts` (both themes) and `src/app/__tests__/inputBorder.test.tsx` (each field renders with
+the token, ≥ 1 pt). The script editor (title and body) and the caption cue fields are borderless
+writing surfaces inside a screen or a card, identified by their label and position; they keep no outline.
+Not yet seen in CI screenshots or on a device.
+
 ### Live regions and announcements
 - Recording: start announced on both platforms; stop + "Saving your take…" (live text on Android,
   announcement on iOS); countdown digits (Android via the overlay's changing label, iOS via announce);
@@ -108,6 +118,47 @@ Verified in code: chevrons, Home forward arrow, editor undo/redo and caption shi
 transport icons are conventionally not mirrored (Material guidance), whereas the caption shift icons
 are; this inconsistency is left for a design decision with a native Hebrew speaker.
 
+## Teleprompter and Voice Follow (B87, code audit 2026-12-13)
+
+Files read: `src/features/teleprompter/Teleprompter.tsx`, `ScriptChunk.tsx`, the prompter and Voice
+Follow parts of `src/app/record/[id].tsx`, and the
+prompter settings in `src/app/prepare/[id].tsx` and `src/state/settings.ts`. Code-level only, like the
+rest of this audit: no VoiceOver or TalkBack session, no device.
+
+**What already works (code)**
+- Reduce Motion: `useReducedMotion()` (Teleprompter.tsx:81) turns the restart, tap-to-jump and Voice
+  Follow catch-up animations into instant moves (lines 217, 231, 242). Timed scrolling itself keeps
+  moving: it is the function of the screen, not decoration.
+- Text size: the prompter has its own size, 18-64 pt in Prepare (default 30 pt bold), and opts out of
+  OS text scaling (`maxFontSizeMultiplier={1}`, ScriptChunk.tsx:31) so Dynamic Type cannot push it past
+  the reading line. Line height, width, weight, alignment and a reading guide are adjustable.
+- High-contrast prompter (Prepare): yellow `#FFFF00` text on an 85 % black backdrop, 14:1 even over a
+  white camera scene.
+- Reading marks are not colour-only: emphasis is bold, violet and underlined; a pause mark is bold.
+- Voice Follow status: the status line is a polite live region on Android and is announced on iOS
+  (`useAnnounce(vfMessage)` in record/[id].tsx); errors and lost tracking use amber text plus the
+  message itself, not colour alone. Recording start, stop and countdown digits are announced; the
+  countdown overlay is modal and is itself the cancel button.
+- Every record-screen control is an `IconButton` or `Button` with a label, or a Pressable with a role,
+  label and state (record button: `busy` while starting or stopping). Speed − / + are labelled.
+- Content direction follows the script (`detectDirection`), not the UI language, so a Hebrew script
+  reads right to left in an English UI and the reverse.
+
+**Findings**
+
+| # | Finding | Impact | Suggested fix | Status |
+|---|---|---|---|---|
+| T1 | The prompter viewport sets `accessibilityRole="text"` and `accessibilityLabel={script}` (Teleprompter.tsx:322) without `accessible`. On iOS the label is then ignored and VoiceOver reaches each line's `Text` instead, including lines scrolled out of view; on Android the whole script becomes one content description that TalkBack may read in one go. | Unclear reading order on the core screen; a long script read as one block. | Decide the model, e.g. one accessible element with a short label ("Script, 120 words") and the lines hidden, since the prompter is read aloud by the user, not by the screen reader. Needs a device check first. | Open |
+| T2 | Tap-to-jump and drag are gestures only (`GestureDetector`); there is no accessibility action. | A screen-reader user cannot move the prompter by hand. Timed mode, Voice Follow, Restart and Play/Pause still work through labelled buttons. | Add `accessibilityActions` (scroll back / forward a line, increment / decrement on an adjustable element). | Open |
+| T3 | Default white text on the 45 % backdrop is 3.35:1 over a white scene (large-text minimum 3:1). Setting the backdrop to 0 % or lowering text opacity makes it scene-dependent. | Legible by default; user settings can go below 3:1. | Keep; mention High contrast in Help. | Accepted |
+| T4 | Violet emphasis and pause marks over a bright scene at the default backdrop are about 1.45:1 (`violet300`). Spoken (dimmed, 40 % opacity) text is about 1.7:1 on a bright scene. | Marks and the already-read part lose legibility in bright light. Spoken text is meant to recede. | Brighter mark colour on the prompter, or a darker default backdrop when marks are present. | Open |
+| T5 | Announcements during a Voice Follow take are spoken aloud by VoiceOver/TalkBack and can reach the microphone (same as item 4 under "Needs on-device verification"). | Could be transcribed and move the follow position. | Mute non-critical announcements while recording in Voice mode, after a device test shows it matters. | Open (needs device) |
+| T6 | `FirstTakeTip` over the prompter and the Bluetooth hint were not re-checked for focus order against the prompter. | Unknown. | Check in the device pass. | Open (needs device) |
+
+Render tests that pin the record screen's labels, roles and live regions, and the CI hierarchy check
+for unlabeled clickables (B87's script part), belong to `src/app/__tests__/` and `.github/scripts/`
+and are not part of this doc change.
+
 ## Needs on-device verification
 1. VoiceOver/TalkBack read order on Home, Library (rows + chips + snackbar), Editor, Prepare, Record,
    Take, Captions, Export, Studio, Paywall, Settings.
@@ -120,15 +171,18 @@ are; this inconsistency is left for a design decision with a native Hebrew speak
    if it shows up in testing).
 5. Stepper as `adjustable`: swipe up/down on iOS, volume keys/actions on TalkBack.
 6. Toggle rows: the hint (subtitle) is read after the switch on both platforms.
-7. Large text (iOS AX5 / Android 200 %): Prepare, Paywall footer, Record controls in landscape.
+7. Large text (iOS AX5 / Android 200 %): Prepare and Record controls in landscape. Paywall (B86, code
+   only): above 130 % text, or in a window under 500 pt tall (phone landscape), the purchase area
+   (Subscribe, Restore, price and renewal terms, Terms and Privacy) is no longer pinned: it scrolls
+   right after the plans, so it cannot cover half the screen and the terms stay next to the button
+   (`src/app/__tests__/paywallLargeText.test.tsx` renders it at font scale 1, 1.3, 2.0, 3.12 and in
+   landscape). CI's large-text tours still use font scale 1.3 on Android and `accessibility-extra-large`
+   on iOS; a 2.0 / AX5 run and its screenshots are still to do (`.github/scripts/`, not changed here).
 8. Hebrew: new strings in `a11y.*` need native-speaker review with a screen reader.
 
 ## Not fixed / follow-ups
-- **Input boundaries (WCAG 1.4.11):** text-field borders (`border` token, ≈ 1.2:1) are below 3:1.
-  Fields are identified by placeholder and label, but a stronger field outline is a visual design change
-  left for design review.
 - Record screen text over the live camera (`ink200`, amber Voice Follow status) has no fixed background;
   contrast depends on the scene.
-- Teleprompter internals (tap-to-jump, highlight) were not audited (owned by another change).
+- Teleprompter and Voice Follow follow-ups: see the findings table in "Teleprompter and Voice Follow".
 - Studio Compare: removed words use colour + strike-through, which screen readers do not convey;
   both versions are read in sequence. A spoken summary (e.g. "added: …") is a possible follow-up.

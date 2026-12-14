@@ -127,3 +127,31 @@ export function formatClock(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
+
+/** BCP 47 tag for dates in the active UI language. Portuguese is written for Brazil. */
+function dateLocale(): string {
+  return activeLanguage === "pt" ? "pt-BR" : activeLanguage;
+}
+
+/**
+ * Dates follow the app language, not the device locale. Digits stay Latin (`nu-latn`) so Arabic
+ * dates match every other number the app shows (durations, counters, clocks).
+ */
+function formatWith(ms: number, options: Intl.DateTimeFormatOptions): string {
+  const date = new Date(ms);
+  try {
+    return date.toLocaleString(`${dateLocale()}-u-nu-latn`, options);
+  } catch {
+    return date.toLocaleString();
+  }
+}
+
+/** Date and time, e.g. "Jun 15, 2026, 12:00 PM" / "15 ביוני 2026, 12:00". */
+export function formatDateTime(ms: number): string {
+  return formatWith(ms, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
+/** Date only, e.g. "Jun 15, 2026". */
+export function formatDate(ms: number): string {
+  return formatWith(ms, { year: "numeric", month: "short", day: "numeric" });
+}
