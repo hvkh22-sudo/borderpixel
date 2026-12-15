@@ -106,8 +106,8 @@ run them, all non-gating.
   17-templates-marks.yaml  # template → editor blanks + fit meter, pause mark button (gating since 2026-12-09)
   18-best-take.yaml        # (camera, Android CI, gating since B45) best take + note survive a restart
   19-safe-zone.yaml        # (camera, Android CI, gating since B45) safe-zone guide screenshot in Hebrew and English: wide band on the right
-  20-ipad.yaml             # (ipad, iPad simulator, non-gating) store path, record entry, paywall; ORIENT=PORTRAIT|LANDSCAPE_LEFT
-  06-paywall-links.yaml    # (new, non-gating) Terms and Privacy links leave the app and come back to the paywall
+  20-ipad.yaml             # (ipad, iPad simulator, gating since 2026-12-15 as ipad-flow20) store path, record entry, paywall; ORIENT=PORTRAIT|LANDSCAPE_LEFT
+  06-paywall-links.yaml    # (new; gating on Android in new-flows, reported on iOS) Terms and Privacy links leave the app and come back to the paywall
   01-first-run-checklist.yaml # (new, non-gating; CLEARS APP DATA) Home checklist, Hide, stays hidden after a restart
   02-editor-undo-redo.yaml # (new, non-gating) type, erase, undo, redo, word count; Create › Blank › Back leaves no "Untitled script" (B100)
   12-licenses-diagnostics.yaml # (new, non-gating) licenses screen; diagnostics link locked until the gesture; Copy report → editor Paste

@@ -12,8 +12,8 @@
 #     the capture starts with the buffer kept since `logcat -c`, so the smoke step counts too);
 #   - then 1 if a group promoted to gating in B45 failed or did not run: camera flows 03, 04 and 18,
 #     Hebrew 07 and Hebrew 01/10/15, safe-zone 19 (he, en) and the media self-test (flow 16, its app
-#     report and the host check), and since 2026-12-15 the flows tagged `new` as one group (new-flows).
-#     Camera 05, Hebrew 06, store and dark are reported only.
+#     report and the host check), and since 2026-12-15 the flows tagged `new` as one group (new-flows),
+#     camera flow 05 and Hebrew 06. Store and dark are reported only.
 # No `set -e`: every diagnostic below must run whatever failed before it.
 
 APP=app.promptly.placeholder
@@ -28,7 +28,7 @@ OURS="(Cmdline|Process): $APP_RE([^A-Za-z0-9._]|\$)|Process $APP_RE .* has died"
 # B45: groups promoted to gating write their result (0 = pass) to e2e/gates/<name>; this script and
 # hebrew-android.sh / selftest-android.sh write them, and the end of this script folds them into the
 # exit code. A gate file that is missing at the end counts as a failure (the group did not run).
-GATES="camera-03-record-timed camera-04-captions camera-18-best-take hebrew-07 hebrew-01-first-run hebrew-10-ai-hidden hebrew-15-settings-persist safe-zone-he safe-zone-en selftest new-flows"
+GATES="camera-03-record-timed camera-04-captions camera-05-export camera-18-best-take hebrew-07 hebrew-01-first-run hebrew-06-paywall hebrew-10-ai-hidden hebrew-15-settings-persist safe-zone-he safe-zone-en selftest new-flows"
 gate() { mkdir -p e2e/gates && echo "$2" > "e2e/gates/$1"; }
 rm -rf e2e/gates
 
@@ -96,7 +96,7 @@ wc -l < e2e/logcat.txt | tr -d ' ' > e2e/core-logcat-lines
 # per-flow table that e2e-summary.py puts in the job summary at the end. Report only.
 rm -rf e2e/junit ; mkdir -p e2e/junit
 for f in 03-record-timed 04-captions 05-export 18-best-take; do
-  case $f in 05-export) KIND=non-gating ;; *) KIND=gating ;; esac
+  KIND=gating
   maestro test .maestro/$f.yaml --format junit --output "e2e/junit/camera-$f.xml" --test-output-dir e2e/out-camera
   RC=$?
   if [ "$RC" -ne 0 ]; then
@@ -202,7 +202,7 @@ python3 ../.github/scripts/e2e-summary.py --platform Android \
   --junit core:gating:e2e/report.xml \
   --junit camera:gating:e2e/junit/camera-03-record-timed.xml \
   --junit camera:gating:e2e/junit/camera-04-captions.xml \
-  --junit camera:non-gating:e2e/junit/camera-05-export.xml \
+  --junit camera:gating:e2e/junit/camera-05-export.xml \
   --junit camera:gating:e2e/junit/camera-18-best-take.xml \
   --junit new:gating:e2e/junit/new.xml \
   --gates e2e/gates --gate-names "$GATES" \

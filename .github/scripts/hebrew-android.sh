@@ -1,10 +1,9 @@
 #!/bin/sh
 # Runs the Hebrew / RTL flow (07) on the emulator with the system language set to Hebrew, then copies
 # its screenshots under e2e/ so print-failure-shots.sh prints them. Always exits 0.
-# B45: flow 07, the Hebrew core flows 01, 10 and 15, and the safe-zone flow 19 (he and en) are gating:
-# their results go to e2e/gates/<name> (0 = pass) and android-e2e.sh folds them into the job's exit.
-# Hebrew 06 stays reported only: its B48 steps have not run on CI yet. Evidence and run IDs:
-# docs/plans/2026-12-13-e2e-gating-tally.md.
+# B45: flow 07, the Hebrew core flows 01, 06 (since 2026-12-15), 10 and 15, and the safe-zone flow 19
+# (he and en) are gating: their results go to e2e/gates/<name> (0 = pass) and android-e2e.sh folds
+# them into the job's exit. Evidence and run IDs: docs/plans/2026-12-13-e2e-gating-tally.md.
 gate() { mkdir -p e2e/gates && echo "$2" > "e2e/gates/$1"; }
 echo "--- Hebrew / RTL (07)"
 adb root >/dev/null 2>&1 ; sleep 3
@@ -38,9 +37,9 @@ else
 fi
 find e2e/out-he screenshots -name '07-*.png' 2>/dev/null | while read -r f; do cp "$f" "e2e/he/screenshot-$(basename "$f")"; done
 # Core flows that select only by testID, again in Hebrew. No retry, so a failure shows.
-echo "--- Core flows in Hebrew (01, 10, 15 gating; 06 non-gating)"
+echo "--- Core flows in Hebrew (01, 06, 10, 15; gating)"
 for f in 01-first-run 06-paywall 10-ai-hidden 15-settings-persist; do
-  case $f in 06-paywall) KIND=non-gating ;; *) KIND=gating ;; esac
+  KIND=gating
   if maestro test .maestro/$f.yaml --test-output-dir e2e/out-he-core; then RC=0; echo "Hebrew $f on Android: PASS"
   else RC=1; echo "Hebrew $f on Android: FAIL ($KIND)"; adb exec-out screencap -p > "e2e/he/screenshot-he-$f-failure.png"; fi
   [ "$KIND" = gating ] && gate "hebrew-$f" "$RC"

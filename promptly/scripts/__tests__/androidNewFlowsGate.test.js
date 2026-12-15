@@ -38,3 +38,31 @@ describe('new flows gate android-e2e (Android only)', () => {
     expect(ios).not.toMatch(/gate[^\n]*new-flows/);
   });
 });
+
+describe('camera 05 and Hebrew 06 gate (promoted 2026-12-15)', () => {
+  const android = code(read('.github/scripts/android-e2e.sh'));
+  const hebrew = code(read('.github/scripts/hebrew-android.sh'));
+  const ios = code(read('.github/scripts/ios-e2e.sh'));
+  const gatesOf = (body) => body.match(/^GATES="([^"]*)"/m)[1].split(' ');
+
+  it('lists the new gates on both platforms and keeps the earlier ones', () => {
+    expect(gatesOf(android)).toEqual(expect.arrayContaining(['camera-03-record-timed', 'camera-04-captions', 'camera-05-export', 'camera-18-best-take', 'hebrew-06-paywall', 'new-flows']));
+    expect(gatesOf(ios)).toEqual(expect.arrayContaining(['hebrew-01-first-run', 'hebrew-06-paywall', 'ipad-flow20']));
+  });
+
+  it('runs every camera flow and every Hebrew core flow as gating, with no flow left reported only', () => {
+    expect(android).toContain('for f in 03-record-timed 04-captions 05-export 18-best-take; do\n  KIND=gating\n');
+    expect(android).toContain('--junit camera:gating:e2e/junit/camera-05-export.xml');
+    expect(android).not.toMatch(/camera:non-gating/);
+    expect(hebrew).toContain('for f in 01-first-run 06-paywall 10-ai-hidden 15-settings-persist; do\n  KIND=gating\n');
+    expect(ios).toContain('for f in 01-first-run 06-paywall 10-ai-hidden 15-settings-persist; do\n  KIND=gating\n');
+    // The camera group keeps its single retry; the Hebrew core flows still have none.
+    expect(android.match(/camera flow \$f: retrying once/g)).toHaveLength(1);
+    expect(hebrew).not.toMatch(/retry[^\n]*06-paywall|06-paywall[^\n]*retry/);
+  });
+
+  it('writes each Hebrew gate from the exit of that flow', () => {
+    expect(hebrew).toContain('[ "$KIND" = gating ] && gate "hebrew-$f" "$RC"');
+    expect(ios).toContain('if [ "$KIND" = gating ]; then echo "$RC" > "e2e-ios/gates/hebrew-$f"; fi');
+  });
+});

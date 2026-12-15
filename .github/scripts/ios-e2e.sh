@@ -4,7 +4,7 @@
 #
 # Exit status: the core flows' result first. Setup problems (Maestro install, no iPhone simulator,
 # app not installable) fail at once. When the core flows passed, the groups promoted in B45 decide:
-# the Hebrew core flows 01, 10 and 15, the media self-test flow's exit (flow 16) and iPad flow 20 (both
+# the Hebrew core flows 01, 06 (since 2026-12-15), 10 and 15, the media self-test flow's exit (flow 16) and iPad flow 20 (both
 # orientations; B49, gating since 9 runs in a row passed, acc191c to ebdd4a7). They write
 # e2e-ios/gates/<name> (0 = pass); a missing file counts as a failure. Every other group is
 # non-gating and says so in the log. Evidence and run IDs: docs/plans/2026-12-13-e2e-gating-tally.md.
@@ -16,7 +16,7 @@
 # every required step checks its own status, optional steps are `|| true` or report a warning.
 set +e
 set +o pipefail
-GATES="selftest-flow16 hebrew-01-first-run hebrew-10-ai-hidden hebrew-15-settings-persist ipad-flow20"
+GATES="selftest-flow16 hebrew-01-first-run hebrew-06-paywall hebrew-10-ai-hidden hebrew-15-settings-persist ipad-flow20"
 rm -rf e2e-ios/gates e2e-ios/junit
 
 APP=ios/build/Build/Products/Release-iphonesimulator/Promptly.app
@@ -65,7 +65,7 @@ echo "core flows exit: $CODE"
 # Keep whatever Maestro wrote to its default location for the core flows before the tours add more.
 if [ -d ~/.maestro/tests ]; then cp -R ~/.maestro/tests e2e-ios/maestro-home || true; fi
 
-# --- Everything below is non-gating, except the B45 gates (flow 16's exit, Hebrew 01/10/15, iPad flow 20) ---
+# --- Everything below is non-gating, except the B45 gates (flow 16's exit, Hebrew 01/06/10/15, iPad flow 20) ---
 sh ../.github/scripts/selftest-ios.sh "$UDID"
 # Flow 14 (stale deep links) is in the gating core run above since B62 (20 of 20 in promptly-ios-stress
 # run 49385497274). ios-flaky stays in --exclude-tags for a flow that needs the same treatment later.
@@ -153,12 +153,12 @@ maestro --device "$UDID" test .maestro/07-hebrew-rtl.yaml --test-output-dir e2e-
   || { echo "Hebrew flow failed (non-gating)"; xcrun simctl io "$UDID" screenshot e2e-ios/he/screenshot-he-failure.png || true; }
 find e2e-ios/out-he screenshots -name '07-*.png' 2>/dev/null | while read -r f; do cp "$f" "e2e-ios/he/screenshot-$(basename "$f")"; done
 # Core flows that select only by testID, again with the system in Hebrew (RTL layout, Hebrew
-# strings). No retry, so a failure shows. 01, 10 and 15 gate (B45); 06 stays reported only until its
-# B48 steps have passed on CI.
-echo "--- Core flows in Hebrew (01, 10, 15 gating; 06 non-gating)"
+# strings). No retry, so a failure shows. 01, 10 and 15 gate (B45), and 06 since 2026-12-15 (every
+# iOS run since its B48 steps were added passed it).
+echo "--- Core flows in Hebrew (01, 06, 10, 15; gating)"
 mkdir -p e2e-ios/gates
 for f in 01-first-run 06-paywall 10-ai-hidden 15-settings-persist; do
-  case $f in 06-paywall) KIND=non-gating ;; *) KIND=gating ;; esac
+  KIND=gating
   if maestro --device "$UDID" test ".maestro/$f.yaml" --test-output-dir e2e-ios/out-he-core; then RC=0; echo "Hebrew $f on iOS: PASS"
   else RC=1; echo "Hebrew $f on iOS: FAIL ($KIND)"; xcrun simctl io "$UDID" screenshot "e2e-ios/he/screenshot-he-$f-failure.png" || true; fi
   if [ "$KIND" = gating ]; then echo "$RC" > "e2e-ios/gates/hebrew-$f"; fi

@@ -2,8 +2,9 @@
 # captions-as-SRT button (export-share-srt), which is the launch build's only captions export (burn-in
 # is off in store builds).
 # Afterwards a human checks the saved video in Photos/Gallery (overlay must be absent).
-# Steps added on 2026-12-13 (B47: upgrade note, SRT) have not run on CI yet; this flow is camera-tagged,
-# so on Android it runs in the non-gating camera group (.github/scripts/android-e2e.sh) and not on iOS.
+# Camera-tagged: on Android it runs in the camera group (.github/scripts/android-e2e.sh), gating since
+# 2026-12-15 (gate camera-05-export, one retry like flows 03/04/18) after every Android run since its B47
+# steps were added passed it first try; not on iOS (no camera in the simulator).
 appId: app.promptly.placeholder
 tags:
   - core

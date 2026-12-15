@@ -78,7 +78,7 @@ describe('ios-e2e.sh (B86 AX5, B108 home screen)', () => {
   });
 
   it('runs flow 14 in the gating core run (B62: 20 of 20 in promptly-ios-stress) and gives it no gate of its own', () => {
-    expect(body).toContain('GATES="selftest-flow16 hebrew-01-first-run hebrew-10-ai-hidden hebrew-15-settings-persist ipad-flow20"');
+    expect(body).toContain('GATES="selftest-flow16 hebrew-01-first-run hebrew-06-paywall hebrew-10-ai-hidden hebrew-15-settings-persist ipad-flow20"');
     const core = body.split('\n').filter((l) => /maestro\b.*\btest\b.*\s\.maestro\/\s.*--exclude-tags/.test(l));
     expect(core.length).toBeGreaterThan(0);
     const { tags } = yaml.loadAll(read('promptly/.maestro/14-deep-links.yaml'))[0];
