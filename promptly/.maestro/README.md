@@ -20,7 +20,7 @@ promotion: `docs/plans/2026-12-13-e2e-gating-tally.md`. A Jest test
 (`src/__tests__/maestroCiCoverage.test.ts`) fails when a top-level flow has no CI path, or when a CI
 folder run would not run all its flows in `config.yaml`'s `flowsOrder` order. Maestro runs in sequence
 only the longest prefix of `flowsOrder` that the run selected, and refuses a run that selects listed
-flows but not the first one; so the iOS core flows come first, then 14 (Android core only), then the
+flows but not the first one; so the iOS core flows come first, then 14, then the
 camera flows, and flows tagged `new` are not listed.
 
 | Flow | Android emulator (`android-e2e`) | iOS simulator (`ios-e2e`) | CI step |
@@ -31,20 +31,20 @@ camera flows, and flows tagged `new` are not listed.
 | 04 captions | camera loop: gate | not run (no camera) | `android-e2e.sh` (camera loop, one retry) |
 | 05 export | camera loop: reported | not run (no camera) | `android-e2e.sh` (camera loop, one retry) |
 | 06 paywall | core run; in Hebrew: reported | core run; in Hebrew: reported | `android-e2e.sh`, `ios-e2e.sh`; Hebrew as for 01 |
-| 01 first-run checklist (tag `new`) | new-flows step: reported | new-flows step: reported | `--include-tags new` in both scripts |
-| 02 editor undo/redo (tag `new`) | new-flows step: reported | new-flows step: reported | `--include-tags new` in both scripts |
-| 06 paywall links (tag `new`) | new-flows step: reported | new-flows step: reported | `--include-tags new` in both scripts |
+| 01 first-run checklist (tag `new`) | new-flows step: gate (`new-flows`, since 2026-12-15) | new-flows step: reported | `--include-tags new` in both scripts |
+| 02 editor undo/redo (tag `new`) | new-flows step: gate (`new-flows`, since 2026-12-15) | new-flows step: reported | `--include-tags new` in both scripts |
+| 06 paywall links (tag `new`) | new-flows step: gate (`new-flows`, since 2026-12-15) | new-flows step: reported | `--include-tags new` in both scripts |
 | 07 Hebrew | gate (one retry) | reported (one retry) | `hebrew-android.sh`, `ios-e2e.sh` |
 | 08 tour (tag `tour`) | dark and large-text tours (font scale 1.3 and 2.0): reported | dark, large-text and iPad tours: reported | `dark-android.sh`, `ios-e2e.sh` |
 | 09 settings, privacy | core run | core run | `android-e2e.sh`, `ios-e2e.sh` |
 | 10 AI hidden | core run; in Hebrew: gate | core run; in Hebrew: gate | as for 01 |
 | 11 store (tag `store`) | Play screenshots, en and he: reported (framed and checked by job `frame-play`) | App Store screenshots: workflow `promptly-store-screenshots.yml` | `play-store-android.sh` |
 | 12 help | core run | core run | `android-e2e.sh`, `ios-e2e.sh` |
-| 12 licenses, diagnostics link, copy and paste (tag `new`) | new-flows step: reported | new-flows step: reported | `--include-tags new` in both scripts |
+| 12 licenses, diagnostics link, copy and paste (tag `new`) | new-flows step: gate (`new-flows`, since 2026-12-15) | new-flows step: reported | `--include-tags new` in both scripts |
 | 13 prepare, takes | core run | core run | `android-e2e.sh`, `ios-e2e.sh` |
-| 13 retake, delete, Voice Follow mode (tags `new`, `camera`) | new-flows step: reported (records with the emulator camera) | new-flows step: reported (camera-unavailable notice) | `--include-tags new` in both scripts |
+| 13 retake, delete, Voice Follow mode (tags `new`, `camera`) | new-flows step: gate (`new-flows`, since 2026-12-15; records with the emulator camera) | new-flows step: reported (camera-unavailable notice) | `--include-tags new` in both scripts |
 | 14 deep links | core run | core run (since B62; was tag `ios-flaky`) | `android-e2e.sh`, `ios-e2e.sh` |
-| 14 deep links, not found (tag `new`) | new-flows step: reported | new-flows step: reported | `--include-tags new` in both scripts |
+| 14 deep links, not found (tag `new`) | new-flows step: gate (`new-flows`, since 2026-12-15) | new-flows step: reported | `--include-tags new` in both scripts |
 | 15 settings persist | core run; in Hebrew: gate | core run; in Hebrew: gate | as for 01 |
 | 16 media self-test (tag `selftest`) | gate (flow, app report, host check) | flow exit: gate; report and host check reported | `selftest-android.sh`, `selftest-ios.sh` |
 | 17 templates, marks | core run | core run | `android-e2e.sh`, `ios-e2e.sh` |
@@ -111,7 +111,7 @@ run them, all non-gating.
   01-first-run-checklist.yaml # (new, non-gating; CLEARS APP DATA) Home checklist, Hide, stays hidden after a restart
   02-editor-undo-redo.yaml # (new, non-gating) type, erase, undo, redo, word count; Create › Blank › Back leaves no "Untitled script" (B100)
   12-licenses-diagnostics.yaml # (new, non-gating) licenses screen; diagnostics link locked until the gesture; Copy report → editor Paste
-  13-take-retake-delete.yaml # (new, camera, non-gating) Android: record, retake, delete; iOS: camera-unavailable notice; mode-voice when shown
+  13-take-retake-delete.yaml # (new, camera; gate on Android since 2026-12-15, reported on iOS) Android: record, retake, delete; iOS: camera-unavailable notice; mode-voice when shown
   14-deep-links-not-found.yaml # (new, non-gating) stale take, captions, editor and record links; unknown path → +not-found
   shared/                  # helpers used with runFlow (launch, onboarding, dialogs, back, record, open-link / open-link-id)
   extra/                   # NEW, non-gating Android checks run by .github/scripts/android-e2e-extra.sh: permissions refused (B51),

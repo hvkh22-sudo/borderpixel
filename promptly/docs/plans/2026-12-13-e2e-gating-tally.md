@@ -16,6 +16,7 @@ Nothing below has run on CI with the new gating yet: the first run on the pushed
 | Media self-test (flow 16 exit, app report PASS, host check PASS) | Android | 16 of 16 consecutive (all three). The first run, 48179405554, failed (flow exit 1, no ffmpeg on the host); ffmpeg is installed by the job since. | 48192666973, 48206732908, 48207426982, 48217145290, 48230438297, 48242486044, 48391600374, 48410551793, 48420218949, 48443929958, 48584434097, 48594967470, 48599869900, 49151135913, 49156879026, 49165963576 |
 | Hebrew core 01, 10, 15 | iOS | 6 of 6 `PASS` lines each (job `ios`, before the split into ios-build/ios-e2e). | 48420218949, 48443929958, 48594967470, 48599869900, 49151135913, 49156879026 |
 | Media self-test, flow 16 exit only | iOS | 9 of 9 consecutive `self-test flow exit: 0` (the four runs before, 48179405554-48207426982, failed). The report and host check stay reported: the host check depends on ffmpeg from Homebrew. | 48217145290, 48230438297, 48242486044, 48391600374, 48410551793, 48420218949, 48443929958, 48594967470, 48599869900 (also 49151135913, 49156879026) |
+| Flows tagged `new` (01 first-run checklist, 02 editor undo/redo, 06 paywall links, 12 licenses and diagnostics, 13 retake and delete, 14 deep links not found), as one gate `new-flows` (promoted 2026-12-15) | Android | Every android-e2e run since each flow's last change passed, first try (the step has no retry): 01, 12 since bbe6db2 and 06, 14-not-found since 7e1d525: 11 of 11; 02 since 0f12afa: 7 in a row after one failure on 71b6e9d; 13 since its fix in cdb609d: 6 of 6 (it failed the 5 runs before the fix). Same step, order and state as these runs. | 49196455204 (bbe6db2), 49204129250 (283c021), 49214478754 (76bb7a5), 49341426858 (71b6e9d), 49359107133 (52e051b), 49360909000 (cdb609d), 49384301142 (c45aa88), 49385088413 (af0f0d9), 49385417803 (bd4c6fd), 49409988832 (e4bd194), 49410920135 (acc191c) |
 
 Mechanism: each promoted group writes `e2e/gates/<name>` (Android) or `e2e-ios/gates/<name>` (iOS), 0 = pass.
 `android-e2e.sh` and `ios-e2e.sh` print a "promoted groups" table and fail the job with `::error::` when a gate failed or its file
@@ -32,6 +33,7 @@ The camera group keeps the single retry it always had; a gated flow that passes 
 | iOS self-test report and host check | Host check needs ffmpeg from Homebrew; it failed for missing files in 4 runs before 48217145290. |
 | Flow 14 deep links on iOS | Failed 3 of the 14 iOS runs that ran it (48192666973 to 49156879026): 48207426982, 48443929958, 49156879026. |
 | iPad tour, iPad flow 20 | Flow 20 has never run; the tour is screenshots only. |
+| Flows tagged `new` on iOS | 4 ios-e2e runs so far (283c021, 76bb7a5, 52e051b, acc191c); 14-deep-links-not-found failed on 52e051b. Promote after 5 passing runs in a row. |
 
 Still to do for B45's own check: one CI run with a deliberately broken testID in a promoted camera flow must fail android-e2e
 (then revert), followed by one full green run. Not done here (no push or dispatch from this session).

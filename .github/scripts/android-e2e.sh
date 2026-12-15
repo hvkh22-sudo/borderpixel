@@ -12,7 +12,8 @@
 #     the capture starts with the buffer kept since `logcat -c`, so the smoke step counts too);
 #   - then 1 if a group promoted to gating in B45 failed or did not run: camera flows 03, 04 and 18,
 #     Hebrew 07 and Hebrew 01/10/15, safe-zone 19 (he, en) and the media self-test (flow 16, its app
-#     report and the host check). Camera 05, Hebrew 06, store, dark and new flows are reported only.
+#     report and the host check), and since 2026-12-15 the flows tagged `new` as one group (new-flows).
+#     Camera 05, Hebrew 06, store and dark are reported only.
 # No `set -e`: every diagnostic below must run whatever failed before it.
 
 APP=app.promptly.placeholder
@@ -27,7 +28,7 @@ OURS="(Cmdline|Process): $APP_RE([^A-Za-z0-9._]|\$)|Process $APP_RE .* has died"
 # B45: groups promoted to gating write their result (0 = pass) to e2e/gates/<name>; this script and
 # hebrew-android.sh / selftest-android.sh write them, and the end of this script folds them into the
 # exit code. A gate file that is missing at the end counts as a failure (the group did not run).
-GATES="camera-03-record-timed camera-04-captions camera-18-best-take hebrew-07 hebrew-01-first-run hebrew-10-ai-hidden hebrew-15-settings-persist safe-zone-he safe-zone-en selftest"
+GATES="camera-03-record-timed camera-04-captions camera-18-best-take hebrew-07 hebrew-01-first-run hebrew-10-ai-hidden hebrew-15-settings-persist safe-zone-he safe-zone-en selftest new-flows"
 gate() { mkdir -p e2e/gates && echo "$2" > "e2e/gates/$1"; }
 rm -rf e2e/gates
 
@@ -120,16 +121,23 @@ mkdir -p e2e/camera
 find e2e/out-camera screenshots \( -name '03-1-camera-ready.png' -o -name '03-3-recording.png' \) 2>/dev/null \
   | while read -r f; do cp "$f" "e2e/camera/screenshot-$(basename "$f")"; done
 
-echo "--- new flows (tag new, non-gating)"
+# Gating on Android since 2026-12-15 (gate new-flows): every Android run since each flow's last change
+# passed, 6 to 11 runs (docs/plans/2026-12-13-e2e-gating-tally.md). Same step, order and state as those
+# runs, no retry. On iOS they are still reported only (ios-e2e.sh).
+echo "--- new flows (tag new, gating on Android)"
 if grep -qx '  - new' .maestro/*.yaml; then
   if maestro test .maestro/ --include-tags new --format junit --output e2e/junit/new.xml --test-output-dir e2e/out-new; then
     echo "new flows: PASS"
+    gate new-flows 0
   else
-    echo "new flows: FAIL (non-gating)"
+    echo "new flows: FAIL (gating)"
+    gate new-flows 1
     sh ../.github/scripts/print-e2e-diagnostics.sh e2e/out-new
   fi
 else
+  # Nothing tagged new any more (all moved into the core run): nothing for this gate to check.
   echo "no flows tagged new"
+  gate new-flows 0
 fi
 adb exec-out screencap -p > e2e/last.png
 # B87 (unlabeled clickables, report only) runs in android-e2e-extra.sh: here it pushed this gating job
@@ -194,7 +202,7 @@ python3 ../.github/scripts/e2e-summary.py --platform Android \
   --junit camera:gating:e2e/junit/camera-04-captions.xml \
   --junit camera:non-gating:e2e/junit/camera-05-export.xml \
   --junit camera:gating:e2e/junit/camera-18-best-take.xml \
-  --junit new:non-gating:e2e/junit/new.xml \
+  --junit new:gating:e2e/junit/new.xml \
   --gates e2e/gates --gate-names "$GATES" \
   --shots "dark tour:e2e/dark:.maestro/08-tour.yaml" \
   --shots "large-text tour:e2e/bigfont:.maestro/08-tour.yaml" \
