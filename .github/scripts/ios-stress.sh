@@ -108,6 +108,8 @@ while [ "$i" -le "$FLOW14" ]; do
   # The capture count is printed every round (positive control); the trace itself on failure.
   NAVTRACE=$(sh ../.github/scripts/ios-navtrace.sh stop "e2e-stress/navtrace-$i.log")
   if [ "$code" = 0 ]; then F14_PASS=$((F14_PASS + 1)); echo "flow 14 round $i: PASS ($NAVTRACE)"
+    # Round 1's trace when it passes: the baseline that a failed round's timing is read against.
+    [ "$i" = 1 ] && sh ../.github/scripts/ios-navtrace.sh show "e2e-stress/navtrace-$i.log" "$UDID" "$F14_START"
   else
     echo "flow 14 round $i: FAIL (exit $code; $NAVTRACE)"
     tail -n 15 "e2e-stress/flow14-$i.log" | sed 's/^/  /'

@@ -528,6 +528,11 @@ exit 0
     expect(shotsIn(out).some((n) => n.startsWith('tally-'))).toBe(false);
     expect(out).toMatch(/flow 14 round 2: FAIL \(exit 1; navtrace: \d+ line\(s\) captured, \d+ app start\(s\)/);
     expect(out).toMatch(/flow 14 round 1: PASS \(navtrace: \d+ line\(s\) captured/);
+    // A passing round 1 prints its trace too: the baseline a failed round's timing is read against.
+    const round1 = out.slice(out.indexOf('flow 14 round 1: PASS'), out.indexOf('flow 14 round 2'));
+    expect(round1).toContain('--- navigation trace (B62)');
+    const round3 = out.slice(out.indexOf('flow 14 round 3'), out.indexOf('flow 14 round 4'));
+    expect(round3).not.toContain('--- navigation trace (B62)');
     expect(out.slice(out.indexOf('flow 14 round 2: FAIL'), out.indexOf('flow 14 round 3'))).toContain('--- navigation trace (B62)');
     // The failed round's URL and presentation log lines, read from the round's own start.
     const round2 = out.slice(out.indexOf('flow 14 round 2: FAIL'), out.indexOf('flow 14 round 3'));
