@@ -9,6 +9,10 @@
  *   lost-tap shots; the probe adds no retap that could hide a lost tap.
  * - B62: ios-stress.sh repeats flow 14 and prints "flow 14: N/M"; after 20 of 20 there, flow 14 runs in
  *   ios-e2e.sh's gating core run (no separate step) and the named gates are unchanged.
+ * - B62 follow-up: when the core run fails (flow 14 failed once in its first gating run, acc191c, with
+ *   the "Open" alert tapped and no screen shown), ios-link-log.sh prints the simulator log lines about
+ *   URL opening and screen presentation, without the XCTest driver's noise; ios-stress.sh does the same
+ *   for a failed flow 14 round.
  * The behaviour checks run the scripts against fake Maestro output (and a fake `maestro` on PATH).
  */
 const fs = require('fs');
@@ -88,6 +92,61 @@ describe('ios-e2e.sh (B86 AX5, B108 home screen)', () => {
     // No second, non-gating run of the same flow.
     expect(body).not.toContain('.maestro/14-deep-links.yaml');
     expect(body).not.toMatch(/gates\/[^ ]*14/);
+  });
+
+  it('prints the URL and presentation log lines when the core run fails, and keeps XCTest noise out of the app log', () => {
+    const lines = code(body).split('\n');
+    const exitLine = lines.findIndex((l) => l.includes('echo "core flows exit: $CODE"'));
+    expect(exitLine).toBeGreaterThan(-1);
+    const linkLog = lines.findIndex((l) => l.includes('ios-link-log.sh "$UDID" "$LOG_START"'));
+    expect(linkLog).toBeGreaterThan(exitLine);
+    expect(lines[linkLog]).toMatch(/\[ "\$CODE" = 0 \] \|\|/);
+    // The end-of-run app log drops the driver's "(error: (null))" lines, which filled its 80-line tail.
+    const appLog = lines.find((l) => /log show --start "\$LOG_START" --predicate 'process == "Promptly"'/.test(l));
+    expect(appLog).toMatch(/grep -v 'com\.apple\.dt\.xctest' \| grep -i -E 'error\|fault\|exception\|crash'/);
+  });
+});
+
+describe('ios-link-log.sh (B62 follow-up)', () => {
+  const SCRIPT = path.join(SCRIPTS, 'ios-link-log.sh');
+  function fakeXcrun() {
+    put(
+      'bin/xcrun',
+      `#!/bin/sh
+echo "$*" > "$XCRUN_ARGS"
+cat <<'EOF'
+2026-12-14 23:57:30.1 Df Promptly[1:2] [com.apple.dt.xctest:Default] Received request to open url query (error: (null))
+2026-12-14 23:57:31.2 Df SpringBoard[3:4] [com.apple.SpringBoard:Application] Opening URL promptly://export/does-not-exist for app.promptly.placeholder
+2026-12-14 23:57:31.9 E  Promptly[1:2] (UIKitCore) Attempt to present <RNSScreen: 0x1> on <UIViewController: 0x2> which is already presenting
+2026-12-14 23:57:32.0 Df Promptly[1:2] (Promptly) loaded fonts
+EOF
+`,
+    );
+    fs.chmodSync(path.join(tmp, 'bin/xcrun'), 0o755);
+    return { ...process.env, PATH: `${path.join(tmp, 'bin')}:${process.env.PATH}`, XCRUN_ARGS: path.join(tmp, 'args') };
+  }
+
+  it('reads the simulator log from the given start, and prints URL and presentation lines only', () => {
+    const env = fakeXcrun();
+    const r = spawnSync('sh', [SCRIPT, 'UDID-1', '2026-12-14 23:37:14'], { encoding: 'utf8', env });
+    expect(r.status).toBe(0);
+    const args = fs.readFileSync(path.join(tmp, 'args'), 'utf8');
+    expect(args).toContain('simctl spawn UDID-1 log show --start 2026-12-14 23:37:14');
+    expect(args).toMatch(/process == "Promptly"/);
+    expect(args).toMatch(/process == "SpringBoard"/);
+    expect(r.stdout).toContain('Opening URL promptly://export/does-not-exist');
+    expect(r.stdout).toContain('Attempt to present <RNSScreen');
+    expect(r.stdout).not.toContain('com.apple.dt.xctest');
+    expect(r.stdout).not.toContain('loaded fonts');
+  });
+
+  it('exits 0 with a note when there is no xcrun (not a macOS runner)', () => {
+    const r = spawnSync('sh', [SCRIPT, 'UDID-1', '2026-12-14 23:37:14'], {
+      encoding: 'utf8',
+      env: { ...process.env, PATH: '/nonexistent:/bin:/usr/bin'.split(':').filter((d) => !fs.existsSync(path.join(d, 'xcrun'))).join(':') },
+    });
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('no xcrun');
   });
 });
 
@@ -202,7 +261,7 @@ describe('ios-tap-probe.yaml (B109)', () => {
 describe('ios-stress.sh with a fake maestro (B109 probe, B62 flow 14)', () => {
   /** A copy of the scripts in a fake checkout, and a `maestro` that writes what the real one would. */
   function setup() {
-    for (const f of ['ios-stress.sh', 'print-failure-shots.sh', 'print-e2e-diagnostics.sh']) {
+    for (const f of ['ios-stress.sh', 'print-failure-shots.sh', 'print-e2e-diagnostics.sh', 'ios-link-log.sh']) {
       put(`.github/scripts/${f}`, fs.readFileSync(path.join(SCRIPTS, f)));
     }
     put('promptly/.maestro/diag/ios-tap-probe.yaml', '');
@@ -238,6 +297,8 @@ exit 0
 `,
     );
     fs.chmodSync(path.join(tmp, 'bin/maestro'), 0o755);
+    put('bin/xcrun', '#!/bin/sh\necho "x SpringBoard[1:2] Opening URL promptly://export/does-not-exist (args: $*)"\n');
+    fs.chmodSync(path.join(tmp, 'bin/xcrun'), 0o755);
     const png = put('fixture.png', PNG);
     return { PATH: `${path.join(tmp, 'bin')}:${process.env.PATH}`, PNG_FIXTURE: png, HOME: tmp };
   }
@@ -264,6 +325,10 @@ exit 0
     expect(shotsIn(out)).toEqual(expect.arrayContaining(['lost-immediate-settings-2.png', 'lost-immediate-home-create-1.png']));
     expect(shotsIn(out).some((n) => n.startsWith('tally-'))).toBe(false);
     expect(out).toContain('flow 14 round 2: FAIL (exit 1)');
+    // The failed round's URL and presentation log lines, read from the round's own start.
+    const round2 = out.slice(out.indexOf('flow 14 round 2: FAIL'), out.indexOf('flow 14 round 3'));
+    expect(round2).toMatch(/Opening URL promptly:\/\/export\/does-not-exist \(args: simctl spawn UDID-1 log show --start \d{4}-\d\d-\d\d \d\d:\d\d:\d\d /);
+    expect(out.match(/Opening URL promptly/g)).toHaveLength(1);
     expect(out).toMatch(/^flow 14: 3\/4 passed$/m);
     expect(out).toContain('suite round 1: exit 0');
     const md = fs.readFileSync(summary, 'utf8');

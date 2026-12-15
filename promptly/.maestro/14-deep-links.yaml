@@ -9,6 +9,8 @@ tags:
   # app?' dialog failed it 3 runs of 4 on 2026-12-02. shared/open-link.yaml now waits for the alert's
   # "Open" button and taps again while the target screen is not there; it then passed 20 of 20 in
   # promptly-ios-stress (run 49385497274, bd4c6fd) and every ios-e2e run since 2026-12-08 that reached it.
+  # It failed once in its first gating run (acc191c: alert confirmed, no screen shown) and passed 20 of
+  # 20 again in run 49409988871; ios-link-log.sh now prints what iOS logged about the link (B62).
 # iOS asks 'Open in "Promptly"?' for a custom-scheme link: confirm it, and clear it even when the
 # flow fails, so a dialog left on screen cannot block the flows that run after this one.
 onFlowComplete:

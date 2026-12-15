@@ -54,6 +54,9 @@ if [ "$CODE" != 0 ] && grep -q "driver not ready in time" e2e-ios/core.log; then
   CODE=0 ; maestro --device "$UDID" test .maestro/ --exclude-tags camera,hebrew,tour,store,ios-flaky,selftest,new --format junit --output e2e-ios/report.retry.xml --test-output-dir e2e-ios/out --debug-output e2e-ios/debug || CODE=$?
 fi
 echo "core flows exit: $CODE"
+# B62 follow-up: flow 14 failed once here (acc191c) with the link's alert confirmed and no screen
+# shown; print what iOS and the app logged about the URL, while the window is still fresh.
+[ "$CODE" = 0 ] || sh ../.github/scripts/ios-link-log.sh "$UDID" "$LOG_START"
 # Keep whatever Maestro wrote to its default location for the core flows before the tours add more.
 if [ -d ~/.maestro/tests ]; then cp -R ~/.maestro/tests e2e-ios/maestro-home || true; fi
 
@@ -161,7 +164,8 @@ echo "--- iOS crash reports for Promptly (simulator)"
 # Newest first by time; the report names (Promptly-<date>.ips) contain no spaces.
 # shellcheck disable=SC2012
 for f in $(ls -t ~/Library/Logs/DiagnosticReports/Promptly* 2>/dev/null | head -n 3); do echo "=== $f"; head -c 6000 "$f"; echo; done
-xcrun simctl spawn "$UDID" log show --start "$LOG_START" --predicate 'process == "Promptly"' --style compact 2>/dev/null | grep -i -E 'error|fault|exception|crash' | tail -n 80 || true
+# The XCTest driver's own lines ("... (error: (null))") are dropped: on acc191c they were all 80 lines.
+xcrun simctl spawn "$UDID" log show --start "$LOG_START" --predicate 'process == "Promptly"' --style compact 2>/dev/null | grep -v 'com.apple.dt.xctest' | grep -i -E 'error|fault|exception|crash' | tail -n 80 || true
 
 # --- iPad (non-gating) ---
 # iPad layout: the tour on an iPad simulator, screenshots only.

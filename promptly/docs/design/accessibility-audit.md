@@ -197,8 +197,11 @@ the non-gating android-e2e-extra job. It reads the view tree, not what TalkBack 
    while the keyboard is up, the chips, the fit meter and the Record footer step aside and come back
    when it goes down (`COMPACT_EDITOR_FONT_SCALE` in `src/app/scripts/[id].tsx`, render test
    `editorLargeText.test.tsx`, hook test `useKeyboardVisible.test.tsx`). The title and the stats line
-   (save state) stay. Not yet seen on the Simulator tours or on a phone: the next AX5 and font 2.0
-   tour screenshots show whether the body now gets enough lines, and a phone check is still needed.
+   (save state) stay. Seen on the iOS Simulator AX5 tour (acc191c, ios-e2e job 152115840579,
+   screenshot-08-bigfont-5-editor): with the keyboard up, the title, stats line and body show, the
+   chips, fit meter and Record button are out of the way, and the body has room for several more
+   lines above the keyboard. Android font 2.0 tour screenshots of this state not reviewed yet; a
+   phone check is still needed.
    Prepare and Record (B86, render tests only, 2026-12-14): `prepareLargeText.test.tsx` and the
    "Record: large text and landscape (B86)" block in `record.test.tsx` render both screens at font
    scale 2.0, 3.12, in 844 x 390 landscape and landscape at 2.0. Every control is present, named and
