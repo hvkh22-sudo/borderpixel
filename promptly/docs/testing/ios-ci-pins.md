@@ -100,7 +100,15 @@ variables (or `CCACHE_BINARY`, which the wrapper execs; empty, it runs plain cla
 `Install ccache` also writes `cache_dir`, `max_size` and `compiler_check` into ccache's system config
 (`$(brew --prefix)/etc/ccache.conf`, read whatever the environment; RN's `ccache.conf` sets none of
 the three) and puts `CCACHE_BINARY` into the job environment, and `ccache statistics` also counts the
-files in ccache's macOS default directory. The next two runs show whether this was the cause.
+files in ccache's macOS default directory.
+
+On 9d6392b (ios-build job 152177188804) that worked: ccache counted 1,378 misses (every CompileC
+step), 2 uncacheable calls, and wrote 1.3 GB to `CCACHE_DIR`; the default directory stayed empty.
+But the job had restored an empty cache saved under the same key by an earlier run (before ccache
+worked), and actions/cache does not save over a primary-key hit ("not saving cache"), so the 1.3 GB
+was dropped. The key prefix is now `promptly-ios-ccache-v2-`, and the build step prints how many files
+were restored before xcodebuild starts. The first successful v2 build saves its cache; a later build
+with no native change should show hits. Build time with hits not measured yet.
 
 ## App Attest entitlement (B112)
 

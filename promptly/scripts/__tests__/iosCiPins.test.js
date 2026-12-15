@@ -209,6 +209,20 @@ describe('promptly-ci ios-build ccache (B58)', () => {
     expect(idx('ccache cache')).toBeLessThan(idx('Build for simulator (unsigned)'));
   });
 
+  it('uses a v2 key, so the empty v1 caches saved before ccache worked are never restored again', () => {
+    // On 9d6392b ccache filled 1.3 GB (1,378 misses) but the job restored an empty v1 cache saved by an
+    // earlier run on the same key, and actions/cache does not save over a primary-key hit.
+    const key = step('ccache cache').with.key;
+    expect(key).toMatch(/^promptly-ios-ccache-v2-/);
+    expect(key).not.toContain('ccache-v1');
+    // The build step says how much was restored, so a stale empty cache shows before the 30-minute build.
+    const build = step('Build for simulator (unsigned)').run;
+    const restored = build.indexOf('ccache restored: ');
+    expect(restored).toBeGreaterThan(-1);
+    expect(restored).toBeLessThan(build.indexOf('xcodebuild -workspace'));
+    expect(build).toMatch(/ccache restored: \$\(find "\$CCACHE_DIR" -type f 2>\/dev\/null \| wc -l \| tr -d ' '\) file\(s\)/);
+  });
+
   it('hashes the exact Xcode as the compiler identity and reports hits after the build', () => {
     const install = step('Install ccache').run;
     expect(install).toMatch(/CHECK="string:\$\(xcodebuild -version/);
