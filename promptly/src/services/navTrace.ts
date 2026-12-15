@@ -48,10 +48,14 @@ export function linkSegment(url: string | null | undefined): string {
 }
 
 /** The part of a navigation state this reads: route names only. */
-type AnyState = { routes?: readonly { name: string }[] } | null | undefined;
+type AnyState = { routes?: readonly { name: string; state?: AnyState }[] } | null | undefined;
 
-/** The root stack's route names in order (e.g. "index,create,export/[id]"); never params. */
+/** The app stack's route names in order (e.g. "index,create,export/[id]"); never params. */
 export function describeRoutes(state: AnyState): string {
-  if (!state || !state.routes || state.routes.length === 0) return 'empty';
-  return state.routes.map((r) => r.name).join(',');
+  let s = state;
+  // expo-router's root state is one "__root" route whose own state is the app's stack: step down
+  // through single-route containers to the list that holds the screens.
+  while (s?.routes?.length === 1 && s.routes[0]?.state?.routes?.length) s = s.routes[0].state;
+  if (!s || !s.routes || s.routes.length === 0) return 'empty';
+  return s.routes.map((r) => r.name).join(',');
 }

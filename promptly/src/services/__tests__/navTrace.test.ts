@@ -36,6 +36,16 @@ describe('describeRoutes', () => {
     expect(describeRoutes(state)).toBe('export/[id]');
   });
 
+  // expo-router's root state is a single "__root" route whose own state holds the app's stack
+  // (stress run on ebdd4a7 logged only "state __root").
+  it('descends through single-route containers to the stack that holds the screens', () => {
+    const state = {
+      routes: [{ name: '__root', state: { routes: [{ name: 'index' }, { name: 'export/[id]', params: { id: 'x' } }] } }],
+    };
+    expect(describeRoutes(state)).toBe('index,export/[id]');
+    expect(describeRoutes({ routes: [{ name: '__root' }] })).toBe('__root');
+  });
+
   it('says empty for no state', () => {
     expect(describeRoutes(undefined)).toBe('empty');
     expect(describeRoutes({ routes: [] })).toBe('empty');
