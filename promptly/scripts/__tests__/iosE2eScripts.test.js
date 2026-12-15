@@ -526,7 +526,9 @@ exit 0
     // The lost-tap shots (and the lost home-create shot of the run that did not finish) are printed.
     expect(shotsIn(out)).toEqual(expect.arrayContaining(['lost-immediate-settings-2.png', 'lost-immediate-home-create-1.png']));
     expect(shotsIn(out).some((n) => n.startsWith('tally-'))).toBe(false);
-    expect(out).toContain('flow 14 round 2: FAIL (exit 1)');
+    expect(out).toMatch(/flow 14 round 2: FAIL \(exit 1; navtrace: \d+ line\(s\) captured, \d+ app start\(s\)/);
+    expect(out).toMatch(/flow 14 round 1: PASS \(navtrace: \d+ line\(s\) captured/);
+    expect(out.slice(out.indexOf('flow 14 round 2: FAIL'), out.indexOf('flow 14 round 3'))).toContain('--- navigation trace (B62)');
     // The failed round's URL and presentation log lines, read from the round's own start.
     const round2 = out.slice(out.indexOf('flow 14 round 2: FAIL'), out.indexOf('flow 14 round 3'));
     expect(round2).toMatch(/Opening URL promptly:\/\/export\/does-not-exist \(args: simctl spawn UDID-1 log show --info --start \d{4}-\d\d-\d\d \d\d:\d\d:\d\d /);

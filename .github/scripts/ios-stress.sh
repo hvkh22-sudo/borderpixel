@@ -101,17 +101,21 @@ while [ "$i" -le "$FLOW14" ]; do
   if over_budget; then echo "time budget (STRESS_DEADLINE) used up: skipped flow 14 rounds $i-$FLOW14"; break; fi
   F14_DONE=$i
   F14_START=$(date '+%Y-%m-%d %H:%M:%S')
+  sh ../.github/scripts/ios-navtrace.sh start "$UDID" "e2e-stress/navtrace-$i.log"
   maestro --device "$UDID" test .maestro/14-deep-links.yaml \
     --test-output-dir "e2e-stress/flow14-$i" --debug-output "e2e-stress/flow14-debug-$i" > "e2e-stress/flow14-$i.log" 2>&1
   code=$?
-  if [ "$code" = 0 ]; then F14_PASS=$((F14_PASS + 1)); echo "flow 14 round $i: PASS"
+  # The capture count is printed every round (positive control); the trace itself on failure.
+  NAVTRACE=$(sh ../.github/scripts/ios-navtrace.sh stop "e2e-stress/navtrace-$i.log")
+  if [ "$code" = 0 ]; then F14_PASS=$((F14_PASS + 1)); echo "flow 14 round $i: PASS ($NAVTRACE)"
   else
-    echo "flow 14 round $i: FAIL (exit $code)"
+    echo "flow 14 round $i: FAIL (exit $code; $NAVTRACE)"
     tail -n 15 "e2e-stress/flow14-$i.log" | sed 's/^/  /'
     sh ../.github/scripts/print-e2e-diagnostics.sh "e2e-stress/flow14-debug-$i" "e2e-stress/flow14-$i" 2>/dev/null \
       | grep -v -E '^[A-Za-z0-9+/=]{200,}$' | head -n 150
     # B62 follow-up: what iOS and the app logged about the link during this round.
     sh ../.github/scripts/ios-link-log.sh "$UDID" "$F14_START"
+    sh ../.github/scripts/ios-navtrace.sh show "e2e-stress/navtrace-$i.log" "$UDID" "$F14_START"
   fi
   i=$((i + 1))
 done
