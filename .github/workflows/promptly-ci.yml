@@ -407,7 +407,18 @@ jobs:
           # (pod install then leaves CC/CXX alone) and says so, instead of failing the gating job.
           if command -v ccache >/dev/null || brew install ccache; then
             ccache --version | head -n 1
-            echo "CCACHE_COMPILERCHECK=string:$(xcodebuild -version | tr '\n' ' ')" >> "$GITHUB_ENV"
+            CHECK="string:$(xcodebuild -version | tr '\n' ' ')"
+            echo "CCACHE_COMPILERCHECK=$CHECK" >> "$GITHUB_ENV"
+            # On acc191c all 1,612 C-family compile commands went through RN's ccache-clang.sh, yet
+            # ccache counted 0 reads in CCACHE_DIR: the compiles do not see this job's CCACHE_* variables
+            # (or CCACHE_BINARY, which the wrapper execs). So the settings also go into ccache's system
+            # config, which it reads whatever the environment (RN's ccache.conf, the primary config
+            # here, sets none of these), and CCACHE_BINARY goes into the job environment.
+            SYSCONF="$(brew --prefix)/etc/ccache.conf"
+            mkdir -p "$(dirname "$SYSCONF")"
+            printf 'cache_dir = %s\nmax_size = %s\ncompiler_check = %s\n' "$CCACHE_DIR" "$CCACHE_MAXSIZE" "$CHECK" > "$SYSCONF"
+            cat "$SYSCONF"
+            echo "CCACHE_BINARY=$(command -v ccache)" >> "$GITHUB_ENV"
           else
             echo "::warning::brew install ccache failed; building without ccache"
           fi
@@ -490,7 +501,10 @@ jobs:
       - name: ccache statistics
         if: always()
         working-directory: .
-        run: ccache -s -v || true
+        run: |
+          ccache -s -v || true
+          # Where compiles went if they ignored CCACHE_DIR and the system config (ccache's macOS default).
+          echo "default cache dir ($HOME/Library/Caches/ccache): $(find "$HOME/Library/Caches/ccache" -type f 2>/dev/null | wc -l | tr -d ' ') file(s)"
       # The full xcodebuild log when the build fails: the step above prints only the error lines,
       # and a linker or Swift-package failure often needs the whole log (B66).
       - name: Keep the build log on failure

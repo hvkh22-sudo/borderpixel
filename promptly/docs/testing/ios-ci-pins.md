@@ -92,6 +92,16 @@ integration (no edit to the generated `ios/`):
 Expected: the first run on a key is as slow as before (plus the cache upload); a second push with no
 native change restores the cache and shows hits. Not measured yet (needs two CI runs).
 
+Measured so far (2026-12-14/15): ios-build on 52e051b, cdb609d and acc191c took about 40 minutes in
+xcodebuild and ccache counted 0 reads, 0 files. On acc191c the build log shows 1,378 CompileC and
+96 SwiftCompile steps, and 1,612 compile commands naming `ccache-clang.sh`: Xcode did use RN's
+wrapper, but no ccache call reached `CCACHE_DIR`. So the compiles do not see the job's `CCACHE_*`
+variables (or `CCACHE_BINARY`, which the wrapper execs; empty, it runs plain clang). Since then
+`Install ccache` also writes `cache_dir`, `max_size` and `compiler_check` into ccache's system config
+(`$(brew --prefix)/etc/ccache.conf`, read whatever the environment; RN's `ccache.conf` sets none of
+the three) and puts `CCACHE_BINARY` into the job environment, and `ccache statistics` also counts the
+files in ccache's macOS default directory. The next two runs show whether this was the cause.
+
 ## App Attest entitlement (B112)
 
 ios-build step "App Attest entitlement after prebuild (report only)" runs

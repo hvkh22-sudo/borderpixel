@@ -50,12 +50,16 @@ done
 # camera with the guide on in both languages; the side itself is judged from the screenshots. With --test-output-dir,
 # Maestro writes the screenshot under that folder (…/takeScreenshot/screenshots/), so both are searched.
 if maestro test -e LANG_TAG=he .maestro/19-safe-zone.yaml --test-output-dir e2e/out-he-sz; then echo "safe-zone (he) on Android: screenshot taken"; gate safe-zone-he 0
-else echo "safe-zone (he) on Android: FAIL (gating)"; adb exec-out screencap -p > e2e/he/screenshot-he-19-failure.png; gate safe-zone-he 1; fi
+else echo "safe-zone (he) on Android: FAIL (gating)"; adb exec-out screencap -p > e2e/he/screenshot-he-19-failure.png; gate safe-zone-he 1
+  sh ../.github/scripts/print-e2e-diagnostics.sh e2e/out-he-sz; fi
 # Hebrew Play screenshots while the system language is still Hebrew.
 sh ../.github/scripts/play-store-android.sh he
 set_locale en-US
 if maestro test -e LANG_TAG=en .maestro/19-safe-zone.yaml --test-output-dir e2e/out-en-sz; then echo "safe-zone (en) on Android: screenshot taken"; gate safe-zone-en 0
-else echo "safe-zone (en) on Android: FAIL (gating)"; gate safe-zone-en 1; fi
+# e4bd194 (job 152096168141): the en run failed once on Setup (prepare-safe-zone not found while
+# scrolling) with no screenshot; the failure shot and the failing steps are printed now.
+else echo "safe-zone (en) on Android: FAIL (gating)"; adb exec-out screencap -p > e2e/he/screenshot-en-19-failure.png; gate safe-zone-en 1
+  sh ../.github/scripts/print-e2e-diagnostics.sh e2e/out-en-sz; fi
 echo "safe-zone screenshots found: $(find e2e/out-he-sz e2e/out-en-sz -name '19-safe-zone-*.png' 2>/dev/null | wc -l)"
 # Named by the output folder (he/en), in case the file name kept the variable unexpanded.
 for lang in he en; do

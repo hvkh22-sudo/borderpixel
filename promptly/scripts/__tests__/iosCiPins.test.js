@@ -210,11 +210,25 @@ describe('promptly-ci ios-build ccache (B58)', () => {
   });
 
   it('hashes the exact Xcode as the compiler identity and reports hits after the build', () => {
-    expect(step('Install ccache').run).toMatch(/CCACHE_COMPILERCHECK=string:\$\(xcodebuild -version/);
+    const install = step('Install ccache').run;
+    expect(install).toMatch(/CHECK="string:\$\(xcodebuild -version/);
+    expect(install).toMatch(/echo "CCACHE_COMPILERCHECK=\$CHECK" >> "\$GITHUB_ENV"/);
     expect(step('Build for simulator (unsigned)').run).toMatch(/^ccache -z/);
     const stats = step('ccache statistics');
     expect(stats.if).toBe('always()');
     expect(stats.run).toMatch(/ccache -s/);
+  });
+
+  it("puts the cache settings where the compiles see them: ccache's system config and CCACHE_BINARY", () => {
+    // acc191c: 1,612 compiles went through ccache-clang.sh, yet ccache counted 0 reads in CCACHE_DIR.
+    const install = step('Install ccache').run;
+    expect(install).toMatch(/SYSCONF="\$\(brew --prefix\)\/etc\/ccache\.conf"/);
+    expect(install).toMatch(/printf 'cache_dir = %s\\nmax_size = %s\\ncompiler_check = %s\\n' "\$CCACHE_DIR" "\$CCACHE_MAXSIZE" "\$CHECK" > "\$SYSCONF"/);
+    expect(install).toMatch(/echo "CCACHE_BINARY=\$\(command -v ccache\)" >> "\$GITHUB_ENV"/);
+    // RN's ccache.conf (the primary config via CCACHE_CONFIGPATH) must not override these.
+    const rnConf = fs.readFileSync(path.join(REPO, 'promptly', 'node_modules', 'react-native', 'scripts', 'xcode', 'ccache.conf'), 'utf8');
+    expect(rnConf).not.toMatch(/^\s*(cache_dir|max_size|compiler_check)\s*=/m);
+    expect(step('ccache statistics').run).toMatch(/Library\/Caches\/ccache/);
   });
 
   it('every actions/cache in the repository uses one pinned SHA', () => {
