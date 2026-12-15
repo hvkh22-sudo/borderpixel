@@ -1,0 +1,20 @@
+# Leave the script editor for the previous screen.
+# The empty editor keeps its body focused, so on Android the first Back may only close the keyboard
+# (android-e2e job 152250252248: flow 12 stayed in the editor after one Back). Back is pressed a second
+# time only while the editor body is still on screen, never a third time; callers then wait for the
+# screen they expect, so a Back that really fails still fails the flow. Not hideKeyboard: on Android it
+# presses Back when no keyboard is up.
+appId: app.promptly.placeholder
+---
+- runFlow: go-back.yaml
+- extendedWaitUntil:
+    notVisible:
+      id: editor-body
+    timeout: 3000
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: editor-body
+    commands:
+      - runFlow: go-back.yaml

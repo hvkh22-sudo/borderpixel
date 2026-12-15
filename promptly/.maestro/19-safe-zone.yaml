@@ -12,11 +12,15 @@ tags:
 - runFlow: shared/launch.yaml
 - runFlow: shared/skip-onboarding.yaml
 - runFlow: shared/new-script-to-prepare.yaml
+# The switch is about six swipes down and each swipe plus settle takes ~3 s on the CI emulator:
+# measured 15.4-22.2 s, so the default 20 s ran out twice with the switch already on screen
+# (job 152191700243). This step only; see scripts/__tests__/safeZoneScroll.test.js.
 - scrollUntilVisible:
     element:
       id: prepare-safe-zone
     direction: DOWN
     centerElement: true
+    timeout: 40000
 - tapOn:
     id: prepare-safe-zone
 - scrollUntilVisible:

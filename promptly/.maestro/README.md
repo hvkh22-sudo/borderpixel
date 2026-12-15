@@ -113,7 +113,7 @@ run them, all non-gating.
   12-licenses-diagnostics.yaml # (new, non-gating) licenses screen; diagnostics link locked until the gesture; Copy report → editor Paste
   13-take-retake-delete.yaml # (new, camera; gate on Android since 2026-12-15, reported on iOS) Android: record, retake, delete; iOS: camera-unavailable notice; mode-voice when shown
   14-deep-links-not-found.yaml # (new, non-gating) stale take, captions, editor and record links; unknown path → +not-found
-  shared/                  # helpers used with runFlow (launch, onboarding, dialogs, back, record, open-link / open-link-id)
+  shared/                  # helpers used with runFlow (launch, onboarding, dialogs, back, leave-editor, record, open-link / open-link-id)
   extra/                   # NEW, non-gating Android checks run by .github/scripts/android-e2e-extra.sh: permissions refused (B51),
                            # backup round-trip (B53), killed mid-recording (B54), overlay absent from the file (B55), file-picker import (B56)
   fixtures/                # files the extra/ import flows pick (pushed to /sdcard/Download by the script)

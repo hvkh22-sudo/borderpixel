@@ -118,7 +118,8 @@ tags:
       id: editor-stats
       text: "0 words.*"
     timeout: 5000
-- runFlow: shared/go-back.yaml
+# The editor body still has focus after paste, so Android's first Back may only close the keyboard.
+- runFlow: shared/leave-editor.yaml
 - extendedWaitUntil:
     visible:
       id: home-create
