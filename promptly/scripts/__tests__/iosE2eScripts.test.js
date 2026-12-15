@@ -135,6 +135,60 @@ describe('flow 14 failure probe (B62 follow-up)', () => {
   });
 });
 
+describe('late iOS link alert (B62, stress run 49437208539)', () => {
+  // Round 1: no 'Open in "Promptly"?' alert within 30 s of openLink; round 2: that alert came up minutes
+  // later over the next launch, and Open then delivered the URL (SpringBoard UIOpenURLAction).
+  const iosBranch = (file) => {
+    const steps = yaml.loadAll(read(`promptly/.maestro/shared/${file}`))[1];
+    return { steps, ios: steps.find((c) => c.runFlow && c.runFlow.when && c.runFlow.when.platform === 'iOS').runFlow.commands };
+  };
+  const flat = (cmds) => cmds.flatMap((c) => [c, ...(c.runFlow ? flat(c.runFlow.commands) : []), ...(c.repeat ? flat(c.repeat.commands) : [])]);
+
+  it.each(['open-link.yaml', 'open-link-id.yaml'])('%s asks again once, only when no alert ever showed', (file) => {
+    const { steps, ios } = iosBranch(file);
+    expect(steps[0]).toEqual({ evalScript: '${output.linkAlertSeen = false}' });
+    expect(steps[1]).toEqual({ evalScript: '${output.linkRerequests = 0}' });
+    expect(steps[2]).toEqual({ openLink: '${LINK}' });
+    const all = flat(ios);
+    // Open is tapped only when it is there, and seeing it is recorded.
+    const tapBlock = all.find((c) => c.runFlow && c.runFlow.when && c.runFlow.when.visible && c.runFlow.when.visible.text === 'Open');
+    expect(tapBlock.runFlow.commands[0]).toEqual({ evalScript: '${output.linkAlertSeen = true}' });
+    expect(tapBlock.runFlow.commands[1]).toEqual({ tapOn: { text: 'Open', optional: true } });
+    const again = all.find((c) => c.runFlow && c.runFlow.when && c.runFlow.when.true && String(c.runFlow.when.true).includes('linkRerequests'));
+    expect(again.runFlow.when.true).toBe('${output.linkAlertSeen !== true && output.linkRerequests < 1}');
+    // Not when the expected screen is already there.
+    expect(again.runFlow.when.notVisible).toEqual(file === 'open-link.yaml' ? '${EXPECT}' : { id: '${EXPECT_ID}' });
+    expect(again.runFlow.commands).toEqual([
+      { evalScript: '${output.linkRerequests = output.linkRerequests + 1}' },
+      { takeScreenshot: 'e2e/out/link-rerequested' },
+      { openLink: '${LINK}' },
+    ]);
+    // One openLink before the loop and one inside the guarded block: nothing else re-opens the link.
+    expect(flat(steps).filter((c) => c.openLink).length).toBe(2);
+    // The final wait still decides pass or fail.
+    expect(steps[steps.length - 1].extendedWaitUntil.timeout).toBe(20000);
+    expect(steps[steps.length - 1].extendedWaitUntil.optional).toBeUndefined();
+  });
+
+  it('launch.yaml cancels (never confirms) a late link alert left over from an earlier flow, on iOS', () => {
+    const steps = yaml.loadAll(read('promptly/.maestro/shared/launch.yaml'))[1];
+    const block = steps.find((c) => c.runFlow && c.runFlow.when && c.runFlow.when.visible && /Open in/.test(String(c.runFlow.when.visible.text)));
+    expect(block.runFlow.when).toEqual({ platform: 'iOS', visible: { text: 'Open in .Promptly.\\?' } });
+    expect(block.runFlow.commands).toEqual([{ takeScreenshot: 'e2e/out/late-link-alert-cancelled' }, { tapOn: { text: 'Cancel' } }]);
+    const launches = steps.map((c, i) => (c.runFlow && JSON.stringify(c.runFlow.commands).includes('launchApp') ? i : -1)).filter((i) => i >= 0);
+    expect(steps.indexOf(block)).toBeGreaterThan(Math.max(...launches));
+  });
+
+  it('ios-e2e.sh warns and ios-stress.sh reports how often either happened', () => {
+    for (const f of ['ios-e2e.sh', 'ios-stress.sh']) {
+      const sh = code(read(`.github/scripts/${f}`));
+      expect(sh).toMatch(/find [^\n]*-name 'link-rerequested\*\.png'/);
+      expect(sh).toMatch(/find [^\n]*-name 'late-link-alert-cancelled\*\.png'/);
+    }
+    expect(code(read('.github/scripts/ios-e2e.sh'))).toMatch(/::warning::[^\n]*late iOS link alert/);
+  });
+});
+
 describe('ios-link-log.sh (B62 follow-up)', () => {
   const SCRIPT = path.join(SCRIPTS, 'ios-link-log.sh');
   function fakeXcrun() {

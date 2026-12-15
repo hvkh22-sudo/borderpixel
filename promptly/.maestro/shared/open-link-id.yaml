@@ -3,6 +3,8 @@
 # instead of a text, so it works in every UI language.
 appId: app.promptly.placeholder
 ---
+- evalScript: ${output.linkAlertSeen = false}
+- evalScript: ${output.linkRerequests = 0}
 - openLink: ${LINK}
 - runFlow:
     when:
@@ -19,14 +21,33 @@ appId: app.promptly.placeholder
                   text: "Open"
                 timeout: 8000
                 optional: true
-            - tapOn:
-                text: "Open"
-                optional: true
+            - runFlow:
+                when:
+                  visible:
+                    text: "Open"
+                commands:
+                  - evalScript: ${output.linkAlertSeen = true}
+                  - tapOn:
+                      text: "Open"
+                      optional: true
             - extendedWaitUntil:
                 visible:
                   id: ${EXPECT_ID}
                 timeout: 5000
                 optional: true
+            # No alert at all yet: iOS has not surfaced this request (stress run 49437208539: none within
+            # 30 s, then it came up minutes later over the next flow). The app is not involved before the
+            # alert is confirmed, so asking again once hides no app failure; the screenshot marks it, and
+            # ios-e2e.sh / ios-stress.sh count the marks.
+            - runFlow:
+                when:
+                  true: ${output.linkAlertSeen !== true && output.linkRerequests < 1}
+                  notVisible:
+                    id: ${EXPECT_ID}
+                commands:
+                  - evalScript: ${output.linkRerequests = output.linkRerequests + 1}
+                  - takeScreenshot: e2e/out/link-rerequested
+                  - openLink: ${LINK}
 - extendedWaitUntil:
     visible:
       id: ${EXPECT_ID}

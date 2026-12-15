@@ -37,6 +37,19 @@ appId: app.promptly.placeholder
     commands:
       - openLink: exp+promptly://expo-development-client/?url=${METRO_URL}
 
+# iOS: a 'Open in "Promptly"?' alert from an earlier flow's link can come up minutes late, over this
+# launch (B62, stress run 49437208539). Cancel it, never confirm it: Open would deliver that old link.
+# The screenshot marks it; ios-e2e.sh / ios-stress.sh count the marks.
+- runFlow:
+    when:
+      platform: iOS
+      visible:
+        text: 'Open in .Promptly.\?'
+    commands:
+      - takeScreenshot: e2e/out/late-link-alert-cancelled
+      - tapOn:
+          text: "Cancel"
+
 # Release-build detection (see the header). `output.promptlyAppUp` is set only when the app's first
 # screen came up by itself; it starts false in every launch, so a value left by an earlier launch
 # cannot skip the taps.

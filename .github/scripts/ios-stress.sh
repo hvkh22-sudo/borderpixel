@@ -138,6 +138,8 @@ TABLE=$(grep -h -o -E '^\[(Passed|Failed)\] [^ ]+' e2e-stress/suite-*.log 2>/dev
   END { for (k in seen) printf "| %s | %d | %d |\n", k, p[k]+0, f[k]+0 }' | sort)
 echo "$TABLE"
 echo "flow 14: $F14_PASS/$F14_DONE"
+# B62: how often iOS showed the link alert late (marker screenshots of open-link*.yaml and launch.yaml).
+echo "late iOS link alerts: link asked again $(find e2e-stress -name 'link-rerequested*.png' 2>/dev/null | wc -l | tr -d ' ') time(s), stray alert cancelled $(find e2e-stress -name 'late-link-alert-cancelled*.png' 2>/dev/null | wc -l | tr -d ' ') time(s)"
 SUITE_HEAD="x $SUITE"
 [ "$SUITE_DONE" -lt "$SUITE" ] && SUITE_HEAD="x $SUITE_DONE of $SUITE planned (time budget used up)"
 {

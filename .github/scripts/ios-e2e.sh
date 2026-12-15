@@ -157,6 +157,16 @@ for f in 01-first-run 06-paywall 10-ai-hidden 15-settings-persist; do
   if [ "$KIND" = gating ]; then echo "$RC" > "e2e-ios/gates/hebrew-$f"; fi
 done
 
+# B62: late iOS link alerts (report only). open-link*.yaml asks for a link again when iOS never showed
+# its 'Open in "Promptly"?' alert, and launch.yaml cancels such an alert left over from an earlier flow;
+# each leaves a marker screenshot. Counted here so neither happens unnoticed.
+LINK_AGAIN=$(find e2e-ios -name 'link-rerequested*.png' 2>/dev/null | wc -l | tr -d ' ')
+LATE_ALERT=$(find e2e-ios -name 'late-link-alert-cancelled*.png' 2>/dev/null | wc -l | tr -d ' ')
+echo "late iOS link alerts: link asked again in $LINK_AGAIN flow(s), stray alert cancelled at $LATE_ALERT launch(es)"
+if [ "$LINK_AGAIN" != 0 ] || [ "$LATE_ALERT" != 0 ]; then
+  echo "::warning::late iOS link alert (B62): link asked again $LINK_AGAIN time(s), stray alert cancelled $LATE_ALERT time(s)"
+fi
+
 # --- Diagnostics (always printed, whatever failed above) ---
 sh ../.github/scripts/print-failure-shots.sh e2e-ios
 sh ../.github/scripts/print-e2e-diagnostics.sh e2e-ios/debug e2e-ios/out e2e-ios/maestro-home
