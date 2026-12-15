@@ -107,6 +107,34 @@ describe('ios-e2e.sh (B86 AX5, B108 home screen)', () => {
   });
 });
 
+describe('flow 14 failure probe (B62 follow-up)', () => {
+  const [head, steps] = yaml.loadAll(read('promptly/.maestro/14-deep-links.yaml'));
+
+  it('marks the flow done only at its very end, after resetting the mark at its start', () => {
+    expect(steps[0]).toEqual({ evalScript: '${output.flow14Done = false}' });
+    expect(steps[steps.length - 1]).toEqual({ evalScript: '${output.flow14Done = true}' });
+  });
+
+  it('after a failure only, opens the Create sheet and screenshots it, with every step optional', () => {
+    const probe = head.onFlowComplete.find((c) => c.runFlow && c.runFlow.when);
+    expect(probe.runFlow.when).toEqual({ true: '${output.flow14Done !== true}' });
+    const cmds = probe.runFlow.commands;
+    const shots = cmds.filter((c) => c.takeScreenshot).map((c) => c.takeScreenshot);
+    // Names print-failure-shots.sh prints: screenshot-*.png under an out dir.
+    expect(shots).toEqual(['e2e/out/screenshot-14-probe-1-after-failure', 'e2e/out/screenshot-14-probe-2-create']);
+    const tap = cmds.find((c) => c.tapOn);
+    expect(tap.tapOn).toEqual({ id: 'home-create', optional: true });
+    const wait = cmds.find((c) => c.extendedWaitUntil);
+    expect(wait.extendedWaitUntil).toMatchObject({ visible: { id: 'create-blank' }, optional: true });
+    for (const c of cmds) {
+      const [name, arg] = Object.entries(c)[0];
+      if (['tapOn', 'extendedWaitUntil', 'assertVisible'].includes(name)) expect(arg.optional).toBe(true);
+    }
+    // The existing alert clean-up stays first.
+    expect(head.onFlowComplete[0]).toEqual({ tapOn: { text: 'Open', optional: true } });
+  });
+});
+
 describe('ios-link-log.sh (B62 follow-up)', () => {
   const SCRIPT = path.join(SCRIPTS, 'ios-link-log.sh');
   function fakeXcrun() {
@@ -118,6 +146,9 @@ cat <<'EOF'
 2026-12-14 23:57:30.1 Df Promptly[1:2] [com.apple.dt.xctest:Default] Received request to open url query (error: (null))
 2026-12-14 23:57:31.2 Df SpringBoard[3:4] [com.apple.SpringBoard:Application] Opening URL promptly://export/does-not-exist for app.promptly.placeholder
 2026-12-14 23:57:31.9 E  Promptly[1:2] (UIKitCore) Attempt to present <RNSScreen: 0x1> on <UIViewController: 0x2> which is already presenting
+2026-12-14 23:57:31.95 I  Promptly[1:2] [com.facebook.react.log:native] Sending \`url\` with no listeners registered.
+2026-12-14 23:57:31.96 Df Promptly[1:2] (UIKitCore) Attempt to present while a presentation is in progress
+2026-12-14 23:57:31.97 Df Promptly[1:2] [RNScreens] modal update skipped
 2026-12-14 23:57:32.0 Df Promptly[1:2] (Promptly) loaded fonts
 EOF
 `,
@@ -131,11 +162,16 @@ EOF
     const r = spawnSync('sh', [SCRIPT, 'UDID-1', '2026-12-14 23:37:14'], { encoding: 'utf8', env });
     expect(r.status).toBe(0);
     const args = fs.readFileSync(path.join(tmp, 'args'), 'utf8');
-    expect(args).toContain('simctl spawn UDID-1 log show --start 2026-12-14 23:37:14');
+    expect(args).toContain('simctl spawn UDID-1 log show --info --start 2026-12-14 23:37:14');
     expect(args).toMatch(/process == "Promptly"/);
     expect(args).toMatch(/process == "SpringBoard"/);
+    // RCTLogWarn and UIKit warnings can be logged at info level: log show needs --info to include them.
+    expect(args).toContain('--info');
     expect(r.stdout).toContain('Opening URL promptly://export/does-not-exist');
     expect(r.stdout).toContain('Attempt to present <RNSScreen');
+    expect(r.stdout).toContain('with no listeners registered');
+    expect(r.stdout).toContain('while a presentation is in progress');
+    expect(r.stdout).toContain('[RNScreens] modal update skipped');
     expect(r.stdout).not.toContain('com.apple.dt.xctest');
     expect(r.stdout).not.toContain('loaded fonts');
   });
@@ -327,7 +363,7 @@ exit 0
     expect(out).toContain('flow 14 round 2: FAIL (exit 1)');
     // The failed round's URL and presentation log lines, read from the round's own start.
     const round2 = out.slice(out.indexOf('flow 14 round 2: FAIL'), out.indexOf('flow 14 round 3'));
-    expect(round2).toMatch(/Opening URL promptly:\/\/export\/does-not-exist \(args: simctl spawn UDID-1 log show --start \d{4}-\d\d-\d\d \d\d:\d\d:\d\d /);
+    expect(round2).toMatch(/Opening URL promptly:\/\/export\/does-not-exist \(args: simctl spawn UDID-1 log show --info --start \d{4}-\d\d-\d\d \d\d:\d\d:\d\d /);
     expect(out.match(/Opening URL promptly/g)).toHaveLength(1);
     expect(out).toMatch(/^flow 14: 3\/4 passed$/m);
     expect(out).toContain('suite round 1: exit 0');

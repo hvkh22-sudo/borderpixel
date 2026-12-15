@@ -15,9 +15,11 @@ if ! command -v xcrun >/dev/null 2>&1; then
   echo "(no xcrun: not a macOS runner, nothing to read)"
   exit 0
 fi
-xcrun simctl spawn "$UDID" log show --start "$START" --style compact \
+# --info: React Native's RCTLogWarn ("Sending `url` with no listeners registered.") and some UIKit
+# warnings are logged at info level, which log show leaves out by default.
+xcrun simctl spawn "$UDID" log show --info --start "$START" --style compact \
   --predicate 'process == "Promptly" OR process == "SpringBoard" OR process == "CoreServicesUIAgent"' 2>/dev/null \
   | grep -v 'com.apple.dt.xctest' \
-  | grep -i -E 'promptly://|openURL|open url|opening url|openURLContexts|Attempt to present|already presenting|not in the window hierarchy' \
+  | grep -i -E 'promptly://|openURL|open url|opening url|openURLContexts|Attempt to present|already presenting|not in the window hierarchy|presentation is in progress|with no listeners registered|RNScreens' \
   | tail -n 60
 exit 0

@@ -17,7 +17,28 @@ onFlowComplete:
   - tapOn:
       text: "Open"
       optional: true
+  # B62 probe, only when the flow did not reach its end (report only: every step is optional). On
+  # acc191c the export link's alert was confirmed and Home stayed. If react-native-screens failed to
+  # present the export form sheet, its modal updates stay blocked and the Create sheet will not open
+  # either (an app bug: later sheets fail until a relaunch); if Create opens, the link most likely never
+  # reached the app. The two screenshots tell which (print-failure-shots.sh prints both).
+  - runFlow:
+      when:
+        true: ${output.flow14Done !== true}
+      commands:
+        - takeScreenshot: e2e/out/screenshot-14-probe-1-after-failure
+        - tapOn:
+            id: home-create
+            optional: true
+        - extendedWaitUntil:
+            visible:
+              id: create-blank
+            timeout: 10000
+            optional: true
+        - takeScreenshot: e2e/out/screenshot-14-probe-2-create
 ---
+# Reset first: Maestro's output object outlives a flow, and the probe above reads this mark.
+- evalScript: ${output.flow14Done = false}
 - runFlow: shared/launch.yaml
 - runFlow: shared/skip-onboarding.yaml
 - runFlow:
@@ -45,3 +66,4 @@ onFlowComplete:
     visible:
       id: home-create
     timeout: 10000
+- evalScript: ${output.flow14Done = true}
