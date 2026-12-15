@@ -440,6 +440,56 @@ describe('print-e2e-diagnostics.sh slow taps (B109)', () => {
     expect(r.stdout).toContain('=== FLOW-FAILED');
     expect(r.stdout.indexOf('SLOW-TAP')).toBeLessThan(r.stdout.indexOf('FLOW-FAILED'));
   });
+
+  it('flags a non-optional wait or scroll that used half its timeout or more, in a passed flow', () => {
+    put(
+      'out-new/2026-12-15_1/commands-(06-paywall-links).json',
+      JSON.stringify([
+        step('assertConditionCommand', 12500, 'COMPLETED', { condition: { notVisible: { idRegex: 'paywall-title' } }, timeout: '15000' }),
+        step('assertConditionCommand', 7400, 'COMPLETED', { condition: { visible: { idRegex: 'paywall-privacy' } }, timeout: '15000' }),
+        step('scrollUntilVisible', 19500, 'COMPLETED', { selector: { idRegex: 'prepare-safe-zone' }, direction: 'DOWN', timeout: '20000' }),
+        step('assertConditionCommand', 10000, 'COMPLETED', { condition: { visible: { idRegex: 'never' } }, timeout: '10000', optional: true }),
+        step('assertConditionCommand', 9000, 'COMPLETED', { condition: { visible: { idRegex: 'x' } } }),
+        step('tapOnElement', 12000),
+      ]),
+    );
+    const r = spawnSync('sh', [SCRIPT, path.join(tmp, 'out-new')], { encoding: 'utf8' });
+    expect(r.status).toBe(0);
+    const near = r.stdout.split('\n').filter((l) => l.startsWith('=== NEAR-TIMEOUT'));
+    expect(near).toHaveLength(2);
+    expect(near[0]).toMatch(/^=== NEAR-TIMEOUT 12\.5s of 15s \(83%\) step 1 COMPLETED assertConditionCommand .*paywall-title.* in .*commands-\(06-paywall-links\)\.json$/);
+    expect(near[1]).toMatch(/^=== NEAR-TIMEOUT 19\.5s of 20s \(98%\) step 3 COMPLETED scrollUntilVisible .*prepare-safe-zone/);
+    // A slow tap is still a SLOW-TAP, and its line is not a NEAR-TIMEOUT (taps carry no timeout).
+    expect(r.stdout).toMatch(/=== SLOW-TAP 12\.0s \(over 10 s\) step 6/);
+  });
+
+  it('--timings-only prints the SLOW-TAP and NEAR-TIMEOUT lines and nothing else, even for a failed flow', () => {
+    put(
+      'out-new/2026-12-15_1/commands-(14-deep-links-not-found).json',
+      JSON.stringify([
+        step('tapOnElement', 11000),
+        step('assertConditionCommand', 15000, 'FAILED', { condition: { visible: { idRegex: 'take-missing' } }, timeout: '15000' }),
+      ]),
+    );
+    put('out-new/screenshot-❌-1-(flow).png', 'png');
+    const r = spawnSync('sh', [SCRIPT, '--timings-only', path.join(tmp, 'out-new'), path.join(tmp, 'missing-dir')], { encoding: 'utf8' });
+    expect(r.status).toBe(0);
+    const lines = r.stdout.split('\n').filter(Boolean);
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatch(/^=== SLOW-TAP 11\.0s/);
+    expect(lines[1]).toMatch(/^=== NEAR-TIMEOUT 15\.0s of 15s \(100%\) step 2 FAILED assertConditionCommand/);
+  });
+
+  it('the e2e scripts print timings after the new flows pass (iOS and Android)', () => {
+    const ios = code(read('.github/scripts/ios-e2e.sh'));
+    const android = code(read('.github/scripts/android-e2e.sh'));
+    const passIos = ios.indexOf('echo "new flows on iOS: PASS"');
+    expect(ios.indexOf('print-e2e-diagnostics.sh --timings-only e2e-ios/out-new')).toBeGreaterThan(passIos);
+    expect(ios.indexOf('print-e2e-diagnostics.sh --timings-only e2e-ios/out-new')).toBeLessThan(ios.indexOf('echo "new flows on iOS: FAIL (non-gating)"'));
+    const passAndroid = android.indexOf('echo "new flows: PASS"');
+    expect(android.indexOf('print-e2e-diagnostics.sh --timings-only e2e/out-new')).toBeGreaterThan(passAndroid);
+    expect(android.indexOf('print-e2e-diagnostics.sh --timings-only e2e/out-new')).toBeLessThan(android.indexOf('echo "new flows: FAIL (gating)"'));
+  });
 });
 
 describe('ios-tap-probe.yaml (B109)', () => {

@@ -129,6 +129,8 @@ if grep -qx '  - new' .maestro/*.yaml; then
   if maestro test .maestro/ --include-tags new --format junit --output e2e/junit/new.xml --test-output-dir e2e/out-new; then
     echo "new flows: PASS"
     gate new-flows 0
+    # Steps close to their timeout or slow taps, from the passing run (the data a timeout change needs).
+    sh ../.github/scripts/print-e2e-diagnostics.sh --timings-only e2e/out-new
   else
     echo "new flows: FAIL (gating)"
     gate new-flows 1

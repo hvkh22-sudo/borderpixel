@@ -2,20 +2,30 @@
 # Prints, for every FAILED Maestro flow, what is needed to tell an app bug from a test or
 # infrastructure problem without downloading artifacts (artifact storage is not reachable from every
 # environment): the last commands Maestro ran and its failure screenshot (as a small JPEG, base64).
-# Usage: print-e2e-diagnostics.sh <dir> [<dir> ...]
+# Usage: print-e2e-diagnostics.sh [--timings-only] <dir> [<dir> ...]
+# --timings-only: print only the SLOW-TAP and NEAR-TIMEOUT lines (for flows that passed; no headers,
+# no failure details, no screenshots).
 # Pass every place Maestro may have written to (--debug-output, --test-output-dir, ~/.maestro/tests):
 # where the commands file and the automatic failure screenshot land differs between Maestro versions
 # and platforms, so this searches all of them and lists what it found.
 CONVERT=$(command -v magick || command -v convert || true)
+TIMINGS_ONLY=0
+if [ "$1" = "--timings-only" ]; then TIMINGS_ONLY=1; shift; fi
 for DIR in "$@"; do
-  [ -d "$DIR" ] || { echo "--- no Maestro output in $DIR"; continue; }
-  echo "--- Maestro failure details ($DIR)"
-  # File names only (no contents), so the next failure shows where Maestro put things.
-  echo "files (first 12, screenshots taken by flows omitted):"
-  find "$DIR" -type f ! -path '*/takeScreenshot/*' | sort | head -n 12 | sed 's/^/  /'
+  if [ "$TIMINGS_ONLY" = 1 ]; then [ -d "$DIR" ] || continue
+  else
+    [ -d "$DIR" ] || { echo "--- no Maestro output in $DIR"; continue; }
+    echo "--- Maestro failure details ($DIR)"
+    # File names only (no contents), so the next failure shows where Maestro put things.
+    echo "files (first 12, screenshots taken by flows omitted):"
+    find "$DIR" -type f ! -path '*/takeScreenshot/*' | sort | head -n 12 | sed 's/^/  /'
+  fi
   find "$DIR" -name 'commands*.json' | sort | while read -r f; do
     # B109: flag every tap step that took more than 10 s, in passed flows too (report only). Both tap
     # steps over 60 s seen in CI were lost taps, and a stall shows up here next to the failure.
+    # NEAR-TIMEOUT: a non-optional step with its own timeout (a wait or a scroll) that used half of
+    # it or more, also in passed flows. This is the measured data a timeout change needs (flow 19's
+    # scroll took 19.1 s of 20 s in a pass before it failed at 20 s).
     python3 - "$f" <<'PY' || true
 import json, sys
 try:
@@ -33,13 +43,23 @@ for i, c in enumerate(cmds):
         continue
     name = next(iter(cmd.keys()))
     dur = meta.get("duration")
-    if "tap" not in name.lower() or not isinstance(dur, (int, float)) or dur <= 10000:
+    if not isinstance(dur, (int, float)):
         continue
-    detail = json.dumps(cmd.get(name, {}), ensure_ascii=False)[:120]
-    print(f"=== SLOW-TAP {dur / 1000:.1f}s (over 10 s) step {i + 1} {meta.get('status', '?')} {name} {detail} in {sys.argv[1]}")
+    args = cmd.get(name, {})
+    detail = json.dumps(args, ensure_ascii=False)[:120]
+    if "tap" in name.lower() and dur > 10000:
+        print(f"=== SLOW-TAP {dur / 1000:.1f}s (over 10 s) step {i + 1} {meta.get('status', '?')} {name} {detail} in {sys.argv[1]}")
+    if not isinstance(args, dict) or args.get("optional") is True:
+        continue
+    try:
+        limit = int(str(args.get("timeout")))
+    except ValueError:
+        continue
+    if limit > 0 and dur >= limit / 2:
+        print(f"=== NEAR-TIMEOUT {dur / 1000:.1f}s of {limit / 1000:g}s ({100 * dur / limit:.0f}%) step {i + 1} {meta.get('status', '?')} {name} {detail} in {sys.argv[1]}")
 PY
     # A flow's commands file lists each command with its status; print the failed flows only.
-    if grep -q '"FAILED"' "$f"; then
+    if [ "$TIMINGS_ONLY" = 0 ] && grep -q '"FAILED"' "$f"; then
       echo "=== FLOW-FAILED $f"
       python3 - "$f" <<'PY' || true
 import json, sys
@@ -111,6 +131,7 @@ PY
   done
   # Maestro's automatic failure screenshot: "screenshot-❌-<time>-(<flow>).png" in the versions seen
   # so far; also accept any name with "fail" in it.
+  [ "$TIMINGS_ONLY" = 1 ] && continue
   find "$DIR" -type f -name '*.png' \( -name '*❌*' -o -iname '*fail*' \) ! -path '*/takeScreenshot/*' | sort | head -n 12 | while read -r f; do
     if [ -n "$CONVERT" ]; then "$CONVERT" "$f" -resize 360x -quality 60 /tmp/fail.jpg
     elif command -v sips >/dev/null 2>&1; then sips -s format jpeg -s formatOptions 50 -Z 800 "$f" --out /tmp/fail.jpg >/dev/null

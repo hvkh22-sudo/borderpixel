@@ -73,6 +73,8 @@ echo "--- New flows (tag new, non-gating)"
 if grep -qx '  - new' .maestro/*.yaml; then
   if maestro --device "$UDID" test .maestro/ --include-tags new --format junit --output e2e-ios/junit/new.xml --test-output-dir e2e-ios/out-new; then
     echo "new flows on iOS: PASS"
+    # Steps close to their timeout or slow taps, from the passing run (the data a timeout change needs).
+    sh ../.github/scripts/print-e2e-diagnostics.sh --timings-only e2e-ios/out-new
   else
     echo "new flows on iOS: FAIL (non-gating)"
     # The failing step was not printed before (14-deep-links-not-found on 52e051b: only the junit line).
