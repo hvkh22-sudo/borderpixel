@@ -1,8 +1,10 @@
 # Paywall Terms and Privacy links actually open something (B48, Guideline 3.1.2): each tap leaves
 # the app (browser), then the app is brought back with its paywall still open. Does not check the
 # page content (the URLs being served is a separate check).
-# NEW, NON-GATING: never run on CI yet. Tag `new` runs it in the non-gating "new flows" step on
-# Android and iOS; drop the tag (and fold it into 06) only after it has passed there.
+# NEW: tag `new` runs it in the "new flows" step (gating on Android, non-gating on iOS). On iOS it is
+# the job's first flow to open Safari, so ios-e2e.sh opens and closes Safari once before that step
+# (6171cf5: Safari's first launch here took the whole 15 s wait and the next wait failed behind it).
+# Drop the tag (and fold it into 06) only after it has passed there.
 appId: app.promptly.placeholder
 tags:
   - new

@@ -490,6 +490,23 @@ describe('print-e2e-diagnostics.sh slow taps (B109)', () => {
     expect(android.indexOf('print-e2e-diagnostics.sh --timings-only e2e/out-new')).toBeGreaterThan(passAndroid);
     expect(android.indexOf('print-e2e-diagnostics.sh --timings-only e2e/out-new')).toBeLessThan(android.indexOf('echo "new flows: FAIL (gating)"'));
   });
+
+  it('iOS opens and closes Safari once before the new flows, and 06-paywall-links keeps its 15 s waits', () => {
+    const lines = code(read('.github/scripts/ios-e2e.sh')).split('\n');
+    const at = (re) => lines.findIndex((l) => re.test(l));
+    const newRun = at(/maestro --device "\$UDID" test \.maestro\/ --include-tags new/);
+    const open = at(/xcrun simctl openurl "\$UDID" "https:\/\/[^"]+\/terms\/"/);
+    const close = at(/xcrun simctl terminate "\$UDID" com\.apple\.mobilesafari/);
+    expect(open).toBeGreaterThan(at(/^if grep -qx '  - new' \.maestro\/\*\.yaml; then/));
+    expect(close).toBeGreaterThan(open);
+    expect(newRun).toBeGreaterThan(close);
+    // No flow before the new flows opens Safari, so the warm-up is its first launch in the job.
+    const flow = yaml.loadAll(read('promptly/.maestro/06-paywall-links.yaml'))[1];
+    const waits = flow.filter((c) => c.extendedWaitUntil).map((c) => c.extendedWaitUntil);
+    const linkWaits = waits.filter((w) => (w.visible || w.notVisible).id.startsWith('paywall-') && (w.visible || w.notVisible).id !== 'paywall-terms');
+    expect(linkWaits).toHaveLength(4);
+    for (const w of linkWaits) expect(w.timeout).toBe(15000);
+  });
 });
 
 describe('ios-tap-probe.yaml (B109)', () => {
