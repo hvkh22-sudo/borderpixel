@@ -372,7 +372,7 @@ jobs:
   # ios-e2e downloads that artifact from the same run and runs the flows.
   ios-build:
     runs-on: macos-26
-    timeout-minutes: 75  # build ~40–45 min on a shared macOS runner
+    timeout-minutes: 75  # build ~15 min with a warm ccache (B58), ~45 min cold, on a shared macOS runner
     # Only the macOS jobs queue per branch (scarce runners); js and android never wait for them.
     concurrency:
       group: promptly-ci-ios-build-${{ github.ref }}

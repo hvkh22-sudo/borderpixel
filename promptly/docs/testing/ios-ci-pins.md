@@ -108,7 +108,13 @@ But the job had restored an empty cache saved under the same key by an earlier r
 worked), and actions/cache does not save over a primary-key hit ("not saving cache"), so the 1.3 GB
 was dropped. The key prefix is now `promptly-ios-ccache-v2-`, and the build step prints how many files
 were restored before xcodebuild starts. The first successful v2 build saves its cache; a later build
-with no native change should show hits. Build time with hits not measured yet.
+with no native change should show hits.
+
+Measured with hits: 819e900 saved the v2 cache (1.3 GB, job 152200695651, xcodebuild 30.4 min, all
+misses); the next push, 6196601 (job 152239673644), restored it (4,424 files) and ccache counted
+1,378 hits of 1,378 (100 %). xcodebuild took 11.0 min instead of about 30, and the whole ios-build job
+14.4 min instead of about 43. Swift compiles (96 steps) are not cached. A change to package-lock.json,
+app.json, plugins/ or modules/ starts a new key with an empty cache (one slow build, then fast again).
 
 ## App Attest entitlement (B112)
 
