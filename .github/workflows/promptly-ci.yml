@@ -156,13 +156,13 @@ jobs:
       # B102: Maestro 2.13.0 from the official release zip, sha256-pinned and cached; the action fails
       # unless `maestro --version` prints 2.13.0, and puts it on PATH for later steps (was curl | bash).
       - uses: ./.github/actions/setup-maestro
-      - name: Install host tools
+      # ImageMagick: trims Play screenshots to 2:1 and shrinks the previews printed to the log. ffmpeg:
+      # host check of the media self-test outputs (selftest-verify.py). Installed in the background
+      # (an apt stall of up to 21 min once ran this job out of time); android-e2e.sh waits for it after
+      # the core flows, before the first step that needs either tool.
+      - name: Start host tools install (background)
         working-directory: .
-        run: |
-          # ImageMagick: trims Play screenshots to 2:1 and shrinks the previews printed to the log.
-          command -v convert >/dev/null || command -v magick >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick; }
-          # ffmpeg: host check of the media self-test outputs (selftest-verify.py).
-          command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
+        run: sh .github/scripts/host-tools.sh start imagemagick ffmpeg
       - name: Run flows on emulator
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -214,12 +214,11 @@ jobs:
       # B102: Maestro 2.13.0 from the official release zip, sha256-pinned and cached; the action fails
       # unless `maestro --version` prints 2.13.0, and puts it on PATH for later steps (was curl | bash).
       - uses: ./.github/actions/setup-maestro
-      - name: Install host tools
+      # ImageMagick shrinks the screenshots printed to the log; ffmpeg/ffprobe check recorded files (B54,
+      # B55). Installed in the background; android-e2e-extra.sh waits for it before B108 and B54.
+      - name: Start host tools install (background)
         working-directory: .
-        run: |
-          # ImageMagick shrinks the screenshots printed to the log; ffmpeg/ffprobe check recorded files (B54, B55).
-          command -v convert >/dev/null || command -v magick >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick; }
-          command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
+        run: sh .github/scripts/host-tools.sh start imagemagick ffmpeg
       - name: Run extra checks on emulator (non-gating)
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -278,11 +277,11 @@ jobs:
       # B102: Maestro 2.13.0 from the official release zip, sha256-pinned and cached; the action fails
       # unless `maestro --version` prints 2.13.0, and puts it on PATH for later steps (was curl | bash).
       - uses: ./.github/actions/setup-maestro
-      - name: Install host tools
+      # ImageMagick shrinks the screenshots printed to the log. Installed in the background (one apt
+      # stall took 506 s here); android-e2e-wide.sh waits for it before its diagnostics.
+      - name: Start host tools install (background)
         working-directory: .
-        run: |
-          # ImageMagick shrinks the screenshots printed to the log.
-          command -v convert >/dev/null || command -v magick >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick; }
+        run: sh .github/scripts/host-tools.sh start imagemagick
       - name: Run wider-device checks on emulator (non-gating)
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:

@@ -86,12 +86,15 @@ echo $? > e2e/core-exit
 # capture catch up with the last flow; it is not a retry or a wait for the app.
 sleep 3
 wc -l < e2e/logcat.txt | tr -d ' ' > e2e/core-logcat-lines
+# ImageMagick and ffmpeg were installed in the background from the job's start (host-tools.sh); the
+# steps from here on use them (Play screenshots, previews, the self-test host check). After about 25
+# minutes this normally returns at once.
+sh ../.github/scripts/host-tools.sh wait 900
 
 # --- camera flows (the emulator camera is a virtual scene)
 # B45: 03, 04 and 18 gate (folded into the exit at the end); evidence and run IDs are in
-# docs/plans/2026-12-13-e2e-gating-tally.md. 05 stays reported only: its B47 steps (upgrade note,
-# SRT button) have not run on CI yet. The single retry is the one this loop always had; a gated flow
-# that needed it prints a ::warning:: so flakiness stays visible.
+# docs/plans/2026-12-13-e2e-gating-tally.md; 05 since 2026-12-15. The single retry is the one this loop
+# always had; a gated flow that needed it prints a ::warning:: so flakiness stays visible.
 # B63: each run also writes Maestro JUnit under e2e/junit/ (a retry to <name>.retry.xml) for the
 # per-flow table that e2e-summary.py puts in the job summary at the end. Report only.
 rm -rf e2e/junit ; mkdir -p e2e/junit

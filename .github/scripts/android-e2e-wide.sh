@@ -110,6 +110,8 @@ case "$VARIANT" in
 esac
 
 # --- Diagnostics (always) ---
+# ImageMagick shrinks the printed screenshots; it was installed in the background (host-tools.sh).
+sh ../.github/scripts/host-tools.sh wait 600
 echo "--- crash lines naming $APP (reported)"
 APP_RE=$(printf '%s' "$APP" | sed 's/\./\\./g')
 grep -E "FATAL EXCEPTION|E/AndroidRuntime|Fatal signal|F/DEBUG|Process $APP_RE .* has died" "$OUT/logcat.txt" 2>/dev/null \

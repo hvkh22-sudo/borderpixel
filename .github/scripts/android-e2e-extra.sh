@@ -21,8 +21,9 @@
 #   B87  clickables without an accessibility label on Home, Setup, Record and Settings
 #        (a11y-hierarchy-android.sh, capped at 300 s; report only). Ran in android-e2e before.
 # Run from promptly/ by reactivecircus/android-emulator-runner (emulator booted, test APK in ../apk).
-# Needs ffmpeg/ffprobe on the host (installed by the job). The emulator image allows `adb root`, which
-# is used to kill the app process and to read its files; it runs first, because it restarts adbd.
+# Needs ffmpeg/ffprobe on the host (installed in the background by the job; see host-tools.sh). The
+# emulator image allows `adb root`, which is used to kill the app process and to read its files; it
+# runs first, because it restarts adbd.
 # No `set -e`: every check and diagnostic runs whatever failed before it.
 
 APP=app.promptly.placeholder
@@ -75,6 +76,9 @@ adb logcat -c
 # --- B108: app icon in the launcher, light and dark ---
 echo "--- B108: app icon in the launcher (light and dark; for review, non-gating)"
 mkdir -p "$OUT/b108"
+# ImageMagick (zoomed icon crop only) comes from the background install (host-tools.sh); a short wait,
+# since without it only the crop is skipped. B54 waits longer, for ffprobe.
+sh ../.github/scripts/host-tools.sh wait 120
 CONVERT=$(command -v magick || command -v convert || true)
 SIZE=$(adb shell wm size | tr -d '\r' | grep -o -E '[0-9]+x[0-9]+' | tail -n 1)
 W=${SIZE%x*} ; H=${SIZE#*x}
@@ -170,6 +174,7 @@ else
 fi
 
 # --- B54: killed mid-recording ---
+sh ../.github/scripts/host-tools.sh wait 900
 echo "--- B54: app killed mid-recording (non-gating)"
 mkdir -p "$OUT/b54"
 if flow b54-start .maestro/extra/kill-recording-start.yaml; then
