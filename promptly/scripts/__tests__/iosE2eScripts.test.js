@@ -121,11 +121,13 @@ describe('flow 14 failure probe (B62 follow-up)', () => {
     const cmds = probe.runFlow.commands;
     const shots = cmds.filter((c) => c.takeScreenshot).map((c) => c.takeScreenshot);
     // Names print-failure-shots.sh prints: screenshot-*.png under an out dir.
-    expect(shots).toEqual(['e2e/out/screenshot-14-probe-1-after-failure', 'e2e/out/screenshot-14-probe-2-create']);
+    expect(shots).toEqual(['e2e/out/screenshot-14-probe-1-after-failure', 'e2e/out/screenshot-14-probe-2-create', 'e2e/out/screenshot-14-probe-3-late']);
     const tap = cmds.find((c) => c.tapOn);
     expect(tap.tapOn).toEqual({ id: 'home-create', optional: true });
-    const wait = cmds.find((c) => c.extendedWaitUntil);
-    expect(wait.extendedWaitUntil).toMatchObject({ visible: { id: 'create-blank' }, optional: true });
+    const waits = cmds.filter((c) => c.extendedWaitUntil).map((c) => c.extendedWaitUntil);
+    expect(waits[0]).toMatchObject({ visible: { id: 'create-blank' }, optional: true });
+    // Then a plain 10 s pause before the late screenshot.
+    expect(waits[1]).toEqual({ visible: { id: 'maestro-wait-never-present' }, timeout: 10000, optional: true });
     for (const c of cmds) {
       const [name, arg] = Object.entries(c)[0];
       if (['tapOn', 'extendedWaitUntil', 'assertVisible'].includes(name)) expect(arg.optional).toBe(true);
@@ -240,6 +242,116 @@ EOF
   });
 });
 
+describe('ios-navtrace.sh (B62: live navigation trace)', () => {
+  const SCRIPT = path.join(SCRIPTS, 'ios-navtrace.sh');
+  // `log stream` prints the trace lines and keeps running until stopped; `log show` (the fallback) prints
+  // what STORED holds; `log config` is recorded.
+  function fakeXcrun({ stream = true } = {}) {
+    put(
+      'bin/xcrun',
+      `#!/bin/sh
+echo "$*" >> "$XCRUN_ARGS"
+case "$*" in
+  *"log stream"*)
+    echo 'Filtering the log data using "process == \\"Promptly\\" AND composedMessage CONTAINS \\"[navtrace]\\""'
+    if [ "$STREAM" = 1 ]; then cat "$TRACE"; fi
+    exec sleep 30 ;;
+  *"log show"*) cat "$TRACE" ;;
+esac
+`,
+    );
+    fs.chmodSync(path.join(tmp, 'bin/xcrun'), 0o755);
+    const lines = [
+      '07:20:01.0 I  Promptly[1:2] [com.facebook.react.log:javascript] [navtrace] boot',
+      '07:40:30.0 I  Promptly[1:2] [com.facebook.react.log:javascript] [navtrace] appstate active',
+      '07:40:30.1 I  Promptly[1:2] [com.facebook.react.log:javascript] [navtrace] state index',
+      '07:40:48.7 I  Promptly[1:2] [com.facebook.react.log:javascript] [navtrace] appstate active',
+      '07:40:48.7 I  Promptly[1:2] [com.facebook.react.log:javascript] [navtrace] url export',
+      '07:40:48.8 I  Promptly[1:2] [com.facebook.react.log:javascript] [navtrace] state index,export/[id]',
+      '07:40:48.9 I  Promptly[1:2] [com.facebook.react.log:javascript] [navtrace] transition-start export/[id] closing=false',
+      '07:41:20.0 I  Promptly[1:2] [com.facebook.react.log:javascript] [navtrace] transition-end export/[id] closing=false',
+    ];
+    put('trace.txt', lines.join('\n') + '\n');
+    return {
+      ...process.env,
+      PATH: `${path.join(tmp, 'bin')}:${process.env.PATH}`,
+      XCRUN_ARGS: path.join(tmp, 'args'),
+      TRACE: path.join(tmp, 'trace.txt'),
+      STREAM: stream ? '1' : '0',
+    };
+  }
+  const run = (env, ...args) => spawnSync('sh', [SCRIPT, ...args], { encoding: 'utf8', env, cwd: tmp });
+
+  it('streams the Promptly [navtrace] lines at info level, stops the stream, and counts lines and app starts (not the stream header)', () => {
+    const env = fakeXcrun();
+    const file = path.join(tmp, 'nav.log');
+    expect(run(env, 'start', 'UDID-1', file).status).toBe(0);
+    const pid = Number(fs.readFileSync(`${file}.pid`, 'utf8'));
+    spawnSync('sleep', ['0.5']);
+    const stop = run(env, 'stop', file);
+    expect(stop.status).toBe(0);
+    expect(stop.stdout).toContain('navtrace: 8 line(s) captured, 1 app start(s)');
+    expect(fs.existsSync(`${file}.pid`)).toBe(false);
+    // The stream is gone (a zombie waiting for its reaper counts as gone).
+    const stat = spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' }).stdout.trim();
+    expect(stat === '' || stat.startsWith('Z')).toBe(true);
+    const args = fs.readFileSync(path.join(tmp, 'args'), 'utf8');
+    expect(args).toMatch(/simctl spawn UDID-1 log stream --level info --style compact --predicate process == "Promptly" AND eventMessage CONTAINS "\[navtrace\]"/);
+    expect(args).toContain('log config --subsystem com.facebook.react.log --mode level:info,persist:info');
+  });
+
+  it('prints the trace from a few lines before the last export link through the late transition end', () => {
+    const env = fakeXcrun();
+    const file = path.join(tmp, 'nav.log');
+    fs.copyFileSync(path.join(tmp, 'trace.txt'), file);
+    const r = run(env, 'show', file, 'UDID-1', '2026-12-15 07:19:16');
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('--- navigation trace (B62)');
+    for (const l of ['url export', 'state index,export/[id]', 'transition-start export/[id]', 'transition-end export/[id]']) {
+      expect(r.stdout).toContain(`[navtrace] ${l}`);
+    }
+    // The streamed file had the lines: no fallback read of the stored log.
+    expect(fs.existsSync(path.join(tmp, 'args')) && fs.readFileSync(path.join(tmp, 'args'), 'utf8').includes('log show')).toBe(false);
+  });
+
+  it('falls back to the stored log when nothing was streamed, and says so', () => {
+    const env = fakeXcrun({ stream: false });
+    const file = path.join(tmp, 'nav.log');
+    fs.writeFileSync(file, '');
+    const r = run(env, 'show', file, 'UDID-1', '2026-12-15 07:19:16');
+    expect(r.stdout).toContain('nothing streamed; reading the stored log since 2026-12-15 07:19:16');
+    expect(fs.readFileSync(path.join(tmp, 'args'), 'utf8')).toMatch(/log show --info --start 2026-12-15 07:19:16 --style compact --predicate process == "Promptly"/);
+    expect(r.stdout).toContain('[navtrace] url export');
+  });
+
+  it('says when no export link is in the trace, and exits 0 without xcrun', () => {
+    const env = fakeXcrun();
+    const file = path.join(tmp, 'nav.log');
+    fs.writeFileSync(file, '1 I  Promptly [navtrace] boot\n2 I  Promptly [navtrace] state index\n');
+    expect(run(env, 'show', file, 'UDID-1', 'x').stdout).toContain('(no export link or export route in the trace');
+    const noX = { ...process.env, PATH: '/nonexistent:/bin:/usr/bin'.split(':').filter((d) => !fs.existsSync(path.join(d, 'xcrun'))).join(':') };
+    const r = spawnSync('sh', [SCRIPT, 'start', 'UDID-1', path.join(tmp, 'n2.log')], { encoding: 'utf8', env: noX });
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('no xcrun');
+    expect(spawnSync('sh', [SCRIPT, 'stop', path.join(tmp, 'n2.log')], { encoding: 'utf8', env: noX }).stdout).toContain('navtrace: 0 line(s) captured, 0 app start(s)');
+  });
+
+  it('ios-e2e.sh captures around the core run and prints the trace only when the core run failed', () => {
+    const lines = code(read('.github/scripts/ios-e2e.sh')).split('\n');
+    const at = (re) => lines.findIndex((l) => re.test(l));
+    const start = at(/ios-navtrace\.sh start "\$UDID" e2e-ios\/navtrace\.log/);
+    const core = at(/maestro --device "\$UDID" test \.maestro\/ --exclude-tags/);
+    const stop = at(/ios-navtrace\.sh stop e2e-ios\/navtrace\.log/);
+    const exit = at(/echo "core flows exit: \$CODE"/);
+    const show = at(/\[ "\$CODE" = 0 \] \|\| sh \.\.\/\.github\/scripts\/ios-navtrace\.sh show e2e-ios\/navtrace\.log "\$UDID" "\$LOG_START"/);
+    expect([start, core, stop, exit, show].every((i) => i >= 0)).toBe(true);
+    expect(start).toBeLessThan(core);
+    expect(stop).toBeGreaterThan(core);
+    expect(stop).toBeLessThan(exit);
+    expect(show).toBeGreaterThan(exit);
+  });
+});
+
 describe('print-failure-shots.sh name-pattern mode', () => {
   const SCRIPT = path.join(SCRIPTS, 'print-failure-shots.sh');
   const run = (...args) => spawnSync('sh', [SCRIPT, ...args], { encoding: 'utf8', cwd: tmp });
@@ -351,7 +463,7 @@ describe('ios-tap-probe.yaml (B109)', () => {
 describe('ios-stress.sh with a fake maestro (B109 probe, B62 flow 14)', () => {
   /** A copy of the scripts in a fake checkout, and a `maestro` that writes what the real one would. */
   function setup() {
-    for (const f of ['ios-stress.sh', 'print-failure-shots.sh', 'print-e2e-diagnostics.sh', 'ios-link-log.sh']) {
+    for (const f of ['ios-stress.sh', 'print-failure-shots.sh', 'print-e2e-diagnostics.sh', 'ios-link-log.sh', 'ios-navtrace.sh']) {
       put(`.github/scripts/${f}`, fs.readFileSync(path.join(SCRIPTS, f)));
     }
     put('promptly/.maestro/diag/ios-tap-probe.yaml', '');

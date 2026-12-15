@@ -21,7 +21,9 @@ onFlowComplete:
   # acc191c the export link's alert was confirmed and Home stayed. If react-native-screens failed to
   # present the export form sheet, its modal updates stay blocked and the Create sheet will not open
   # either (an app bug: later sheets fail until a relaunch); if Create opens, the link most likely never
-  # reached the app. The two screenshots tell which (print-failure-shots.sh prints both).
+  # reached the app. The screenshots tell which (print-failure-shots.sh prints them). On d79e169 the
+  # link had reached the app (the tap showed the export sheet), so the navigation trace printed by
+  # ios-navtrace.sh now carries the timing.
   - runFlow:
       when:
         true: ${output.flow14Done !== true}
@@ -36,6 +38,14 @@ onFlowComplete:
             timeout: 10000
             optional: true
         - takeScreenshot: e2e/out/screenshot-14-probe-2-create
+        # d79e169 (job 152340273905): the tap above brought up the EXPORT sheet, not Create. Ten seconds
+        # later: did that sheet settle, and did Create ever come up after it (queued behind it)?
+        - extendedWaitUntil:
+            visible:
+              id: maestro-wait-never-present
+            timeout: 10000
+            optional: true
+        - takeScreenshot: e2e/out/screenshot-14-probe-3-late
 ---
 # Reset first: Maestro's output object outlives a flow, and the probe above reads this mark.
 - evalScript: ${output.flow14Done = false}
