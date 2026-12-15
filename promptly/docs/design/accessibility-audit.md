@@ -200,8 +200,10 @@ the non-gating android-e2e-extra job. It reads the view tree, not what TalkBack 
    (save state) stay. Seen on the iOS Simulator AX5 tour (acc191c, ios-e2e job 152115840579,
    screenshot-08-bigfont-5-editor): with the keyboard up, the title, stats line and body show, the
    chips, fit meter and Record button are out of the way, and the body has room for several more
-   lines above the keyboard. Android font 2.0 tour screenshots of this state not reviewed yet; a
-   phone check is still needed.
+   lines above the keyboard. The Android tours (font 2.0 and 1.3, same run) show no on-screen keyboard
+   (the emulator types through its hardware keyboard), so they never reach this state; without the
+   keyboard the editor at 2.0 shows title, folder chip, stats, fit meter, body and Record, nothing cut
+   off. A phone check (iPhone and Android, keyboard up, largest text) is still needed.
    Prepare and Record (B86, render tests only, 2026-12-14): `prepareLargeText.test.tsx` and the
    "Record: large text and landscape (B86)" block in `record.test.tsx` render both screens at font
    scale 2.0, 3.12, in 844 x 390 landscape and landscape at 2.0. Every control is present, named and

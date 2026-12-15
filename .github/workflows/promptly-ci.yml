@@ -51,7 +51,7 @@ jobs:
         run: npx expo export --platform android --output-dir dist-size && node scripts/check-bundle-size.mjs dist-size
       - name: Server
         working-directory: promptly/server
-        run: npm ci && npm run typecheck && npm test
+        run: npm ci && npm run typecheck && npm run test:coverage
 
   android:
     runs-on: ubuntu-latest
