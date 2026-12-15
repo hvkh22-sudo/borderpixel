@@ -52,6 +52,7 @@ logcat_lines() { wc -l < "$OUT/logcat.txt" 2>/dev/null | tr -d ' '; }
 crashes_since() { tail -n "+$(( ${1:-0} + 1 ))" "$OUT/logcat.txt" 2>/dev/null | grep -E "$CRASH" | grep -c -E "$OURS"; }
 newest_take() { adb shell "ls -t $DATA/files/recordings/*.mp4 2>/dev/null | head -n 1" | tr -d '\r'; }
 probe() {
+  command -v ffprobe >/dev/null 2>&1 || { echo "NOT CHECKED (ffprobe not installed)"; return; }
   if ffprobe -v error -show_entries format=duration:stream=codec_type,width,height -of compact "$1" > "$1.probe.txt" 2>&1; then
     echo "PLAYABLE ($(tr '\n' ' ' < "$1.probe.txt"))"
   else

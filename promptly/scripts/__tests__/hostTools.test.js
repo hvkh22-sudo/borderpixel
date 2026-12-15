@@ -130,9 +130,12 @@ describe('the Android emulator jobs use it', () => {
 
   it('android-e2e.sh waits after the core flows, before the Play screenshots, the previews and the self-test host check', () => {
     const s = code(read('.github/scripts/android-e2e.sh'));
-    const w = s.indexOf('sh ../.github/scripts/host-tools.sh wait 900');
+    // At most 300 s: the job has about 10 of its 60 minutes to spare (flows take 49-51).
+    const w = s.indexOf('sh ../.github/scripts/host-tools.sh wait 300\n');
     expect(w).toBeGreaterThan(s.indexOf('maestro test .maestro/ --exclude-tags camera,hebrew,tour,store,selftest,new'));
-    for (const later of ['play-store-android.sh', 'print-e2e-diagnostics.sh', 'print-failure-shots.sh', 'selftest-android.sh', 'hebrew-android.sh']) {
+    // At top level, so no branch can skip it.
+    expect(s).toMatch(/^sh \.\.\/\.github\/scripts\/host-tools\.sh wait 300$/m);
+    for (const later of ['play-store-android.sh', 'print-e2e-diagnostics.sh', 'print-failure-shots.sh', 'selftest-android.sh', 'hebrew-android.sh', 'safe-zone-side.py']) {
       const at = s.indexOf(later);
       expect(at).toBeGreaterThan(w);
     }
@@ -148,6 +151,10 @@ describe('the Android emulator jobs use it', () => {
     // probe() is defined near the top; its first call is in B54, after the full wait.
     expect(full).toBeLessThan(s.indexOf('FILE_STATE=$(probe'));
     expect(full).toBeLessThan(s.indexOf('overlay-check.py'));
+    expect(full).toBeLessThan(s.indexOf('ffmpeg -v error -y -ss 2'));
+    expect(s).toMatch(/^sh \.\.\/\.github\/scripts\/host-tools\.sh wait 900$/m);
+    // A missing ffprobe is reported as not checked, not as a broken recording.
+    expect(s).toContain('command -v ffprobe >/dev/null 2>&1 || { echo "NOT CHECKED (ffprobe not installed)"; return; }');
     expect(full).toBeGreaterThan(short);
   });
 

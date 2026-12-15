@@ -88,8 +88,10 @@ sleep 3
 wc -l < e2e/logcat.txt | tr -d ' ' > e2e/core-logcat-lines
 # ImageMagick and ffmpeg were installed in the background from the job's start (host-tools.sh); the
 # steps from here on use them (Play screenshots, previews, the self-test host check). After about 25
-# minutes this normally returns at once.
-sh ../.github/scripts/host-tools.sh wait 900
+# minutes this normally returns at once. Capped at 300 s: the job has about 10 of its 60 minutes to
+# spare, so a longer wait would end it at the timeout with no results; past the cap the flows go on
+# and only what needs a missing tool fails (the self-test host check).
+sh ../.github/scripts/host-tools.sh wait 300
 
 # --- camera flows (the emulator camera is a virtual scene)
 # B45: 03, 04 and 18 gate (folded into the exit at the end); evidence and run IDs are in
