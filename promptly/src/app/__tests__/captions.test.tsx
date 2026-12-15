@@ -17,9 +17,18 @@ const mockTranscribe = jest.fn();
 jest.mock('../../services/db', () => ({ getRepositories: () => Promise.resolve(mockRepos) }));
 // Burn-in on (TestFlight / diagnostics override) unless a test turns it off like the production build.
 let mockBurnInOk = true;
+// Captions supported unless a test turns speech recognition off (e.g. the iOS Simulator in CI).
+let mockCaptionsOk = true;
 jest.mock('../../services/deviceSupport', () => {
   const actual = jest.requireActual('../../services/deviceSupport');
-  return { ...actual, support: { ...actual.support, burnIn: () => (mockBurnInOk ? { ok: true } : { ok: false, reason: 'flag_off' }) } };
+  return {
+    ...actual,
+    support: {
+      ...actual.support,
+      burnIn: () => (mockBurnInOk ? { ok: true } : { ok: false, reason: 'flag_off' }),
+      captions: () => (mockCaptionsOk ? actual.support.captions() : { ok: false, reason: 'no_recognizer' }),
+    },
+  };
 });
 jest.mock('../../services/transcription', () => ({
   ...jest.requireActual('../../services/transcription'),
@@ -44,6 +53,7 @@ beforeEach(async () => {
   mockPush.mockClear();
   mockTranscribe.mockReset();
   mockBurnInOk = true;
+  mockCaptionsOk = true;
   useAccess.setState({ access: FREE_ACCESS });
   useSettings.setState({ captionWordHighlight: false });
 });
@@ -159,6 +169,26 @@ describe('Captions editor', () => {
     await renderScreen(<Captions />);
     expect(await screen.findByText('This take no longer exists.')).toBeTruthy();
     expect(screen.queryByLabelText('Generate captions')).toBeNull();
+  });
+
+  // ios-e2e on d4866e6 (job 152255449513): a stale captions link on a simulator without speech
+  // recognition showed "not available on this device" instead of saying the take is gone.
+  it('says the take no longer exists even where captions are not supported', async () => {
+    mockCaptionsOk = false;
+    mockParams.id = 'gone';
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    expect(await screen.findByText('This take no longer exists.')).toBeTruthy();
+    expect(screen.queryByTestId('captions-unsupported')).toBeNull();
+  });
+
+  it('still says captions are not supported for a take that exists', async () => {
+    mockCaptionsOk = false;
+    await setupTake();
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    expect(await screen.findByTestId('captions-unsupported')).toBeTruthy();
+    expect(screen.queryByText('This take no longer exists.')).toBeNull();
   });
 
   it('tells the user when no speech was heard and never invents text', async () => {

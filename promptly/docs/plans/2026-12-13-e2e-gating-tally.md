@@ -33,7 +33,7 @@ The camera group keeps the single retry it always had; a gated flow that passes 
 | iOS self-test report and host check | Host check needs ffmpeg from Homebrew; it failed for missing files in 4 runs before 48217145290. |
 | Flow 14 deep links on iOS | Failed 3 of the 14 iOS runs that ran it (48192666973 to 49156879026): 48207426982, 48443929958, 49156879026. |
 | iPad tour, iPad flow 20 | Flow 20 has never run; the tour is screenshots only. |
-| Flows tagged `new` on iOS | 4 ios-e2e runs so far (283c021, 76bb7a5, 52e051b, acc191c); 14-deep-links-not-found failed on 52e051b. Promote after 5 passing runs in a row. |
+| Flows tagged `new` on iOS | 6 ios-e2e runs (283c021, 76bb7a5, 52e051b, acc191c, 9d6392b, d4866e6). 01, 02, 06, 12 and 13 passed all 6. 14-deep-links-not-found failed on 52e051b (Home not visible, cause not analysed) and on d4866e6 (job 152255449513): the link reached the Captions screen, which said captions are not available on this simulator instead of "This take no longer exists." (an app ordering bug, fixed in the commit after d79e169). They run as one step, so the group restarts its count; promote after 5 passing runs in a row. |
 
 Still to do for B45's own check: one CI run with a deliberately broken testID in a promoted camera flow must fail android-e2e
 (then revert), followed by one full green run. Not done here (no push or dispatch from this session).

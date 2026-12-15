@@ -345,6 +345,18 @@ export default function CaptionsEditor() {
   );
   useAnnounce(justGenerated ? t('a11y.captionsReady', { n: cues.length }) : null, 'all');
 
+  // A gone take comes first: "not supported here" would hide that a stale link points nowhere.
+  if (missing) {
+    return (
+      <View style={[styles.flex, styles.controls, { backgroundColor: colors.background, justifyContent: 'center' }]}>
+        <Text center accessibilityLiveRegion="polite">
+          {t('preview.notFound')}
+        </Text>
+        <Button testID="captions-not-found-back" label={t('common.back')} variant="secondary" onPress={() => router.back()} />
+      </View>
+    );
+  }
+
   const capSupport = support.captions();
   if (!capSupport.ok) {
     return (
@@ -494,17 +506,6 @@ export default function CaptionsEditor() {
       )}
     </View>
   );
-
-  if (missing) {
-    return (
-      <View style={[styles.flex, styles.controls, { backgroundColor: colors.background, justifyContent: 'center' }]}>
-        <Text center accessibilityLiveRegion="polite">
-          {t('preview.notFound')}
-        </Text>
-        <Button testID="captions-not-found-back" label={t('common.back')} variant="secondary" onPress={() => router.back()} />
-      </View>
-    );
-  }
 
   return (
     <View style={[styles.flex, { backgroundColor: colors.background }]}>
