@@ -153,6 +153,14 @@ summed over runs), and step 5 (`=== SLOW-TAP` lines from `print-e2e-diagnostics.
 included). The buckets measure from "source screen seen" to the end of the tap step, not from Home's
 first frame, which Maestro cannot see.
 
+**Counting runs (2026-12-15):** 240 immediate taps so far over four stress runs, 0 lost. A round took
+about 24 s on run 49455596161 (20 rounds of each pair in 7.8-9.5 min), and two of the five default
+pairs (delayed, back) add no immediate taps. The workflow input `probe_runs` (script variable
+`STRESS_PROBE_RUNS`) picks the pairs, so a run that only counts taps can use
+`settings:immediate create-blank:immediate onboarding-start:immediate` with `suite_rounds` 0 and
+`flow14_rounds` 0: about 115 rounds per pair fit the 145-minute budget, about 345 immediate taps per
+run, so about four such runs reach 1,500.
+
 ## Proposed fix (test harness; no app change justified yet)
 
 1. **One shared "tap and expect" helper.** For example `.maestro/shared/tap-expect.yaml` with `TAP_ID`, `EXPECT_ID` and `WAIT_MS`:

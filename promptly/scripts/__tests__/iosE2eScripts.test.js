@@ -487,6 +487,44 @@ kill -9 $PPID; exit 1
     expect(step.run.indexOf('STRESS_DEADLINE=')).toBeLessThan(step.run.indexOf('xcrun simctl boot'));
   });
 
+  // B109 needs 1,500 immediate taps; the default run gives 60 in about 39 min of probing, two fifths
+  // of it on delayed/back pairs. STRESS_PROBE_RUNS picks the pairs for a run that only counts taps.
+  it('runs only the probe pairs named in STRESS_PROBE_RUNS, in that order', () => {
+    const env = setup();
+    const r = spawnSync('bash', [path.join(tmp, '.github/scripts/ios-stress.sh'), 'UDID-1', '3', '0', '0'], {
+      encoding: 'utf8',
+      env: { ...env, STRESS_PROBE_RUNS: 'onboarding-start:immediate settings:immediate' },
+    });
+    expect(r.status).toBe(0);
+    const tallies = r.stdout.split('\n').filter((l) => l.startsWith('PROBE-TALLY'));
+    expect(tallies.map((l) => l.match(/mode=(\S+) target=(\S+)/).slice(1).join(':'))).toEqual(['immediate:onboarding-start', 'immediate:settings']);
+    expect(r.stdout).toContain('probe runs: onboarding-start:immediate settings:immediate');
+    expect(r.stdout).toContain('immediate-mode taps in this run: 6 ');
+  });
+
+  it('refuses an unknown probe pair without running it, and still runs the valid ones', () => {
+    const env = setup();
+    const r = spawnSync('bash', [path.join(tmp, '.github/scripts/ios-stress.sh'), 'UDID-1', '3', '0', '0'], {
+      encoding: 'utf8',
+      env: { ...env, STRESS_PROBE_RUNS: 'settings:sideways x;y:immediate settings:immediate' },
+    });
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('unknown probe run "settings:sideways" skipped');
+    expect(r.stdout).toContain('unknown probe run "x;y:immediate" skipped');
+    expect(r.stdout.split('\n').filter((l) => l.startsWith('PROBE-TALLY'))).toHaveLength(1);
+  });
+
+  it('defaults to the five probe pairs, and the workflow passes probe_runs through only after checking it', () => {
+    expect(read('.github/scripts/ios-stress.sh')).toContain(
+      'RUNS=${STRESS_PROBE_RUNS:-settings:immediate settings:delayed settings:back create-blank:immediate onboarding-start:immediate}',
+    );
+    const wf = yaml.load(read('.github/workflows/promptly-ios-stress.yml'));
+    expect(wf.on.workflow_dispatch.inputs.probe_runs.default).toBe('');
+    const step = wf.jobs['ios-stress'].steps.find((s) => s.name === 'Stress on iOS Simulator');
+    expect(step.env.STRESS_PROBE_RUNS).toBe('${{ inputs.probe_runs }}');
+    expect(step.run).toContain('[[ -z "$STRESS_PROBE_RUNS" || "$STRESS_PROBE_RUNS" =~ ^[a-z:\\ -]+$ ]]');
+  });
+
   it('defaults to 20 flow 14 rounds, which the workflow passes as its 4th argument', () => {
     expect(read('.github/scripts/ios-stress.sh')).toContain('FLOW14=${4:-20}');
     const wf = yaml.load(read('.github/workflows/promptly-ios-stress.yml'));

@@ -31,6 +31,9 @@ on:
       flow14_rounds:
         description: How many times to repeat flow 14 (deep links; B62 needs 20 of 20)
         default: '20'
+      probe_runs:
+        description: Tap-probe pairs, space-separated target:mode (empty = all five; e.g. only the immediate ones to count taps for B109)
+        default: ''
 
 permissions:
   contents: read
@@ -87,12 +90,14 @@ jobs:
           PROBE_ROUNDS: ${{ inputs.probe_rounds || '20' }}
           SUITE_ROUNDS: ${{ inputs.suite_rounds || '3' }}
           FLOW14_ROUNDS: ${{ inputs.flow14_rounds || '20' }}
+          STRESS_PROBE_RUNS: ${{ inputs.probe_runs }}
         run: |
           # Time budget: no new Maestro run starts after minute 145 of this step, so the last one (the
           # longest so far: a 956 s probe run, 49176160037) and the artifact upload end before the job
           # timeout; the script reports what it skipped. Each part's summary is written as it ends.
           export STRESS_DEADLINE=$(( $(date +%s) + 145 * 60 ))
           [[ "$PROBE_ROUNDS" =~ ^[0-9]+$ && "$SUITE_ROUNDS" =~ ^[0-9]+$ && "$FLOW14_ROUNDS" =~ ^[0-9]+$ ]] || { echo "::error::rounds must be numbers"; exit 1; }
+          [[ -z "$STRESS_PROBE_RUNS" || "$STRESS_PROBE_RUNS" =~ ^[a-z:\ -]+$ ]] || { echo "::error::probe_runs: target:mode pairs separated by spaces"; exit 1; }
           # The exact model and runtime (ios-sim-udid.py prints the available ones when they are missing).
           UDID=$(xcrun simctl list -j | python3 .github/scripts/ios-sim-udid.py "$IOS_SIM_IPHONE" "$IOS_SIM_RUNTIME") \
             || { echo "::error::no available '$IOS_SIM_IPHONE' simulator on runtime '$IOS_SIM_RUNTIME' (see above); update IOS_SIM_* here and in promptly-ci.yml on purpose"; exit 1; }

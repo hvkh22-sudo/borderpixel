@@ -13,6 +13,7 @@
 # workflow sets it well inside the job timeout) no new Maestro run starts after that time: the rest
 # is skipped and the skip is printed and written to the summary.
 # Usage: ios-stress.sh <udid> <probe rounds per mode and target> <suite rounds> [<flow 14 rounds>]
+# Optional STRESS_PROBE_RUNS: space-separated target:mode pairs for part 1 (default all five).
 UDID=$1; PROBE=${2:-20}; SUITE=${3:-3}; FLOW14=${4:-20}
 DEADLINE=${STRESS_DEADLINE:-}
 cd "$(dirname "$0")/../../promptly" || exit 0
@@ -24,9 +25,18 @@ echo "=== part 1: tap probe, $PROBE rounds per mode and target"
 # B109 asks for at least 1,500 immediate-mode taps before reading the rate (0.2 % would then show about
 # 3 lost taps). A relaunch round took about 32 s in run 49214478742, so one run gives a few dozen; the
 # PROBE-TALLY lines are meant to be summed over runs (see docs/testing/ios-tap-unchanged-b109.md).
+# STRESS_PROBE_RUNS (workflow input probe_runs) picks the pairs, e.g. only the immediate ones for a
+# run that just counts taps toward B109; anything outside the five known pairs is skipped.
+RUNS=${STRESS_PROBE_RUNS:-settings:immediate settings:delayed settings:back create-blank:immediate onboarding-start:immediate}
+echo "probe runs: $RUNS"
 IMMEDIATE_TAPS=0
 PROBE_ROWS=""
-for RUN in settings:immediate settings:delayed settings:back create-blank:immediate onboarding-start:immediate; do
+set -f
+for RUN in $RUNS; do
+  case "$RUN" in
+    settings:immediate | settings:delayed | settings:back | create-blank:immediate | onboarding-start:immediate) ;;
+    *) echo "unknown probe run \"$RUN\" skipped"; continue ;;
+  esac
   TARGET=${RUN%%:*}; MODE=${RUN#*:}; tag="$MODE-$TARGET"
   if over_budget; then
     echo "time budget (STRESS_DEADLINE) used up: skipped probe $MODE $TARGET"
@@ -72,6 +82,7 @@ for RUN in settings:immediate settings:delayed settings:back create-blank:immedi
   echo "  steps: $steps tap steps, $opened waits that saw their screen, $warned waits that ran out"
   [ "$code" != 0 ] && tail -n 25 "e2e-stress/probe-$tag.log"
 done
+set +f
 echo "immediate-mode taps in this run: $IMMEDIATE_TAPS (B109 wants at least 1,500 in total; sum PROBE-TALLY lines over runs)"
 # B109: the lost-tap screenshots, readable from the log alone (at most 20; the counts above are complete).
 echo "--- lost-tap screenshots (B109)"
