@@ -77,8 +77,8 @@ describe('ios-e2e.sh (B86 AX5, B108 home screen)', () => {
     expect(section).not.toMatch(/\bexit\b|e2e-ios\/gates|CODE=/);
   });
 
-  it('runs flow 14 in the gating core run (B62: 20 of 20 in promptly-ios-stress) and leaves the gates unchanged', () => {
-    expect(body).toContain('GATES="selftest-flow16 hebrew-01-first-run hebrew-10-ai-hidden hebrew-15-settings-persist"');
+  it('runs flow 14 in the gating core run (B62: 20 of 20 in promptly-ios-stress) and gives it no gate of its own', () => {
+    expect(body).toContain('GATES="selftest-flow16 hebrew-01-first-run hebrew-10-ai-hidden hebrew-15-settings-persist ipad-flow20"');
     const core = body.split('\n').filter((l) => /maestro\b.*\btest\b.*\s\.maestro\/\s.*--exclude-tags/.test(l));
     expect(core.length).toBeGreaterThan(0);
     const { tags } = yaml.loadAll(read('promptly/.maestro/14-deep-links.yaml'))[0];
@@ -92,6 +92,28 @@ describe('ios-e2e.sh (B86 AX5, B108 home screen)', () => {
     // No second, non-gating run of the same flow.
     expect(body).not.toContain('.maestro/14-deep-links.yaml');
     expect(body).not.toMatch(/gates\/[^ ]*14/);
+  });
+
+  it('gates iPad flow 20 (B49): both orientations, no retry, and a missing iPad simulator fails the gate', () => {
+    const start = body.indexOf('--- iPad flow 20');
+    const end = body.indexOf('xcrun simctl shutdown "$IPAD"');
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const section = body.slice(start, end);
+    expect(section).toContain('for o in portrait:PORTRAIT landscape:LANDSCAPE_LEFT; do');
+    expect(section).toContain('IPAD_CODE=1');
+    expect(section).not.toMatch(/--retry|retry=|\bfor attempt\b/i);
+    expect(section).not.toContain('non-gating');
+    // The gate file holds the loop's result and is written after both orientations ran.
+    const write = section.indexOf('echo "$IPAD_CODE" > e2e-ios/gates/ipad-flow20');
+    expect(write).toBeGreaterThan(section.indexOf('done'));
+    // The gates directory exists before the iPad block, and only the core exit or the gate list decides.
+    expect(body.indexOf('mkdir -p e2e-ios/gates')).toBeGreaterThan(-1);
+    expect(body.indexOf('mkdir -p e2e-ios/gates')).toBeLessThan(body.indexOf('--- iPad flow 20'));
+    // No iPad simulator: an error, and no gate file, so the gate reads DID NOT RUN.
+    const noIpad = body.slice(end);
+    expect(noIpad).toMatch(/echo "::error::no '\$IOS_SIM_IPAD' simulator/);
+    expect(body).toContain('--results ipad:gating:e2e-ios/ipad/flow20-results.txt');
   });
 
   it('prints the URL and presentation log lines when the core run fails, and keeps XCTest noise out of the app log', () => {

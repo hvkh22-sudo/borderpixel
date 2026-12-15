@@ -4,7 +4,8 @@
 #
 # Exit status: the core flows' result first. Setup problems (Maestro install, no iPhone simulator,
 # app not installable) fail at once. When the core flows passed, the groups promoted in B45 decide:
-# the Hebrew core flows 01, 10 and 15 and the media self-test flow's exit (flow 16). They write
+# the Hebrew core flows 01, 10 and 15, the media self-test flow's exit (flow 16) and iPad flow 20 (both
+# orientations; B49, gating since 9 runs in a row passed, acc191c to ebdd4a7). They write
 # e2e-ios/gates/<name> (0 = pass); a missing file counts as a failure. Every other group is
 # non-gating and says so in the log. Evidence and run IDs: docs/plans/2026-12-13-e2e-gating-tally.md.
 #
@@ -15,7 +16,7 @@
 # every required step checks its own status, optional steps are `|| true` or report a warning.
 set +e
 set +o pipefail
-GATES="selftest-flow16 hebrew-01-first-run hebrew-10-ai-hidden hebrew-15-settings-persist"
+GATES="selftest-flow16 hebrew-01-first-run hebrew-10-ai-hidden hebrew-15-settings-persist ipad-flow20"
 rm -rf e2e-ios/gates e2e-ios/junit
 
 APP=ios/build/Build/Products/Release-iphonesimulator/Promptly.app
@@ -64,7 +65,7 @@ echo "core flows exit: $CODE"
 # Keep whatever Maestro wrote to its default location for the core flows before the tours add more.
 if [ -d ~/.maestro/tests ]; then cp -R ~/.maestro/tests e2e-ios/maestro-home || true; fi
 
-# --- Everything below is non-gating, except the B45 gates (flow 16's exit, Hebrew 01/10/15) ---
+# --- Everything below is non-gating, except the B45 gates (flow 16's exit, Hebrew 01/10/15, iPad flow 20) ---
 sh ../.github/scripts/selftest-ios.sh "$UDID"
 # Flow 14 (stale deep links) is in the gating core run above since B62 (20 of 20 in promptly-ios-stress
 # run 49385497274). ios-flaky stays in --exclude-tags for a flow that needs the same treatment later.
@@ -181,8 +182,7 @@ for f in $(ls -t ~/Library/Logs/DiagnosticReports/Promptly* 2>/dev/null | head -
 # The XCTest driver's own lines ("... (error: (null))") are dropped: on acc191c they were all 80 lines.
 xcrun simctl spawn "$UDID" log show --start "$LOG_START" --predicate 'process == "Promptly"' --style compact 2>/dev/null | grep -v 'com.apple.dt.xctest' | grep -i -E 'error|fault|exception|crash' | tail -n 80 || true
 
-# --- iPad (non-gating) ---
-# iPad layout: the tour on an iPad simulator, screenshots only.
+# --- iPad: the tour is non-gating (screenshots only); flow 20 is the gate ipad-flow20 ---
 echo "--- iPad tour (08, non-gating)"
 IPAD=$(xcrun simctl list -j | python3 ../.github/scripts/ios-sim-udid.py "$IOS_SIM_IPAD" "$IOS_SIM_RUNTIME")
 if [ -n "$IPAD" ]; then
@@ -198,12 +198,10 @@ if [ -n "$IPAD" ]; then
   find e2e-ios/out-ipad screenshots -name '08-ipad-*.png' 2>/dev/null | while read -r f; do cp "$f" "e2e-ios/ipad/screenshot-$(basename "$f")"; done
 
   # B49: store path, record entry without a camera and paywall (flow 20), portrait then landscape.
-  # NON-GATING: this flow has never run on CI. Its result is printed per orientation and written to
-  # e2e-ios/ipad/flow20-results.txt, but not folded into the exit status. Promote it (fold IPAD_CODE
-  # into the exit, and make "no iPad simulator" an error instead of a skip) only after 5 consecutive
-  # CI runs with both orientations PASS, run IDs recorded in QUALITY_CHECKLIST.md, and the 20-*.png
-  # screenshots reviewed for a usable layout in both orientations.
-  echo "--- iPad flow 20 (store path, record entry, paywall; portrait and landscape; non-gating)"
+  # GATING (gate ipad-flow20): both orientations passed on 9 ios-e2e runs in a row (acc191c to
+  # ebdd4a7, run IDs in docs/plans/2026-12-13-e2e-gating-tally.md) and the 20-*.png screenshots were
+  # reviewed for a usable layout in both. No retry: one failing orientation fails the gate.
+  echo "--- iPad flow 20 (store path, record entry, paywall; portrait and landscape; gating)"
   IPAD_CODE=0
   for o in portrait:PORTRAIT landscape:LANDSCAPE_LEFT; do
     name=${o%%:*} ; orient=${o#*:}
@@ -212,19 +210,21 @@ if [ -n "$IPAD" ]; then
       echo "iPad flow 20 ($name): PASS" | tee -a e2e-ios/ipad/flow20-results.txt
     else
       IPAD_CODE=1
-      echo "iPad flow 20 ($name): FAIL (non-gating)" | tee -a e2e-ios/ipad/flow20-results.txt
+      echo "iPad flow 20 ($name): FAIL" | tee -a e2e-ios/ipad/flow20-results.txt
       xcrun simctl io "$IPAD" screenshot "e2e-ios/ipad/screenshot-20-$name-failure.png" || true
     fi
     find "e2e-ios/ipad/out-20-$name" screenshots \( -name "20-ipad-$name-*.png" -o -name "store-ipad-$name-*.png" \) 2>/dev/null \
       | while read -r f; do cp "$f" "e2e-ios/ipad/screenshot-$(basename "$f")"; done
   done
-  echo "iPad flow 20 overall: $([ "$IPAD_CODE" = 0 ] && echo PASS || echo 'FAIL (non-gating)')"
+  echo "iPad flow 20 overall: $([ "$IPAD_CODE" = 0 ] && echo PASS || echo FAIL)"
+  echo "$IPAD_CODE" > e2e-ios/gates/ipad-flow20
   sh ../.github/scripts/print-e2e-diagnostics.sh e2e-ios/ipad/debug-20-portrait e2e-ios/ipad/debug-20-landscape e2e-ios/ipad/out-20-portrait e2e-ios/ipad/out-20-landscape
 
   xcrun simctl shutdown "$IPAD" || true
   sh ../.github/scripts/print-failure-shots.sh e2e-ios/ipad
 else
-  echo "::warning::no '$IOS_SIM_IPAD' simulator on runtime '$IOS_SIM_RUNTIME' on this runner: iPad tour and iPad flow 20 skipped (non-gating; update IOS_SIM_IPAD in promptly-ci.yml)"
+  # No gate file is written, so the gate ipad-flow20 reads DID NOT RUN and the job fails.
+  echo "::error::no '$IOS_SIM_IPAD' simulator on runtime '$IOS_SIM_RUNTIME' on this runner: iPad tour and iPad flow 20 did not run (gate ipad-flow20; update IOS_SIM_IPAD in promptly-ci.yml)"
 fi
 
 # --- B45: groups promoted to gating (read only when the core flows passed) ---
@@ -247,7 +247,7 @@ python3 ../.github/scripts/e2e-summary.py --platform iOS \
   --junit new:non-gating:e2e-ios/junit/new.xml \
   --junit dark-tour:non-gating:e2e-ios/junit/tour-dark.xml \
   --junit large-text-tour:non-gating:e2e-ios/junit/tour-bigfont.xml \
-  --results ipad:non-gating:e2e-ios/ipad/flow20-results.txt \
+  --results ipad:gating:e2e-ios/ipad/flow20-results.txt \
   --gates e2e-ios/gates --gate-names "$GATES" \
   --shots "dark tour:e2e-ios/dark:.maestro/08-tour.yaml" \
   --shots "large-text tour:e2e-ios/bigfont:.maestro/08-tour.yaml" \

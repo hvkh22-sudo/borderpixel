@@ -68,7 +68,7 @@ describe('Subscription screen', () => {
     expect(mockTrack).toHaveBeenCalledWith({ name: 'purchase_restored', found: true });
   });
 
-  it('says nothing was found, and that purchases are unavailable when the store fails', async () => {
+  it('says nothing was found, and that purchases could not be checked when the store fails', async () => {
     mockRestore.mockResolvedValue({ entitlements: { active: {} }, nonSubscriptionProductIds: [] });
     await renderScreen(<Subscription />);
     await fireEvent.press(screen.getByTestId('subscription-restore'));
@@ -78,7 +78,7 @@ describe('Subscription screen', () => {
     mockRestore.mockRejectedValue(err);
     await waitFor(() => expect(screen.getByTestId('subscription-restore')).not.toBeDisabled());
     await fireEvent.press(screen.getByTestId('subscription-restore'));
-    await waitFor(() => expect(screen.getByTestId('subscription-message')).toHaveTextContent(/^Purchases aren’t available right now/));
+    await waitFor(() => expect(screen.getByTestId('subscription-message')).toHaveTextContent(/^We couldn’t check your purchases right now/));
     expect(mockLog).toHaveBeenCalledWith('purchase', 'restore_failed', err);
   });
 

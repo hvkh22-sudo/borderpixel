@@ -72,4 +72,22 @@ describe('Paywall diagnostics', () => {
     await screen.findByTestId('paywall-unavailable');
     expect(mockLog).toHaveBeenCalledWith('purchase', 'offerings_failed', err);
   });
+
+  it('offline: a failed restore says so in its own words, not a second copy of the load error', async () => {
+    mockFetchPackages.mockRejectedValue(new Error('offerings unavailable'));
+    mockRestore.mockResolvedValue(null);
+    await renderScreen(<Paywall />);
+    await screen.findByTestId('paywall-unavailable');
+    await fireEvent.press(screen.getByTestId('paywall-restore'));
+    expect(await screen.findByTestId('paywall-message')).toHaveTextContent('We couldn’t check your purchases right now. Please try again later.');
+    expect(screen.getAllByText('Purchases aren’t available right now. Please try again later.')).toHaveLength(1);
+  });
+
+  it('a restore that throws gets the restore message too', async () => {
+    mockRestore.mockRejectedValue(new Error('network down'));
+    await renderScreen(<Paywall />);
+    await screen.findByLabelText('Monthly, $4.99/month');
+    await fireEvent.press(screen.getByTestId('paywall-restore'));
+    expect(await screen.findByTestId('paywall-message')).toHaveTextContent('We couldn’t check your purchases right now. Please try again later.');
+  });
 });

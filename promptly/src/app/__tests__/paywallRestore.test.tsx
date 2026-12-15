@@ -83,21 +83,21 @@ describe('Paywall restore', () => {
     expect(mockTrack).toHaveBeenCalledWith({ name: 'purchase_restored', found: false });
   });
 
-  it('says purchases are unavailable when they are not set up, without claiming nothing was found', async () => {
+  it('says purchases could not be checked when they are not set up, without claiming nothing was found', async () => {
     mockRestore.mockResolvedValue(null);
     await renderScreen(<Paywall />);
     await screen.findByLabelText('Monthly, $4.99/month');
     await fireEvent.press(screen.getByTestId('paywall-restore'));
-    expect(await screen.findByTestId('paywall-message')).toHaveTextContent(/^Purchases aren’t available right now/);
+    expect(await screen.findByTestId('paywall-message')).toHaveTextContent(/^We couldn’t check your purchases right now/);
     expect(mockTrack).not.toHaveBeenCalledWith(expect.objectContaining({ name: 'purchase_restored' }));
   });
 
-  it('says purchases are unavailable when the store call fails, and re-enables the button', async () => {
+  it('says purchases could not be checked when the store call fails, and re-enables the button', async () => {
     mockRestore.mockRejectedValue(new Error('network'));
     await renderScreen(<Paywall />);
     await screen.findByLabelText('Monthly, $4.99/month');
     await fireEvent.press(screen.getByTestId('paywall-restore'));
-    expect(await screen.findByTestId('paywall-message')).toHaveTextContent(/^Purchases aren’t available right now/);
+    expect(await screen.findByTestId('paywall-message')).toHaveTextContent(/^We couldn’t check your purchases right now/);
     await waitFor(() => expect(screen.getByTestId('paywall-restore')).not.toBeDisabled());
   });
 

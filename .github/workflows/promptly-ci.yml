@@ -570,8 +570,8 @@ jobs:
       # Simulator ≠ iPhone: no camera and simulated audio, so camera flows are skipped here.
       # The steps live in a script (B44): an inline step runs under `bash -e` (no shell set here), which
       # ended it at the first failing optional command, before the diagnostics. The step fails with the
-      # core flows' result, then the B45 gates (Hebrew 01/10/15, flow 16's exit); the iPad flow 20 (B49)
-      # inside it is non-gating until it has a record.
+      # core flows' result, then the B45 gates (Hebrew 01/10/15, flow 16's exit) and iPad flow 20 (B49,
+      # gate ipad-flow20 since 2026-12-15).
       - name: Run flows on iOS Simulator
         run: bash ../.github/scripts/ios-e2e.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

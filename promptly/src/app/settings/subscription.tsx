@@ -39,7 +39,7 @@ export default function Subscription() {
       const info = await restore();
       // null: purchases are not set up in this build or on this device. "Nothing found" would mislead.
       if (!info) {
-        setMessage(t('paywall.unavailable'));
+        setMessage(t('paywall.restoreUnavailable'));
         return;
       }
       const a = deriveAccess(info);
@@ -48,7 +48,7 @@ export default function Subscription() {
       setMessage(a.isPro ? t('paywall.restored') : t('paywall.nothingToRestore'));
     } catch (e) {
       logDiagnostic('purchase', 'restore_failed', e);
-      setMessage(t('paywall.unavailable'));
+      setMessage(t('paywall.restoreUnavailable'));
     } finally {
       setBusy(false);
     }
