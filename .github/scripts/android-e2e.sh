@@ -128,7 +128,7 @@ find e2e/out-camera screenshots \( -name '03-1-camera-ready.png' -o -name '03-3-
 
 # Gating on Android since 2026-12-15 (gate new-flows): every Android run since each flow's last change
 # passed, 6 to 11 runs (docs/plans/2026-12-13-e2e-gating-tally.md). Same step, order and state as those
-# runs, no retry. On iOS they are still reported only (ios-e2e.sh).
+# runs, no retry. On iOS they gate too since 2026-12-16, except 06-paywall-links (ios-e2e.sh).
 echo "--- new flows (tag new, gating on Android)"
 if grep -qx '  - new' .maestro/*.yaml; then
   if maestro test .maestro/ --include-tags new --format junit --output e2e/junit/new.xml --test-output-dir e2e/out-new; then

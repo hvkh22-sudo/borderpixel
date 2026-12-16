@@ -5,7 +5,8 @@
 # Exit status: the core flows' result first. Setup problems (Maestro install, no iPhone simulator,
 # app not installable) fail at once. When the core flows passed, the groups promoted in B45 decide:
 # the Hebrew core flows 01, 06 (since 2026-12-15), 10 and 15, the media self-test flow's exit (flow 16) and iPad flow 20 (both
-# orientations; B49, gating since 9 runs in a row passed, acc191c to ebdd4a7). They write
+# orientations; B49, gating since 9 runs in a row passed, acc191c to ebdd4a7) and the flows tagged `new`
+# except 06-paywall-links (gate new-flows, read flow by flow from the JUnit report). They write
 # e2e-ios/gates/<name> (0 = pass); a missing file counts as a failure. Every other group is
 # non-gating and says so in the log. Evidence and run IDs: docs/plans/2026-12-13-e2e-gating-tally.md.
 #
@@ -16,7 +17,7 @@
 # every required step checks its own status, optional steps are `|| true` or report a warning.
 set +e
 set +o pipefail
-GATES="selftest-flow16 hebrew-01-first-run hebrew-06-paywall hebrew-10-ai-hidden hebrew-15-settings-persist ipad-flow20"
+GATES="selftest-flow16 new-flows hebrew-01-first-run hebrew-06-paywall hebrew-10-ai-hidden hebrew-15-settings-persist ipad-flow20"
 rm -rf e2e-ios/gates e2e-ios/junit
 
 APP=ios/build/Build/Products/Release-iphonesimulator/Promptly.app
@@ -65,11 +66,18 @@ echo "core flows exit: $CODE"
 # Keep whatever Maestro wrote to its default location for the core flows before the tours add more.
 if [ -d ~/.maestro/tests ]; then cp -R ~/.maestro/tests e2e-ios/maestro-home || true; fi
 
-# --- Everything below is non-gating, except the B45 gates (flow 16's exit, Hebrew 01/06/10/15, iPad flow 20) ---
+# --- Everything below is non-gating, except the B45 gates (flow 16's exit, new flows but 06-paywall-links,
+# Hebrew 01/06/10/15, iPad flow 20) ---
 sh ../.github/scripts/selftest-ios.sh "$UDID"
 # Flow 14 (stale deep links) is in the gating core run above since B62 (20 of 20 in promptly-ios-stress
 # run 49385497274). ios-flaky stays in --exclude-tags for a flow that needs the same treatment later.
-echo "--- New flows (tag new, non-gating)"
+# New flows: gate new-flows since 2026-12-16. 01, 02, 12, 13 and 14-not-found passed all 13 saved
+# ios-e2e runs from c795861 to 1eb68dc; the group passed 6 in a row (faf6248 to 1eb68dc's re-run).
+# 06-paywall-links stays non-gating on iOS (still printed, with its timings): with the Safari warm-up it
+# passed 6 of 6, but its Terms wait (Safari covering the app, not the app's own time) took 11.4, 12.9 and
+# 13.3 s of 15 in 3 of them. The gate is read per flow from the JUnit report, so a missing report or
+# flow (Maestro stopped early) fails it. Same step, order and state as those runs, no retry.
+echo "--- New flows (tag new; gating except 06-paywall-links)"
 if grep -qx '  - new' .maestro/*.yaml; then
   # Safari warm-up: 06-paywall-links is the job's first flow to open Safari. With no warm-up it failed
   # 2 of 11 runs at the same wait, both at Safari's first launch: c795861 (paywall still shown after 22.3 s
@@ -90,11 +98,14 @@ if grep -qx '  - new' .maestro/*.yaml; then
     # Steps close to their timeout or slow taps, from the passing run (the data a timeout change needs).
     sh ../.github/scripts/print-e2e-diagnostics.sh --timings-only e2e-ios/out-new
   else
-    echo "new flows on iOS: FAIL (non-gating)"
+    echo "new flows on iOS: FAIL (see the per-flow gate lines below)"
     # The failing step was not printed before (14-deep-links-not-found on 52e051b: only the junit line).
     sh ../.github/scripts/print-e2e-diagnostics.sh e2e-ios/out-new
   fi
-else echo "no flows tagged new"; fi
+  mkdir -p e2e-ios/gates
+  python3 ../.github/scripts/junit-gate.py e2e-ios/junit/new.xml .maestro new --non-gating 06-paywall-links
+  echo "$?" > e2e-ios/gates/new-flows
+else echo "no flows tagged new"; mkdir -p e2e-ios/gates; echo 0 > e2e-ios/gates/new-flows; fi
 
 # B61: the tours get one retry, as on Android (dark-android.sh): in run 48443929958 both failed at
 # launch right after `simctl ui` changed the appearance. A tour that passes only on its retry prints
@@ -260,7 +271,7 @@ done
 echo "--- results summary (report only)"
 python3 ../.github/scripts/e2e-summary.py --platform iOS \
   --junit core:gating:e2e-ios/report.xml \
-  --junit new:non-gating:e2e-ios/junit/new.xml \
+  --junit new:gating-except-06-paywall-links:e2e-ios/junit/new.xml \
   --junit dark-tour:non-gating:e2e-ios/junit/tour-dark.xml \
   --junit large-text-tour:non-gating:e2e-ios/junit/tour-bigfont.xml \
   --results ipad:gating:e2e-ios/ipad/flow20-results.txt \

@@ -78,7 +78,7 @@ describe('ios-e2e.sh (B86 AX5, B108 home screen)', () => {
   });
 
   it('runs flow 14 in the gating core run (B62: 20 of 20 in promptly-ios-stress) and gives it no gate of its own', () => {
-    expect(body).toContain('GATES="selftest-flow16 hebrew-01-first-run hebrew-06-paywall hebrew-10-ai-hidden hebrew-15-settings-persist ipad-flow20"');
+    expect(body).toContain('GATES="selftest-flow16 new-flows hebrew-01-first-run hebrew-06-paywall hebrew-10-ai-hidden hebrew-15-settings-persist ipad-flow20"');
     const core = body.split('\n').filter((l) => /maestro\b.*\btest\b.*\s\.maestro\/\s.*--exclude-tags/.test(l));
     expect(core.length).toBeGreaterThan(0);
     const { tags } = yaml.loadAll(read('promptly/.maestro/14-deep-links.yaml'))[0];
@@ -485,7 +485,7 @@ describe('print-e2e-diagnostics.sh slow taps (B109)', () => {
     const android = code(read('.github/scripts/android-e2e.sh'));
     const passIos = ios.indexOf('echo "new flows on iOS: PASS"');
     expect(ios.indexOf('print-e2e-diagnostics.sh --timings-only e2e-ios/out-new')).toBeGreaterThan(passIos);
-    expect(ios.indexOf('print-e2e-diagnostics.sh --timings-only e2e-ios/out-new')).toBeLessThan(ios.indexOf('echo "new flows on iOS: FAIL (non-gating)"'));
+    expect(ios.indexOf('print-e2e-diagnostics.sh --timings-only e2e-ios/out-new')).toBeLessThan(ios.indexOf('echo "new flows on iOS: FAIL (see the per-flow gate lines below)"'));
     const passAndroid = android.indexOf('echo "new flows: PASS"');
     expect(android.indexOf('print-e2e-diagnostics.sh --timings-only e2e/out-new')).toBeGreaterThan(passAndroid);
     expect(android.indexOf('print-e2e-diagnostics.sh --timings-only e2e/out-new')).toBeLessThan(android.indexOf('echo "new flows: FAIL (gating)"'));

@@ -1,7 +1,8 @@
 # Paywall Terms and Privacy links actually open something (B48, Guideline 3.1.2): each tap leaves
 # the app (browser), then the app is brought back with its paywall still open. Does not check the
 # page content (the URLs being served is a separate check).
-# NEW: tag `new` runs it in the "new flows" step (gating on Android, non-gating on iOS). On iOS it is
+# NEW: tag `new` runs it in the "new flows" step (gating on Android; on iOS the one flow of that step
+# left non-gating, because Safari took 11.4-13.3 s of the 15 s Terms wait in 3 of 6 runs). On iOS it is
 # the job's first flow to open Safari, so ios-e2e.sh opens and closes Safari once before that step
 # (without it the flow failed 2 of 11 runs at Safari's first launch: c795861 and 6171cf5).
 # Drop the tag (and fold it into 06) only after it has passed there.

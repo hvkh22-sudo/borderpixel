@@ -31,20 +31,20 @@ camera flows, and flows tagged `new` are not listed.
 | 04 captions | camera loop: gate | not run (no camera) | `android-e2e.sh` (camera loop, one retry) |
 | 05 export | camera loop: reported | not run (no camera) | `android-e2e.sh` (camera loop, one retry) |
 | 06 paywall | core run; in Hebrew: reported | core run; in Hebrew: reported | `android-e2e.sh`, `ios-e2e.sh`; Hebrew as for 01 |
-| 01 first-run checklist (tag `new`) | new-flows step: gate (`new-flows`, since 2026-12-15) | new-flows step: reported | `--include-tags new` in both scripts |
-| 02 editor undo/redo (tag `new`) | new-flows step: gate (`new-flows`, since 2026-12-15) | new-flows step: reported | `--include-tags new` in both scripts |
-| 06 paywall links (tag `new`) | new-flows step: gate (`new-flows`, since 2026-12-15) | new-flows step: reported | `--include-tags new` in both scripts |
+| 01 first-run checklist (tag `new`) | new-flows step: gate (`new-flows`, since 2026-12-15) | new-flows step: gate (`new-flows`, since 2026-12-16, read per flow from JUnit) | `--include-tags new` in both scripts |
+| 02 editor undo/redo (tag `new`) | new-flows step: gate (`new-flows`, since 2026-12-15) | new-flows step: gate (`new-flows`, since 2026-12-16, read per flow from JUnit) | `--include-tags new` in both scripts |
+| 06 paywall links (tag `new`) | new-flows step: gate (`new-flows`, since 2026-12-15) | new-flows step: reported (the one flow `junit-gate.py` leaves non-gating: Safari open time 11.4–13.3 s of 15) | `--include-tags new` in both scripts |
 | 07 Hebrew | gate (one retry) | reported (one retry) | `hebrew-android.sh`, `ios-e2e.sh` |
 | 08 tour (tag `tour`) | dark and large-text tours (font scale 1.3 and 2.0): reported | dark, large-text and iPad tours: reported | `dark-android.sh`, `ios-e2e.sh` |
 | 09 settings, privacy | core run | core run | `android-e2e.sh`, `ios-e2e.sh` |
 | 10 AI hidden | core run; in Hebrew: gate | core run; in Hebrew: gate | as for 01 |
 | 11 store (tag `store`) | Play screenshots, en and he: reported (framed and checked by job `frame-play`) | App Store screenshots: workflow `promptly-store-screenshots.yml` | `play-store-android.sh` |
 | 12 help | core run | core run | `android-e2e.sh`, `ios-e2e.sh` |
-| 12 licenses, diagnostics link, copy and paste (tag `new`) | new-flows step: gate (`new-flows`, since 2026-12-15) | new-flows step: reported | `--include-tags new` in both scripts |
+| 12 licenses, diagnostics link, copy and paste (tag `new`) | new-flows step: gate (`new-flows`, since 2026-12-15) | new-flows step: gate (`new-flows`, since 2026-12-16, read per flow from JUnit) | `--include-tags new` in both scripts |
 | 13 prepare, takes | core run | core run | `android-e2e.sh`, `ios-e2e.sh` |
-| 13 retake, delete, Voice Follow mode (tags `new`, `camera`) | new-flows step: gate (`new-flows`, since 2026-12-15; records with the emulator camera) | new-flows step: reported (camera-unavailable notice) | `--include-tags new` in both scripts |
+| 13 retake, delete, Voice Follow mode (tags `new`, `camera`) | new-flows step: gate (`new-flows`, since 2026-12-15; records with the emulator camera) | new-flows step: gate (`new-flows`, since 2026-12-16; camera-unavailable notice) | `--include-tags new` in both scripts |
 | 14 deep links | core run | core run (since B62; was tag `ios-flaky`) | `android-e2e.sh`, `ios-e2e.sh` |
-| 14 deep links, not found (tag `new`) | new-flows step: gate (`new-flows`, since 2026-12-15) | new-flows step: reported | `--include-tags new` in both scripts |
+| 14 deep links, not found (tag `new`) | new-flows step: gate (`new-flows`, since 2026-12-15) | new-flows step: gate (`new-flows`, since 2026-12-16, read per flow from JUnit) | `--include-tags new` in both scripts |
 | 15 settings persist | core run; in Hebrew: gate | core run; in Hebrew: gate | as for 01 |
 | 16 media self-test (tag `selftest`) | gate (flow, app report, host check) | flow exit: gate; report and host check reported | `selftest-android.sh`, `selftest-ios.sh` |
 | 17 templates, marks | core run | core run | `android-e2e.sh`, `ios-e2e.sh` |
