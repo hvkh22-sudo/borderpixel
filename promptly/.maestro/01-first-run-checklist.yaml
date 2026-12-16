@@ -1,7 +1,8 @@
 # First-run checklist (B68): the 3-step card shows on Home after onboarding, "Hide" removes it, and
 # it stays hidden after the app restarts (the flag is persisted, src/features/onboarding/firstRun.ts).
-# CLEARS APP DATA. NEW, non-gating: runs in the `--include-tags new` step of android-e2e.sh and
-# ios-e2e.sh until it has a passing CI record (then drop `new` and list it in config.yaml's flowsOrder).
+# CLEARS APP DATA. NEW: gating in the `--include-tags new` step of android-e2e.sh
+# (gate new-flows, since 2026-12-15) and ios-e2e.sh (since 2026-12-16); to make it a core flow, drop `new` and
+# list it in config.yaml's flowsOrder.
 appId: app.promptly.placeholder
 tags:
   - new

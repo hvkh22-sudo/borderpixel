@@ -1,7 +1,7 @@
 /**
  * B45 on iOS (2026-12-16): the flows tagged `new` gate ios-e2e as `new-flows`, read flow by flow from
  * Maestro's JUnit report by .github/scripts/junit-gate.py, with 06-paywall-links left non-gating
- * (Safari's open time took 11.4-13.3 s of its 15 s wait in 3 of 6 runs). The script runs against
+ * (its Terms step, Safari's time, was slow in 4 of 5 runs: up to 13.3 s of its 15 s wait, a 17.8 s tap). The script runs against
  * temporary flow folders and reports; ios-e2e.sh is checked for where it writes the gate.
  */
 const fs = require('fs');
@@ -17,7 +17,7 @@ const code = (text) => text.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n
 const flow = (tags) => `appId: app.promptly.placeholder\n${tags.length ? `tags:\n${tags.map((t) => `  - ${t}`).join('\n')}\n` : ''}---\n- launchApp\n`;
 const junit = (cases) =>
   `<?xml version="1.0"?>\n<testsuites><testsuite name="t">${cases
-    .map(([name, result]) => `<testcase name="${name}">${result === 'FAIL' ? '<failure message="Element not found"/>' : result === 'ERROR' ? '<error message="crash"/>' : result === 'SKIP' ? '<skipped/>' : ''}</testcase>`)
+    .map(([name, result, status]) => `<testcase name="${name}"${status ? ` status="${status}"` : ''}>${result === 'FAIL' ? '<failure message="Element not found"/>' : result === 'ERROR' ? '<error message="crash"/>' : result === 'SKIP' ? '<skipped/>' : ''}</testcase>`)
     .join('')}</testsuite></testsuites>\n`;
 
 function workspace() {
@@ -31,6 +31,9 @@ function workspace() {
   fs.writeFileSync(path.join(flows, '02-script-crud.yaml'), flow([])); // core flow, untagged
   fs.writeFileSync(path.join(flows, '07-hebrew-rtl.yaml'), flow(['hebrew']));
   fs.writeFileSync(path.join(flows, '20-ipad.yaml'), flow(['new'])); // outside the workspace globs
+  fs.writeFileSync(path.join(flows, '08-he-new.yaml'), flow(['new', 'hebrew'])); // config excludes hebrew: never runs
+  // `tags:` after the header is a step list, not the flow's tags.
+  fs.writeFileSync(path.join(flows, '09-body-tags.yaml'), 'appId: app.promptly.placeholder\n---\n- launchApp\ntags:\n  - new\n');
   fs.mkdirSync(path.join(flows, 'shared'));
   fs.writeFileSync(path.join(flows, 'shared', 'launch.yaml'), flow(['new']));
   return { dir, flows };
@@ -75,6 +78,16 @@ describe('junit-gate.py', () => {
     expect(r.stdout).toContain('13-take-retake-delete: MISSING (gating)');
   });
 
+  it('reads the status attribute: SUCCESS and WARNING pass, CANCELED or STOPPED without a failure element fail', () => {
+    const ok = gate(workspace(), [['01-first-run-checklist', 'PASS', 'SUCCESS'], ['06-paywall-links', 'PASS'], ['13-take-retake-delete', 'PASS', 'WARNING']]);
+    expect(ok.status).toBe(0);
+    for (const status of ['CANCELED', 'STOPPED', 'ERROR']) {
+      const r = gate(workspace(), [['01-first-run-checklist', 'PASS', status], ['06-paywall-links', 'PASS'], ['13-take-retake-delete', 'PASS']]);
+      expect(r.status).toBe(1);
+      expect(r.stdout).toContain('01-first-run-checklist: FAIL (gating)');
+    }
+  });
+
   it('fails when the report is missing or unreadable', () => {
     const ws = workspace();
     const missing = gate(ws, null);
@@ -100,13 +113,15 @@ describe('junit-gate.py', () => {
   it('expects exactly the six flows tagged new in the real workspace', () => {
     const r = spawnSync('python3', [GATE, '/nonexistent.xml', path.join(REPO, 'promptly', '.maestro'), 'new', '--non-gating', '06-paywall-links'], { encoding: 'utf8' });
     const names = r.stdout.split('\n').filter((l) => / \((non-)?gating\)$/.test(l)).map((l) => l.split(':')[0]);
-    const tagged = fs
-      .readdirSync(path.join(REPO, 'promptly', '.maestro'))
-      .filter((f) => /^[01].*\.yaml$/.test(f) && /^ {2}- new$/m.test(read(`promptly/.maestro/${f}`).split('\n---')[0]))
-      .map((f) => f.replace(/\.yaml$/, ''))
-      .sort();
-    expect(names).toEqual(tagged);
-    expect(names).toContain('06-paywall-links');
+    expect(names).toEqual([
+      '01-first-run-checklist',
+      '02-editor-undo-redo',
+      '06-paywall-links',
+      '12-licenses-diagnostics',
+      '13-take-retake-delete',
+      '14-deep-links-not-found',
+    ]);
+    expect(r.stdout).toContain('06-paywall-links: MISSING (non-gating)');
     expect(r.stdout).not.toContain('::warning::');
   });
 });

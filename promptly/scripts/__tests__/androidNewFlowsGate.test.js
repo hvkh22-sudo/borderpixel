@@ -3,7 +3,7 @@
  * in the same step, order and state as the runs that promoted them (every Android run since each
  * flow's last change passed: 6 to 11 runs, see docs/plans/2026-12-13-e2e-gating-tally.md). No retry
  * is added. On iOS they gate as `new-flows` since 2026-12-16, read flow by flow from the JUnit report,
- * except 06-paywall-links (Safari's open time, 11.4-13.3 s of its 15 s wait): see iosE2eScripts.test.js.
+ * except 06-paywall-links (Safari's open time: up to 13.3 s of its 15 s wait, a 17.8 s tap): see iosE2eScripts.test.js.
  */
 const fs = require('fs');
 const path = require('path');

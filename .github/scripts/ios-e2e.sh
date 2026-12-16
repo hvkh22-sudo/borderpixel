@@ -71,11 +71,12 @@ if [ -d ~/.maestro/tests ]; then cp -R ~/.maestro/tests e2e-ios/maestro-home || 
 sh ../.github/scripts/selftest-ios.sh "$UDID"
 # Flow 14 (stale deep links) is in the gating core run above since B62 (20 of 20 in promptly-ios-stress
 # run 49385497274). ios-flaky stays in --exclude-tags for a flow that needs the same treatment later.
-# New flows: gate new-flows since 2026-12-16. 01, 02, 12, 13 and 14-not-found passed all 13 saved
-# ios-e2e runs from c795861 to 1eb68dc; the group passed 6 in a row (faf6248 to 1eb68dc's re-run).
-# 06-paywall-links stays non-gating on iOS (still printed, with its timings): with the Safari warm-up it
-# passed 6 of 6, but its Terms wait (Safari covering the app, not the app's own time) took 11.4, 12.9 and
-# 13.3 s of 15 in 3 of them. The gate is read per flow from the JUnit report, so a missing report or
+# New flows: gate new-flows since 2026-12-16. 01, 02, 12, 13 and 14-not-found passed all 12 saved
+# ios-e2e runs from c795861 to 1eb68dc's re-run; the group passed 6 in a row (faf6248 to 1eb68dc's re-run).
+# 06-paywall-links stays non-gating on iOS (still printed, with its timings): with the open-then-close
+# Safari warm-up it passed 5 of 5 (faf6248, 0586205, 9fa372a, 1eb68dc twice), but its Terms step was slow in 4 of them: the wait for Safari to cover the app took 11.4, 12.9 and 13.3 s of 15, and the
+# Terms tap itself took 17.8 s on 1eb68dc. Leaving Safari running (cb3142d) passed with a 25.5 s wait. That time is
+# Safari's, not the app's. The gate is read per flow from the JUnit report, so a missing report or
 # flow (Maestro stopped early) fails it. Same step, order and state as those runs, no retry.
 echo "--- New flows (tag new; gating except 06-paywall-links)"
 if grep -qx '  - new' .maestro/*.yaml; then
@@ -83,8 +84,8 @@ if grep -qx '  - new' .maestro/*.yaml; then
   # 2 of 11 runs at the same wait, both at Safari's first launch: c795861 (paywall still shown after 22.3 s
   # of 15, Safari's first-run start page 0% loaded) and 6171cf5 (15.1 s of 15, then the next wait ran
   # 33.6 s with the paywall on screen). Open the app's own terms page once here and close Safari again.
-  # Measured with this variant: 3 of 3 passed, the Terms wait under 7.5 s, 11.4 s and 12.9 s of 15
-  # (faf6248, 0586205, 9fa372a). Leaving Safari running instead (cb3142d, 1 run, a slow runner) took
+  # Measured with this variant: 5 of 5 passed (faf6248, 0586205, 9fa372a, 1eb68dc twice), the Terms wait
+  # under 7.5 s twice, then 11.4, 12.9 and 13.3 s of 15. Leaving Safari running instead (cb3142d, 1 run, a slow runner) took
   # 25.5 s, so it was reverted: too few runs to call either variant better, and this one has the data.
   # The timeouts stay as they are.
   SW0=$(date +%s)

@@ -16,48 +16,54 @@ import sys
 import xml.etree.ElementTree as ET
 
 
-def workspace_globs(flows_dir):
-    """The `flows:` globs of FLOWS_DIR/config.yaml (Maestro runs only files matching them); ["*.yaml"] without."""
-    globs, in_flows = [], False
+def config_list(flows_dir, key):
+    """The `  - item` list under top-level KEY in FLOWS_DIR/config.yaml ([] when absent)."""
+    items, inside = [], False
     try:
         with open(os.path.join(flows_dir, "config.yaml"), encoding="utf-8") as f:
             for line in f:
-                if line.startswith("flows:"):
-                    in_flows = True
-                elif in_flows and line.startswith("  - "):
-                    globs.append(line[4:].strip().strip("\"'"))
-                elif in_flows and line.strip() and not line.startswith(" "):
-                    in_flows = False
+                if line.startswith(key + ":"):
+                    inside = True
+                elif inside and line.startswith("  - "):
+                    items.append(line[4:].strip().strip("\"'"))
+                elif inside and line.strip() and not line.startswith(" "):
+                    inside = False
     except OSError:
         pass
-    return globs or ["*.yaml"]
+    return items
+
+
+def flow_tags(path):
+    """The tags listed in a flow's header (before the first `---`)."""
+    tags, in_tags = [], False
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            if line.strip() == "---":
+                break
+            if line.startswith("tags:"):
+                in_tags = True
+            elif in_tags and line.startswith("  - "):
+                tags.append(line[4:].strip())
+            elif in_tags and line.strip() and not line.startswith(" "):
+                in_tags = False
+    return tags
 
 
 def tagged_flows(flows_dir, tag):
-    """Flow names (file stems) that the workspace runs and whose header (before the first `---`)
-    lists `tag` under `tags:`."""
+    """Flow names (file stems) that a `--include-tags TAG` run of the workspace runs: files matching
+    config.yaml's `flows:` globs whose header lists TAG and none of config.yaml's `excludeTags`
+    (Maestro adds those to every run, so such a flow would never run and only read MISSING)."""
+    globs = config_list(flows_dir, "flows") or ["*.yaml"]
+    excluded = set(config_list(flows_dir, "excludeTags"))
     names = []
-    globs = workspace_globs(flows_dir)
     for entry in sorted(os.listdir(flows_dir)):
         if not entry.endswith(".yaml") or entry == "config.yaml":
             continue
         if not any(fnmatch.fnmatch(entry, g) for g in globs):
             continue
-        in_tags = False
-        with open(os.path.join(flows_dir, entry), encoding="utf-8") as f:
-            for line in f:
-                if line.strip() == "---":
-                    break
-                if line.startswith("tags:"):
-                    in_tags = True
-                    continue
-                if in_tags:
-                    if line.startswith("  - "):
-                        if line[4:].strip() == tag:
-                            names.append(entry[:-5])
-                            break
-                    elif line.strip() and not line.startswith(" "):
-                        in_tags = False
+        tags = flow_tags(os.path.join(flows_dir, entry))
+        if tag in tags and not excluded.intersection(tags):
+            names.append(entry[:-5])
     return names
 
 
@@ -70,10 +76,11 @@ def results(report):
     out = {}
     for case in root.iter("testcase"):
         name = case.get("name") or case.get("id") or "?"
-        failed = case.find("failure") is not None or case.find("error") is not None
-        failed = failed or (case.get("status") or "").upper() in {"ERROR", "FAILURE", "FAILED"}
-        skipped = case.find("skipped") is not None
-        out[name] = "FAIL" if failed or skipped else "PASS"
+        # PASS only for a clean testcase with a passing status (Maestro writes SUCCESS or WARNING, or none):
+        # a CANCELED, STOPPED or any other status, or a failure/error/skipped element, is a FAIL.
+        bad_child = any(case.find(t) is not None for t in ("failure", "error", "skipped"))
+        status_ok = (case.get("status") or "").upper() in {"", "SUCCESS", "WARNING"}
+        out[name] = "PASS" if status_ok and not bad_child else "FAIL"
     return out
 
 

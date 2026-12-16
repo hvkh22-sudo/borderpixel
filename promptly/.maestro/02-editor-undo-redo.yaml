@@ -5,8 +5,8 @@
 # discards on leaving (B100), so it leaves nothing behind.
 # B100: then Create › Blank › Back without typing; neither path may leave an empty "Untitled script"
 # row: the Library, searched for that title, must list no script.
-# NEW, non-gating: runs in the `--include-tags new` step of android-e2e.sh and ios-e2e.sh until it has
-# a passing CI record (then drop `new` and list it in config.yaml's flowsOrder).
+# NEW: gating in the `--include-tags new` step of android-e2e.sh (gate new-flows, since 2026-12-15) and
+# ios-e2e.sh (since 2026-12-16); to make it a core flow, drop `new` and list it in config.yaml's flowsOrder.
 appId: app.promptly.placeholder
 tags:
   - new

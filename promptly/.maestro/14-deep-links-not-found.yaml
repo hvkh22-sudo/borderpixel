@@ -5,8 +5,8 @@
 # button leads home.
 # A missing id stands in for a deleted script on the record link (B14): both reach the same branch,
 # because the repository's get() returns null for a soft-deleted script (deleted_at is set).
-# NEW, NON-GATING: never run on CI yet. Tag `new` runs it in the non-gating "new flows" step on
-# Android and iOS; fold it into 14-deep-links.yaml only after it has passed there.
+# NEW: gating in the `--include-tags new` step of android-e2e.sh (gate new-flows, since 2026-12-15) and
+# ios-e2e.sh (since 2026-12-16); it could later be folded into 14-deep-links.yaml.
 # English UI only (EXPECT is matched by text).
 appId: app.promptly.placeholder
 tags:

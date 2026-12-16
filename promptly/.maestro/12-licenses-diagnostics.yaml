@@ -6,8 +6,8 @@
 #   3. The hidden gesture (5 taps on the version) opens Diagnostics; afterwards the deep link opens it too.
 #   4. Copy report, then paste it into a new script with the editor's Paste button; undo removes it.
 # English UI. Ends with an empty script, which the editor discards on leaving (B100).
-# NEW, non-gating: runs in the `--include-tags new` step of android-e2e.sh and ios-e2e.sh until it has
-# a passing CI record (then drop `new` and list it in config.yaml's flowsOrder).
+# NEW: gating in the `--include-tags new` step of android-e2e.sh (gate new-flows, since 2026-12-15) and
+# ios-e2e.sh (since 2026-12-16); to make it a core flow, drop `new` and list it in config.yaml's flowsOrder.
 appId: app.promptly.placeholder
 tags:
   - new

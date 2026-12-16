@@ -33,7 +33,7 @@ camera flows, and flows tagged `new` are not listed.
 | 06 paywall | core run; in Hebrew: reported | core run; in Hebrew: reported | `android-e2e.sh`, `ios-e2e.sh`; Hebrew as for 01 |
 | 01 first-run checklist (tag `new`) | new-flows step: gate (`new-flows`, since 2026-12-15) | new-flows step: gate (`new-flows`, since 2026-12-16, read per flow from JUnit) | `--include-tags new` in both scripts |
 | 02 editor undo/redo (tag `new`) | new-flows step: gate (`new-flows`, since 2026-12-15) | new-flows step: gate (`new-flows`, since 2026-12-16, read per flow from JUnit) | `--include-tags new` in both scripts |
-| 06 paywall links (tag `new`) | new-flows step: gate (`new-flows`, since 2026-12-15) | new-flows step: reported (the one flow `junit-gate.py` leaves non-gating: Safari open time 11.4–13.3 s of 15) | `--include-tags new` in both scripts |
+| 06 paywall links (tag `new`) | new-flows step: gate (`new-flows`, since 2026-12-15) | new-flows step: reported (the one flow `junit-gate.py` leaves non-gating: its Terms step, Safari's time, was slow in 4 of 5 runs: up to 13.3 s of a 15 s wait, a 17.8 s tap) | `--include-tags new` in both scripts |
 | 07 Hebrew | gate (one retry) | reported (one retry) | `hebrew-android.sh`, `ios-e2e.sh` |
 | 08 tour (tag `tour`) | dark and large-text tours (font scale 1.3 and 2.0): reported | dark, large-text and iPad tours: reported | `dark-android.sh`, `ios-e2e.sh` |
 | 09 settings, privacy | core run | core run | `android-e2e.sh`, `ios-e2e.sh` |

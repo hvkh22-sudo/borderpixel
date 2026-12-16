@@ -8,8 +8,8 @@
 #     (`record-notice`, with `record-camera-retry` when the camera failed to start), and Close returns
 #     to Setup. This is the only CI run of the record screen on iOS.
 # English UI (the alert's "Delete" button and the "1 take" chip are matched by text).
-# NEW, non-gating: runs in the `--include-tags new` step of android-e2e.sh and ios-e2e.sh until it has
-# a passing CI record. Tag `camera` says the Android part needs the camera; the core runs exclude
+# NEW: gating in the `--include-tags new` step of android-e2e.sh (gate new-flows, since 2026-12-15) and
+# ios-e2e.sh (since 2026-12-16). Tag `camera` says the Android part needs the camera; the core runs exclude
 # `new` anyway.
 appId: app.promptly.placeholder
 tags:
