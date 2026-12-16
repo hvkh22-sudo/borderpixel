@@ -491,15 +491,21 @@ describe('print-e2e-diagnostics.sh slow taps (B109)', () => {
     expect(android.indexOf('print-e2e-diagnostics.sh --timings-only e2e/out-new')).toBeLessThan(android.indexOf('echo "new flows: FAIL (gating)"'));
   });
 
-  it('iOS opens Safari once before the new flows and leaves it running, and 06-paywall-links keeps its 15 s waits', () => {
+  it('gives ios-e2e a 120-minute job timeout, measured (the slowest of 15 runs took 105.4 min)', () => {
+    const wf = yaml.load(read('.github/workflows/promptly-ci.yml'));
+    expect(wf.jobs['ios-e2e']['timeout-minutes']).toBe(120);
+  });
+
+  it('iOS opens and closes Safari once before the new flows, and 06-paywall-links keeps its 15 s waits', () => {
     const lines = code(read('.github/scripts/ios-e2e.sh')).split('\n');
     const at = (re) => lines.findIndex((l) => re.test(l));
     const newRun = at(/maestro --device "\$UDID" test \.maestro\/ --include-tags new/);
     const open = at(/xcrun simctl openurl "\$UDID" "https:\/\/[^"]+\/terms\/"/);
+    const close = at(/xcrun simctl terminate "\$UDID" com\.apple\.mobilesafari/);
     expect(open).toBeGreaterThan(at(/^if grep -qx '  - new' \.maestro\/\*\.yaml; then/));
-    expect(newRun).toBeGreaterThan(open);
-    // Closing Safari here made the flow's Terms tap a cold Safari start again (up to 12.9 s of 15).
-    expect(lines.slice(open, newRun).some((l) => /terminate .*mobilesafari/.test(l))).toBe(false);
+    // The measured variant (3 of 3, Terms wait at most 12.9 s of 15); leaving Safari running took 25.5 s once.
+    expect(close).toBeGreaterThan(open);
+    expect(newRun).toBeGreaterThan(close);
     // No flow before the new flows opens Safari, so the warm-up is its first launch in the job.
     const flow = yaml.loadAll(read('promptly/.maestro/06-paywall-links.yaml'))[1];
     const waits = flow.filter((c) => c.extendedWaitUntil).map((c) => c.extendedWaitUntil);

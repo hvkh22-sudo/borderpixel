@@ -536,7 +536,11 @@ jobs:
   ios-e2e:
     needs: ios-build
     runs-on: macos-26
-    timeout-minutes: 105  # flows ~70–75 min (core, self-test, tours, Hebrew, iPad) plus simulator boots
+    # A guard against a hung job, not a check: no flow wait changes with it. 15 runs on runner image
+    # macos-26-arm64 20261207.0551.1 took 76.3–105.4 min (median 83.2). d79e169 took 104.4 min, and cb3142d
+    # passed every flow and gate but hit the old 105 limit at 105.4. Slow runners were 1.2–1.3x slower
+    # in every section, before and after Safari is used. 120 is 1.14x the slowest run.
+    timeout-minutes: 120
     concurrency:
       group: promptly-ci-ios-e2e-${{ github.ref }}
       cancel-in-progress: false
