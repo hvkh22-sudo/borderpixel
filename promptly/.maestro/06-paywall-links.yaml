@@ -2,8 +2,9 @@
 # the app (browser), then the app is brought back with its paywall still open. Does not check the
 # page content (the URLs being served is a separate check).
 # NEW: tag `new` runs it in the "new flows" step (gating on Android, non-gating on iOS). On iOS it is
-# the job's first flow to open Safari, so ios-e2e.sh opens and closes Safari once before that step
-# (6171cf5: Safari's first launch here took the whole 15 s wait and the next wait failed behind it).
+# the job's first flow to open Safari, so ios-e2e.sh opens Safari once before that step and leaves it
+# running (6171cf5: Safari's first launch here took the whole 15 s wait and the next wait failed behind
+# it; with Safari closed again after the warm-up, the Terms tap still took up to 12.9 s of 15).
 # Drop the tag (and fold it into 06) only after it has passed there.
 appId: app.promptly.placeholder
 tags:

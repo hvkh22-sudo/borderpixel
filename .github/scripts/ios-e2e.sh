@@ -74,13 +74,16 @@ if grep -qx '  - new' .maestro/*.yaml; then
   # Safari warm-up: 06-paywall-links is the job's first flow to open Safari, and on 6171cf5 Safari's
   # first launch took the whole 15 s wait (notVisible paywall-title ended at 15.1 s of 15) and left the
   # simulator slow behind it (launchApp 13.4 s, then the 15 s visible wait ran 33.6 s and failed with
-  # the paywall on screen). Open the app's own terms page once here and close Safari, so the flow
-  # measures the app's links rather than Safari's first run. The timeouts stay as they are.
+  # the paywall on screen). Open the app's own terms page once here, so the flow measures the app's
+  # links rather than Safari's first run. Safari is left running in the background: when this step
+  # closed it (faf6248, 0586205, 9fa372a), the flow's Terms tap started Safari again from cold and
+  # took up to 12.9 s of 15, while its Privacy tap, which finds Safari already running, stayed under
+  # 7.5 s every time. 06-paywall-links itself always left Safari running for the flows and tours after
+  # it, so this adds no new state. The timeouts stay as they are.
   SW0=$(date +%s)
   xcrun simctl openurl "$UDID" "https://hvkh22-sudo.github.io/borderpixel/apps/promptly/terms/" \
     || echo "::warning::Safari warm-up: could not open the terms page"
   sleep 15
-  xcrun simctl terminate "$UDID" com.apple.mobilesafari || echo "Safari warm-up: Safari was not running"
   echo "Safari warm-up: $(( $(date +%s) - SW0 ))s"
   if maestro --device "$UDID" test .maestro/ --include-tags new --format junit --output e2e-ios/junit/new.xml --test-output-dir e2e-ios/out-new; then
     echo "new flows on iOS: PASS"
