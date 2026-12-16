@@ -69,7 +69,9 @@ describe('host-tools.sh', () => {
     for (const t of ['convert', 'ffmpeg', 'ffprobe']) fake(t, 'exit 0');
     const start = run(['start', 'imagemagick', 'ffmpeg']);
     expect(start.stdout).toContain('host tools: already installed (imagemagick ffmpeg)');
-    expect(run(['wait', '5']).stdout).toContain('host tools: ready (install took 0s; waited 0s here)');
+    // `waited` is two `date +%s` readings, so it reads 1 s when they straddle a second boundary (CI run
+    // 49749160721). Either value shows no 5 s poll ran; "install took 0s" is the fixed "0 0" from start.
+    expect(run(['wait', '5']).stdout).toMatch(/host tools: ready \(install took 0s; waited [01]s here\)/);
     expect(aptCalls()).toBe('');
   });
 
