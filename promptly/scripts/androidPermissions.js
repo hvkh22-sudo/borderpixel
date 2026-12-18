@@ -4,7 +4,7 @@
  * app.json, data-safety-android.md section 4 and store-compliance C9 say.
  *
  * The merged manifest exists only after the Gradle build, so the android CI job runs this on the
- * runner (step "Android permissions in the merged manifest (C9, report only)"):
+ * runner (step "Android permissions in the merged manifest (C9)"):
  *   node scripts/androidPermissions.js <merged AndroidManifest.xml>
  * It prints every <uses-permission> (and <uses-permission-sdk-23>) with its maxSdkVersion and exits 1
  * when it finds:
@@ -17,11 +17,10 @@
  *   - any permission not in the expected set below.
  * Expected permissions that are absent are printed as a note only (fewer permissions is never a problem).
  *
- * The expected set was written before the first CI record of the merged manifest: app.json's
- * android.permissions plus what the installed libraries' manifests declare (node_modules) plus two
- * guesses for Google Play Billing (react-native-purchases) and androidx.core. That is why the CI step is
- * continue-on-error for now: after the first record, make EXPECTED the recorded list (with the run ID
- * in data-safety-android.md section 4) and remove continue-on-error.
+ * The expected set is the list recorded on CI (promptly-ci run 50210873953, android job 154854786876,
+ * commit 1ac6c46: 14 permissions, no AD_ID, no READ_MEDIA_*, no FOREGROUND_SERVICE_*), also in
+ * data-safety-android.md section 4. The CI step gates since then: a new permission fails the job until
+ * it is added here on purpose (and to the disclosure if it needs one).
  * The Jest test (scripts/__tests__/androidPermissions.test.js) runs the same comparison on fixtures.
  */
 const fs = require('fs');
@@ -40,13 +39,19 @@ const EXPECTED = [
   { name: 'android.permission.VIBRATE', source: 'expo-haptics' },
   { name: 'android.permission.READ_EXTERNAL_STORAGE', maxSdk: STORAGE_MAX_SDK, source: 'expo-media-library, expo-file-system' },
   { name: 'android.permission.WRITE_EXTERNAL_STORAGE', maxSdk: STORAGE_MAX_SDK, source: 'expo-media-library, expo-file-system' },
-  // Not confirmed yet (no merged manifest seen): Google Play Billing, through react-native-purchases.
-  { name: 'com.android.vending.BILLING', source: 'Google Play Billing (react-native-purchases), unconfirmed' },
-  { name: 'android.permission.ACCESS_NETWORK_STATE', source: 'Google Play Billing (react-native-purchases), unconfirmed' },
+  { name: 'com.android.vending.BILLING', source: 'Google Play Billing (react-native-purchases)' },
+  { name: 'android.permission.ACCESS_NETWORK_STATE', source: 'Google Play Billing (react-native-purchases)' },
+  // androidx.biometric 1.1.0, through expo-secure-store (node_modules/expo-secure-store/android/build.gradle).
+  // Normal permissions; the app never shows a biometric prompt.
+  { name: 'android.permission.USE_BIOMETRIC', source: 'androidx.biometric (expo-secure-store)' },
+  { name: 'android.permission.USE_FINGERPRINT', source: 'androidx.biometric (expo-secure-store)' },
+  // Normal permission; the declaring library is not identified from node_modules (the CI step prints the
+  // manifest-merger blame lines for every permission to find it).
+  { name: 'android.permission.WAKE_LOCK', source: 'a merged library (see the CI blame lines)' },
   // expo-application depends on com.android.installreferrer:installreferrer:2.2, which declares it.
   { name: 'com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE', source: 'expo-application (installreferrer 2.2)' },
   // androidx.core declares and uses <package>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION for its receivers.
-  { pkgSuffix: '.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION', source: 'androidx.core, unconfirmed' },
+  { pkgSuffix: '.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION', source: 'androidx.core' },
 ];
 
 const full = (p) => (p.includes('.') ? p : `android.permission.${p}`);

@@ -133,23 +133,26 @@ jobs:
       # C9: every <uses-permission> in the merged release manifest (name and maxSdkVersion), compared
       # with the expected set in scripts/androidPermissions.js; AD_ID (Advertising ID, F8),
       # READ_MEDIA_*, FOREGROUND_SERVICE_*, storage permissions without maxSdkVersion <= 32 and anything
-      # not in the expected set are flagged (AD_ID with ::warning::), and the script exits 1. REPORT
-      # ONLY for now: the real merged list has never been seen, so the expected set is a guess from
-      # app.json and the installed libraries' manifests. After the first CI record, set the expected set
-      # to the recorded list (data-safety-android.md section 4, store-compliance C9) and remove
-      # continue-on-error, so a new permission fails the job. It never removes a permission.
+      # not in the expected set are flagged (AD_ID with ::warning::), and the script exits 1. Gating
+      # since 2026-12-18: the expected set is the list recorded on run 50210873953 (job 154854786876;
+      # data-safety-android.md section 4, store-compliance C9), so a new permission fails the job until
+      # it is added on purpose. It never removes a permission. Before the check it prints the
+      # manifest merger's blame lines (which library added each permission), report only.
       # Runs whenever the build passed, even when the gating B121 step above failed (the build that
       # changed the manifest is the one whose permission list matters); same manifest choice as B121.
-      - name: Android permissions in the merged manifest (C9, report only)
+      - name: Android permissions in the merged manifest (C9)
         if: ${{ !cancelled() && steps.assemble.outcome == 'success' }}
-        continue-on-error: true
         run: |
+          for R in $(find android/app/build/outputs/logs -iname 'manifest-merger*release*report.txt' 2>/dev/null); do
+            echo "--- where each permission comes from ($R)"
+            grep -A1 '^uses-permission' "$R" | grep -v '^--$' | sed 's/^/  /' || true
+          done
           C=$(find android/app/build/intermediates -path '*release*' -name AndroidManifest.xml -path '*merged_manifest*' 2>/dev/null | sort)
           echo "merged release manifests found:"; echo "$C" | sed 's/^/  /'
           M=$(echo "$C" | grep 'OverrideMaxSdkConflicts' | head -n 1)
           [ -n "$M" ] || M=$(echo "$C" | head -n 1)
           echo "checked: ${M:-none}"
-          [ -n "$M" ] || { echo "::warning::merged release manifest not found under android/app/build/intermediates"; exit 1; }
+          [ -n "$M" ] || { echo "::error::merged release manifest not found under android/app/build/intermediates"; exit 1; }
           node scripts/androidPermissions.js "$M"
       # B103: APK size in the job summary, whole file and per ABI, against scripts/apk-budget.json
       # (warns above budget, fails the job above budget + 10 %). After the upload, so the APK is kept

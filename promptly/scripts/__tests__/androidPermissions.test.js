@@ -37,6 +37,9 @@ const manifest = (extra = '') => `<?xml version="1.0" encoding="utf-8"?>
     <uses-permission android:name="com.android.vending.BILLING" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <uses-permission android:name="android.permission.USE_FINGERPRINT" />
     <permission android:name="${PKG}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" android:protectionLevel="signature" />
     <uses-permission android:name="${PKG}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" />
 ${extra}
@@ -60,6 +63,9 @@ describe('Android permissions in the merged manifest (C9)', () => {
       'com.android.vending.BILLING',
       'android.permission.ACCESS_NETWORK_STATE',
       'com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE',
+      'android.permission.WAKE_LOCK',
+      'android.permission.USE_BIOMETRIC',
+      'android.permission.USE_FINGERPRINT',
       `${PKG}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`,
     ]);
     expect(perms.find((p) => p.name.endsWith('READ_EXTERNAL_STORAGE')).maxSdkVersion).toBe(32);
@@ -126,8 +132,8 @@ describe('Android permissions in the merged manifest (C9)', () => {
     ]);
     const higher = manifest().replace(/(WRITE_EXTERNAL_STORAGE"\s*)android:maxSdkVersion="32"/, '$1android:maxSdkVersion="33"');
     expect(problemsOf(higher).map((x) => x.text)).toEqual(['android.permission.WRITE_EXTERNAL_STORAGE: expected maxSdkVersion <= 32, found 33']);
-    const extra = problemsOf(manifest('    <uses-permission android:name="android.permission.WAKE_LOCK" />'));
-    expect(extra.map((x) => x.text)).toEqual(['android.permission.WAKE_LOCK: not in the expected set (scripts/androidPermissions.js)']);
+    const extra = problemsOf(manifest('    <uses-permission android:name="android.permission.READ_PHONE_STATE" />'));
+    expect(extra.map((x) => x.text)).toEqual(['android.permission.READ_PHONE_STATE: not in the expected set (scripts/androidPermissions.js)']);
   });
 
   it('notes expected permissions that are absent without flagging them', () => {
@@ -167,13 +173,16 @@ describe('the android CI job runs it on the merged release manifest', () => {
   const steps = wf.jobs.android.steps;
   const at = (name) => steps.findIndex((s) => s.name === name);
 
-  it('after the build, report only until its first CI record', () => {
-    const i = at('Android permissions in the merged manifest (C9, report only)');
+  it('after the build, gating since its first CI record', () => {
+    const i = at('Android permissions in the merged manifest (C9)');
     expect(i).toBeGreaterThan(at('Assemble standalone test APK'));
     const step = steps[i];
     expect(step.run).toContain("-name AndroidManifest.xml -path '*merged_manifest*'");
     expect(step.run).toContain('node scripts/androidPermissions.js "$M"');
-    // First run: the real list has not been seen yet (promote after the first record).
-    expect(step['continue-on-error']).toBe(true);
+    // Gating since the first record (run 50210873953): a new permission fails the job.
+    expect(step['continue-on-error']).toBeUndefined();
+    expect(step.run).toContain('::error::merged release manifest not found');
+    // The merger's blame lines are printed first and can never fail the step.
+    expect(step.run).toMatch(/grep -A1 '\^uses-permission' "\$R" \| grep -v '\^--\$' \| sed 's\/\^\/  \/' \|\| true/);
   });
 });

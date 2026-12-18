@@ -94,7 +94,7 @@ describe('B121 gates the android job since its first CI record (N10)', () => {
 
   it("checks Expo's maxSdkVersion-override output by name, not whichever merged manifest sorts first (B121 and C9)", () => {
     const all = wf.jobs.android.steps;
-    const c9 = all.find((s) => s.name === 'Android permissions in the merged manifest (C9, report only)');
+    const c9 = all.find((s) => s.name === 'Android permissions in the merged manifest (C9)');
     const run = (script, files) => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'merged-manifest-'));
       try {
@@ -132,7 +132,7 @@ describe('B121 gates the android job since its first CI record (N10)', () => {
     const build = all.find((s) => s.name === 'Assemble standalone test APK');
     expect(build.id).toBe('assemble');
     const b121 = all.findIndex((s) => s.name === 'Android backup settings in the merged manifest (B121)');
-    for (const name of ['Android permissions in the merged manifest (C9, report only)', 'APK size (B103)']) {
+    for (const name of ['Android permissions in the merged manifest (C9)', 'APK size (B103)']) {
       const i = all.findIndex((s) => s.name === name);
       expect(i).toBeGreaterThan(b121);
       expect(all[i].if).toBe("${{ !cancelled() && steps.assemble.outcome == 'success' }}");
