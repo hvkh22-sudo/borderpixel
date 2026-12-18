@@ -50,8 +50,6 @@ xcrun simctl io "$UDID" screenshot e2e-ios/launch.png || true
 export MAESTRO_DRIVER_STARTUP_TIMEOUT=240000
 # The app's own log is read from here at the end (the whole run, not only its last minutes).
 LOG_START=$(date '+%Y-%m-%d %H:%M:%S')
-# B62: live capture of the app's navigation trace during the core run (flow 14 is in it).
-sh ../.github/scripts/ios-navtrace.sh start "$UDID" e2e-ios/navtrace.log
 # B63: --format junit writes e2e-ios/report.xml for the per-flow table in the job summary (report only).
 maestro --device "$UDID" test .maestro/ --exclude-tags camera,hebrew,tour,store,ios-flaky,selftest,new --format junit --output e2e-ios/report.xml --test-output-dir e2e-ios/out --debug-output e2e-ios/debug 2>&1 | tee e2e-ios/core.log
 CODE=${PIPESTATUS[0]}
@@ -60,12 +58,10 @@ if [ "$CODE" != 0 ] && grep -q "driver not ready in time" e2e-ios/core.log; then
   echo "Core flows: driver did not start, retrying once"
   CODE=0 ; maestro --device "$UDID" test .maestro/ --exclude-tags camera,hebrew,tour,store,ios-flaky,selftest,new --format junit --output e2e-ios/report.retry.xml --test-output-dir e2e-ios/out --debug-output e2e-ios/debug || CODE=$?
 fi
-sh ../.github/scripts/ios-navtrace.sh stop e2e-ios/navtrace.log
 echo "core flows exit: $CODE"
 # B62 follow-up: flow 14 failed once here (acc191c) with the link's alert confirmed and no screen
 # shown; print what iOS and the app logged about the URL, while the window is still fresh.
 [ "$CODE" = 0 ] || sh ../.github/scripts/ios-link-log.sh "$UDID" "$LOG_START"
-[ "$CODE" = 0 ] || sh ../.github/scripts/ios-navtrace.sh show e2e-ios/navtrace.log "$UDID" "$LOG_START"
 # Keep whatever Maestro wrote to its default location for the core flows before the tours add more.
 if [ -d ~/.maestro/tests ]; then cp -R ~/.maestro/tests e2e-ios/maestro-home || true; fi
 

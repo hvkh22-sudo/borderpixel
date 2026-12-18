@@ -6,12 +6,10 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppErrorScreen } from '../components/AppErrorScreen';
-import { NavTrace } from '../components/NavTrace';
 import { createSheetDetents } from '../components/sheetDetents';
 import { useBootstrap } from '../hooks/useBootstrap';
 import { t } from '../localization/i18n';
 import { installGlobalErrorHandler, logDiagnostic } from '../services/diagnosticsLog';
-import { navTrace } from '../services/navTrace';
 import { ThemeProvider, useTheme } from '../theme/ThemeProvider';
 
 // A deep link opened with the app closed (promptly://paywall, …/record/<id>) still gets Home under it,
@@ -21,8 +19,6 @@ export const unstable_settings = { initialRouteName: 'index' };
 // There is no crash reporter: uncaught JS errors go to the local diagnostics log (B35), which the user
 // can copy from Help. Installed when the app's JS loads, before any screen can throw.
 installGlobalErrorHandler();
-// B62 trace, positive control: proves on CI that the trace lines reach the captured log at all.
-navTrace('boot');
 
 function Navigator() {
   const { colors, dark } = useTheme();
@@ -38,13 +34,7 @@ function Navigator() {
   return (
     <>
       <StatusBar style={dark ? 'light' : 'dark'} />
-      <NavTrace />
       <Stack
-        // B62 trace: native transitions (iOS: viewWillAppear / viewDidAppear), route names only.
-        screenListeners={({ route }) => ({
-          transitionStart: (e) => navTrace(`transition-start ${route.name} closing=${e.data.closing}`),
-          transitionEnd: (e) => navTrace(`transition-end ${route.name} closing=${e.data.closing}`),
-        })}
         screenOptions={{
           headerStyle: { backgroundColor: colors.background },
           headerTintColor: colors.text,

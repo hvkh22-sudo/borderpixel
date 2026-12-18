@@ -22,8 +22,10 @@ onFlowComplete:
   # present the export form sheet, its modal updates stay blocked and the Create sheet will not open
   # either (an app bug: later sheets fail until a relaunch); if Create opens, the link most likely never
   # reached the app. The screenshots tell which (print-failure-shots.sh prints them). On d79e169 the
-  # link had reached the app (the tap showed the export sheet), so the navigation trace printed by
-  # ios-navtrace.sh now carries the timing.
+  # link had reached the app (the tap showed the export sheet). A temporary navigation trace
+  # ([navtrace]) was added for B62 and removed after B62 closed without a proven cause (flow 14 passed
+  # 60/60 rounds in stress run 50206160131 after 60/60 in earlier stress runs, and every gating core
+  # run since d79e169).
   - runFlow:
       when:
         true: ${output.flow14Done !== true}
