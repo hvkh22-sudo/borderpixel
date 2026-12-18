@@ -860,6 +860,12 @@ describe('selftest-ios.sh gates (IOS-GATES)', () => {
     expect(runSelftest({ report: null, stale: PASS_REPORT }).gate('selftest-report')).toBe('1');
   });
 
+  it('fails the report gate on an unfinished report (PASS so far, a step still running)', () => {
+    const r = runSelftest({ report: 'media self-test (ios): PASS\nPASS input\nSKIP burnIn\n(running: mux)\n' });
+    expect(r.gate('selftest-report')).toBe('1');
+    expect(r.r.stdout).toContain('unfinished');
+  });
+
   it('fails the host check gate when ffmpeg ran and the check did not pass; the flow gate keeps its own result', () => {
     const { r, gate } = runSelftest({ flowRc: 1, host: 'FAIL host:mux: no audio stream\nhost check: FAIL 1' });
     expect(r.status).toBe(0);

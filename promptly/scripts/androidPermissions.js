@@ -43,6 +43,8 @@ const EXPECTED = [
   // Not confirmed yet (no merged manifest seen): Google Play Billing, through react-native-purchases.
   { name: 'com.android.vending.BILLING', source: 'Google Play Billing (react-native-purchases), unconfirmed' },
   { name: 'android.permission.ACCESS_NETWORK_STATE', source: 'Google Play Billing (react-native-purchases), unconfirmed' },
+  // expo-application depends on com.android.installreferrer:installreferrer:2.2, which declares it.
+  { name: 'com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE', source: 'expo-application (installreferrer 2.2)' },
   // androidx.core declares and uses <package>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION for its receivers.
   { pkgSuffix: '.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION', source: 'androidx.core, unconfirmed' },
 ];

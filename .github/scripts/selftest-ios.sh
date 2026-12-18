@@ -45,7 +45,13 @@ else
   : > e2e-ios/selftest/host-check-not-run
 fi
 REPORT=0
-grep -q '^media self-test (ios): PASS' e2e-ios/selftest/report.txt 2>/dev/null || { REPORT=1; echo "self-test gate: the app's report is missing or not PASS"; }
+# The app rewrites report.txt before each native step with the summary so far plus a "(running: <step>)"
+# line, so a crash or hang mid-step can leave a PASS first line: an unfinished report fails the gate.
+if ! grep -q '^media self-test (ios): PASS' e2e-ios/selftest/report.txt 2>/dev/null; then
+  REPORT=1; echo "self-test gate: the app's report is missing or not PASS"
+elif grep -q '^(running:' e2e-ios/selftest/report.txt; then
+  REPORT=1; echo "self-test gate: the app's report is unfinished (a step was still running)"
+fi
 echo "media self-test report (gating): $([ "$REPORT" = 0 ] && echo PASS || echo FAIL)"
 echo "$REPORT" > e2e-ios/gates/selftest-report
 exit 0

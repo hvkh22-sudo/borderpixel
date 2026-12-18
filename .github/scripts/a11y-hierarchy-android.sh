@@ -35,7 +35,7 @@ for s in home setup record settings; do
     echo "::warning::B87 hierarchy step: ${BUDGET}s budget used up; screens from '$s' on skipped (report only)"
     break
   fi
-  if timeout "$(capped 180)" maestro test ".maestro/a11y/$s.yaml" --test-output-dir "$OUT_DIR/out-a11y" > "$OUT_DIR/a11y/$s-flow.log" 2>&1; then
+  if timeout -k 20 "$(capped 180)" maestro test ".maestro/a11y/$s.yaml" --test-output-dir "$OUT_DIR/out-a11y" > "$OUT_DIR/a11y/$s-flow.log" 2>&1; then
     echo "a11y $s: screen reached"
   else
     echo "a11y $s: navigation flow failed or was cut by the budget (non-gating); dumping whatever is on screen. Last lines:"
@@ -45,7 +45,7 @@ for s in home setup record settings; do
     echo "::warning::B87 hierarchy step: ${BUDGET}s budget used up; no dump of '$s', screens from '$s' on skipped (report only)"
     break
   fi
-  if timeout "$(capped 90)" maestro hierarchy > "$OUT_DIR/a11y/$s.json" 2> "$OUT_DIR/a11y/$s.err"; then
+  if timeout -k 20 "$(capped 90)" maestro hierarchy > "$OUT_DIR/a11y/$s.json" 2> "$OUT_DIR/a11y/$s.err"; then
     ARGS="$ARGS $s=$OUT_DIR/a11y/$s.json"
   else
     echo "::warning::B87: maestro hierarchy failed or was cut by the budget on '$s' (report only):"

@@ -36,6 +36,7 @@ const manifest = (extra = '') => `<?xml version="1.0" encoding="utf-8"?>
     <!-- <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" /> -->
     <uses-permission android:name="com.android.vending.BILLING" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE" />
     <permission android:name="${PKG}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" android:protectionLevel="signature" />
     <uses-permission android:name="${PKG}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" />
 ${extra}
@@ -58,6 +59,7 @@ describe('Android permissions in the merged manifest (C9)', () => {
       'android.permission.VIBRATE',
       'com.android.vending.BILLING',
       'android.permission.ACCESS_NETWORK_STATE',
+      'com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE',
       `${PKG}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`,
     ]);
     expect(perms.find((p) => p.name.endsWith('READ_EXTERNAL_STORAGE')).maxSdkVersion).toBe(32);

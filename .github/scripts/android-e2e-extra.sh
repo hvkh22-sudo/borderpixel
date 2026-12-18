@@ -74,7 +74,7 @@ result() {
 # An optional third argument caps the flow at that many seconds (`timeout`; report-only steps).
 flow() {
   name=$1 ; file=$2
-  if [ -n "$3" ]; then set -- timeout "$3"; else set --; fi
+  if [ -n "$3" ]; then set -- timeout -k 20 "$3"; else set --; fi
   if "$@" maestro test "$file" --test-output-dir "$OUT/out-$name" --debug-output "$OUT/debug-$name"; then return 0; fi
   adb exec-out screencap -p > "$OUT/screenshot-$name-failure.png"
   FAILED_DIRS="$FAILED_DIRS $OUT/debug-$name $OUT/out-$name"
@@ -84,11 +84,12 @@ FAILED_DIRS=""
 # Time budget for the report-only steps after the gated ones (B107, B87, the tours, the cold start):
 # they share a deadline EXTRA_DEADLINE_S seconds (default 2100 = 35 min) after this script started.
 # Each runs under `timeout` with what is left (or its own cap, if smaller) and is skipped, with a
-# SKIPPED result line, when fewer than EXTRA_MIN_LEFT_S (default 60) seconds are left. So a slow or
-# hanging tour, or an apt stall at the host-tools wait, cannot push the job past its 45-minute limit
-# once every gate is decided: the runner would kill the script before the gate table and exit code.
-# Normal runs: the whole job about 26.5 of 45 min; the emulator boot and setup before the script
-# and the artifact upload after it are the rest of the 45.
+# SKIPPED result line, when fewer than EXTRA_MIN_LEFT_S (default 60) seconds are left; `timeout -k 20`
+# also kills a step that ignores SIGTERM. So a slow or hanging tour, or an apt stall at the host-tools
+# wait, does not push the job past its 45-minute limit once every gate is decided (the runner would
+# kill the script before the gate table and exit code), as long as setup before the script and the
+# upload after it stay under about 9 min together: measured 1.7-2.0 min and about 0.5 min (runs up to
+# 49773486685), so the worst case is about 38 of 45 min. The deadline counts from the script's start.
 T0=$(date +%s)
 DEADLINE_S=${EXTRA_DEADLINE_S:-2100}
 MIN_LEFT_S=${EXTRA_MIN_LEFT_S:-60}
@@ -359,7 +360,7 @@ fi
 # The tours clear the app's data (08-tour.yaml), so they run after every check above. dark-android.sh
 # resets night mode and the font scale when it ends; reset again here in case the budget cut it off.
 if in_budget "Tours 08 (dark, font scale 1.3 and 2.0)"; then
-  timeout "$(capped 1200)" sh ../.github/scripts/dark-android.sh "$OUT" \
+  timeout -k 20 "$(capped 1200)" sh ../.github/scripts/dark-android.sh "$OUT" \
     || echo "::warning::android-e2e-extra: the tours were stopped by the time budget (report only)"
   adb shell cmd uimode night no ; adb shell settings put system font_scale 1.0
   TOURS=""
@@ -369,7 +370,7 @@ if in_budget "Tours 08 (dark, font scale 1.3 and 2.0)"; then
   result "Tours 08 (dark, font scale 1.3 and 2.0)" "${TOURS#, } screenshot(s), report only"
 fi
 if in_budget "Cold start (am start -W, median of 5)"; then
-  timeout "$(capped 300)" sh ../.github/scripts/startup-android.sh | tee "$OUT/startup.txt"
+  timeout -k 20 "$(capped 300)" sh ../.github/scripts/startup-android.sh | tee "$OUT/startup.txt"
   COLD=$(sed -n 's/^cold start median: //p' "$OUT/startup.txt" | tail -n 1)
   result "Cold start (am start -W, median of 5)" "${COLD:-no result (see the log above)}, report only"
 fi

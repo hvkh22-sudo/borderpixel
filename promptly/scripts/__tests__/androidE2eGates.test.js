@@ -306,8 +306,8 @@ describe('promptly-ci.yml job layout (N1, N2, N9)', () => {
     const e2e = code(read('.github/scripts/android-e2e.sh'));
     const extra = code(read('.github/scripts/android-e2e-extra.sh'));
     expect(e2e).not.toMatch(/dark-android\.sh|startup-android\.sh|e2e\/dark|e2e\/bigfont|e2e\/font2x/);
-    expect(extra).toContain('timeout "$(capped 1200)" sh ../.github/scripts/dark-android.sh "$OUT" \\\n');
-    expect(extra).toMatch(/^ {2}timeout "\$\(capped 300\)" sh \.\.\/\.github\/scripts\/startup-android\.sh \| tee "\$OUT\/startup\.txt"$/m);
+    expect(extra).toContain('timeout -k 20 "$(capped 1200)" sh ../.github/scripts/dark-android.sh "$OUT" \\\n');
+    expect(extra).toMatch(/^ {2}timeout -k 20 "\$\(capped 300\)" sh \.\.\/\.github\/scripts\/startup-android\.sh \| tee "\$OUT\/startup\.txt"$/m);
     // After every gated check: the tours clear the app's data.
     expect(extra.indexOf('dark-android.sh')).toBeGreaterThan(extra.indexOf('B56 import $t'));
     // android-e2e keeps its 60-minute limit (no timeout raise) and the Play captures frame-play reads.
