@@ -95,6 +95,9 @@ function sandbox() {
 function pathWithout(box, missing) {
   const shadow = path.join(box.dir, 'shadow-bin');
   fs.mkdirSync(shadow);
+  // Names already linked. Not fs.existsSync: it follows the link, so a dangling host link (CI has
+  // one in /usr/bin, which also appears as /bin) would read as absent and be linked twice (EEXIST).
+  const linked = new Set();
   for (const d of process.env.PATH.split(path.delimiter)) {
     let names = [];
     try {
@@ -103,7 +106,8 @@ function pathWithout(box, missing) {
       continue;
     }
     for (const n of names) {
-      if (missing.includes(n) || fs.existsSync(path.join(shadow, n))) continue;
+      if (missing.includes(n) || linked.has(n)) continue;
+      linked.add(n);
       fs.symlinkSync(path.join(d, n), path.join(shadow, n));
     }
   }
