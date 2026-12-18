@@ -83,5 +83,5 @@ Legend: ✅ verified · 🟡 implemented, not verified on device · ⬜ not star
 - Free-tier AI abuse: App Attest / Play Integrity verification implemented server + client, unit-tested (Apple's published attestation example, fake ES256 assertions, Play verdict fixtures) and run in local workerd; **not tested on devices or against the live Google API**. `INTEGRITY_MODE=report` (log only) until verified; switch to `enforce` before free-tier AI goes live.
 
 ## Store readiness
-⬜ name · 🟡 original icon generated (`scripts/generate-icons.py`), not reviewed on a home screen · 🟡 listing drafts · 🟡 privacy policy draft ·
-⬜ products configured · ⬜ privacy labels/data safety form · ⬜ support channel.
+⬜ name · 🟡 original icon generated (`scripts/generate-icons.py`); reviewed on the iOS Simulator home screen and the Android emulator launcher, light and dark (B108, promptly-ci run 49773486685: ios-e2e job 153348175952, android-e2e-extra job 153349778564; decoded from the log SHOT blocks on 2026-12-18): the mark is centred and inside the adaptive-icon circle, legible in both modes; iOS shows the same icon in dark mode (no dark variant, which iOS does not require). Not seen on a phone · 🟡 listing drafts · 🟡 privacy policy draft ·
+⬜ products configured · ⬜ privacy labels/data safety form · 🟡 support channel (decided: the founder's address; the support page is not live yet).

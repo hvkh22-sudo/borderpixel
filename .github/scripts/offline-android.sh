@@ -1,6 +1,7 @@
 #!/bin/sh
-# Offline pass on the Android emulator (B48). NEW, NON-GATING: it has never run on CI, so it always
-# exits 0 and the log is the result ("offline <flow>: PASS/FAIL"); promote it only after green runs.
+# Offline pass on the Android emulator (B48). NON-GATING: it always exits 0 and the log is the result
+# ("offline <flow>: PASS/FAIL"). On promptly-upgrade runs 49176160130 and 49214478764 (12-14):
+# 3 of 4 (06-paywall failed) then 4 of 4. Promote it only after a longer record of green runs (docs/plans/2026-12-13-e2e-gating-tally.md).
 # Turns Wi-Fi and mobile data off, runs flows 01, 06 and 13 and the offline paywall check
 # (.maestro/offline/paywall-offline.yaml), then turns the network back on, also when a flow fails or
 # the script is interrupted.

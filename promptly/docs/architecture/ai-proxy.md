@@ -103,8 +103,9 @@ Native setup (no config plugin exists in `@expo/app-integrity` 58.0.2, so nothin
     gives an empty iOS entitlements mod result, so prebuild does **not** add the entitlement today. CI now
     reports it on every iOS build: step "App Attest entitlement after prebuild (report only)" in
     `promptly-ci.yml` ios-build (`.github/scripts/appattest-entitlement.py`) prints PRESENT or MISSING as
-    a notice and in the job summary, and never fails the job. CI result: pending the first run with that
-    step (expected: MISSING). Before AI is turned on: the founder enables the App Attest capability on the
+    a notice and in the job summary, and never fails the job. CI result (2026-12-18 check): MISSING, as expected
+    (promptly-ci run 49773486685 on 60c82d3, ios-build job 153337947373: "MISSING in
+    ios/Promptly/Promptly.entitlements (keys: none)"). Before AI is turned on: the founder enables the App Attest capability on the
     App ID (F2), then add `"ios": { "entitlements": { "com.apple.developer.devicecheck.appattest-environment": "production" } }`
     to `app.json` and check that the CI step says PRESENT. Not added now: it changes the signed app's
     capabilities and would need the App ID capability first.

@@ -1,6 +1,6 @@
 #!/bin/sh
-# Upgrade path on the Android emulator (B52). NEW, NON-GATING: it has never run on CI;
-# promptly-upgrade.yml reports its result without failing (see that file).
+# Upgrade path on the Android emulator (B52). NON-GATING: promptly-upgrade.yml reports its result
+# without failing (see that file). PASS on runs 49176160130 and 49214478764 (12-14).
 #   1. clean-install the OLDER test APK (../apk-old) and create a script with it (upgrade/before.yaml);
 #   2. `adb install -r` the NEWER test APK (../apk-new) over it, which keeps the app's data, as a
 #      store update does;
