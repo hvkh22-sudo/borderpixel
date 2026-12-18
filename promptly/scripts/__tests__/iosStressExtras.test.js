@@ -352,10 +352,20 @@ exit 0
       timeout: 90000,
     });
 
-  it('runs both by default before the probe, prints their lines and writes them to the summary', () => {
+  it('runs only the cold start by default (the a11y sweep hung on its first CI run), before the probe', () => {
+    const env = setup();
+    const r = stress(env, {});
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('extras: startup\n');
+    expect(r.stdout).toMatch(/^iOS cold start median: \d+ ms \(simulator, not a phone\)$/m);
+    expect(r.stdout).not.toContain('unlabeled clickables in total');
+    expect(r.stdout.indexOf('iOS cold start median')).toBeLessThan(r.stdout.indexOf('=== part 1'));
+  });
+
+  it('runs both when asked (extras "startup a11y"), before the probe, prints their lines and writes them to the summary', () => {
     const env = setup();
     const summary = path.join(tmp, 'summary.md');
-    const r = stress(env, { GITHUB_STEP_SUMMARY: summary });
+    const r = stress(env, { GITHUB_STEP_SUMMARY: summary, STRESS_EXTRAS: 'startup a11y' });
     expect(r.status).toBe(0);
     const out = r.stdout;
     expect(out).toContain('extras: startup a11y');
@@ -379,7 +389,7 @@ exit 0
 
   it('cannot change the exit code: a step that fails or crashes is reported and the run goes on', () => {
     const env = setup({ 'startup-ios.sh': 'echo half a result\nexit 7\n', 'a11y-hierarchy-ios.sh': 'kill -9 $$\n' });
-    const r = stress(env);
+    const r = stress(env, { STRESS_EXTRAS: 'startup a11y' });
     expect(r.status).toBe(0);
     expect(r.stdout).toContain('::warning::extra startup ended with exit 7 (report only; the stress run goes on)');
     expect(r.stdout).toContain('::warning::extra a11y ended with exit 137 (report only; the stress run goes on)');
@@ -395,7 +405,7 @@ exit 0
     expect(r.stdout).not.toContain('unlabeled clickables in total');
     r = stress(env, { STRESS_EXTRAS: 'speed' });
     expect(r.stdout).toContain('unknown extra "speed" skipped');
-    r = stress(env, { STRESS_DEADLINE: String(Math.floor(Date.now() / 1000) - 1) });
+    r = stress(env, { STRESS_EXTRAS: 'startup a11y', STRESS_DEADLINE: String(Math.floor(Date.now() / 1000) - 1) });
     expect(r.status).toBe(0);
     expect(r.stdout).toContain('time budget (STRESS_DEADLINE) used up: skipped extra startup');
     expect(r.stdout).toContain('time budget (STRESS_DEADLINE) used up: skipped extra a11y');
@@ -406,11 +416,11 @@ exit 0
       expect(code(read(`.github/scripts/${f}`))).not.toMatch(/startup-ios\.sh|a11y-hierarchy-ios\.sh/);
     }
     const wf = yaml.load(read('.github/workflows/promptly-ios-stress.yml'));
-    expect(wf.on.workflow_dispatch.inputs.extras.default).toBe('startup a11y');
+    expect(wf.on.workflow_dispatch.inputs.extras.default).toBe('startup');
     const step = wf.jobs['ios-stress'].steps.find((s) => s.name === 'Stress on iOS Simulator');
-    expect(step.env.STRESS_EXTRAS).toBe("${{ inputs.extras || 'startup a11y' }}");
+    expect(step.env.STRESS_EXTRAS).toBe("${{ inputs.extras || 'startup' }}");
     expect(step.run).toContain('[[ "$STRESS_EXTRAS" =~ ^[a-z0-9\\ ]+$ ]]');
-    expect(read('.github/scripts/ios-stress.sh')).toContain('EXTRAS=${STRESS_EXTRAS:-startup a11y}');
+    expect(read('.github/scripts/ios-stress.sh')).toContain('EXTRAS=${STRESS_EXTRAS:-startup}');
     expect(wf.on.push.paths).toEqual(
       expect.arrayContaining([
         '.github/scripts/startup-ios.sh',

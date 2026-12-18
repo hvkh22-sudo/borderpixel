@@ -49,8 +49,8 @@ on:
         description: Tap-probe pairs, space-separated target:mode (empty = all five; e.g. only the immediate ones to count taps for B109)
         default: ''
       extras:
-        description: Report-only measures before the probe, space-separated (startup = B104 cold start, a11y = B87-ios unlabeled clickables; none = skip both)
-        default: 'startup a11y'
+        description: Report-only measures before the probe, space-separated (startup = B104 cold start, a11y = B87-ios unlabeled clickables, off by default since its first run hung; none = skip both)
+        default: 'startup'
 
 permissions:
   contents: read
@@ -108,7 +108,7 @@ jobs:
           SUITE_ROUNDS: ${{ inputs.suite_rounds || '3' }}
           FLOW14_ROUNDS: ${{ inputs.flow14_rounds || '20' }}
           STRESS_PROBE_RUNS: ${{ inputs.probe_runs }}
-          STRESS_EXTRAS: ${{ inputs.extras || 'startup a11y' }}
+          STRESS_EXTRAS: ${{ inputs.extras || 'startup' }}
         run: |
           # Time budget: no new Maestro run starts after minute 145 of this step, so the last one (the
           # longest so far: a 956 s probe run, 49176160037) and the artifact upload end before the job

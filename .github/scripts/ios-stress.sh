@@ -1,11 +1,14 @@
 #!/bin/bash
 # iOS simulator stress run (workflow promptly-ios-stress). All parts report only:
 #  0. two short report-only measures first, so a run that later hits the time budget still has them
-#     (STRESS_EXTRAS, workflow input extras; default "startup a11y", "none" skips both):
+#     (STRESS_EXTRAS, workflow input extras; default "startup", "startup a11y" runs both, "none" skips both):
 #     startup  B104 iOS cold start, median of 5 launches to the app's first-render log line
 #              (startup-ios.sh, at most about 3 min; INCONCLUSIVE when the app predates the marker);
 #     a11y     B87-ios unlabeled clickables on Home, Setup, Record and Settings from `maestro
-#              hierarchy` (a11y-hierarchy-ios.sh, capped at 8 min), then the app's data is cleared
+#              hierarchy` (a11y-hierarchy-ios.sh, capped at 8 min), then the app's data is cleared.
+#              Off by default: on its first run (push run 50229916444) `maestro hierarchy` hung on Home
+#              and was killed, the step used 641 s with no result, and the tap probe right after it
+#              failed with no tap steps. Dispatch with extras 'startup a11y' to try it.
 #              (at most 2 min) so part 1 starts from a fresh app as before;
 #  1. the tap probe (.maestro/diag/ios-tap-probe.yaml, B109): Home's Settings button in three modes,
 #     plus `create-blank` (create sheet -> editor) and `onboarding-start` (cleared data -> Home), each
@@ -21,7 +24,7 @@
 # is skipped and the skip is printed and written to the summary.
 # Usage: ios-stress.sh <udid> <probe rounds per mode and target> <suite rounds> [<flow 14 rounds>]
 # Optional STRESS_PROBE_RUNS: space-separated target:mode pairs for part 1 (default all five).
-# Optional STRESS_EXTRAS: the part 0 measures to run, space-separated (default "startup a11y").
+# Optional STRESS_EXTRAS: the part 0 measures to run, space-separated (default "startup").
 UDID=$1; PROBE=${2:-20}; SUITE=${3:-3}; FLOW14=${4:-20}
 DEADLINE=${STRESS_DEADLINE:-}
 cd "$(dirname "$0")/../../promptly" || exit 0
@@ -32,7 +35,7 @@ summary() { if [ -n "$GITHUB_STEP_SUMMARY" ]; then cat >> "$GITHUB_STEP_SUMMARY"
 echo "=== part 0: report-only extras (B104 cold start, B87-ios unlabeled clickables)"
 # Neither can change this script's exit code: each step script ends with `exit 0`, and a crash of one
 # (any non-zero status) is printed here and the run goes on. Both bound their own time (see each script).
-EXTRAS=${STRESS_EXTRAS:-startup a11y}
+EXTRAS=${STRESS_EXTRAS:-startup}
 echo "extras: $EXTRAS"
 EXTRA_ROWS=""
 set -f
