@@ -42,7 +42,14 @@ echo "--- Core flows in Hebrew (01, 06, 10, 15; gating)"
 for f in 01-first-run 06-paywall 10-ai-hidden 15-settings-persist; do
   KIND=gating
   if maestro test .maestro/$f.yaml --test-output-dir e2e/out-he-core; then RC=0; echo "Hebrew $f on Android: PASS"
-  else RC=1; echo "Hebrew $f on Android: FAIL ($KIND)"; adb exec-out screencap -p > "e2e/he/screenshot-he-$f-failure.png"; fi
+  else RC=1; echo "Hebrew $f on Android: FAIL ($KIND)"; adb exec-out screencap -p > "e2e/he/screenshot-he-$f-failure.png"
+    # Diagnostics only (no retry): 9de22aa's Hebrew 01 failed with the app still on its splash screen ~90 s
+    # after a clear-state launch, and the log had nothing to say why. Print the failing steps and the live
+    # capture's app-start, JS and ANR lines from around the failure (android-e2e.sh writes e2e/logcat.txt).
+    sh ../.github/scripts/print-e2e-diagnostics.sh e2e/out-he-core
+    echo "--- logcat around the failure (app start, JS, ANR; last 80 matching lines of e2e/logcat.txt)"
+    grep -E "ActivityTaskManager: (START|Displayed)|ActivityManager: (Start proc|Killing|Process)|ANR in|ReactNativeJS|AndroidRuntime|SplashScreen|${APP:-app.promptly.placeholder}" e2e/logcat.txt 2>/dev/null | tail -n 80 || true
+  fi
   [ "$KIND" = gating ] && gate "hebrew-$f" "$RC"
 done
 # Safe-zone side (flow 19): the wide band must be on the physical right in Hebrew too. Screenshot only;

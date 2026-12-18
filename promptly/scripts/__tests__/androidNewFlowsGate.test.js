@@ -62,6 +62,14 @@ describe('camera 05 and Hebrew 06 gate (promoted 2026-12-15)', () => {
     expect(hebrew).not.toMatch(/retry[^\n]*06-paywall|06-paywall[^\n]*retry/);
   });
 
+  it('prints the failing steps and the logcat around a failed Android Hebrew core flow, without retrying it', () => {
+    const loop = hebrew.slice(hebrew.indexOf('for f in 01-first-run 06-paywall'), hebrew.indexOf('[ "$KIND" = gating ] && gate "hebrew-$f" "$RC"'));
+    expect(loop).toContain('sh ../.github/scripts/print-e2e-diagnostics.sh e2e/out-he-core');
+    expect(loop).toMatch(/grep -E "[^"]*ReactNativeJS[^"]*ANR in[^"]*"|grep -E "[^"]*ANR in[^"]*ReactNativeJS[^"]*" e2e\/logcat\.txt/);
+    expect(loop).toContain('e2e/logcat.txt 2>/dev/null | tail -n 80 || true');
+    expect(loop).not.toMatch(/retry/i);
+  });
+
   it('writes each Hebrew gate from that flow: its exit on Android, its JUnit result on iOS (N7)', () => {
     expect(hebrew).toContain('[ "$KIND" = gating ] && gate "hebrew-$f" "$RC"');
     expect(ios).toContain('if [ "$KIND" = gating ]; then echo "$RC" > "e2e-ios/gates/hebrew-$f"; fi');
