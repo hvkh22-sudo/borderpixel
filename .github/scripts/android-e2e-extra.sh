@@ -450,7 +450,7 @@ PY
     case "$VF_FILE" in
       PLAYABLE*)
         if [ -n "$VF_AUDIO" ] && [ "$VF_FLOW" = PASS ]; then
-          result "VF-E2E Voice Follow take" "PASS (saved with an audio stream: ${VF_TAKE##*/}; $VF_NOTE)"
+          result "VF-E2E Voice Follow take" "PASS (saved with an audio stream: ${VF_TAKE##*/}${VF_ERR:+, after $VF_ERR, so the sound may stop before the end}; $VF_NOTE)"
         elif [ -n "$VF_AUDIO" ]; then
           result "VF-E2E Voice Follow take" "INCONCLUSIVE (saved with an audio stream: ${VF_TAKE##*/}, but the flow failed; $VF_NOTE)"
         elif [ -n "$VF_ERR" ]; then

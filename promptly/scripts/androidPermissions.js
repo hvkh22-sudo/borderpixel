@@ -47,7 +47,7 @@ const EXPECTED = [
   { name: 'android.permission.USE_FINGERPRINT', source: 'androidx.biometric (expo-secure-store)' },
   // Normal permission; the declaring library is not identified from node_modules (the CI step prints the
   // manifest-merger blame lines for every permission to find it).
-  { name: 'android.permission.WAKE_LOCK', source: 'a merged library (see the CI blame lines)' },
+  { name: 'android.permission.WAKE_LOCK', source: 'androidx.media3:media3-exoplayer 1.11.1 via expo-video (CI blame, run 50214917761)' },
   // expo-application depends on com.android.installreferrer:installreferrer:2.2, which declares it.
   { name: 'com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE', source: 'expo-application (installreferrer 2.2)' },
   // androidx.core declares and uses <package>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION for its receivers.

@@ -363,6 +363,17 @@ describe('android-e2e-extra.sh VF-E2E Voice Follow take (report only)', () => {
     expect(r.status).toBe(0);
   }, 60000);
 
+  it('a PASS still names a recognizer stop seen on screen (the sound in the file may stop early)', () => {
+    const r = runScript('android-e2e-extra.sh', [], {
+      FAKE_FFPROBE: WITH_AUDIO,
+      FAKE_VF_SHOTS: 'extra-vf-2-recording-pill extra-vf-3-recording-later-audio-stopped extra-vf-4-take',
+    });
+    expect(r.out).toContain(
+      `${LABEL}: PASS (saved with an audio stream: take_av.mp4, after audio-stopped notice on screen, so the sound may stop before the end; flow PASS, status pill shown,`,
+    );
+    expect(r.status).toBe(0);
+  }, 60000);
+
   it('labels a pill not seen in the 5 s window as such, not as no pill at all', () => {
     const r = runScript('android-e2e-extra.sh', [], { FAKE_VF_SHOTS: 'extra-vf-2-recording-no-pill extra-vf-4-take' });
     expect(r.out).toContain('flow PASS, no status pill within 5 s of the timer, diagnostics:');
