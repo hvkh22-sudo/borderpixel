@@ -8,6 +8,8 @@
  *     bar (API 35)' is not PASS or missing; tours and the tablet variant stay screenshots only.
  * N9: the report-only dark/large-text tours and the cold start time moved from android-e2e (48-53 of
  *     its 60 minutes) to android-e2e-extra; frame-play still gets the Play captures from android-e2e.
+ * VF-E2E: android-e2e-extra.sh records a Voice Follow take (.maestro/extra/voice-follow-take.yaml),
+ *     report only: its FAIL never changes the exit code, and the budget skips it like the other tail steps.
  *
  * The scripts run for real here, from a scratch promptly/ dir, with fake `adb`, `maestro`, `sleep`,
  * `ffmpeg`, `ffprobe` and an overlay-check.py stand-in on PATH, so the exit code is the script's own.
@@ -35,6 +37,11 @@ case "$*" in
   *"bmgr list sets"*) echo "  1 : fake" ;;
   "shell ls /data/data/app.promptly.placeholder/cache/b53-excluded-probe.txt") exit 1 ;;
   *"ls -t "*) echo /data/data/app.promptly.placeholder/files/recordings/take.mp4 ;;
+  # VF-E2E: the takes written after the marker (FAKE_VF_TAKES="" for none).
+  *" -newer "*) for t in \${FAKE_VF_TAKES-/data/data/app.promptly.placeholder/files/recordings/take.mp4 /data/data/app.promptly.placeholder/files/recordings/take_av.mp4}; do echo "$t"; done ;;
+  # VF-E2E: the app's SQLite database is $FAKE_VF_DB (no WAL files); without it the pull fails.
+  "pull "*SQLite/promptly.db-*) exit 1 ;;
+  "pull "*SQLite/promptly.db" "*) [ -n "$FAKE_VF_DB" ] || exit 1; set -- $*; cp "$FAKE_VF_DB" "$3" ;;
   "pull "*) set -- $*; echo x > "$3" ;;
   *"am start -W"*) echo "TotalTime: 800" ;;
   # With FAKE_HOME_MARK set, onboarding is on screen until skip-onboarding.yaml has run (it creates the mark).
@@ -49,9 +56,17 @@ exit 0
 // contain $FAKE_MAESTRO_HANG never ends (until killed). skip-onboarding.yaml creates $FAKE_HOME_MARK.
 const FAKE_MAESTRO = `#!/bin/sh
 [ "$1" = hierarchy ] && exit 1
+# VF-E2E: the screenshots voice-follow-take.yaml would take (their names record what was on screen),
+# also when the flow then fails.
+case "$*" in *voice-follow-take.yaml*) for s in $FAKE_VF_SHOTS; do : > "screenshots/$s.png"; done ;; esac
 if [ -n "$FAKE_MAESTRO_FAIL" ]; then case "$*" in *"$FAKE_MAESTRO_FAIL"*) exit 1 ;; esac; fi
 if [ -n "$FAKE_MAESTRO_HANG" ]; then case "$*" in *"$FAKE_MAESTRO_HANG"*) exec /bin/sleep 600 ;; esac; fi
 case "$*" in *skip-onboarding.yaml*) [ -n "$FAKE_HOME_MARK" ] && : > "$FAKE_HOME_MARK" ;; esac
+exit 0
+`;
+// Fake ffprobe: prints $FAKE_FFPROBE (e.g. the streams of a take with sound) and succeeds.
+const FAKE_FFPROBE = `#!/bin/sh
+[ -n "$FAKE_FFPROBE" ] && printf '%s\\n' "$FAKE_FFPROBE"
 exit 0
 `;
 const FAKE_PYTHON = `#!/bin/sh
@@ -71,12 +86,32 @@ function sandbox() {
   fs.symlinkSync(path.join(REPO, 'promptly', '.maestro'), path.join(cwd, '.maestro'));
   // The B55 screenshot taken while recording (the marker flow writes it on a device).
   fs.writeFileSync(path.join(cwd, 'screenshots', 'extra-b55-recording.png'), '');
-  const tools = { adb: FAKE_ADB, maestro: FAKE_MAESTRO, python3: FAKE_PYTHON, sleep: '#!/bin/sh\nexit 0\n', ffmpeg: '#!/bin/sh\nexit 0\n', ffprobe: '#!/bin/sh\nexit 0\n' };
+  const tools = { adb: FAKE_ADB, maestro: FAKE_MAESTRO, python3: FAKE_PYTHON, sleep: '#!/bin/sh\nexit 0\n', ffmpeg: '#!/bin/sh\nexit 0\n', ffprobe: FAKE_FFPROBE };
   for (const [name, body] of Object.entries(tools)) fs.writeFileSync(path.join(bin, name), body, { mode: 0o755 });
   return { dir, bin, cwd };
 }
 
-function runScript(script, args, env = {}) {
+// A PATH without ffprobe (the host may have a real one): links to every other program on PATH.
+function pathWithout(box, missing) {
+  const shadow = path.join(box.dir, 'shadow-bin');
+  fs.mkdirSync(shadow);
+  for (const d of process.env.PATH.split(path.delimiter)) {
+    let names = [];
+    try {
+      names = fs.readdirSync(d);
+    } catch {
+      continue;
+    }
+    for (const n of names) {
+      if (missing.includes(n) || fs.existsSync(path.join(shadow, n))) continue;
+      fs.symlinkSync(path.join(d, n), path.join(shadow, n));
+    }
+  }
+  for (const n of missing) fs.rmSync(path.join(box.bin, n), { force: true });
+  return `${box.bin}${path.delimiter}${shadow}`;
+}
+
+function runScript(script, args, env = {}, { missing = [] } = {}) {
   const box = sandbox();
   try {
     const r = spawnSync('sh', [path.join(REPO, '.github', 'scripts', script), ...args], {
@@ -85,7 +120,7 @@ function runScript(script, args, env = {}) {
       timeout: 60000,
       env: {
         ...process.env,
-        PATH: `${box.bin}${path.delimiter}${process.env.PATH}`,
+        PATH: missing.length ? pathWithout(box, missing) : `${box.bin}${path.delimiter}${process.env.PATH}`,
         HOST_TOOLS_DIR: path.join(box.dir, 'no-host-tools'),
         GITHUB_STEP_SUMMARY: path.join(box.dir, 'summary.md'),
         A11Y_BUDGET_S: '20',
@@ -153,7 +188,7 @@ describe('android-e2e-extra.sh gates B51, B53-B56 (N1)', () => {
     expect(r.status).toBe(0);
   }, 60000);
 
-  const TAIL = ['B107 dark record/take screens', 'B87 unlabeled clickables (Home, Setup, Record, Settings)', 'Tours 08 (dark, font scale 1.3 and 2.0)', 'Cold start (am start -W, median of 5)'];
+  const TAIL = ['B107 dark record/take screens', 'B87 unlabeled clickables (Home, Setup, Record, Settings)', 'VF-E2E Voice Follow take', 'Tours 08 (dark, font scale 1.3 and 2.0)', 'Cold start (am start -W, median of 5)'];
 
   it('skips the report-only steps once the time budget is used up; the gates still decide the exit code', () => {
     const r = runScript('android-e2e-extra.sh', [], { EXTRA_DEADLINE_S: '0' });
@@ -207,6 +242,180 @@ describe('android-e2e-extra.sh gates B51, B53-B56 (N1)', () => {
     expect(r.stdout).toContain('  b54-killed: DID NOT RUN');
     expect(r.stdout).toContain('  b53-backup: PASS');
     expect(r.status).toBe(1);
+  });
+});
+
+describe('android-e2e-extra.sh VF-E2E Voice Follow take (report only)', () => {
+  const LABEL = 'VF-E2E Voice Follow take';
+  const ALL_PASS = Object.fromEntries(EXTRA_GATES.map((g) => [g, '0']));
+  const WITH_AUDIO = 'stream|codec_type=video|width=1080|height=1920\nstream|codec_type=audio\nformat|duration=9.1';
+  // A copy of the app's SQLite database as the fake adb pulls it: the kv diagnostics log and one take.
+  const makeDb = (entries, audioMissing) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vf-db-'));
+    const db = path.join(dir, 'promptly.db');
+    const py = [
+      'import json, sqlite3, sys',
+      'db = sqlite3.connect(sys.argv[1])',
+      'db.execute("CREATE TABLE kv (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)")',
+      'db.execute("CREATE TABLE recordings (id TEXT, file_name TEXT, duration_ms INTEGER, created_at INTEGER, audio_missing INTEGER)")',
+      'db.execute("INSERT INTO kv VALUES (?, ?)", ("diagnostics.log.v1", sys.argv[2]))',
+      'db.execute("INSERT INTO recordings VALUES (?, ?, ?, ?, ?)", ("r1", "take.mp4", 9100, 1, int(sys.argv[3])))',
+      'db.commit()',
+    ].join('\n');
+    const r = spawnSync(PYTHON, ['-I', '-c', py, db, JSON.stringify(entries), String(audioMissing)], { encoding: 'utf8' });
+    expect(r.status).toBe(0);
+    return { db, cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) };
+  };
+
+  it('is not a gate, runs after every gated check and B87, and before the tours that clear the app data', () => {
+    const s = code(read('.github/scripts/android-e2e-extra.sh'));
+    expect(s.match(/^GATES="([^"]*)"/m)[1]).not.toMatch(/vf/i);
+    expect(s).not.toMatch(/"VF-E2E[^"]*"\) echo/);
+    const vf = s.indexOf(`in_budget "${LABEL}"`);
+    expect(vf).toBeGreaterThan(s.indexOf('B56 import $t'));
+    expect(vf).toBeGreaterThan(s.indexOf('in_budget "B87'));
+    expect(vf).toBeLessThan(s.indexOf('dark-android.sh'));
+    // Capped like the other report-only flows (flow() runs it under `timeout -k 20`).
+    expect(s).toContain('flow vf .maestro/extra/voice-follow-take.yaml "$(capped 300)"');
+    expect(s).toMatch(/sh \.\.\/\.github\/scripts\/host-tools\.sh wait "\$\(capped 120\)"/);
+    expect(s).toContain(`print-failure-shots.sh "$OUT/vf" 'extra-vf-*.png'`);
+  });
+
+  it('a VF FAIL (saved without sound, no recognizer error seen) leaves exit 0 and every gate PASS', () => {
+    const r = runScript('android-e2e-extra.sh', []);
+    expect(r.out).toContain(`${LABEL}: FAIL (saved without sound and no recognizer error seen: take_av.mp4; flow PASS, pill not reached, diagnostics: not read`);
+    expect(r.gates).toEqual(ALL_PASS);
+    expect(r.out).not.toContain('::error::');
+    expect(r.status).toBe(0);
+  }, 60000);
+
+  it('a failed flow with no take saved is FAIL in the result line and still exits 0', () => {
+    const r = runScript('android-e2e-extra.sh', [], { FAKE_MAESTRO_FAIL: 'voice-follow-take.yaml', FAKE_VF_TAKES: '' });
+    expect(r.out).toContain(`${LABEL}: FAIL (no take saved; flow FAIL`);
+    expect(r.gates).toEqual(ALL_PASS);
+    expect(r.status).toBe(0);
+  }, 60000);
+
+  it('PASS when the flow passed and the saved take has an audio stream; the shots are printed as SHOT blocks', () => {
+    const { db, cleanup } = makeDb([{ at: 1, source: 'storage', code: 'other' }], 0);
+    try {
+      const r = runScript('android-e2e-extra.sh', [], {
+        FAKE_FFPROBE: WITH_AUDIO,
+        FAKE_VF_DB: db,
+        FAKE_VF_SHOTS: 'extra-vf-1-voice-selected extra-vf-2-recording-pill extra-vf-3-recording-later extra-vf-4-take',
+      });
+      expect(r.out).toContain(`${LABEL}: PASS (saved with an audio stream: take_av.mp4; flow PASS, status pill shown, diagnostics: none;`);
+      expect(r.out).toContain('take row: take.mp4 audio_missing=0 duration_ms=9100');
+      for (const shot of ['extra-vf-2-recording-pill', 'extra-vf-4-take']) expect(r.out).toContain(`=== SHOT-BEGIN e2e-extra/vf/${shot}.png`);
+      // Printed once: the final sweep (names with "screenshot-") does not pick them up again.
+      expect(r.out.split('=== SHOT-BEGIN e2e-extra/vf/extra-vf-4-take.png').length).toBe(2);
+      expect(r.status).toBe(0);
+    } finally {
+      cleanup();
+    }
+  }, 60000);
+
+  it('records a recognizer error as the finding: saved without sound after it is INCONCLUSIVE, exit 0', () => {
+    const { db, cleanup } = makeDb([{ at: 1, source: 'speech', code: 'audio-capture' }, { at: 2, source: 'mux', code: 'no_audio_segments' }], 1);
+    try {
+      const r = runScript('android-e2e-extra.sh', [], {
+        FAKE_VF_DB: db,
+        FAKE_VF_TAKES: '/data/data/app.promptly.placeholder/files/recordings/take.mp4',
+        FAKE_VF_SHOTS: 'extra-vf-2-recording-pill extra-vf-3-recording-later-audio-stopped extra-vf-4-take',
+      });
+      expect(r.out).toContain(
+        `${LABEL}: INCONCLUSIVE (saved without sound after a recognizer error (audio-stopped notice on screen, recognizer error audio-capture): take.mp4; the job's emulator has -noaudio; flow PASS, status pill shown, diagnostics: speech audio-capture, mux no_audio_segments;`,
+      );
+      expect(r.out).toContain('take row: take.mp4 audio_missing=1');
+      expect(r.gates).toEqual(ALL_PASS);
+      expect(r.status).toBe(0);
+    } finally {
+      cleanup();
+    }
+  }, 60000);
+
+  it('is INCONCLUSIVE, not FAIL, when Setup offers no Voice Follow (the flow then fails at the assert)', () => {
+    const r = runScript('android-e2e-extra.sh', [], { FAKE_MAESTRO_FAIL: 'voice-follow-take.yaml', FAKE_VF_TAKES: '', FAKE_VF_SHOTS: 'extra-vf-0-no-mode-voice' });
+    expect(r.out).toContain(`${LABEL}: INCONCLUSIVE (Setup offered no Voice Follow on this emulator; flow FAIL`);
+    expect(r.status).toBe(0);
+  }, 60000);
+
+  it('is INCONCLUSIVE, not FAIL, when choosing Voice Follow opened the paywall', () => {
+    const r = runScript('android-e2e-extra.sh', [], { FAKE_MAESTRO_FAIL: 'voice-follow-take.yaml', FAKE_VF_TAKES: '', FAKE_VF_SHOTS: 'extra-vf-0-paywall' });
+    expect(r.out).toContain(`${LABEL}: INCONCLUSIVE (choosing Voice Follow opened the paywall; flow FAIL`);
+    expect(r.status).toBe(0);
+  }, 60000);
+
+  it('is INCONCLUSIVE, not FAIL, when ffprobe is not installed (a tooling gap, not a finalize defect)', () => {
+    const r = runScript('android-e2e-extra.sh', [], {}, { missing: ['ffprobe'] });
+    expect(r.out).toContain(`${LABEL}: INCONCLUSIVE (take take_av.mp4: NOT CHECKED (ffprobe not installed); flow PASS`);
+    expect(r.gates).toEqual(ALL_PASS);
+    expect(r.status).toBe(0);
+  }, 60000);
+
+  it('is INCONCLUSIVE when the flow failed but the saved take has an audio stream', () => {
+    const r = runScript('android-e2e-extra.sh', [], { FAKE_MAESTRO_FAIL: 'voice-follow-take.yaml', FAKE_FFPROBE: WITH_AUDIO });
+    expect(r.out).toContain(`${LABEL}: INCONCLUSIVE (saved with an audio stream: take_av.mp4, but the flow failed; flow FAIL`);
+    expect(r.status).toBe(0);
+  }, 60000);
+
+  it('labels a pill not seen in the 5 s window as such, not as no pill at all', () => {
+    const r = runScript('android-e2e-extra.sh', [], { FAKE_VF_SHOTS: 'extra-vf-2-recording-no-pill extra-vf-4-take' });
+    expect(r.out).toContain('flow PASS, no status pill within 5 s of the timer, diagnostics:');
+  }, 60000);
+
+  it('a hanging Voice Follow flow is stopped by the budget; the gate table still decides (exit 0)', () => {
+    const t0 = Date.now();
+    const r = runScript('android-e2e-extra.sh', [], { EXTRA_DEADLINE_S: '8', EXTRA_MIN_LEFT_S: '1', FAKE_MAESTRO_HANG: 'voice-follow-take.yaml' });
+    expect(Date.now() - t0).toBeLessThan(40000);
+    expect(r.error).toBeUndefined();
+    // Cut by the budget while a (growing) take exists: INCONCLUSIVE, never a finalize FAIL.
+    // (The rest of the run takes about 0.5 s, so the flow starts well inside the 8 s budget.)
+    expect(r.out).toContain('  flow: STOPPED (time budget);');
+    expect(r.out).toContain(`${LABEL}: INCONCLUSIVE (the flow was stopped by the time budget; take: take_av.mp4 PLAYABLE`);
+    expect(r.out).not.toContain(`${LABEL}: FAIL`);
+    expect(r.out).toMatch(/--- gated checks \(since N1; 0 = pass\)\n(  [a-z0-9-]+: PASS\n){8}/);
+    expect(r.status).toBe(0);
+  }, 60000);
+
+  it('the flow file selects Voice Follow, records, stops, and screenshots the pill and the take screen without asserting them', () => {
+    const [header, steps] = yaml.loadAll(read('promptly/.maestro/extra/voice-follow-take.yaml'));
+    expect(header.appId).toBe('app.promptly.placeholder');
+    const flat = [];
+    const walk = (list) => {
+      for (const st of list) {
+        flat.push(st);
+        if (st.runFlow?.commands) walk(st.runFlow.commands);
+      }
+    };
+    walk(steps);
+    expect(steps[0].runFlow).toEqual({ file: '../shared/launch.yaml', env: { CLEAR_STATE: 'true' } });
+    const idx = (pred) => flat.findIndex(pred);
+    const tapMode = idx((st) => st.tapOn?.id === 'mode-voice');
+    const selected = idx((st) => st.assertVisible?.id === 'mode-voice' && st.assertVisible.selected === true);
+    const start = idx((st) => st.tapOn?.id === 'prepare-start');
+    const taps = flat.map((st, i) => (st.tapOn?.id === 'record-button' ? i : -1)).filter((i) => i >= 0);
+    const timer = idx((st) => st.extendedWaitUntil?.visible?.id === 'record-timer');
+    const pill = idx((st) => st.takeScreenshot === 'screenshots/extra-vf-2-recording-pill');
+    const take = idx((st) => st.extendedWaitUntil?.visible?.id === 'take-video');
+    const takeShot = idx((st) => st.takeScreenshot === 'screenshots/extra-vf-4-take');
+    expect(taps).toHaveLength(2);
+    for (const i of [tapMode, selected, start, timer, pill, take, takeShot]) expect(i).toBeGreaterThanOrEqual(0);
+    expect(tapMode).toBeLessThan(selected);
+    expect(selected).toBeLessThan(start);
+    expect(start).toBeLessThan(taps[0]);
+    expect(taps[0]).toBeLessThan(timer);
+    expect(timer).toBeLessThan(pill);
+    expect(pill).toBeLessThan(taps[1]);
+    expect(taps[1]).toBeLessThan(take);
+    expect(take).toBeLessThan(takeShot);
+    // The pill is waited for (optional) and shot under a name, never asserted; nor is the audio notice.
+    for (const st of flat) {
+      if (st.assertVisible) expect(['record-vf-status', 'record-vf-audio-stopped']).not.toContain(st.assertVisible.id);
+      if (st.extendedWaitUntil?.visible?.id === 'record-vf-status') expect(st.extendedWaitUntil.optional).toBe(true);
+    }
+    const names = flat.filter((st) => st.takeScreenshot).map((st) => st.takeScreenshot);
+    expect(names).toEqual(expect.arrayContaining(['screenshots/extra-vf-2-recording-no-pill', 'screenshots/extra-vf-3-recording-later-audio-stopped', 'screenshots/extra-vf-3-recording-later']));
   });
 });
 

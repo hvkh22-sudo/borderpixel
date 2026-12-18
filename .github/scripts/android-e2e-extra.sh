@@ -8,8 +8,8 @@
 # 49773486685; promotion rule: 5, docs/plans/2026-12-13-e2e-gating-tally.md). Each writes its result
 # (0 = pass) to e2e-extra/gates/<name> from its result line; the script exits 1 when a gated check
 # printed anything but PASS (FAIL, or INCONCLUSIVE for B55), printed no result line (DID NOT RUN), or
-# the test APK did not install. B107, B108, B87, the dark and large-text tours and the cold start time
-# are reported only. B55 stays emulator evidence only (the real-device check F12 is still open).
+# the test APK did not install. B107, B108, B87, VF-E2E, the dark and large-text tours and the cold
+# start time are reported only. B55 stays emulator evidence only (the real-device check F12 is still open).
 #   B51  camera and microphone refused: the in-app permission screen, refuse the system dialog, Back
 #        (.maestro/extra/permission-denied-camera.yaml); save to Photos with no media-library
 #        permission (media-permission-save.yaml) and no crash.
@@ -27,6 +27,16 @@
 #        of the icon. For human review; the check only finds the "Promptly" label in the drawer.
 #   B87  clickables without an accessibility label on Home, Setup, Record and Settings
 #        (a11y-hierarchy-android.sh, capped at 300 s; report only). Ran in android-e2e before.
+#   VF-E2E a Voice Follow take (voice-follow-take.yaml, 2026-12-18): Setup › Voice Follow, record about
+#        6 to 11 s, Stop; the record screen with the status pill while recording and the take screen are
+#        printed as SHOT blocks (e2e-extra/vf), with whether the saved take has an audio stream (ffprobe)
+#        and the app's speech/mux diagnostics codes (read from its SQLite kv). The first e2e run of the
+#        Android Voice Follow finalize path (video-only camera, recognizer audio, finalizeTake mux).
+#        The job's emulator has -noaudio and nobody speaks: a recognizer error there is recorded as the
+#        finding (INCONCLUSIVE when the take was saved without sound after one), never worked around.
+#        Also INCONCLUSIVE, not FAIL: no Voice Follow on Setup, the paywall, ffprobe not installed, and a
+#        flow stopped by the time budget (the app may still be recording then).
+#        Report only, not in GATES; runs after B87 within the time budget. No claim about recognition.
 #   Tours: the screen tour (08) in dark mode and at font scale 1.3 and 2.0 (dark-android.sh, shots under
 #        e2e-extra/dark, bigfont, font2x), and the cold start time (startup-android.sh, median of 5).
 #        Report only. Moved here from android-e2e (N9), which used 48-53 of its 60 minutes.
@@ -72,16 +82,19 @@ result() {
 }
 # Maestro flow with its own output dirs; on failure a screenshot named for print-failure-shots.sh.
 # An optional third argument caps the flow at that many seconds (`timeout`; report-only steps).
+# FLOW_RC: the flow's exit status (124 or 137: stopped by that cap).
 flow() {
   name=$1 ; file=$2
   if [ -n "$3" ]; then set -- timeout -k 20 "$3"; else set --; fi
-  if "$@" maestro test "$file" --test-output-dir "$OUT/out-$name" --debug-output "$OUT/debug-$name"; then return 0; fi
+  "$@" maestro test "$file" --test-output-dir "$OUT/out-$name" --debug-output "$OUT/debug-$name"
+  FLOW_RC=$?
+  [ "$FLOW_RC" -eq 0 ] && return 0
   adb exec-out screencap -p > "$OUT/screenshot-$name-failure.png"
   FAILED_DIRS="$FAILED_DIRS $OUT/debug-$name $OUT/out-$name"
   return 1
 }
 FAILED_DIRS=""
-# Time budget for the report-only steps after the gated ones (B107, B87, the tours, the cold start):
+# Time budget for the report-only steps after the gated ones (B107, B87, VF-E2E, the tours, the cold start):
 # they share a deadline EXTRA_DEADLINE_S seconds (default 2100 = 35 min) after this script started.
 # Each runs under `timeout` with what is left (or its own cap, if smaller) and is skipped, with a
 # SKIPPED result line, when fewer than EXTRA_MIN_LEFT_S (default 60) seconds are left; `timeout -k 20`
@@ -354,6 +367,102 @@ if in_budget "B87 unlabeled clickables (Home, Setup, Record, Settings)"; then
   A11Y_BUDGET_S=$(capped "${A11Y_BUDGET_S:-300}") A11Y_OUT="$OUT" sh ../.github/scripts/a11y-hierarchy-android.sh | tee "$OUT/a11y.txt"
   A11Y_TOTAL=$(sed -n 's/^unlabeled clickables in total: //p' "$OUT/a11y.txt" | tail -n 1)
   result "B87 unlabeled clickables (Home, Setup, Record, Settings)" "${A11Y_TOTAL:-no result (see the log above)}, report only"
+fi
+
+# --- VF-E2E: a Voice Follow take (report only; not in GATES) ---
+# After B87, whose record screen must open in Timed mode (this flow leaves Voice Follow selected), and
+# before the tours, which clear the app's data. The flow names its screenshots after what was on screen
+# (see voice-follow-take.yaml); they are printed here as SHOT blocks under e2e-extra/vf (no
+# "screenshot-" in the names, so the sweep at the end does not print them twice).
+echo "--- VF-E2E: Voice Follow take: status pill while recording, take screen, sound in the file (report only)"
+if in_budget "VF-E2E Voice Follow take"; then
+  mkdir -p "$OUT/vf"
+  # Only files written after this marker count as this flow's take.
+  VF_MARK=/data/local/tmp/promptly-vf-e2e.mark
+  # Every device call after the flow is capped too (dev_cap), so a wedged adbd cannot hold the job
+  # past its limit before finish() prints the gate table.
+  dev_cap() { timeout -k 5 "$(capped 60)" "$@"; }
+  dev_cap adb shell "touch $VF_MARK"
+  if flow vf .maestro/extra/voice-follow-take.yaml "$(capped 300)"; then VF_FLOW=PASS
+  else
+    case "$FLOW_RC" in 124|137) VF_FLOW="STOPPED (time budget)" ;; *) VF_FLOW=FAIL ;; esac
+  fi
+  for f in $(find screenshots "$OUT/out-vf" -name 'extra-vf-*.png' 2>/dev/null | sort -u); do
+    cp "$f" "$OUT/vf/$(basename "$f")"
+  done
+  VF_SHOTS=$(find "$OUT/vf" -name 'extra-vf-*.png' 2>/dev/null | sed 's|.*/||; s/\.png$//' | sort | tr '\n' ' ')
+  echo "  flow: $VF_FLOW; screenshots: ${VF_SHOTS:-none}"
+  echo "  recordings dir after the take:"; dev_cap adb shell "ls -l $DATA/files/recordings" 2>&1 | sed 's/^/    /'
+  # The muxed take is <name>_av.mp4; without audio the video-only file stays (with any _audio_N.wav).
+  # The flow cleared the app's data and records one take, so this lists one or two files at most.
+  dev_cap adb shell "find $DATA/files/recordings -name '*.mp4' -newer $VF_MARK" 2>/dev/null | tr -d '\r' | grep . > "$OUT/vf/new-takes.txt"
+  VF_TAKE=$(grep '_av\.mp4$' "$OUT/vf/new-takes.txt" | head -n 1)
+  [ -n "$VF_TAKE" ] || VF_TAKE=$(head -n 1 "$OUT/vf/new-takes.txt")
+  # The app's diagnostics log (codes only, mirrored to SQLite kv) and the take's row: the recognizer's
+  # error code, mux codes such as no_audio_segments, and audio_missing.
+  rm -f "$OUT/vf/promptly.db" "$OUT/vf/promptly.db-wal" "$OUT/vf/promptly.db-shm"
+  for x in "" -wal -shm; do dev_cap adb pull "$DATA/files/SQLite/promptly.db$x" "$OUT/vf/promptly.db$x" >/dev/null 2>&1; done
+  python3 -I - "$OUT/vf/promptly.db" > "$OUT/vf/diagnostics.txt" 2>&1 <<'PY'
+import json, sqlite3, sys
+try:
+    db = sqlite3.connect(sys.argv[1])
+    row = db.execute("SELECT value FROM kv WHERE key = 'diagnostics.log.v1'").fetchone()
+    entries = json.loads(row[0]) if row else []
+    codes = [f"{e.get('source')} {e.get('code')}" for e in entries if e.get('source') in ('speech', 'mux', 'recording')]
+    print("diagnostics: " + (", ".join(codes) if codes else "none"))
+    speech = [str(e.get('code')) for e in entries if e.get('source') == 'speech']
+    print("speech errors: " + (" ".join(speech) if speech else "none"))
+    take = db.execute("SELECT file_name, audio_missing, duration_ms FROM recordings ORDER BY created_at DESC LIMIT 1").fetchone()
+    print("take row: " + (f"{take[0]} audio_missing={take[1]} duration_ms={take[2]}" if take else "none"))
+except Exception as e:
+    print(f"diagnostics: not read ({type(e).__name__})")
+PY
+  sed 's/^/  /' "$OUT/vf/diagnostics.txt"
+  VF_DIAG=$(sed -n 's/^diagnostics: //p' "$OUT/vf/diagnostics.txt" | head -n 1)
+  # A recognizer error was seen: the audio-stopped notice on screen, or a speech code in the log.
+  VF_ERR=""
+  case "$VF_SHOTS" in *audio-stopped*) VF_ERR="audio-stopped notice on screen" ;; esac
+  VF_SPEECH=$(sed -n 's/^speech errors: //p' "$OUT/vf/diagnostics.txt" | head -n 1)
+  case "$VF_SPEECH" in ''|none) ;; *) VF_ERR="${VF_ERR:+$VF_ERR, }recognizer error $VF_SPEECH" ;; esac
+  case "$VF_SHOTS" in *recording-pill*) VF_PILL="status pill shown" ;; *recording-no-pill*) VF_PILL="no status pill within 5 s of the timer" ;; *) VF_PILL="pill not reached" ;; esac
+  VF_AUDIO="" ; VF_FILE=""
+  if [ -n "$VF_TAKE" ]; then
+    sh ../.github/scripts/host-tools.sh wait "$(capped 120)"
+    if dev_cap adb pull "$VF_TAKE" "$OUT/vf/take.mp4" >/dev/null 2>&1; then
+      VF_FILE=$(probe "$OUT/vf/take.mp4")
+      grep -q 'codec_type=audio' "$OUT/vf/take.mp4.probe.txt" 2>/dev/null && VF_AUDIO=yes
+    else
+      VF_FILE="NOT PULLED (adb pull failed)"
+    fi
+    echo "  take ${VF_TAKE##*/}: $VF_FILE"
+  fi
+  VF_NOTE="flow $VF_FLOW, $VF_PILL, diagnostics: ${VF_DIAG:-not read}; emulator, no speech, no claim about recognition"
+  if [ "$VF_FLOW" = "STOPPED (time budget)" ]; then
+    # Cut by the budget, the app may still be recording: whatever file is there says nothing about finalize.
+    result "VF-E2E Voice Follow take" "INCONCLUSIVE (the flow was stopped by the time budget; take: ${VF_TAKE:+${VF_TAKE##*/} }${VF_FILE:-none}; $VF_NOTE)"
+  elif [ -z "$VF_TAKE" ]; then
+    case "$VF_SHOTS" in
+      *no-mode-voice*) result "VF-E2E Voice Follow take" "INCONCLUSIVE (Setup offered no Voice Follow on this emulator; $VF_NOTE)" ;;
+      *paywall*) result "VF-E2E Voice Follow take" "INCONCLUSIVE (choosing Voice Follow opened the paywall; $VF_NOTE)" ;;
+      *) result "VF-E2E Voice Follow take" "FAIL (no take saved; $VF_NOTE)" ;;
+    esac
+  else
+    case "$VF_FILE" in
+      PLAYABLE*)
+        if [ -n "$VF_AUDIO" ] && [ "$VF_FLOW" = PASS ]; then
+          result "VF-E2E Voice Follow take" "PASS (saved with an audio stream: ${VF_TAKE##*/}; $VF_NOTE)"
+        elif [ -n "$VF_AUDIO" ]; then
+          result "VF-E2E Voice Follow take" "INCONCLUSIVE (saved with an audio stream: ${VF_TAKE##*/}, but the flow failed; $VF_NOTE)"
+        elif [ -n "$VF_ERR" ]; then
+          result "VF-E2E Voice Follow take" "INCONCLUSIVE (saved without sound after a recognizer error ($VF_ERR): ${VF_TAKE##*/}; the job's emulator has -noaudio; $VF_NOTE)"
+        else
+          result "VF-E2E Voice Follow take" "FAIL (saved without sound and no recognizer error seen: ${VF_TAKE##*/}; $VF_NOTE)"
+        fi ;;
+      "NOT CHECKED"*) result "VF-E2E Voice Follow take" "INCONCLUSIVE (take ${VF_TAKE##*/}: $VF_FILE; $VF_NOTE)" ;;
+      *) result "VF-E2E Voice Follow take" "FAIL (take ${VF_TAKE##*/}: $VF_FILE; $VF_NOTE)" ;;
+    esac
+  fi
+  sh ../.github/scripts/print-failure-shots.sh "$OUT/vf" 'extra-vf-*.png'
 fi
 
 # --- N9: dark and large-text tours (08) and cold start, moved here from android-e2e (report only) ---

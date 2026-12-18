@@ -1,0 +1,137 @@
+# VF-E2E (2026-12-18): a Voice Follow take on the Android emulator. Selects Voice Follow on Setup,
+# records about 6 to 11 s (up to 5 s waiting for the status pill, then 6 s), stops, and ends on the take screen. This is the first e2e run of the Android
+# Voice Follow finalize path: the camera records video only, the recognizer owns the microphone and
+# persists the audio, and finalizeTake muxes the two (promptly/CLAUDE.md, DECISIONS D4).
+#
+# Nothing here asserts the Voice Follow status or the sound. Nobody speaks, and the job's emulator runs
+# with -noaudio, so the recognizer may stop with an error; the take must then still be saved, and that
+# is a finding, not something to work around. The screenshot NAMES record what was on screen:
+#   extra-vf-0-no-mode-voice           Setup offered no Voice Follow (the flow then fails at the assert)
+#   extra-vf-0-paywall                 choosing Voice Follow opened the paywall (fresh app: not expected)
+#   extra-vf-1-voice-selected          Setup with Voice Follow selected
+#   extra-vf-2-recording-pill          recording, the Voice Follow status pill (record-vf-status) shown
+#   extra-vf-2-recording-no-pill       recording, no status pill within 5 s
+#   extra-vf-3-recording-later[-audio-stopped]  about 6 s later; "-audio-stopped" when the notice
+#                                      record-vf-audio-stopped (recognizer failed, sound no longer
+#                                      recorded, B82) is on screen
+#   extra-vf-4-take                    the take screen after Stop
+# android-e2e-extra.sh reads the names, probes the saved file for an audio stream (ffprobe) and prints
+# the result line "VF-E2E Voice Follow take". Report only (not a gate). Android emulator only.
+# No claim about recognition quality.
+appId: app.promptly.placeholder
+---
+- runFlow:
+    file: ../shared/launch.yaml
+    env:
+      CLEAR_STATE: "true"
+- runFlow: ../shared/skip-onboarding.yaml
+- runFlow: ../shared/new-script-to-prepare.yaml
+
+# --- Setup: Voice Follow (shown only where the app offers it; the API 34 emulator does, B69) ---
+- scrollUntilVisible:
+    element:
+      id: mode-timed
+    direction: DOWN
+- runFlow:
+    when:
+      notVisible:
+        id: mode-voice
+    commands:
+      - takeScreenshot: screenshots/extra-vf-0-no-mode-voice
+- assertVisible:
+    id: mode-voice
+- tapOn:
+    id: mode-voice
+- runFlow:
+    when:
+      visible:
+        id: paywall-title
+    commands:
+      - takeScreenshot: screenshots/extra-vf-0-paywall
+      - tapOn:
+          id: paywall-close
+- assertVisible:
+    id: mode-voice
+    selected: true
+- takeScreenshot: screenshots/extra-vf-1-voice-selected
+
+# --- Record (the default 3 s countdown; a fresh app) ---
+- tapOn:
+    id: prepare-start
+- runFlow: ../shared/allow-system-dialogs.yaml
+- runFlow:
+    when:
+      visible:
+        id: record-permission-allow
+    commands:
+      - tapOn:
+          id: record-permission-allow
+      - runFlow: ../shared/allow-system-dialogs.yaml
+      - runFlow: ../shared/allow-system-dialogs.yaml
+- extendedWaitUntil:
+    visible:
+      id: record-button
+    timeout: 20000
+# Give the camera a moment to start before pressing record.
+- extendedWaitUntil:
+    visible:
+      id: maestro-wait-never-present
+    timeout: 2000
+    optional: true
+- tapOn:
+    id: record-button
+- extendedWaitUntil:
+    visible:
+      id: record-timer
+    timeout: 15000
+# The pill shows once the recognizer has a status (listening, following, lost or stopped).
+- extendedWaitUntil:
+    visible:
+      id: record-vf-status
+    timeout: 5000
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: record-vf-status
+    commands:
+      - takeScreenshot: screenshots/extra-vf-2-recording-pill
+- runFlow:
+    when:
+      notVisible:
+        id: record-vf-status
+    commands:
+      - takeScreenshot: screenshots/extra-vf-2-recording-no-pill
+# Record about 6 s more (the recognizer's no-speech timeout, if any, falls in here).
+- extendedWaitUntil:
+    visible:
+      id: maestro-wait-never-present
+    timeout: 6000
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: record-vf-audio-stopped
+    commands:
+      - takeScreenshot: screenshots/extra-vf-3-recording-later-audio-stopped
+- runFlow:
+    when:
+      notVisible:
+        id: record-vf-audio-stopped
+    commands:
+      - takeScreenshot: screenshots/extra-vf-3-recording-later
+
+# --- Stop: the take is finalized (mux on Android) and the take screen opens ---
+- tapOn:
+    id: record-button
+- extendedWaitUntil:
+    visible:
+      id: take-video
+    timeout: 60000
+# A moment for the take screen's notes (e.g. "saved without sound") to render.
+- extendedWaitUntil:
+    visible:
+      id: maestro-wait-never-present
+    timeout: 2000
+    optional: true
+- takeScreenshot: screenshots/extra-vf-4-take

@@ -79,13 +79,30 @@ Retake and Delete buttons start below the fold on the take screen. The flow now 
 (wave 7, fixed in cdb609d; it passed every android-e2e run after that, see the gating tally). Since
 2026-12-18 (N8) both scrolls have an explicit 30 s timeout (measured up to 15.0 s of the default 20 s).
 
+VF-E2E (2026-12-18, report only): `extra/voice-follow-take.yaml`, run by `android-e2e-extra.sh` after
+B87, records a Voice Follow take on the API 34 emulator: Setup › `mode-voice`, about 6 to 11 s of
+recording (up to 5 s waiting for the status pill, then 6 s), Stop. It is the first e2e run of the
+Android Voice Follow finalize path (camera video only, recognizer audio, `finalizeTake` mux). The
+record screen with the status pill (`record-vf-status`) while recording and the take screen are printed
+as SHOT blocks in the job log (e2e-extra/vf); the script also logs whether the saved take has an audio
+stream (ffprobe on the `*.mp4` in the app's recordings dir written during the flow, preferring the
+muxed `*_av.mp4`, pulled with adb) and the app's speech/mux diagnostics codes. The result line `VF-E2E
+Voice Follow take: PASS|FAIL|INCONCLUSIVE (...)` is not a gate. Nobody speaks and the job's emulator
+runs with `-noaudio`, so the recognizer may stop with an error: the flow asserts neither the pill nor
+the sound, still stops and saves the take, and a take saved without sound after a recognizer error is
+reported INCONCLUSIVE with the error code as the finding. No Voice Follow on Setup, the paywall, a
+missing ffprobe and a flow stopped by the time budget are INCONCLUSIVE too, not FAIL. Not a claim about
+recognition quality; until it has run in CI, nothing is known about how this path behaves on the
+emulator.
+
 Flows in `extra/`, `offline/` and `upgrade/` are not top-level flows: `android-e2e-extra.sh` (job
 `android-e2e-extra`) and `upgrade-android.sh` / `offline-android.sh` (workflow `promptly-upgrade.yml`)
 run them. Since 2026-12-18 (N1) the extra checks B51 (both), B53, B54, B55 and B56 (each import) gate
-job `android-e2e-extra` (a check passes only on `PASS`; B55 is emulator evidence only); B107, B108, B87
-and the tours there are reported. The upgrade and offline flows are non-gating. Job `android-e2e-wide`
-(variant api35) runs the core suite on an API 35 emulator and gates on it and on the header/status-bar
-check since 2026-12-18 (N2); its tours and the tablet variant are screenshots only.
+job `android-e2e-extra` (a check passes only on `PASS`; B55 is emulator evidence only); B107, B108, B87,
+the Voice Follow take (VF-E2E) and the tours there are reported. The upgrade and offline flows are
+non-gating. Job `android-e2e-wide` (variant api35) runs the core suite on an API 35 emulator and gates
+on it and on the header/status-bar check since 2026-12-18 (N2); its tours and the tablet variant are
+screenshots only.
 
 ## Files
 
@@ -121,7 +138,8 @@ check since 2026-12-18 (N2); its tours and the tablet variant are screenshots on
   shared/                  # helpers used with runFlow (launch, onboarding, dialogs, back, leave-editor, record, open-link / open-link-id)
   extra/                   # Android checks run by .github/scripts/android-e2e-extra.sh, gating that job since 2026-12-18: permissions
                            # refused (B51), backup round-trip (B53), killed mid-recording (B54), overlay absent from the file (B55),
-                           # file-picker import (B56); dark record/take screens (B107) are reported only
+                           # file-picker import (B56); dark record/take screens (B107) and a Voice Follow take
+                           # (voice-follow-take.yaml, VF-E2E) are reported only
   fixtures/                # files the extra/ import flows pick (pushed to /sdcard/Download by the script)
   a11y/                    # B87, report only: navigation to Home, Setup, record screen, Settings for the
                            # `maestro hierarchy` dumps of .github/scripts/a11y-hierarchy-android.sh (Android CI)
