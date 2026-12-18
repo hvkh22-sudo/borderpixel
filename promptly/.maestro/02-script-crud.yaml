@@ -13,10 +13,12 @@ tags:
 - takeScreenshot: screenshots/02-1-create-options
 - tapOn:
     id: create-blank
+# N8: 20 s, about 2x the slowest measured pass (9.4 s of the earlier 10 s, NEAR-TIMEOUT in ios-e2e
+# job 153153788192). No retry: a blank editor that never opens still fails here.
 - extendedWaitUntil:
     visible:
       id: editor-body
-    timeout: 10000
+    timeout: 20000
 - tapOn:
     id: editor-body
 - inputText: "Maestro body line. Testing the Promptly editor."

@@ -2,7 +2,7 @@
 # microphone (Maestro revokes those two with `pm revoke`), opens the recording screen and expects the
 # in-app permission screen instead of the camera: Allow and Back are shown. Allow opens the system
 # dialog; refusing it keeps the permission screen; Back returns to the recording setup.
-# NEW, NON-GATING: never run on CI. Run by .github/scripts/android-e2e-extra.sh (Android emulator only).
+# Gating since N1 (2026-12-18). Run by .github/scripts/android-e2e-extra.sh (Android emulator only).
 # Lives outside the top-level flows, so `maestro test .maestro/` never picks it up.
 appId: app.promptly.placeholder
 ---

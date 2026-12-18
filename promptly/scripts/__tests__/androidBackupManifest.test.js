@@ -4,7 +4,10 @@
  * real app.json and disclosure.
  */
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
+const yaml = require('js-yaml');
+const { spawnSync } = require('child_process');
 
 const { backupSettings, backupProblems, expectedFromAppJson, ruleFile } = require('../androidBackupManifest');
 
@@ -72,5 +75,72 @@ describe('Android backup settings vs app.json and the disclosure (B121)', () => 
     expect(ruleFile('@xml/rules', '/r')).toBe(path.join('/r', 'xml', 'rules.xml'));
     expect(ruleFile('false', '/r')).toBeNull();
     expect(ruleFile('@xml/rules', undefined)).toBeNull();
+  });
+});
+
+describe('B121 gates the android job since its first CI record (N10)', () => {
+  const wf = yaml.load(fs.readFileSync(path.join(ROOT, '..', '.github', 'workflows', 'promptly-ci.yml'), 'utf8'));
+  const steps = wf.jobs.android.steps.filter((s) => /^Android backup settings .*\(B121\)$/.test(s.name ?? ''));
+
+  it('runs both backup steps without continue-on-error', () => {
+    expect(steps.map((s) => s.name)).toEqual(['Android backup settings after prebuild (B121)', 'Android backup settings in the merged manifest (B121)']);
+    for (const s of steps) {
+      expect(s).not.toHaveProperty('continue-on-error');
+      expect(s.run).toContain('node scripts/androidBackupManifest.js');
+    }
+    // A missing merged manifest is an error now, not a warning.
+    expect(steps[1].run).toContain('::error::merged release manifest not found');
+  });
+
+  it("checks Expo's maxSdkVersion-override output by name, not whichever merged manifest sorts first (B121 and C9)", () => {
+    const all = wf.jobs.android.steps;
+    const c9 = all.find((s) => s.name === 'Android permissions in the merged manifest (C9, report only)');
+    const run = (script, files) => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'merged-manifest-'));
+      try {
+        const bin = path.join(dir, 'bin');
+        fs.mkdirSync(bin);
+        fs.writeFileSync(path.join(bin, 'node'), '#!/bin/sh\necho "node $*"\n', { mode: 0o755 });
+        for (const f of files) {
+          fs.mkdirSync(path.join(dir, path.dirname(f)), { recursive: true });
+          fs.writeFileSync(path.join(dir, f), '<manifest/>');
+        }
+        // GitHub's default `run` shell on Linux: bash -e.
+        const r = spawnSync('bash', ['-e', '-c', script], { cwd: dir, encoding: 'utf8', env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` } });
+        return { status: r.status, out: r.stdout };
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    };
+    const base = 'android/app/build/intermediates/merged_manifest/release';
+    // A task output that sorts before Expo's (the old `sort | head -n 1` would have picked it).
+    const files = [`${base}/aaaReleaseManifest/AndroidManifest.xml`, `${base}/expoReleaseOverrideMaxSdkConflicts/AndroidManifest.xml`, `${base}/processReleaseMainManifest/AndroidManifest.xml`];
+    for (const [step, js] of [[steps[1], 'androidBackupManifest.js'], [c9, 'androidPermissions.js']]) {
+      const r = run(step.run, files);
+      expect(r.status).toBe(0);
+      expect(r.out).toContain(`node scripts/${js} ${base}/expoReleaseOverrideMaxSdkConflicts/AndroidManifest.xml`);
+      // Every candidate is printed.
+      for (const f of files) expect(r.out).toContain(`  ${f}`);
+      // Without Expo's output: the first found, as before.
+      expect(run(step.run, files.filter((f) => !f.includes('expo'))).out).toContain(`node scripts/${js} ${base}/aaaReleaseManifest/AndroidManifest.xml`);
+    }
+    expect(run(steps[1].run, []).status).toBe(1);
+  });
+
+  it('C9 and the APK size check still run when the gating B121 merged-manifest step fails (not when the build failed)', () => {
+    const all = wf.jobs.android.steps;
+    const build = all.find((s) => s.name === 'Assemble standalone test APK');
+    expect(build.id).toBe('assemble');
+    const b121 = all.findIndex((s) => s.name === 'Android backup settings in the merged manifest (B121)');
+    for (const name of ['Android permissions in the merged manifest (C9, report only)', 'APK size (B103)']) {
+      const i = all.findIndex((s) => s.name === name);
+      expect(i).toBeGreaterThan(b121);
+      expect(all[i].if).toBe("${{ !cancelled() && steps.assemble.outcome == 'success' }}");
+    }
+  });
+
+  it('records the first CI result in the disclosure', () => {
+    expect(disclosure).not.toMatch(/CI result: pending/);
+    expect(disclosure).toMatch(/CI result: run 49773486685, android job 153337946995: `allowBackup=true`, no\s+`fullBackupContent`, no `dataExtractionRules`/);
   });
 });

@@ -1,8 +1,15 @@
 #!/bin/sh
-# Extra Android e2e checks on the emulator (ci job android-e2e-extra). NEW, NON-GATING: none of these
-# has run on CI yet. Every check prints a result line, collected in e2e-extra/results.txt and the job
-# summary, and the script always exits 0. Promote a check into android-e2e.sh (as a gate, see B45 in
-# docs/plans/2026-12-13-e2e-gating-tally.md) only after 5 consecutive CI runs where it passed.
+# Extra Android e2e checks on the emulator (ci job android-e2e-extra). A job of its own on a second
+# emulator, because android-e2e has no spare time. Every check prints a result line, collected in
+# e2e-extra/results.txt and the job summary.
+#
+# Exit code (N1, 2026-12-18): B51 (both checks), B53, B54, B55 and B56 (each import) gate the job. They
+# passed in 10 to 14 consecutive CI runs (jobs 152758190164 to 153349778564, runs 49600704394 to
+# 49773486685; promotion rule: 5, docs/plans/2026-12-13-e2e-gating-tally.md). Each writes its result
+# (0 = pass) to e2e-extra/gates/<name> from its result line; the script exits 1 when a gated check
+# printed anything but PASS (FAIL, or INCONCLUSIVE for B55), printed no result line (DID NOT RUN), or
+# the test APK did not install. B107, B108, B87, the dark and large-text tours and the cold start time
+# are reported only. B55 stays emulator evidence only (the real-device check F12 is still open).
 #   B51  camera and microphone refused: the in-app permission screen, refuse the system dialog, Back
 #        (.maestro/extra/permission-denied-camera.yaml); save to Photos with no media-library
 #        permission (media-permission-save.yaml) and no crash.
@@ -20,6 +27,9 @@
 #        of the icon. For human review; the check only finds the "Promptly" label in the drawer.
 #   B87  clickables without an accessibility label on Home, Setup, Record and Settings
 #        (a11y-hierarchy-android.sh, capped at 300 s; report only). Ran in android-e2e before.
+#   Tours: the screen tour (08) in dark mode and at font scale 1.3 and 2.0 (dark-android.sh, shots under
+#        e2e-extra/dark, bigfont, font2x), and the cold start time (startup-android.sh, median of 5).
+#        Report only. Moved here from android-e2e (N9), which used 48-53 of its 60 minutes.
 # Run from promptly/ by reactivecircus/android-emulator-runner (emulator booted, test APK in ../apk).
 # Needs ffmpeg/ffprobe on the host (installed in the background by the job; see host-tools.sh). The
 # emulator image allows `adb root`, which is used to kill the app process and to read its files; it
@@ -36,17 +46,65 @@ CRASH="FATAL EXCEPTION|E/AndroidRuntime|Fatal signal|F/DEBUG|Process $APP_RE .* 
 OURS="(Cmdline|Process): $APP_RE([^A-Za-z0-9._]|\$)|Process $APP_RE .* has died"
 mkdir -p "$OUT"
 : > "$RESULTS"
+rm -rf "$OUT/gates"
 
-result() { echo "$1: $2" | tee -a "$RESULTS"; }
+# N1: the gated checks, by gate name. result() writes the gate file of a gated check from its result
+# line (PASS = 0, anything else = 1); a gate file that is missing at the end counts as a failure.
+GATES="b51-camera b51-media b53-backup b54-killed b55-overlay b56-import-txt b56-import-md b56-import-backup"
+gate_name() {
+  case "$1" in
+    "B51 camera/mic refused") echo b51-camera ;;
+    "B51 save without media permission") echo b51-media ;;
+    "B53 backup round-trip") echo b53-backup ;;
+    "B54 killed mid-recording") echo b54-killed ;;
+    "B55 overlay absent") echo b55-overlay ;;
+    "B56 import txt") echo b56-import-txt ;;
+    "B56 import md") echo b56-import-md ;;
+    "B56 import backup") echo b56-import-backup ;;
+  esac
+}
+result() {
+  echo "$1: $2" | tee -a "$RESULTS"
+  g=$(gate_name "$1")
+  [ -n "$g" ] || return 0
+  case "$2" in PASS*) v=0 ;; *) v=1 ;; esac
+  mkdir -p "$OUT/gates" && echo "$v" > "$OUT/gates/$g"
+}
 # Maestro flow with its own output dirs; on failure a screenshot named for print-failure-shots.sh.
+# An optional third argument caps the flow at that many seconds (`timeout`; report-only steps).
 flow() {
   name=$1 ; file=$2
-  if maestro test "$file" --test-output-dir "$OUT/out-$name" --debug-output "$OUT/debug-$name"; then return 0; fi
+  if [ -n "$3" ]; then set -- timeout "$3"; else set --; fi
+  if "$@" maestro test "$file" --test-output-dir "$OUT/out-$name" --debug-output "$OUT/debug-$name"; then return 0; fi
   adb exec-out screencap -p > "$OUT/screenshot-$name-failure.png"
   FAILED_DIRS="$FAILED_DIRS $OUT/debug-$name $OUT/out-$name"
   return 1
 }
 FAILED_DIRS=""
+# Time budget for the report-only steps after the gated ones (B107, B87, the tours, the cold start):
+# they share a deadline EXTRA_DEADLINE_S seconds (default 2100 = 35 min) after this script started.
+# Each runs under `timeout` with what is left (or its own cap, if smaller) and is skipped, with a
+# SKIPPED result line, when fewer than EXTRA_MIN_LEFT_S (default 60) seconds are left. So a slow or
+# hanging tour, or an apt stall at the host-tools wait, cannot push the job past its 45-minute limit
+# once every gate is decided: the runner would kill the script before the gate table and exit code.
+# Normal runs: the whole job about 26.5 of 45 min; the emulator boot and setup before the script
+# and the artifact upload after it are the rest of the 45.
+T0=$(date +%s)
+DEADLINE_S=${EXTRA_DEADLINE_S:-2100}
+MIN_LEFT_S=${EXTRA_MIN_LEFT_S:-60}
+left() { echo $(( DEADLINE_S - ($(date +%s) - T0) )); }
+# capped N: N, or the seconds left if fewer; never below 1 (`timeout 0` would mean no limit).
+capped() {
+  l=$(left)
+  if [ "$l" -lt 1 ]; then echo 1; elif [ "$l" -lt "$1" ]; then echo "$l"; else echo "$1"; fi
+}
+# in_budget <result label>: true when a report-only step may start; else writes its SKIPPED line.
+in_budget() {
+  [ "$(left)" -ge "$MIN_LEFT_S" ] && return 0
+  result "$1" "SKIPPED (time budget: fewer than ${MIN_LEFT_S} s left of ${DEADLINE_S} s; report only)"
+  echo "::warning::android-e2e-extra: '$1' skipped, the time budget is used up (report only)"
+  return 1
+}
 logcat_lines() { wc -l < "$OUT/logcat.txt" 2>/dev/null | tr -d ' '; }
 # Crash lines naming our app in the capture after line $1.
 crashes_since() { tail -n "+$(( ${1:-0} + 1 ))" "$OUT/logcat.txt" 2>/dev/null | grep -E "$CRASH" | grep -c -E "$OURS"; }
@@ -60,13 +118,45 @@ probe() {
   fi
 }
 
+# Results, job summary and the exit code: the gate table for the gated checks (N1).
+finish() {
+  echo "--- results"
+  cat "$RESULTS"
+  echo "--- gated checks (since N1; 0 = pass)"
+  GATES_FAILED=""
+  for g in $GATES; do
+    v=$(cat "$OUT/gates/$g" 2>/dev/null)
+    case "$v" in
+      0) echo "  $g: PASS" ;;
+      '') echo "  $g: DID NOT RUN"; GATES_FAILED="$GATES_FAILED $g" ;;
+      *) echo "  $g: FAIL ($v)"; GATES_FAILED="$GATES_FAILED $g" ;;
+    esac
+  done
+  if [ -n "$GITHUB_STEP_SUMMARY" ]; then
+    { echo "### Extra Android e2e checks (B51, B53-B56 gating; the rest report only)"; echo; sed 's/^/- /' "$RESULTS"; echo; } >> "$GITHUB_STEP_SUMMARY"
+  fi
+  # Gate table and screenshot counts in the job summary (report only; never changes the exit code).
+  python3 ../.github/scripts/e2e-summary.py --platform "Android (extra)" \
+    --gates "$OUT/gates" --gate-names "$GATES" \
+    --shots "dark tour:$OUT/dark:.maestro/08-tour.yaml" \
+    --shots "large-text tour:$OUT/bigfont:.maestro/08-tour.yaml" \
+    --shots "large-text tour 2.0:$OUT/font2x:.maestro/08-tour.yaml" \
+    || echo "::warning::e2e-summary.py failed (report only)"
+  grep -q -E ': (FAIL|INCONCLUSIVE)' "$RESULTS" && echo "::warning::android-e2e-extra: some checks did not pass (see results)"
+  if [ -n "$GATES_FAILED" ]; then
+    echo "::error::android-e2e-extra: gated check(s) failed or did not run:$GATES_FAILED (see the results above)"
+    exit 1
+  fi
+  exit 0
+}
+
 # --- Setup ---
 adb root >/dev/null 2>&1 ; sleep 3 ; adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 3; done
 if ! adb install -r ../apk/*.apk; then
   result "setup" "FAIL (the test APK did not install; nothing below ran)"
-  echo "::warning::android-e2e-extra: the test APK did not install (non-gating)"
-  exit 0
+  echo "::error::android-e2e-extra: the test APK did not install, so the gated checks did not run"
+  finish
 fi
 adb shell settings put global hide_error_dialogs 1 ; sleep 20
 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1
@@ -75,7 +165,7 @@ adb logcat -c
 (adb logcat -v time > "$OUT/logcat.txt" &)
 
 # --- B108: app icon in the launcher, light and dark ---
-echo "--- B108: app icon in the launcher (light and dark; for review, non-gating)"
+echo "--- B108: app icon in the launcher (light and dark; for review, report only)"
 mkdir -p "$OUT/b108"
 # ImageMagick (zoomed icon crop only) comes from the background install (host-tools.sh); a short wait,
 # since without it only the crop is skipped. B54 waits longer, for ffprobe.
@@ -113,13 +203,13 @@ case "$ICON_FOUND" in
 esac
 
 # --- B51: camera and microphone refused ---
-echo "--- B51: camera and microphone refused (non-gating)"
+echo "--- B51: camera and microphone refused (gating)"
 if flow b51-camera .maestro/extra/permission-denied-camera.yaml; then result "B51 camera/mic refused" "PASS"
-else result "B51 camera/mic refused" "FAIL (non-gating)"; fi
+else result "B51 camera/mic refused" "FAIL"; fi
 adb shell dumpsys package "$APP" | grep -E 'android.permission.(CAMERA|RECORD_AUDIO): granted' | sed 's/^ */  /'
 
 # --- B51: save to Photos without a media-library permission ---
-echo "--- B51: save to Photos with no media-library permission (non-gating)"
+echo "--- B51: save to Photos with no media-library permission (gating)"
 # app.json blocks READ_MEDIA_*, so the APK should declare none: `pm revoke` says so for each.
 for p in READ_MEDIA_VIDEO READ_MEDIA_IMAGES READ_MEDIA_VISUAL_USER_SELECTED READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE; do
   echo "  pm revoke $p: $(adb shell pm revoke "$APP" "android.permission.$p" 2>&1 | head -n 1 | tr -d '\r' | cut -c1-160)"
@@ -131,10 +221,10 @@ sleep 2
 MEDIA_CRASH=$(crashes_since "$START")
 echo "  videos in MediaStore owned by this app: $(adb shell content query --uri content://media/external/video/media --projection owner_package_name 2>/dev/null | grep -c "owner_package_name=$APP")"
 if [ "$MEDIA_FLOW" = PASS ] && [ "${MEDIA_CRASH:-0}" -eq 0 ]; then result "B51 save without media permission" "PASS (status shown, no crash)"
-else result "B51 save without media permission" "FAIL (non-gating; flow $MEDIA_FLOW, $MEDIA_CRASH crash line(s) naming the app)"; fi
+else result "B51 save without media permission" "FAIL (flow $MEDIA_FLOW, $MEDIA_CRASH crash line(s) naming the app)"; fi
 
 # --- B53: backup round-trip with bmgr ---
-echo "--- B53: backup round-trip (bmgr, local transport; non-gating)"
+echo "--- B53: backup round-trip (bmgr, local transport; gating)"
 mkdir -p "$OUT/b53"
 if flow b53-before .maestro/extra/backup-before.yaml; then
   # Close the app without force-stop: Android skips packages in the stopped state when it picks what
@@ -164,19 +254,19 @@ if flow b53-before .maestro/extra/backup-before.yaml; then
   # Judge by the app's own line: "@pm@ with result: Success" and "Backup finished" print even when
   # the app itself was refused.
   if ! grep -q -F "Package $APP with result: Success" "$OUT/b53/backupnow.txt"; then
-    result "B53 backup round-trip" "FAIL (non-gating; bmgr backupnow did not back up $APP: $(sed -n "s/^Package $APP with result: //p" "$OUT/b53/backupnow.txt" | head -n 1))"
+    result "B53 backup round-trip" "FAIL (bmgr backupnow did not back up $APP: $(sed -n "s/^Package $APP with result: //p" "$OUT/b53/backupnow.txt" | head -n 1))"
   elif flow b53-after .maestro/extra/backup-after.yaml && [ -z "$PROBE" ]; then
     result "B53 backup round-trip" "PASS (script restored, cache file not restored)"
   else
-    result "B53 backup round-trip" "FAIL (non-gating; script or settings missing after the restore${PROBE:+, $PROBE})"
+    result "B53 backup round-trip" "FAIL (script or settings missing after the restore${PROBE:+, $PROBE})"
   fi
 else
-  result "B53 backup round-trip" "FAIL (non-gating; could not create the script before the backup)"
+  result "B53 backup round-trip" "FAIL (could not create the script before the backup)"
 fi
 
 # --- B54: killed mid-recording ---
 sh ../.github/scripts/host-tools.sh wait 900
-echo "--- B54: app killed mid-recording (non-gating)"
+echo "--- B54: app killed mid-recording (gating)"
 mkdir -p "$OUT/b54"
 if flow b54-start .maestro/extra/kill-recording-start.yaml; then
   PID=$(adb shell pidof "$APP" | tr -d '\r')
@@ -197,14 +287,14 @@ if flow b54-start .maestro/extra/kill-recording-start.yaml; then
   if flow b54-after .maestro/extra/kill-recording-after.yaml; then
     result "B54 killed mid-recording" "PASS (recovered-takes notice and take listed); file: $FILE_STATE"
   else
-    result "B54 killed mid-recording" "FAIL (non-gating; no recovered-takes notice or take not listed); file: $FILE_STATE"
+    result "B54 killed mid-recording" "FAIL (no recovered-takes notice or take not listed); file: $FILE_STATE"
   fi
 else
-  result "B54 killed mid-recording" "FAIL (non-gating; could not start recording)"
+  result "B54 killed mid-recording" "FAIL (could not start recording)"
 fi
 
 # --- B55: overlay absent from the recorded file ---
-echo "--- B55: prompter overlay absent from the recorded file (emulator evidence only, non-gating)"
+echo "--- B55: prompter overlay absent from the recorded file (emulator evidence only, gating)"
 mkdir -p "$OUT/b55"
 if flow b55 .maestro/extra/overlay-marker-record.yaml; then
   SHOT=$(find screenshots "$OUT/out-b55" -name 'extra-b55-recording.png' 2>/dev/null | head -n 1)
@@ -218,16 +308,16 @@ if flow b55 .maestro/extra/overlay-marker-record.yaml; then
     python3 -I ../.github/scripts/overlay-check.py "$OUT/b55/take.mp4" "$SHOT" | tee "$OUT/b55/overlay-check.txt"
     case $(tail -n 1 "$OUT/b55/overlay-check.txt") in
       'overlay check: PASS'*) result "B55 overlay absent" "PASS (emulator evidence only; real-device check F12 still open)" ;;
-      'overlay check: FAIL'*) result "B55 overlay absent" "FAIL (non-gating; text found in recorded frames, compare the two b55 screenshots)" ;;
+      'overlay check: FAIL'*) result "B55 overlay absent" "FAIL (text found in recorded frames, compare the two b55 screenshots)" ;;
       *) result "B55 overlay absent" "INCONCLUSIVE ($(tail -n 1 "$OUT/b55/overlay-check.txt"))" ;;
     esac
   fi
 else
-  result "B55 overlay absent" "FAIL (non-gating; the marker take was not recorded)"
+  result "B55 overlay absent" "FAIL (the marker take was not recorded)"
 fi
 
 # --- B56: import through the real file picker ---
-echo "--- B56: import through the system file picker (non-gating)"
+echo "--- B56: import through the system file picker (gating)"
 adb shell mkdir -p /sdcard/Download
 for f in .maestro/fixtures/b56-*; do adb push "$f" /sdcard/Download/ >/dev/null; done
 # Files written over adb are normally indexed when closed; ask for a scan too, then show what is indexed.
@@ -238,26 +328,51 @@ sleep 3
 echo "  fixtures in MediaStore: $(adb shell content query --uri content://media/external/file --projection _display_name 2>/dev/null | grep -c '_display_name=b56-')"
 for t in txt md backup; do
   if flow "b56-$t" ".maestro/extra/import-$t.yaml"; then result "B56 import $t" "PASS"
-  else result "B56 import $t" "FAIL (non-gating)"; fi
+  else result "B56 import $t" "FAIL"; fi
 done
 
+# --- Report only from here on, within the time budget (see in_budget above) ---
 # --- B107: dark-mode record and take screens ---
-echo "--- B107: dark-mode Prepare, Record, take and export screens (for review, non-gating)"
-mkdir -p "$OUT/b107"
-adb shell cmd uimode night yes ; sleep 3
-if flow b107-dark .maestro/extra/dark-record-take.yaml; then B107=PASS; else B107="FAIL (non-gating)"; fi
-adb shell cmd uimode night no ; sleep 2
-N=0
-for f in $(find screenshots "$OUT/out-b107-dark" -name 'extra-b107-dark-*.png' 2>/dev/null | sort -u); do
-  cp "$f" "$OUT/b107/screenshot-$(basename "$f")" && N=$((N + 1))
-done
-result "B107 dark record/take screens" "$B107, $N screenshot(s) for review"
+echo "--- B107: dark-mode Prepare, Record, take and export screens (for review, report only)"
+if in_budget "B107 dark record/take screens"; then
+  mkdir -p "$OUT/b107"
+  adb shell cmd uimode night yes ; sleep 3
+  if flow b107-dark .maestro/extra/dark-record-take.yaml "$(capped 600)"; then B107=PASS; else B107="FAIL (report only)"; fi
+  adb shell cmd uimode night no ; sleep 2
+  N=0
+  for f in $(find screenshots "$OUT/out-b107-dark" -name 'extra-b107-dark-*.png' 2>/dev/null | sort -u); do
+    cp "$f" "$OUT/b107/screenshot-$(basename "$f")" && N=$((N + 1))
+  done
+  result "B107 dark record/take screens" "$B107, $N screenshot(s) for review"
+fi
 
-# --- B87: unlabeled clickables (moved here from the gating android-e2e job, which it slowed down) ---
+# --- B87: unlabeled clickables (report only; moved here from android-e2e, which it slowed down) ---
 # The step relaunches the app (launch.yaml grants every permission), so it runs after the permission checks.
-A11Y_OUT="$OUT" sh ../.github/scripts/a11y-hierarchy-android.sh | tee "$OUT/a11y.txt"
-A11Y_TOTAL=$(sed -n 's/^unlabeled clickables in total: //p' "$OUT/a11y.txt" | tail -n 1)
-result "B87 unlabeled clickables (Home, Setup, Record, Settings)" "${A11Y_TOTAL:-no result (see the log above)}, report only"
+# Its own 300 s budget (A11Y_BUDGET_S), or what is left of this script's, if less.
+if in_budget "B87 unlabeled clickables (Home, Setup, Record, Settings)"; then
+  A11Y_BUDGET_S=$(capped "${A11Y_BUDGET_S:-300}") A11Y_OUT="$OUT" sh ../.github/scripts/a11y-hierarchy-android.sh | tee "$OUT/a11y.txt"
+  A11Y_TOTAL=$(sed -n 's/^unlabeled clickables in total: //p' "$OUT/a11y.txt" | tail -n 1)
+  result "B87 unlabeled clickables (Home, Setup, Record, Settings)" "${A11Y_TOTAL:-no result (see the log above)}, report only"
+fi
+
+# --- N9: dark and large-text tours (08) and cold start, moved here from android-e2e (report only) ---
+# The tours clear the app's data (08-tour.yaml), so they run after every check above. dark-android.sh
+# resets night mode and the font scale when it ends; reset again here in case the budget cut it off.
+if in_budget "Tours 08 (dark, font scale 1.3 and 2.0)"; then
+  timeout "$(capped 1200)" sh ../.github/scripts/dark-android.sh "$OUT" \
+    || echo "::warning::android-e2e-extra: the tours were stopped by the time budget (report only)"
+  adb shell cmd uimode night no ; adb shell settings put system font_scale 1.0
+  TOURS=""
+  for t in dark bigfont font2x; do
+    TOURS="$TOURS, $t $(find "$OUT/$t" -name '*.png' ! -name '*failure*' 2>/dev/null | grep -c .)"
+  done
+  result "Tours 08 (dark, font scale 1.3 and 2.0)" "${TOURS#, } screenshot(s), report only"
+fi
+if in_budget "Cold start (am start -W, median of 5)"; then
+  timeout "$(capped 300)" sh ../.github/scripts/startup-android.sh | tee "$OUT/startup.txt"
+  COLD=$(sed -n 's/^cold start median: //p' "$OUT/startup.txt" | tail -n 1)
+  result "Cold start (am start -W, median of 5)" "${COLD:-no result (see the log above)}, report only"
+fi
 
 # --- Diagnostics (always) ---
 echo "--- crash lines naming $APP during these checks (reported)"
@@ -266,10 +381,4 @@ sh ../.github/scripts/print-failure-shots.sh "$OUT"
 # Maestro details for the failed flows only (word splitting intended: a list of dirs without spaces).
 # shellcheck disable=SC2086
 [ -n "$FAILED_DIRS" ] && sh ../.github/scripts/print-e2e-diagnostics.sh $FAILED_DIRS
-echo "--- results (non-gating)"
-cat "$RESULTS"
-if [ -n "$GITHUB_STEP_SUMMARY" ]; then
-  { echo "### Extra Android e2e checks (new, non-gating)"; echo; sed 's/^/- /' "$RESULTS"; } >> "$GITHUB_STEP_SUMMARY"
-fi
-grep -q -E ': (FAIL|INCONCLUSIVE)' "$RESULTS" && echo "::warning::android-e2e-extra: some new checks did not pass (non-gating, see results)"
-exit 0
+finish

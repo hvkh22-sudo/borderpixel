@@ -1,8 +1,11 @@
 # Settings are kept across an app restart: turn remote control off (it is on by default; its second
 # option only shows while it is on), relaunch, it is still off, then turn it back on.
 appId: app.promptly.placeholder
+# he-core: ios-e2e.sh runs the four Hebrew core flows (01, 06, 10, 15) in one Maestro run and
+# gates each from its JUnit report (junit-gate.py reads this tag to know which flows to expect).
 tags:
   - core
+  - he-core
 ---
 - runFlow: shared/launch.yaml
 - runFlow: shared/skip-onboarding.yaml

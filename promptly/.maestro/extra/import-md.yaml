@@ -2,7 +2,7 @@
 # MIME filter text/*; whether Android lists a .md file under that filter is part of what this checks.
 # Markdown marks are dropped on import (src/features/scripts/textImport.ts), so the heading and the
 # words of the bold line must appear without "#" or "**".
-# NEW, NON-GATING: never run on CI. Run by .github/scripts/android-e2e-extra.sh (Android emulator only).
+# Gating since N1 (2026-12-18). Run by .github/scripts/android-e2e-extra.sh (Android emulator only).
 appId: app.promptly.placeholder
 ---
 - runFlow: ../shared/launch.yaml

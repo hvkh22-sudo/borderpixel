@@ -61,11 +61,14 @@ tags:
       # Retake and Delete sit at the end of the take screen, below the video, the review stars and the
       # note: on the emulator they start below the fold ("Element not found: take-retake" in android-e2e
       # job 151409784803, run 49214478754). Scroll to them first.
+      # N8: both scrolls to Retake and Delete get 30 s, about 2x the slowest measured pass (15.0 s of
+      # Maestro's default 20 s, NEAR-TIMEOUT in android-e2e job 153108952395). No retry.
       - scrollUntilVisible:
           element:
             id: take-retake
           direction: DOWN
           centerElement: true
+          timeout: 30000
       - tapOn:
           id: take-retake
       - extendedWaitUntil:
@@ -91,6 +94,7 @@ tags:
             id: take-delete
           direction: DOWN
           centerElement: true
+          timeout: 30000
       - tapOn:
           id: take-delete
       - takeScreenshot: screenshots/13t-3-delete-confirm

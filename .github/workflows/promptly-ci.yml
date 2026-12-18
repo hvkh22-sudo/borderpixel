@@ -79,11 +79,10 @@ jobs:
       - run: npm ci
       - run: npx expo prebuild --platform android --no-install --clean
       # B121: allowBackup and backup rules in the generated manifest vs app.json and the backup
-      # disclosure (docs/launch/data-safety-android.md). Read-only. NEW: continue-on-error until its
-      # first CI record (the parser has seen only `expo config --type introspect` output so far);
-      # remove it then, so a mismatch fails the job.
+      # disclosure (docs/launch/data-safety-android.md). Read-only. Gating since its first CI record
+      # (run 49773486685, android job 153337946995: allowBackup=true, no fullBackupContent, no
+      # dataExtractionRules), so a mismatch fails the job.
       - name: Android backup settings after prebuild (B121)
-        continue-on-error: true
         run: node scripts/androidBackupManifest.js android/app/src/main/AndroidManifest.xml android/app/src/main/res
       # Pre-install the NDK the React Native template pins, with retries: Gradle's on-demand
       # download fails now and then on hosted runners.
@@ -97,6 +96,7 @@ jobs:
       # Release variant: JS bundle embedded, signed with the template's debug keystore, so it can be
       # sideloaded for internal testing without a dev server. Not a store build.
       - name: Assemble standalone test APK
+        id: assemble
         working-directory: promptly/android
         run: |
           ./gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,x86_64 > gradle.log 2>&1 \
@@ -118,18 +118,46 @@ jobs:
           path: promptly/android/app/build/outputs/apk/release/*.apk
           retention-days: 7
       # B121, as shipped: the manifest after Gradle merged the libraries' manifests into the app's.
-      # Same continue-on-error rule as the prebuild check above.
+      # Gating since the same first CI record as the prebuild check above. Of the merged manifests
+      # found, Expo's output after its maxSdkVersion-conflict fix (expo*OverrideMaxSdkConflicts; picked
+      # on android job 153337946995) is preferred by name, not by sort order; else the first found.
       - name: Android backup settings in the merged manifest (B121)
+        run: |
+          C=$(find android/app/build/intermediates -path '*release*' -name AndroidManifest.xml -path '*merged_manifest*' 2>/dev/null | sort)
+          echo "merged release manifests found:"; echo "$C" | sed 's/^/  /'
+          M=$(echo "$C" | grep 'OverrideMaxSdkConflicts' | head -n 1)
+          [ -n "$M" ] || M=$(echo "$C" | head -n 1)
+          echo "checked: ${M:-none}"
+          [ -n "$M" ] || { echo "::error::merged release manifest not found under android/app/build/intermediates"; exit 1; }
+          node scripts/androidBackupManifest.js "$M"
+      # C9: every <uses-permission> in the merged release manifest (name and maxSdkVersion), compared
+      # with the expected set in scripts/androidPermissions.js; AD_ID (Advertising ID, F8),
+      # READ_MEDIA_*, FOREGROUND_SERVICE_*, storage permissions without maxSdkVersion <= 32 and anything
+      # not in the expected set are flagged (AD_ID with ::warning::), and the script exits 1. REPORT
+      # ONLY for now: the real merged list has never been seen, so the expected set is a guess from
+      # app.json and the installed libraries' manifests. After the first CI record, set the expected set
+      # to the recorded list (data-safety-android.md section 4, store-compliance C9) and remove
+      # continue-on-error, so a new permission fails the job. It never removes a permission.
+      # Runs whenever the build passed, even when the gating B121 step above failed (the build that
+      # changed the manifest is the one whose permission list matters); same manifest choice as B121.
+      - name: Android permissions in the merged manifest (C9, report only)
+        if: ${{ !cancelled() && steps.assemble.outcome == 'success' }}
         continue-on-error: true
         run: |
-          M=$(find android/app/build/intermediates -path '*release*' -name AndroidManifest.xml -path '*merged_manifest*' 2>/dev/null | sort | head -n 1)
+          C=$(find android/app/build/intermediates -path '*release*' -name AndroidManifest.xml -path '*merged_manifest*' 2>/dev/null | sort)
+          echo "merged release manifests found:"; echo "$C" | sed 's/^/  /'
+          M=$(echo "$C" | grep 'OverrideMaxSdkConflicts' | head -n 1)
+          [ -n "$M" ] || M=$(echo "$C" | head -n 1)
+          echo "checked: ${M:-none}"
           [ -n "$M" ] || { echo "::warning::merged release manifest not found under android/app/build/intermediates"; exit 1; }
-          node scripts/androidBackupManifest.js "$M"
+          node scripts/androidPermissions.js "$M"
       # B103: APK size in the job summary, whole file and per ABI, against scripts/apk-budget.json
       # (warns above budget, fails the job above budget + 10 %). After the upload, so the APK is kept
       # either way. Gating since 2026-12-14: the budgets are the sizes measured on CI (android job
       # 151401599793) plus about 8 %; raise one only on purpose, with the reason in apk-budget.json.
+      # Like C9, it runs whenever the build passed, also when the gating B121 step above failed.
       - name: APK size (B103)
+        if: ${{ !cancelled() && steps.assemble.outcome == 'success' }}
         run: |
           rc=0
           for f in android/app/build/outputs/apk/release/*.apk; do node scripts/apkSize.js "$f" || rc=1; done
@@ -137,7 +165,10 @@ jobs:
 
   # Runs the test APK on an Android emulator with the Maestro flows in .maestro/.
   # Emulator ≠ phone: the camera is a virtual scene and on-device speech may be missing. Camera flows
-  # 03, 04 and 18 gate since B45 (their CI record); 05 is reported only (android-e2e.sh header).
+  # 03, 04 and 18 gate since B45 (their CI record), 05 since 2026-12-15 (android-e2e.sh header).
+  # It used 48-53 of its 60 minutes until N9 (2026-12-18) moved the report-only dark and large-text
+  # tours (about 4.5 min) and the cold start time to android-e2e-extra. frame-play reads only the Play
+  # captures (screenshot-store-play-*) from this job's artifact, which stay here.
   android-e2e:
     needs: android
     runs-on: ubuntu-latest
@@ -176,9 +207,10 @@ jobs:
           disable-animations: true
           working-directory: promptly
           # The runner runs each script line on its own, so the whole sequence (smoke, core flows,
-          # camera, Play, Hebrew, dark, self-test, diagnostics) lives in a script; its header says
-          # what decides the exit code. Core flows, the core-suite app-crash check and the groups
-          # promoted in B45 (camera 03/04/18, Hebrew 07/01/10/15, safe-zone, self-test) gate the job.
+          # camera, new flows, Play, Hebrew, self-test, diagnostics) lives in a script; its header says
+          # what decides the exit code. Core flows, the core-suite app-crash check and the promoted
+          # groups in its GATES list (camera 03/04/05/18, Hebrew 07/01/06/10/15, safe-zone, self-test,
+          # new flows) gate the job.
           script: sh ../.github/scripts/android-e2e.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
@@ -189,17 +221,19 @@ jobs:
             promptly/screenshots
           retention-days: 7
 
-  # NEW, NON-GATING (never run on CI yet): permission refusal (B51), backup round-trip (B53), app
-  # killed mid-recording (B54), overlay absent from the recorded file (B55, emulator evidence only) and
-  # import through the system file picker (B56). A job of its own on a second emulator so the
-  # android-e2e job (about 40 of its 60 minutes used) keeps its time budget. The script always exits
-  # 0 and writes its results to the job summary; continue-on-error keeps a setup failure from failing
-  # the run. Promote a check into android-e2e.sh only after 5 consecutive passing CI runs.
+  # Permission refusal (B51), backup round-trip (B53), app killed mid-recording (B54), overlay absent
+  # from the recorded file (B55, emulator evidence only; F12 stays open) and import through the system
+  # file picker (B56) GATE this job since N1 (2026-12-18; 10 to 14 consecutive passing CI runs, up to
+  # run 49773486685). android-e2e-extra.sh writes a gate file per check (e2e-extra/gates/) and exits 1
+  # when one printed FAIL or no result line, like android-e2e.sh's GATES list. B107, B108, B87, and
+  # since N9 the dark and large-text tours and the cold start time, are reported only. A job of its own
+  # on a second emulator, because android-e2e has no spare time; it used about 21 of its 45 minutes
+  # before N9 added about 5.5. No continue-on-error: a setup failure (KVM, Maestro, emulator boot, APK
+  # install) fails the job too, so it is visible.
   android-e2e-extra:
     needs: android
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    continue-on-error: true
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -219,7 +253,8 @@ jobs:
       - name: Start host tools install (background)
         working-directory: .
         run: sh .github/scripts/host-tools.sh start imagemagick ffmpeg
-      - name: Run extra checks on emulator (non-gating)
+      # The gate step: the script's exit code (its gate table: B51, B53-B56) decides this step.
+      - name: Run extra checks on emulator (B51, B53-B56 gate)
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
@@ -241,18 +276,20 @@ jobs:
             promptly/screenshots
           retention-days: 7
 
-  # NEW, NON-GATING (never run on CI yet): wider Android devices, one emulator per matrix entry.
+  # Wider Android devices, one emulator per matrix entry.
   #   api35  (B67): API 35 phone. targetSdk is 36 and android-e2e tests API 34 only, where edge-to-edge,
   #          insets and predictive back are not enforced. Core suite + screen tour + header/status-bar check.
+  #          GATING since N2 (2026-12-18; 10 of 10 CI runs passed, latest job 153349778573): the script
+  #          exits 1 when the core suite or the header check is not PASS or did not run, and this
+  #          variant has no continue-on-error, so a setup failure fails it too. The tour is screenshots only.
   #   tablet (B106): Pixel Tablet, API 34. Screen tour (08) in light and dark for large-screen review.
-  # The script always exits 0 and writes results to the job summary; continue-on-error keeps a setup
-  # failure (e.g. a system image or device profile the runner lacks) from failing the run. Promote a
-  # check into android-e2e.sh only after 5 consecutive passing CI runs.
+  #          Screenshots only: the script exits 0, and continue-on-error keeps a setup failure (e.g. a
+  #          device profile the runner lacks) from failing the run.
   android-e2e-wide:
     needs: android
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    continue-on-error: true
+    continue-on-error: ${{ matrix.variant != 'api35' }}
     strategy:
       fail-fast: false
       matrix:
@@ -282,7 +319,7 @@ jobs:
       - name: Start host tools install (background)
         working-directory: .
         run: sh .github/scripts/host-tools.sh start imagemagick
-      - name: Run wider-device checks on emulator (non-gating)
+      - name: Run wider-device checks on emulator (api35 gating, tablet report only)
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ matrix.api-level }}
@@ -573,8 +610,9 @@ jobs:
       # Simulator ≠ iPhone: no camera and simulated audio, so camera flows are skipped here.
       # The steps live in a script (B44): an inline step runs under `bash -e` (no shell set here), which
       # ended it at the first failing optional command, before the diagnostics. The step fails with the
-      # core flows' result, then the B45 gates (Hebrew 01/10/15, flow 16's exit) and iPad flow 20 (B49,
-      # gate ipad-flow20 since 2026-12-15).
+      # core flows' result, then the GATES list in ios-e2e.sh: Hebrew 07/01/06/10/15, the media self-test
+      # (flow 16, its report line, and the host check where the runner has ffmpeg), the new flows (but
+      # 06-paywall-links) and iPad flow 20 (B49, gate ipad-flow20 since 2026-12-15).
       - name: Run flows on iOS Simulator
         run: bash ../.github/scripts/ios-e2e.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

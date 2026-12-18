@@ -7,7 +7,8 @@
 gate() { mkdir -p e2e/gates && echo "$2" > "e2e/gates/$1"; }
 echo "--- Hebrew / RTL (07)"
 adb root >/dev/null 2>&1 ; sleep 3
-# Runs before dark-android.sh: after its font-scale change the locale switch below no longer took effect.
+# It used to run before dark-android.sh in this job, because after that script's font-scale change the
+# locale switch below no longer took effect; since N9 (2026-12-18) the tours run in android-e2e-extra.
 set_locale() {
   adb shell "setprop persist.sys.locale $1; setprop ctl.restart zygote"
   sleep 20 ; adb wait-for-device

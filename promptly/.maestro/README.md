@@ -25,17 +25,17 @@ camera flows, and flows tagged `new` are not listed.
 
 | Flow | Android emulator (`android-e2e`) | iOS simulator (`ios-e2e`) | CI step |
 |---|---|---|---|
-| 01 first run | core run; in Hebrew: gate | core run; in Hebrew: gate | `android-e2e.sh`, `ios-e2e.sh`; Hebrew: `hebrew-android.sh`, `ios-e2e.sh` |
+| 01 first run | core run; in Hebrew: gate | core run; in Hebrew: gate (01, 06, 10 and 15 in one Maestro run since 2026-12-18, tag `he-core`, each gated from the JUnit report) | `android-e2e.sh`, `ios-e2e.sh`; Hebrew: `hebrew-android.sh`, `ios-e2e.sh` |
 | 02 scripts | core run | core run | `android-e2e.sh`, `ios-e2e.sh` |
 | 03 record | camera loop: gate | not run (no camera) | `android-e2e.sh` (camera loop, one retry) |
 | 04 captions | camera loop: gate | not run (no camera) | `android-e2e.sh` (camera loop, one retry) |
-| 05 export | camera loop: reported | not run (no camera) | `android-e2e.sh` (camera loop, one retry) |
-| 06 paywall | core run; in Hebrew: reported | core run; in Hebrew: reported | `android-e2e.sh`, `ios-e2e.sh`; Hebrew as for 01 |
+| 05 export | camera loop: gate (`camera-05-export`, since 2026-12-15) | not run (no camera) | `android-e2e.sh` (camera loop, one retry) |
+| 06 paywall | core run; in Hebrew: gate (`hebrew-06-paywall`, since 2026-12-15) | core run; in Hebrew: gate (`hebrew-06-paywall`, since 2026-12-15) | `android-e2e.sh`, `ios-e2e.sh`; Hebrew as for 01 |
 | 01 first-run checklist (tag `new`) | new-flows step: gate (`new-flows`, since 2026-12-15) | new-flows step: gate (`new-flows`, since 2026-12-16, read per flow from JUnit) | `--include-tags new` in both scripts |
 | 02 editor undo/redo (tag `new`) | new-flows step: gate (`new-flows`, since 2026-12-15) | new-flows step: gate (`new-flows`, since 2026-12-16, read per flow from JUnit) | `--include-tags new` in both scripts |
-| 06 paywall links (tag `new`) | new-flows step: gate (`new-flows`, since 2026-12-15) | new-flows step: reported (the one flow `junit-gate.py` leaves non-gating: its Terms step, Safari's time, was slow in 4 of 5 runs: up to 13.3 s of a 15 s wait, a 17.8 s tap) | `--include-tags new` in both scripts |
-| 07 Hebrew | gate (one retry) | reported (one retry) | `hebrew-android.sh`, `ios-e2e.sh` |
-| 08 tour (tag `tour`) | dark and large-text tours (font scale 1.3 and 2.0): reported | dark, large-text and iPad tours: reported | `dark-android.sh`, `ios-e2e.sh` |
+| 06 paywall links (tag `new`) | new-flows step: gate (`new-flows`, since 2026-12-15) | new-flows step: reported (the one flow `junit-gate.py` leaves non-gating: its Terms step, Safari's time, was slow in 4 of 5 runs: up to 13.3 s of a 15 s wait, a 17.8 s tap). Since 2026-12-18 (N5) its two waits for Safari to cover the paywall are 35 s on iOS only (`-e BROWSER_WAIT_MS=35000` in ios-e2e.sh; Android keeps the flow's 15 s default); it gates once 5-6 runs in a row stay under 17.5 s | `--include-tags new` in both scripts |
+| 07 Hebrew | gate (one retry) | gate (`hebrew-07`, one retry, since 2026-12-18) | `hebrew-android.sh`, `ios-e2e.sh` |
+| 08 tour (tag `tour`) | dark and large-text tours (font scale 1.3 and 2.0): reported, in job `android-e2e-extra` since 2026-12-18 (N9) | dark, large-text and iPad tours: reported | `dark-android.sh` (run by `android-e2e-extra.sh`), `ios-e2e.sh` |
 | 09 settings, privacy | core run | core run | `android-e2e.sh`, `ios-e2e.sh` |
 | 10 AI hidden | core run; in Hebrew: gate | core run; in Hebrew: gate | as for 01 |
 | 11 store (tag `store`) | Play screenshots, en and he: reported (framed and checked by job `frame-play`) | App Store screenshots: workflow `promptly-store-screenshots.yml` | `play-store-android.sh` |
@@ -46,11 +46,11 @@ camera flows, and flows tagged `new` are not listed.
 | 14 deep links | core run | core run (since B62; was tag `ios-flaky`) | `android-e2e.sh`, `ios-e2e.sh` |
 | 14 deep links, not found (tag `new`) | new-flows step: gate (`new-flows`, since 2026-12-15) | new-flows step: gate (`new-flows`, since 2026-12-16, read per flow from JUnit) | `--include-tags new` in both scripts |
 | 15 settings persist | core run; in Hebrew: gate | core run; in Hebrew: gate | as for 01 |
-| 16 media self-test (tag `selftest`) | gate (flow, app report, host check) | flow exit: gate; report and host check reported | `selftest-android.sh`, `selftest-ios.sh` |
+| 16 media self-test (tag `selftest`) | gate (flow, app report, host check) | gate: flow exit; app report (`selftest-report`) and host check (`selftest-host-check`, only where ffmpeg is available) since 2026-12-18 | `selftest-android.sh`, `selftest-ios.sh` |
 | 17 templates, marks | core run | core run | `android-e2e.sh`, `ios-e2e.sh` |
 | 18 best take (tag `camera`) | camera loop: gate | not run (no camera) | `android-e2e.sh` (camera loop) |
 | 19 safe zone (tags `camera`, `hebrew`) | he and en: gate (screenshot judged by a person) | not run (no camera) | `hebrew-android.sh` |
-| 20 iPad (tag `ipad`) | not run | iPad simulator, portrait and landscape: reported | `ios-e2e.sh` (outside `config.yaml`'s globs; needs `ORIENT`) |
+| 20 iPad (tag `ipad`) | not run | iPad simulator, portrait and landscape: gate (`ipad-flow20`, since 2026-12-15) | `ios-e2e.sh` (outside `config.yaml`'s globs; needs `ORIENT`) |
 
 Each e2e script ends with a per-flow table in the job summary (`.github/scripts/e2e-summary.py`, B63,
 report only): Maestro's JUnit output of each run, the B45 gate files, and a `::warning::` when a tour
@@ -76,46 +76,52 @@ whether recognition then works on these devices is not tested):
 
 In the same Android job, flow 13-take-retake-delete failed with `Element not found: take-retake`: the
 Retake and Delete buttons start below the fold on the take screen. The flow now scrolls to them first
-(wave 7); its first CI result after that is still to come.
+(wave 7, fixed in cdb609d; it passed every android-e2e run after that, see the gating tally). Since
+2026-12-18 (N8) both scrolls have an explicit 30 s timeout (measured up to 15.0 s of the default 20 s).
 
 Flows in `extra/`, `offline/` and `upgrade/` are not top-level flows: `android-e2e-extra.sh` (job
 `android-e2e-extra`) and `upgrade-android.sh` / `offline-android.sh` (workflow `promptly-upgrade.yml`)
-run them, all non-gating.
+run them. Since 2026-12-18 (N1) the extra checks B51 (both), B53, B54, B55 and B56 (each import) gate
+job `android-e2e-extra` (a check passes only on `PASS`; B55 is emulator evidence only); B107, B108, B87
+and the tours there are reported. The upgrade and offline flows are non-gating. Job `android-e2e-wide`
+(variant api35) runs the core suite on an API 35 emulator and gates on it and on the header/status-bar
+check since 2026-12-18 (N2); its tours and the tablet variant are screenshots only.
 
 ## Files
 
 ```
 .maestro/
   config.yaml              # which flows run (globs 0*, 1*), flowsOrder (core flows, then camera; `new` flows unlisted), tags excluded from a full run
-  01-first-run.yaml        # CLEARS APP DATA. onboarding → Home → sample script → setup
-  02-script-crud.yaml      # type a script, rename via title, search, folder create/move, delete + undo, cleanup
+  01-first-run.yaml        # CLEARS APP DATA. onboarding → Home → sample script → setup (tags core, he-core)
+  02-script-crud.yaml      # type a script, rename via title, search, folder create/move, delete + undo, cleanup (editor-body wait 20 s since N8)
   03-record-timed.yaml     # camera + permissions, 3 s countdown, ~8 s take, stop, take preview
   04-captions.yaml         # new take → Generate captions → wait → Save (tolerates "unsupported"/errors)
   05-export.yaml           # new take → Save to Photos → Share sheet opened and dismissed
-  06-paywall.yaml          # Settings → Subscription → paywall → Restore → Close (never buys)
+  06-paywall.yaml          # Settings → Subscription → paywall → Restore → Close (never buys) (tags core, he-core)
   07-hebrew-rtl.yaml       # CLEARS APP DATA. Hebrew screenshots; phone must already be in Hebrew
   08-tour.yaml             # (tag tour) screenshot tour of every main screen
   09-settings-privacy.yaml # Settings → Privacy screen content
-  10-ai-hidden.yaml        # without the AI service no AI entry point is shown
+  10-ai-hidden.yaml        # without the AI service no AI entry point is shown (tags core, he-core)
   11-store.yaml            # (tag store) App Store screenshots, run by promptly-store-screenshots
   12-help.yaml             # Settings → Help: FAQ and support contact
   13-prepare-takes.yaml    # Takes list (empty state), setup screen modes and presets, no camera
   14-deep-links.yaml       # stale links to a deleted take / script: not-found state, Back goes home
-  15-settings-persist.yaml # a setting changed in Settings survives an app restart
-  16-media-selftest.yaml   # Diagnostics › media self-test (burn-in, mux, audio timing); gating on Android CI, flow exit gating on iOS (B45)
+  15-settings-persist.yaml # a setting changed in Settings survives an app restart (tags core, he-core)
+  16-media-selftest.yaml   # Diagnostics › media self-test (burn-in, mux, audio timing); gating on Android CI; on iOS the flow exit (B45), the app's report and the host check where ffmpeg exists (2026-12-18)
   17-templates-marks.yaml  # template → editor blanks + fit meter, pause mark button (gating since 2026-12-09)
   18-best-take.yaml        # (camera, Android CI, gating since B45) best take + note survive a restart
   19-safe-zone.yaml        # (camera, Android CI, gating since B45) safe-zone guide screenshot in Hebrew and English: wide band on the right
   20-ipad.yaml             # (ipad, iPad simulator, gating since 2026-12-15 as ipad-flow20) store path, record entry, paywall; ORIENT=PORTRAIT|LANDSCAPE_LEFT
-  06-paywall-links.yaml    # (new; gating on Android in new-flows, reported on iOS) Terms and Privacy links leave the app and come back to the paywall
-  01-first-run-checklist.yaml # (new, non-gating; CLEARS APP DATA) Home checklist, Hide, stays hidden after a restart
-  02-editor-undo-redo.yaml # (new, non-gating) type, erase, undo, redo, word count; Create › Blank › Back leaves no "Untitled script" (B100)
-  12-licenses-diagnostics.yaml # (new, non-gating) licenses screen; diagnostics link locked until the gesture; Copy report → editor Paste
-  13-take-retake-delete.yaml # (new, camera; gate on Android since 2026-12-15, reported on iOS) Android: record, retake, delete; iOS: camera-unavailable notice; mode-voice when shown
-  14-deep-links-not-found.yaml # (new, non-gating) stale take, captions, editor and record links; unknown path → +not-found
+  06-paywall-links.yaml    # (new; gating on Android in new-flows, reported on iOS; Safari waits 35 s on iOS since N5, 15 s on Android) Terms and Privacy links leave the app and come back to the paywall
+  01-first-run-checklist.yaml # (new; gating in new-flows, Android since 2026-12-15, iOS since 2026-12-16; CLEARS APP DATA) Home checklist, Hide, stays hidden after a restart
+  02-editor-undo-redo.yaml # (new; gating in new-flows on both) type, erase, undo, redo, word count; Create › Blank › Back leaves no "Untitled script" (B100)
+  12-licenses-diagnostics.yaml # (new; gating in new-flows on both) licenses screen; diagnostics link locked until the gesture; Copy report → editor Paste
+  13-take-retake-delete.yaml # (new, camera; gating in new-flows on both; scrolls 30 s since N8) Android: record, retake, delete; iOS: camera-unavailable notice; mode-voice when shown
+  14-deep-links-not-found.yaml # (new; gating in new-flows on both) stale take, captions, editor and record links; unknown path → +not-found
   shared/                  # helpers used with runFlow (launch, onboarding, dialogs, back, leave-editor, record, open-link / open-link-id)
-  extra/                   # NEW, non-gating Android checks run by .github/scripts/android-e2e-extra.sh: permissions refused (B51),
-                           # backup round-trip (B53), killed mid-recording (B54), overlay absent from the file (B55), file-picker import (B56)
+  extra/                   # Android checks run by .github/scripts/android-e2e-extra.sh, gating that job since 2026-12-18: permissions
+                           # refused (B51), backup round-trip (B53), killed mid-recording (B54), overlay absent from the file (B55),
+                           # file-picker import (B56); dark record/take screens (B107) are reported only
   fixtures/                # files the extra/ import flows pick (pushed to /sdcard/Download by the script)
   a11y/                    # B87, report only: navigation to Home, Setup, record screen, Settings for the
                            # `maestro hierarchy` dumps of .github/scripts/a11y-hierarchy-android.sh (Android CI)
@@ -200,7 +206,9 @@ Then force-stop and reopen Promptly so the layout flips to right-to-left. Switch
 
 Add a `testID` to the element (it is not visible and changes no behavior), reference it with
 `id:`, and name the file `NN-name.yaml` (`0*` and `1*` are picked up by `config.yaml`). Tag it `new`
-so CI runs it in the non-gating new-flows step until it has passed there (see the gating tally).
+so CI runs it in the new-flows step. That step gates on both platforms (Android: the step's exit, since
+2026-12-15; iOS: per flow from the JUnit report, since 2026-12-16), so a new flow gates from its first
+run; on iOS `junit-gate.py --non-gating <flow>` can leave one flow reported only, as for 06-paywall-links.
 Do not list a `new` flow in `flowsOrder` (the `--include-tags new` run would fail); when the tag is
 dropped, add it to `flowsOrder` among the core flows, before 14-deep-links. Then run `npx jest src/__tests__/maestroTestIds.test.ts src/__tests__/maestroCiCoverage.test.ts`.
 A flow that needs its own setup (locale, camera, orientation) gets a tag the core run excludes and

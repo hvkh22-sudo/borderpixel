@@ -4,7 +4,7 @@
 # recorded file with ffmpeg and compares their text-edge density with the screenshot's
 # (.github/scripts/overlay-check.py). EMULATOR EVIDENCE ONLY: the virtual camera is not a phone camera
 # pipeline; the real-device check stays in F12.
-# Camera flow. NEW, NON-GATING: never run on CI. Android emulator only.
+# Camera flow. Gating since N1 (2026-12-18), android-e2e-extra.sh. Android emulator only.
 appId: app.promptly.placeholder
 ---
 - runFlow:

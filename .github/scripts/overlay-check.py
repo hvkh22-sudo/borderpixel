@@ -25,10 +25,12 @@ the controls the screenshot also has) 0.0100 (35 %). LEAK_RATIO sits between the
   - Otherwise PASS (exit 0).
 Whole images are compared, not a band: the recorded frame and the screen are cropped differently, so
 the text would not sit at the same place. The emulator's camera scene is flat blocks; a busy real
-scene (fine print, foliage) could trip LEAK_RATIO, which is one more reason this is reported, not gating; the printed numbers and the screenshot let a person judge. Prints one line per measurement and a final result line.
+scene (fine print, foliage) could trip LEAK_RATIO, which is one more reason this stays emulator evidence
+only (F12 is the real-device check); the printed numbers and the screenshot let a person judge. Prints one line per measurement and a final result line.
 
 EMULATOR EVIDENCE ONLY: the emulator's virtual camera is not a phone's camera pipeline. The caller
-treats every exit code as non-gating.
+(android-e2e-extra.sh) reads the final result line, not the exit code: B55 gates since N1
+(2026-12-18), and only 'overlay check: PASS' passes it; FAIL and INCONCLUSIVE fail it.
 """
 import json
 import subprocess

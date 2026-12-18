@@ -2,7 +2,7 @@
 # android-e2e-extra.sh then kills the app process with SIGKILL (as the system does under memory
 # pressure) and kill-recording-after.yaml relaunches it. Steps copied from shared/record-timed-take.yaml
 # up to the recording timer (that helper also stops the take, which must not happen here).
-# Camera flow (the emulator's virtual camera). NEW, NON-GATING: never run on CI. Android emulator only.
+# Camera flow (the emulator's virtual camera). Gating since N1 (2026-12-18). Android emulator only.
 appId: app.promptly.placeholder
 ---
 - runFlow:

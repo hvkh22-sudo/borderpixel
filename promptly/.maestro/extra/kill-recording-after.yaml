@@ -1,7 +1,7 @@
 # B54 (2 of 2): relaunch after the app was killed mid-recording (android-e2e-extra.sh). Orphan
 # recovery runs after the first screen, so Home must show the recovered-takes notice (home-recovered),
 # and the Takes list must list the take. Whether the recovered file plays is checked on the host with
-# ffprobe, not here. NEW, NON-GATING: never run on CI. Android emulator only.
+# ffprobe, not here. Gating since N1 (2026-12-18), android-e2e-extra.sh. Android emulator only.
 appId: app.promptly.placeholder
 ---
 - runFlow: ../shared/launch.yaml

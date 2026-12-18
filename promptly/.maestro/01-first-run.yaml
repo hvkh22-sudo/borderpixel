@@ -1,8 +1,11 @@
 # First run: fresh install state → onboarding → Home → sample script → recording setup.
 # WARNING: clears the app's data (scripts and takes inside Promptly) on this phone.
 appId: app.promptly.placeholder
+# he-core: ios-e2e.sh runs the four Hebrew core flows (01, 06, 10, 15) in one Maestro run and
+# gates each from its JUnit report (junit-gate.py reads this tag to know which flows to expect).
 tags:
   - core
+  - he-core
 ---
 - runFlow:
     file: shared/launch.yaml

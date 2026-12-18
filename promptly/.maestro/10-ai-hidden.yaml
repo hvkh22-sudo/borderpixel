@@ -1,8 +1,11 @@
 # A build without the AI service (CI) shows no AI entry points: no "Write with AI" in the create
 # sheet, no AI button in the editor (App Review: nothing that only says "not available").
 appId: app.promptly.placeholder
+# he-core: ios-e2e.sh runs the four Hebrew core flows (01, 06, 10, 15) in one Maestro run and
+# gates each from its JUnit report (junit-gate.py reads this tag to know which flows to expect).
 tags:
   - core
+  - he-core
 ---
 - runFlow: shared/launch.yaml
 - runFlow: shared/skip-onboarding.yaml

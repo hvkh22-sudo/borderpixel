@@ -2,7 +2,7 @@
 # ready, countdown, recording), the take preview and the export sheet. For visual review only: the
 # flow asserts that each screen opens, not how it looks.
 # Run by .github/scripts/android-e2e-extra.sh with the emulator in night mode (`cmd uimode night yes`).
-# Camera flow (the emulator's virtual camera). NEW, NON-GATING: never run on CI. Android emulator only.
+# Camera flow (the emulator's virtual camera). Report only (not a gate). Android emulator only.
 appId: app.promptly.placeholder
 ---
 - runFlow:

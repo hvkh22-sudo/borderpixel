@@ -164,7 +164,7 @@ and label as they are today, i.e. T1 is pinned, not fixed). They check props, no
 says. The CI hierarchy check for unlabeled clickables (B87's script part, `.github/scripts/a11y-hierarchy-android.sh`)
 first ran on 71b6e9d (android-e2e job 151854530770, Android emulator, English): Home 8, Setup 10,
 Record 9 and Settings 13 clickable elements, none without a label. It is report only and now runs in
-the non-gating android-e2e-extra job. It reads the view tree, not what TalkBack says; iOS is not wired.
+the android-e2e-extra job, after that job's gated checks (B51, B53-B56 gate it since N1, 2026-12-18). It reads the view tree, not what TalkBack says; iOS is not wired.
 
 ## Needs on-device verification
 1. VoiceOver/TalkBack read order on Home, Library (rows + chips + snackbar), Editor, Prepare, Record,

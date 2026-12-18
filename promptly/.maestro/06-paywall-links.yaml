@@ -6,6 +6,13 @@
 # wait and a 17.8 s tap; Safari's time, not the app's). On iOS it is
 # the job's first flow to open Safari, so ios-e2e.sh opens and closes Safari once before that step
 # (without it the flow failed 2 of 11 runs at Safari's first launch: c795861 and 6171cf5).
+# N5 (2026-12-18): the two waits for the browser to cover the paywall (`notVisible: paywall-title`
+# after each tap) take env BROWSER_WAIT_MS, default 15000 (15 s, as before). Only ios-e2e.sh passes
+# 35000: about 2x the slowest measured pass on iOS (16.9 s with the warm-up on 60c82d3; 25.5 s once
+# with Safari left running, cb3142d). Android keeps 15 s: the flow gates there (new-flows) and no
+# Android timings for these waits were measured, so its gate is not loosened. Nothing else changed:
+# the other waits keep their limits and ios-e2e.sh keeps both the warm-up and the --non-gating
+# exemption until those two waits stay under half of 35 s for 5-6 ios-e2e runs in a row.
 # Drop the tag (and fold it into 06) only after it has passed there.
 appId: app.promptly.placeholder
 tags:
@@ -37,7 +44,7 @@ tags:
 - extendedWaitUntil:
     notVisible:
       id: paywall-title
-    timeout: 15000
+    timeout: "${typeof BROWSER_WAIT_MS !== 'undefined' ? BROWSER_WAIT_MS : '15000'}"
 - takeScreenshot: screenshots/06-links-1-terms-opened
 - launchApp:
     stopApp: false
@@ -51,7 +58,7 @@ tags:
 - extendedWaitUntil:
     notVisible:
       id: paywall-title
-    timeout: 15000
+    timeout: "${typeof BROWSER_WAIT_MS !== 'undefined' ? BROWSER_WAIT_MS : '15000'}"
 - takeScreenshot: screenshots/06-links-2-privacy-opened
 - launchApp:
     stopApp: false

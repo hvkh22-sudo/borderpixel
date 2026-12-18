@@ -143,7 +143,8 @@ describe('APK size (B103)', () => {
       const step = steps.find((s) => s.name === 'APK size (B103)');
       expect(step).toBeDefined();
       expect(step).not.toHaveProperty('continue-on-error');
-      expect(step).not.toHaveProperty('if');
+      // Its only condition: the build passed. It also runs when the gating B121 step before it failed.
+      expect(step.if).toBe("${{ !cancelled() && steps.assemble.outcome == 'success' }}");
       expect(wf.jobs.android).not.toHaveProperty('continue-on-error');
       expect(step.run).toMatch(/\|\| rc=1/);
       expect(step.run).toMatch(/exit \$rc/);

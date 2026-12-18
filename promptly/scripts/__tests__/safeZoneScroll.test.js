@@ -37,7 +37,7 @@ describe('flow 19 scroll to the safe-zone switch', () => {
     expect(s.direction).toBe('DOWN');
   });
 
-  it('joins the one earlier measured exception; no other scroll goes above Maestro\'s 20 s default', () => {
+  it('joins the earlier measured exceptions; no other scroll goes above Maestro\'s 20 s default', () => {
     const files = [
       ...fs.readdirSync(maestroDir).filter((f) => f.endsWith('.yaml')),
       ...fs.readdirSync(path.join(maestroDir, 'shared')).filter((f) => f.endsWith('.yaml')).map((f) => `shared/${f}`),
@@ -47,6 +47,14 @@ describe('flow 19 scroll to the safe-zone switch', () => {
       for (const s of scrolls(steps(f))) if (Number(s.timeout) > 20000) over.push(`${f}:${s.element.id || s.element.text}`);
     }
     // record-timed-take: 30 s, measured 7.9-9.0 s against an earlier 10 s limit (see its comment).
-    expect(over.sort()).toEqual(['19-safe-zone.yaml:prepare-safe-zone', 'shared/record-timed-take.yaml:Countdown']);
+    // 13-take-retake-delete (N8, Android only): the two scrolls to Retake and Delete below the take's
+    // video, 30 s, measured up to 15.0 s of the default 20 s (android-e2e job 153108952395). Only these
+    // two steps of flow 13; its other scrolls keep the default (timings: measuredTimeouts.test.js).
+    expect(over.sort()).toEqual([
+      '13-take-retake-delete.yaml:take-delete',
+      '13-take-retake-delete.yaml:take-retake',
+      '19-safe-zone.yaml:prepare-safe-zone',
+      'shared/record-timed-take.yaml:Countdown',
+    ]);
   });
 });

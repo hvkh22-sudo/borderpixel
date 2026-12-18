@@ -1,7 +1,7 @@
 # B53 (1 of 2): Android backup round-trip, before the backup. Starts from cleared app data and creates
 # one script ("Backup Check") the same way flow 02 does. android-e2e-extra.sh then runs
 # `bmgr backupnow`, `pm clear` and `bmgr restore`, and backup-after.yaml looks for the script.
-# NEW, NON-GATING: never run on CI. Android emulator only.
+# Gating since N1 (2026-12-18), android-e2e-extra.sh. Android emulator only.
 appId: app.promptly.placeholder
 ---
 - runFlow:

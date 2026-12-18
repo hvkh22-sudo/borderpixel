@@ -1,6 +1,6 @@
 # B56 (1 of 3): Create › Import a text file, through the real Android file picker, with a .txt file.
 # The new script must open in the editor with the file's text.
-# NEW, NON-GATING: never run on CI. Run by .github/scripts/android-e2e-extra.sh (Android emulator only).
+# Gating since N1 (2026-12-18). Run by .github/scripts/android-e2e-extra.sh (Android emulator only).
 appId: app.promptly.placeholder
 ---
 - runFlow: ../shared/launch.yaml

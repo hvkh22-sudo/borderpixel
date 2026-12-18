@@ -13,7 +13,9 @@
 #   - then 1 if a group promoted to gating in B45 failed or did not run: camera flows 03, 04 and 18,
 #     Hebrew 07 and Hebrew 01/10/15, safe-zone 19 (he, en) and the media self-test (flow 16, its app
 #     report and the host check), and since 2026-12-15 the flows tagged `new` as one group (new-flows),
-#     camera flow 05 and Hebrew 06. Store and dark are reported only.
+#     camera flow 05 and Hebrew 06. Store is reported only.
+# The dark and large-text tours (dark-android.sh) and the cold start time (startup-android.sh) run in
+# android-e2e-extra.sh since N9 (2026-12-18): this job used 48-53 of its 60 minutes with them.
 # No `set -e`: every diagnostic below must run whatever failed before it.
 
 APP=app.promptly.placeholder
@@ -33,7 +35,8 @@ gate() { mkdir -p e2e/gates && echo "$2" > "e2e/gates/$1"; }
 rm -rf e2e/gates
 
 # B60: bounded waits on a condition instead of fixed sleeps (30 s after install, 25 s after launch),
-# and no cold-start loop here: startup-android.sh measures cold start (5 runs, median) later. Neither
+# and no cold-start loop here: startup-android.sh measures cold start (5 runs, median) in the
+# android-e2e-extra job (N9). Neither
 # wait decides the exit code: a wait that runs out prints a ::warning:: and the script goes on, as the
 # fixed sleeps did; the core flows then pass or fail on their own (shared/launch.yaml waits up to 90 s).
 # wait_for <seconds> <description> <command...>: polls every 2 s; prints how long it took.
@@ -88,9 +91,10 @@ sleep 3
 wc -l < e2e/logcat.txt | tr -d ' ' > e2e/core-logcat-lines
 # ImageMagick and ffmpeg were installed in the background from the job's start (host-tools.sh); the
 # steps from here on use them (Play screenshots, previews, the self-test host check). After about 25
-# minutes this normally returns at once. Capped at 300 s: the job has about 10 of its 60 minutes to
-# spare, so a longer wait would end it at the timeout with no results; past the cap the flows go on
-# and only what needs a missing tool fails (the self-test host check).
+# minutes this normally returns at once. Capped at 300 s: the job had about 10 of its 60 minutes to
+# spare before N9 moved the tours and the cold start out (about 5.5 min), so a longer wait could end it
+# at the timeout with no results; past the cap the flows go on and only what needs a missing tool
+# fails (the self-test host check).
 sh ../.github/scripts/host-tools.sh wait 300
 
 # --- camera flows (the emulator camera is a virtual scene)
@@ -152,11 +156,11 @@ adb exec-out screencap -p > e2e/last.png
 
 sh ../.github/scripts/play-store-android.sh
 sh ../.github/scripts/hebrew-android.sh
-sh ../.github/scripts/dark-android.sh
+# N9: the dark and large-text tours (dark-android.sh, about 4.5 min) and the cold start time
+# (startup-android.sh) run in android-e2e-extra.sh, report only as before.
 echo "--- app crashes during the whole run (logcat)"
 grep -E "$CRASH" e2e/logcat.txt | tail -n 200 || true
 sh ../.github/scripts/android-crash-report.sh
-sh ../.github/scripts/startup-android.sh
 # Last of the emulator steps: it runs `adb root`, which restarts adbd.
 sh ../.github/scripts/selftest-android.sh
 sh ../.github/scripts/print-failure-shots.sh e2e
@@ -166,7 +170,7 @@ sh ../.github/scripts/print-e2e-diagnostics.sh e2e/debug e2e/out e2e/out-camera
 # Counted lines must match $CRASH (as printed above for the whole run) and name our app. Evidence
 # before gating: that whole-run print was empty in all 9 android-e2e runs from 48391600374 to
 # 49156879026, so this check would have passed in each. Deaths after the core suite (camera,
-# Hebrew, dark, self-test) are counted and printed but do not fail the job.
+# new flows, Play, Hebrew, self-test) are counted and printed but do not fail the job.
 echo "--- app process deaths in the core suite (gating) and after it (reported)"
 ours() { grep -E "$CRASH" | grep -E "$OURS"; }
 # No capture means nothing was checked: fail rather than pass on no data (it was there in every run so far).
@@ -188,7 +192,8 @@ echo "core suite: $CORE_DEATHS crash line(s) naming $APP (logcat lines 1-${CORE_
 echo "after the core suite (non-gating): $((ALL_DEATHS - CORE_DEATHS)) crash line(s) naming $APP"
 [ "$CORE_DEATHS" -gt 0 ] && head -n "${CORE_LINES:-0}" e2e/logcat.txt | ours | tail -n 40
 
-# --- B45: groups promoted to gating (camera 03/04/18, Hebrew 07/01/10/15, safe-zone he/en, self-test).
+# --- B45: groups promoted to gating (the GATES list: camera 03/04/05/18, Hebrew 07/01/06/10/15,
+# safe-zone he/en, self-test, new flows).
 echo "--- promoted groups (gating since B45; 0 = pass)"
 GATES_FAILED=""
 for g in $GATES; do
@@ -211,9 +216,6 @@ python3 ../.github/scripts/e2e-summary.py --platform Android \
   --junit camera:gating:e2e/junit/camera-18-best-take.xml \
   --junit new:gating:e2e/junit/new.xml \
   --gates e2e/gates --gate-names "$GATES" \
-  --shots "dark tour:e2e/dark:.maestro/08-tour.yaml" \
-  --shots "large-text tour:e2e/bigfont:.maestro/08-tour.yaml" \
-  --shots "large-text tour 2.0:e2e/font2x:.maestro/08-tour.yaml" \
   || echo "::warning::e2e-summary.py failed (report only)"
 # Flow 19's screenshots (copied by hebrew-android.sh): the wide band must be on the physical right.
 python3 ../.github/scripts/safe-zone-side.py e2e/he/screenshot-19-safe-zone-he.png e2e/he/screenshot-19-safe-zone-en.png \

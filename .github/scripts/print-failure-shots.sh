@@ -25,6 +25,8 @@ list() {
 # 7 large-text, 9 Hebrew incl. both safe-zone shots, last.png, 10 Play); wave 7 adds 7 shots of the
 # font-scale 2.0 tour (B86) and 2 record-screen shots of flow 03 (B85), 44 in all, which left no room
 # under 40. 50 keeps 6 places for failure shots; each shot is about 27 KB of base64 in the log.
+# Since N9 (2026-12-18) the 21 tour shots (dark, large text, font scale 2.0) are printed by
+# android-e2e-extra instead (about 31 shots there with B107/B108), so android-e2e prints about 23.
 [ -d "$DIR" ] || exit 0
 list | head -n "$MAX" | while read -r f; do
   if [ -n "$CONVERT" ]; then

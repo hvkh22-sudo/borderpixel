@@ -62,8 +62,11 @@ describe('camera 05 and Hebrew 06 gate (promoted 2026-12-15)', () => {
     expect(hebrew).not.toMatch(/retry[^\n]*06-paywall|06-paywall[^\n]*retry/);
   });
 
-  it('writes each Hebrew gate from the exit of that flow', () => {
+  it('writes each Hebrew gate from that flow: its exit on Android, its JUnit result on iOS (N7)', () => {
     expect(hebrew).toContain('[ "$KIND" = gating ] && gate "hebrew-$f" "$RC"');
     expect(ios).toContain('if [ "$KIND" = gating ]; then echo "$RC" > "e2e-ios/gates/hebrew-$f"; fi');
+    // iOS runs the four flows in one Maestro run and reads each flow's result from its JUnit report.
+    expect(ios).toContain('python3 ../.github/scripts/junit-gate.py e2e-ios/junit/he-core.xml .maestro he-core');
+    expect(ios).toContain('grep -qxF "$f: PASS (gating)" e2e-ios/he/he-core-gate.txt');
   });
 });

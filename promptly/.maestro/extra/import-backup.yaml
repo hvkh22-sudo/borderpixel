@@ -2,7 +2,7 @@
 # the backup fixture (one script). The first import adds it; a second import of the same file must add
 # nothing; the Library must then hold exactly one copy. The result alert is matched by its English
 # text (src/localization/en.ts privacy.importDone / privacy.importNothing): English UI only, like 02.
-# NEW, NON-GATING: never run on CI. Run by .github/scripts/android-e2e-extra.sh (Android emulator only).
+# Gating since N1 (2026-12-18). Run by .github/scripts/android-e2e-extra.sh (Android emulator only).
 appId: app.promptly.placeholder
 ---
 # Cleared app data: the first import must find nothing of the fixture's.

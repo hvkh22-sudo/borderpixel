@@ -3,7 +3,7 @@
 # whatever media permission it can before this flow (see android-e2e-extra.sh). Saving a take must
 # end with a status message on the export screen (saved, or the permission message): never a crash.
 # Camera flow: records its own ~8 s take with the emulator's virtual camera.
-# NEW, NON-GATING: never run on CI. Run by .github/scripts/android-e2e-extra.sh (Android emulator only).
+# Gating since N1 (2026-12-18). Run by .github/scripts/android-e2e-extra.sh (Android emulator only).
 appId: app.promptly.placeholder
 ---
 # Not ../shared/launch.yaml: that grants every permission, media library included.

@@ -3,14 +3,15 @@
 # For each screen a small navigation flow (.maestro/a11y/<screen>.yaml) brings the app there, then
 # `maestro hierarchy` dumps the view tree to <A11Y_OUT>/a11y/<screen>.json and unlabeled-clickables.py prints a
 # count per screen and one ::warning:: per unlabeled clickable.
-# NON-GATING, report only: always exits 0; a failed flow or dump is printed and the next screen runs.
+# Report only (not a gate): always exits 0; a failed flow or dump is printed and the next screen runs.
 # Time: BUDGET (300 s) is a hard cap on the whole step, not only a check between screens. Each command's
 # `timeout` is the smaller of its own cap (flow 180 s, dump 90 s) and the budget left, a screen starts
 # only with at least MIN_LEFT seconds left, and the dump is skipped once the budget is gone. So the step
 # ends within BUDGET plus a few seconds (process kill, the python report on four small JSON files).
 # Context: it first ran inside the gating android-e2e job (71b6e9d: 187 s, 40 clickables on the four
-# screens, none unlabeled), which then took 56.2 of its 60 minutes; so it now runs last in the non-gating
-# android-e2e-extra job. A11Y_BUDGET_S overrides BUDGET (the Jest test uses a few seconds with a fake
+# screens, none unlabeled), which then took 56.2 of its 60 minutes; so it now runs in android-e2e-extra,
+# after that job's gated checks (B51, B53-B56, gating since N1) and before its report-only tours; the
+# caller passes what is left of its own time budget if less. A11Y_BUDGET_S overrides BUDGET (the Jest test uses a few seconds with a fake
 # `maestro`). A11Y_OUT (default e2e) is the directory it writes under: <A11Y_OUT>/a11y and
 # <A11Y_OUT>/out-a11y. Run from promptly/ by android-e2e-extra.sh (system language English).
 # iOS is not wired: a hang there could not be capped the same way (no `timeout` on the macOS runner).

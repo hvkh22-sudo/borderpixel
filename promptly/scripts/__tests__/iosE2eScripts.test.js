@@ -13,6 +13,14 @@
  *   the "Open" alert tapped and no screen shown), ios-link-log.sh prints the simulator log lines about
  *   URL opening and screen presentation, without the XCTest driver's noise; ios-stress.sh does the same
  *   for a failed flow 14 round.
+ * - IOS-GATES (N3+N4, 2026-12-18): Hebrew 07 gates (hebrew-07; its one retry kept, a pass on the retry
+ *   prints ::warning::, as hebrew-android.sh does); selftest-ios.sh gates the app's report
+ *   (selftest-report) and, only where ffmpeg is available, the host check (selftest-host-check); without
+ *   ffmpeg the check DID NOT RUN, with a ::warning:: and a marker that keeps that gate out of the run.
+ * - N7: the Hebrew core flows 01, 06, 10 and 15 run in ONE Maestro run (files in the old order, so the
+ *   state carried between them is the same) and each gate (hebrew-<flow>) is read from its JUnit report.
+ * - N5: 06-paywall-links' two waits for the browser to cover the paywall are 35 s on iOS only (measured
+ *   16.9 s), through env BROWSER_WAIT_MS; Android, where the flow gates, keeps the 15 s default.
  * The behaviour checks run the scripts against fake Maestro output (and a fake `maestro` on PATH).
  */
 const fs = require('fs');
@@ -78,7 +86,7 @@ describe('ios-e2e.sh (B86 AX5, B108 home screen)', () => {
   });
 
   it('runs flow 14 in the gating core run (B62: 20 of 20 in promptly-ios-stress) and gives it no gate of its own', () => {
-    expect(body).toContain('GATES="selftest-flow16 new-flows hebrew-01-first-run hebrew-06-paywall hebrew-10-ai-hidden hebrew-15-settings-persist ipad-flow20"');
+    expect(body).toContain('GATES="selftest-flow16 selftest-report new-flows hebrew-07 hebrew-01-first-run hebrew-06-paywall hebrew-10-ai-hidden hebrew-15-settings-persist ipad-flow20"');
     const core = body.split('\n').filter((l) => /maestro\b.*\btest\b.*\s\.maestro\/\s.*--exclude-tags/.test(l));
     expect(core.length).toBeGreaterThan(0);
     const { tags } = yaml.loadAll(read('promptly/.maestro/14-deep-links.yaml'))[0];
@@ -496,7 +504,16 @@ describe('print-e2e-diagnostics.sh slow taps (B109)', () => {
     expect(wf.jobs['ios-e2e']['timeout-minutes']).toBe(120);
   });
 
-  it('iOS opens and closes Safari once before the new flows, and 06-paywall-links keeps its 15 s waits', () => {
+  it("the workflow comment on the ios-e2e step names the gates ios-e2e.sh's GATES list holds", () => {
+    const text = read('.github/workflows/promptly-ci.yml');
+    const at = text.indexOf('      - name: Run flows on iOS Simulator');
+    const comment = text.slice(text.lastIndexOf('# Simulator', at), at);
+    expect(comment).not.toMatch(/B45 gates \(Hebrew 01\/10\/15, flow 16's exit\)/);
+    expect(comment).toMatch(/GATES list in ios-e2e\.sh: Hebrew 07\/01\/06\/10\/15/);
+    for (const w of ['report line', 'host check', 'new flows', 'iPad flow 20']) expect(comment.replace(/\s+#\s*/g, ' ')).toContain(w);
+  });
+
+  it('iOS opens and closes Safari once before the new flows; 06-paywall-links waits 35 s for the browser on iOS only (N5)', () => {
     const lines = code(read('.github/scripts/ios-e2e.sh')).split('\n');
     const at = (re) => lines.findIndex((l) => re.test(l));
     const newRun = at(/maestro --device "\$UDID" test \.maestro\/ --include-tags new/);
@@ -511,7 +528,27 @@ describe('print-e2e-diagnostics.sh slow taps (B109)', () => {
     const waits = flow.filter((c) => c.extendedWaitUntil).map((c) => c.extendedWaitUntil);
     const linkWaits = waits.filter((w) => (w.visible || w.notVisible).id.startsWith('paywall-') && (w.visible || w.notVisible).id !== 'paywall-terms');
     expect(linkWaits).toHaveLength(4);
-    for (const w of linkWaits) expect(w.timeout).toBe(15000);
+    // N5: only the two waits for the browser to cover the paywall (after the Terms and the Privacy tap)
+    // are 35 s, about 2x the slowest measured pass (16.9 s on 60c82d3; 25.5 s with Safari left running),
+    // and only on iOS: the flow reads BROWSER_WAIT_MS (default 15 s, verified with Maestro 2.13.0's JS
+    // engine: '15000' unset, '35000' with -e), which only ios-e2e.sh's new-flows run sets. Android,
+    // where the flow gates (new-flows) and no timings were measured, keeps 15 s.
+    const cover = linkWaits.filter((w) => w.notVisible);
+    expect(cover.map((w) => w.notVisible.id)).toEqual(['paywall-title', 'paywall-title']);
+    for (const w of cover) expect(w.timeout).toBe("${typeof BROWSER_WAIT_MS !== 'undefined' ? BROWSER_WAIT_MS : '15000'}");
+    expect(lines[newRun]).toContain(' -e BROWSER_WAIT_MS=35000 ');
+    const androidNew = code(read('.github/scripts/android-e2e.sh')).split('\n').filter((l) => /--include-tags new/.test(l));
+    expect(androidNew).toHaveLength(1);
+    expect(androidNew[0]).not.toContain('BROWSER_WAIT_MS');
+    expect(read('.github/scripts/hebrew-android.sh')).not.toContain('BROWSER_WAIT_MS');
+    // The waits for the app to come back keep their 15 s.
+    const back = linkWaits.filter((w) => w.visible);
+    expect(back.map((w) => w.visible.id)).toEqual(['paywall-privacy', 'paywall-title']);
+    for (const w of back) expect(w.timeout).toBe(15000);
+    // Still measured, not gating on iOS, and still warmed up (until 5-6 runs stay under half of 35 s).
+    expect(lines.some((l) => /junit-gate\.py e2e-ios\/junit\/new\.xml \.maestro new --non-gating 06-paywall-links$/.test(l))).toBe(true);
+    // No retry was added to the flow.
+    expect(read('promptly/.maestro/06-paywall-links.yaml')).not.toMatch(/\bretry\b/);
   });
 });
 
@@ -749,5 +786,238 @@ kill -9 $PPID; exit 1
     expect(step.run).toContain('bash .github/scripts/ios-stress.sh "$UDID" "$PROBE_ROUNDS" "$SUITE_ROUNDS" "$FLOW14_ROUNDS"');
     // A change to the probe still starts the stress workflow on a push (path filter).
     expect(wf.on.push.paths).toEqual(expect.arrayContaining(['.github/scripts/ios-stress.sh', 'promptly/.maestro/diag/**']));
+  });
+});
+
+// A bin folder that holds only the fakes plus symlinks to the few real tools a script needs, so a real
+// ffmpeg, brew or xcrun on this machine cannot leak into a check.
+function sandboxBin(dir, tools, fakes) {
+  fs.mkdirSync(dir, { recursive: true });
+  for (const t of tools) {
+    const real = ['/bin', '/usr/bin', '/usr/local/bin'].map((d) => path.join(d, t)).find((p) => fs.existsSync(p));
+    if (real) fs.symlinkSync(real, path.join(dir, t));
+  }
+  for (const [name, body] of Object.entries(fakes)) {
+    fs.writeFileSync(path.join(dir, name), `#!/bin/sh\n${body}\n`);
+    fs.chmodSync(path.join(dir, name), 0o755);
+  }
+  return dir;
+}
+
+describe('selftest-ios.sh gates (IOS-GATES)', () => {
+  const PASS_REPORT = 'media self-test (ios): PASS\nburnin: ok\n';
+  const PASS_HOST = 'PASS host:mux: audio 0.00 s\nSKIP host:burnin: skipped by the app (iOS Simulator)\nhost check: PASS';
+
+  // Runs selftest-ios.sh from a fake promptly/ with a fake maestro, xcrun and (verifier) python3.
+  function runSelftest({ flowRc = 0, report = PASS_REPORT, ffmpeg = true, host = PASS_HOST, stale = null } = {}) {
+    const work = path.join(tmp, 'promptly');
+    fs.mkdirSync(path.join(work, '.maestro'), { recursive: true });
+    fs.writeFileSync(path.join(work, '.maestro', '16-media-selftest.yaml'), 'appId: x\n---\n- launchApp\n');
+    const container = path.join(tmp, 'container');
+    fs.mkdirSync(path.join(container, 'Library', 'Caches', 'selftest'), { recursive: true });
+    if (report !== null) fs.writeFileSync(path.join(container, 'Library', 'Caches', 'selftest', 'report.txt'), report);
+    if (stale) put('promptly/e2e-ios/selftest/report.txt', stale);
+    const fakes = {
+      maestro: `exit ${flowRc}`,
+      xcrun: `[ "$2" = get_app_container ] && echo "${container}"; exit 0`,
+      // The only python3 call that can happen here is the host check (no crash report under HOME).
+      python3: `printf '%s\\n' "$FAKE_HOST"`,
+    };
+    if (ffmpeg) fakes.ffmpeg = 'exit 0';
+    const bin = sandboxBin(path.join(tmp, 'bin'), ['cat', 'cp', 'grep', 'tee', 'rm', 'mkdir', 'ls', 'head'], fakes);
+    const r = spawnSync('/bin/sh', [path.join(SCRIPTS, 'selftest-ios.sh'), 'UDID-1'], {
+      cwd: work,
+      env: { PATH: bin, HOME: tmp, FAKE_HOST: host },
+      encoding: 'utf8',
+    });
+    const gate = (g) => {
+      const p = path.join(work, 'e2e-ios', 'gates', g);
+      return fs.existsSync(p) ? fs.readFileSync(p, 'utf8').trim() : null;
+    };
+    const marker = fs.existsSync(path.join(work, 'e2e-ios', 'selftest', 'host-check-not-run'));
+    return { r, gate, marker };
+  }
+
+  it('writes selftest-flow16, selftest-report and selftest-host-check as PASS when all three passed', () => {
+    const { r, gate, marker } = runSelftest();
+    expect(r.status).toBe(0);
+    expect(gate('selftest-flow16')).toBe('0');
+    expect(gate('selftest-report')).toBe('0');
+    expect(gate('selftest-host-check')).toBe('0');
+    expect(marker).toBe(false);
+    expect(r.stdout).toContain('media self-test report (gating): PASS');
+    expect(r.stdout).toContain('host check (gating): PASS');
+    expect(r.stdout).not.toContain('::warning::');
+  });
+
+  it('fails the report gate on a FAIL report, a missing report, or only a stale one from an earlier run', () => {
+    expect(runSelftest({ report: 'media self-test (ios): FAIL 2\n' }).gate('selftest-report')).toBe('1');
+    fs.rmSync(tmp, { recursive: true, force: true });
+    fs.mkdirSync(tmp);
+    expect(runSelftest({ report: null }).gate('selftest-report')).toBe('1');
+    fs.rmSync(tmp, { recursive: true, force: true });
+    fs.mkdirSync(tmp);
+    expect(runSelftest({ report: null, stale: PASS_REPORT }).gate('selftest-report')).toBe('1');
+  });
+
+  it('fails the host check gate when ffmpeg ran and the check did not pass; the flow gate keeps its own result', () => {
+    const { r, gate } = runSelftest({ flowRc: 1, host: 'FAIL host:mux: no audio stream\nhost check: FAIL 1' });
+    expect(r.status).toBe(0);
+    expect(gate('selftest-flow16')).toBe('1');
+    expect(gate('selftest-host-check')).toBe('1');
+    expect(gate('selftest-report')).toBe('0');
+    expect(r.stdout).toContain('host check (gating): FAIL');
+  });
+
+  it('without ffmpeg: a ::warning::, the check DID NOT RUN, no host gate file, a marker; the report still gates', () => {
+    const { r, gate, marker } = runSelftest({ ffmpeg: false, report: 'media self-test (ios): FAIL 1\n' });
+    expect(r.status).toBe(0);
+    expect(r.stdout).toMatch(/^::warning::media self-test \(ios\): ffmpeg is not available.*DID NOT RUN/m);
+    expect(gate('selftest-host-check')).toBeNull();
+    expect(marker).toBe(true);
+    expect(gate('selftest-report')).toBe('1');
+  });
+
+  it('ios-e2e.sh expects selftest-host-check unless the marker says ffmpeg was missing, and reports the gap', () => {
+    const lines = code(read('.github/scripts/ios-e2e.sh')).split('\n');
+    const at = (re) => lines.findIndex((l) => re.test(l));
+    const gates = lines.find((l) => /^GATES="/.test(l)).match(/^GATES="([^"]*)"/)[1].split(' ');
+    expect(gates).toEqual(expect.arrayContaining(['selftest-flow16', 'selftest-report', 'hebrew-07']));
+    // Not in the fixed list: added only when the check ran (a missing file then still reads DID NOT RUN).
+    expect(gates).not.toContain('selftest-host-check');
+    const selftest = at(/^sh \.\.\/\.github\/scripts\/selftest-ios\.sh "\$UDID"$/);
+    const check = at(/^if \[ -f e2e-ios\/selftest\/host-check-not-run \]; then$/);
+    const add = at(/^\s*GATES="\$GATES selftest-host-check"$/);
+    expect(selftest).toBeGreaterThan(-1);
+    expect(check).toBe(selftest + 1);
+    expect(lines[check + 2]).toMatch(/^else$/);
+    expect(add).toBe(check + 3);
+    // Before the gates are read and before the summary gets their names.
+    const loop = at(/^for g in \$GATES; do$/);
+    expect(loop).toBeGreaterThan(add);
+    expect(at(/--gates e2e-ios\/gates --gate-names "\$GATES"/)).toBeGreaterThan(loop);
+    expect(lines.slice(loop).join('\n')).toMatch(/host-check-not-run[^\n]*\]; then\n\s*echo "  selftest-host-check: DID NOT RUN/);
+  });
+});
+
+describe('Hebrew 07 and the Hebrew core flows on iOS (IOS-GATES, N7)', () => {
+  const text = read('.github/scripts/ios-e2e.sh');
+  const HE_CORE = ['01-first-run', '06-paywall', '10-ai-hidden', '15-settings-persist'];
+
+  // The script's Hebrew section after the locale switch and reboot, run against a fake maestro: each call
+  // is logged, exits with FAKE_RC_<n> and copies FAKE_JUNIT to its --output file.
+  function runHebrew({ rcs = {}, junit = null } = {}) {
+    const start = text.indexOf('mkdir -p e2e-ios/he');
+    const end = text.indexOf('# B62: late iOS link alerts');
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const work = path.join(tmp, 'promptly');
+    fs.mkdirSync(path.join(work, 'e2e-ios', 'junit'), { recursive: true });
+    fs.symlinkSync(path.join(REPO, 'promptly', '.maestro'), path.join(work, '.maestro'));
+    fs.symlinkSync(path.join(REPO, '.github'), path.join(tmp, '.github'));
+    const section = put('section.sh', text.slice(start, end));
+    const calls = path.join(tmp, 'calls.txt');
+    const bin = path.join(tmp, 'fakebin');
+    fs.mkdirSync(bin);
+    const fake = (name, body) => {
+      fs.writeFileSync(path.join(bin, name), `#!/bin/sh\n${body}\n`);
+      fs.chmodSync(path.join(bin, name), 0o755);
+    };
+    fake('maestro', [
+      'echo "$*" >> "$FAKE_CALLS"',
+      'n=$(wc -l < "$FAKE_CALLS" | tr -d " ")',
+      'out=""; prev=""',
+      'for a in "$@"; do [ "$prev" = "--output" ] && out="$a"; prev="$a"; done',
+      'if [ -n "$out" ] && [ -n "$FAKE_JUNIT" ]; then cp "$FAKE_JUNIT" "$out"; fi',
+      'eval "rc=\\${FAKE_RC_$n:-0}"',
+      'exit "$rc"',
+    ].join('\n'));
+    fake('xcrun', 'exit 0');
+    const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, UDID: 'UDID-1', FAKE_CALLS: calls, FAKE_JUNIT: junit ? put('fake-junit.xml', junit) : '' };
+    for (const [n, rc] of Object.entries(rcs)) env[`FAKE_RC_${n}`] = String(rc);
+    const r = spawnSync('bash', [section], { cwd: work, env, encoding: 'utf8' });
+    const gate = (g) => {
+      const p = path.join(work, 'e2e-ios', 'gates', g);
+      return fs.existsSync(p) ? fs.readFileSync(p, 'utf8').trim() : null;
+    };
+    const callList = fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').trim().split('\n') : [];
+    return { r, gate, calls: callList };
+  }
+  const report = (cases) =>
+    `<?xml version="1.0"?>\n<testsuites><testsuite name="t">${cases
+      .map(([n, ok]) => `<testcase name="${n}" status="${ok ? 'SUCCESS' : 'ERROR'}">${ok ? '' : '<failure message="Element not found"/>'}</testcase>`)
+      .join('')}</testsuite></testsuites>\n`;
+  const allPass = report(HE_CORE.map((n) => [n, true]));
+
+  it('gates 07 as PASS on a first-try pass, with no warning', () => {
+    const { r, gate } = runHebrew({ junit: allPass });
+    expect(r.stdout).toContain('Hebrew 07 on iOS: PASS');
+    expect(r.stdout).not.toContain('::warning::');
+    expect(gate('hebrew-07')).toBe('0');
+  });
+
+  it('keeps the one retry for 07; a pass on the retry passes the gate with a ::warning::', () => {
+    const { r, gate, calls } = runHebrew({ rcs: { 1: 1 }, junit: allPass });
+    expect(calls.filter((c) => c.includes('07-hebrew-rtl.yaml'))).toHaveLength(2);
+    expect(r.stdout).toContain('Hebrew flow: retrying once');
+    expect(r.stdout).toMatch(/^::warning::Hebrew flow 07 passed only on its retry/m);
+    expect(r.stdout).toContain('Hebrew 07 on iOS: PASS');
+    expect(gate('hebrew-07')).toBe('0');
+  });
+
+  it('fails the 07 gate after two failures (no third run), and the core flows still run', () => {
+    const { r, gate, calls } = runHebrew({ rcs: { 1: 1, 2: 1 }, junit: allPass });
+    expect(calls.filter((c) => c.includes('07-hebrew-rtl.yaml'))).toHaveLength(2);
+    expect(r.stdout).toContain('Hebrew 07 on iOS: FAIL (gating)');
+    expect(r.stdout).not.toContain('non-gating');
+    expect(gate('hebrew-07')).toBe('1');
+    for (const f of HE_CORE) expect(gate(`hebrew-${f}`)).toBe('0');
+  });
+
+  it('runs the four Hebrew core flows in ONE Maestro run, in the old order, with a JUnit report', () => {
+    const { r, gate, calls } = runHebrew({ junit: allPass });
+    const core = calls.filter((c) => !c.includes('07-hebrew-rtl.yaml'));
+    expect(core).toHaveLength(1);
+    const files = core[0].split(' ').filter((a) => a.endsWith('.yaml'));
+    expect(files).toEqual(HE_CORE.map((f) => `.maestro/${f}.yaml`));
+    expect(core[0]).toContain('--format junit --output e2e-ios/junit/he-core.xml');
+    // No tag or folder run: either would lose the order (only 01 is a flowsOrder prefix of the four).
+    expect(core[0]).not.toMatch(/--include-tags|\s\.maestro\/(\s|$)/);
+    for (const f of HE_CORE) {
+      expect(r.stdout).toContain(`Hebrew ${f} on iOS: PASS`);
+      expect(gate(`hebrew-${f}`)).toBe('0');
+    }
+  });
+
+  it('gates each core flow from its own JUnit result: a failed or missing flow fails only its gate', () => {
+    const { r, gate } = runHebrew({ rcs: { 2: 1 }, junit: report([['01-first-run', true], ['06-paywall', false], ['10-ai-hidden', true]]) });
+    expect(gate('hebrew-01-first-run')).toBe('0');
+    expect(gate('hebrew-06-paywall')).toBe('1');
+    expect(gate('hebrew-10-ai-hidden')).toBe('0');
+    expect(gate('hebrew-15-settings-persist')).toBe('1');
+    expect(r.stdout).toContain('Hebrew 06-paywall on iOS: FAIL (gating)');
+    expect(r.stdout).toContain('15-settings-persist: MISSING (gating)');
+  });
+
+  it('fails every core gate when there is no report (Maestro never started)', () => {
+    const { gate } = runHebrew({ rcs: { 2: 1 } });
+    for (const f of HE_CORE) expect(gate(`hebrew-${f}`)).toBe('1');
+  });
+
+  it('tag he-core names exactly the four flows the run passes, and no folder run selects by it', () => {
+    const tagged = fs
+      .readdirSync(path.join(REPO, 'promptly', '.maestro'))
+      .filter((f) => /^\d.*\.yaml$/.test(f))
+      .filter((f) => (yaml.loadAll(read(`promptly/.maestro/${f}`))[0].tags || []).includes('he-core'))
+      .map((f) => f.replace(/\.yaml$/, ''));
+    expect(tagged.sort()).toEqual([...HE_CORE].sort());
+    // Each keeps `core`, so the core runs still select them as before.
+    for (const f of HE_CORE) expect(yaml.loadAll(read(`promptly/.maestro/${f}.yaml`))[0].tags).toContain('core');
+    const ci = ['ios-e2e.sh', 'hebrew-android.sh', 'android-e2e.sh'].map((f) => code(read(`.github/scripts/${f}`))).join('\n');
+    expect(ci).not.toMatch(/--(include|exclude)-tags [^\n]*he-core/);
+    // junit-gate.py, given the real flow folder, expects these four for the tag.
+    const r = spawnSync('python3', [path.join(SCRIPTS, 'junit-gate.py'), put('r.xml', allPass), path.join(REPO, 'promptly', '.maestro'), 'he-core'], { encoding: 'utf8' });
+    expect(r.status).toBe(0);
+    expect(r.stdout.trim().split('\n').sort()).toEqual(HE_CORE.map((f) => `${f}: PASS (gating)`).sort());
   });
 });
