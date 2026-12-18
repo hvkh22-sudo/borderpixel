@@ -14,7 +14,7 @@
 # caller passes what is left of its own time budget if less. A11Y_BUDGET_S overrides BUDGET (the Jest test uses a few seconds with a fake
 # `maestro`). A11Y_OUT (default e2e) is the directory it writes under: <A11Y_OUT>/a11y and
 # <A11Y_OUT>/out-a11y. Run from promptly/ by android-e2e-extra.sh (system language English).
-# iOS is not wired: a hang there could not be capped the same way (no `timeout` on the macOS runner).
+# iOS: a11y-hierarchy-ios.sh (B87-ios) in promptly-ios-stress, capped with run-capped.sh (no `timeout` on macOS).
 echo "--- unlabeled clickables on the main screens (B87, non-gating)"
 OUT_DIR=${A11Y_OUT:-e2e}
 mkdir -p "$OUT_DIR/a11y"

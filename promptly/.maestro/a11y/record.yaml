@@ -1,6 +1,7 @@
 # B87 (report only): from Setup (a11y/setup.yaml must run just before, without a relaunch), open the
 # record screen (teleprompter over the emulator camera) for the hierarchy dump in
-# .github/scripts/a11y-hierarchy-android.sh. Timed mode, nothing is recorded.
+# .github/scripts/a11y-hierarchy-android.sh (and a11y-hierarchy-ios.sh on the iOS Simulator, B87-ios).
+# Timed mode, nothing is recorded.
 appId: app.promptly.placeholder
 ---
 - scrollUntilVisible:
@@ -18,7 +19,22 @@ appId: app.promptly.placeholder
       - tapOn:
           id: record-permission-allow
       - runFlow: ../shared/allow-system-dialogs.yaml
-- extendedWaitUntil:
-    visible:
-      id: record-button
-    timeout: 20000
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: record-button
+          timeout: 20000
+# B87-ios (.github/scripts/a11y-hierarchy-ios.sh): the iOS Simulator has no camera, so the record screen
+# shows the camera-unavailable notice (or the permission screen), as in 20-ipad.yaml; that is the screen
+# dumped there.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "(record-notice|record-close|record-permission-allow)"
+          timeout: 20000

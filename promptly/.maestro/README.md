@@ -60,7 +60,11 @@ band's inner edge; tested on the job 151409784803 shots and their mirror in
 `src/__tests__/maestroSafeZoneCheck.test.ts`). Also on Android, `a11y-hierarchy-android.sh` (B87, report
 only) walks Home, Setup, the record screen and Settings with the flows in `a11y/`, dumps each screen
 with `maestro hierarchy` and lists clickables without an accessibility label (`unlabeled-clickables.py`,
-one `::warning::` each).
+one `::warning::` each). On iOS the same walk runs in `promptly-ios-stress` only (B87-ios, part 0 of
+`ios-stress.sh`, `a11y-hierarchy-ios.sh`, report only): Maestro's iOS hierarchy has no clickable flag, so
+it counts leaf elements with a test id (`unlabeled-clickables.py --ios`), and on the simulator the
+record screen is the camera-unavailable notice. Part 0 also times the iOS cold start (B104,
+`startup-ios.sh`: median of 5 launches to the app's `[startup] first-render` log line, report only).
 
 ### Voice Follow mode (`mode-voice`) on the CI devices (B69)
 
@@ -143,6 +147,7 @@ screenshots only.
   fixtures/                # files the extra/ import flows pick (pushed to /sdcard/Download by the script)
   a11y/                    # B87, report only: navigation to Home, Setup, record screen, Settings for the
                            # `maestro hierarchy` dumps of .github/scripts/a11y-hierarchy-android.sh (Android CI)
+                           # and a11y-hierarchy-ios.sh (B87-ios, promptly-ios-stress)
 ```
 
 Which groups gate CI, and the run IDs behind each promotion: `docs/plans/2026-12-13-e2e-gating-tally.md`.

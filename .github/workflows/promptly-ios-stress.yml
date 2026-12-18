@@ -6,13 +6,27 @@
 # Last started by a push: 2026-12-09 night (flow 17 now in the core suite). Changed 2026-12-14: B109
 # wider probe and lost-tap shots, B62 flow 14 x20, per-part summary and a time budget (the total
 # duration with the new parts has not been measured on CI yet).
+# Changed 2026-12-18: part 0 of ios-stress.sh runs two report-only measures before the probe (input
+# extras, default both): the B104 iOS cold start median (startup-ios.sh, about 1-3 min) and the B87-ios
+# unlabeled clickables on Home, Setup, Record and Settings (a11y-hierarchy-ios.sh, capped at 8 min, then
+# up to 2 min to clear the app data).
+# They run inside the step's time budget below, so the job's worst case is unchanged; on a slow night
+# they leave about 6-10 minutes less for the parts after them (the deadline then skips the last suite round).
 name: promptly-ios-stress
 
 on:
   # Also runs when this file or its script changes, on the newest non-expired promptly-ios-sim-app.
   push:
     branches: [claude/youthful-volta-vdsr0x]
-    paths: ['.github/workflows/promptly-ios-stress.yml', '.github/scripts/ios-stress.sh', 'promptly/.maestro/diag/**']
+    paths:
+      - '.github/workflows/promptly-ios-stress.yml'
+      - '.github/scripts/ios-stress.sh'
+      - '.github/scripts/startup-ios.sh'
+      - '.github/scripts/a11y-hierarchy-ios.sh'
+      - '.github/scripts/run-capped.sh'
+      - '.github/scripts/unlabeled-clickables.py'
+      - 'promptly/.maestro/diag/**'
+      - 'promptly/.maestro/a11y/**'
   # Nightly per-flow tally on the newest simulator app (free on a public repo). GitHub only runs
   # schedules from the default branch, so this starts once the workflow is on main.
   schedule:
@@ -34,6 +48,9 @@ on:
       probe_runs:
         description: Tap-probe pairs, space-separated target:mode (empty = all five; e.g. only the immediate ones to count taps for B109)
         default: ''
+      extras:
+        description: Report-only measures before the probe, space-separated (startup = B104 cold start, a11y = B87-ios unlabeled clickables; none = skip both)
+        default: 'startup a11y'
 
 permissions:
   contents: read
@@ -91,13 +108,17 @@ jobs:
           SUITE_ROUNDS: ${{ inputs.suite_rounds || '3' }}
           FLOW14_ROUNDS: ${{ inputs.flow14_rounds || '20' }}
           STRESS_PROBE_RUNS: ${{ inputs.probe_runs }}
+          STRESS_EXTRAS: ${{ inputs.extras || 'startup a11y' }}
         run: |
           # Time budget: no new Maestro run starts after minute 145 of this step, so the last one (the
           # longest so far: a 956 s probe run, 49176160037) and the artifact upload end before the job
           # timeout; the script reports what it skipped. Each part's summary is written as it ends.
+          # Part 0 (extras: cold start, unlabeled clickables) runs first, inside this budget, each step
+          # capped by its own script (at most about 3 + 8 + 2 min), and never changes the exit code.
           export STRESS_DEADLINE=$(( $(date +%s) + 145 * 60 ))
           [[ "$PROBE_ROUNDS" =~ ^[0-9]+$ && "$SUITE_ROUNDS" =~ ^[0-9]+$ && "$FLOW14_ROUNDS" =~ ^[0-9]+$ ]] || { echo "::error::rounds must be numbers"; exit 1; }
           [[ -z "$STRESS_PROBE_RUNS" || "$STRESS_PROBE_RUNS" =~ ^[a-z:\ -]+$ ]] || { echo "::error::probe_runs: target:mode pairs separated by spaces"; exit 1; }
+          [[ "$STRESS_EXTRAS" =~ ^[a-z0-9\ ]+$ ]] || { echo "::error::extras: words separated by spaces (startup, a11y or none)"; exit 1; }
           # The exact model and runtime (ios-sim-udid.py prints the available ones when they are missing).
           UDID=$(xcrun simctl list -j | python3 .github/scripts/ios-sim-udid.py "$IOS_SIM_IPHONE" "$IOS_SIM_RUNTIME") \
             || { echo "::error::no available '$IOS_SIM_IPHONE' simulator on runtime '$IOS_SIM_RUNTIME' (see above); update IOS_SIM_* here and in promptly-ci.yml on purpose"; exit 1; }

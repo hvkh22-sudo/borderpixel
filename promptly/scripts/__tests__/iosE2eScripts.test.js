@@ -533,7 +533,8 @@ exit 0
     put('bin/xcrun', '#!/bin/sh\necho "x SpringBoard[1:2] Opening URL promptly://export/does-not-exist (args: $*)"\n');
     fs.chmodSync(path.join(tmp, 'bin/xcrun'), 0o755);
     const png = put('fixture.png', PNG);
-    return { PATH: `${path.join(tmp, 'bin')}:${process.env.PATH}`, PNG_FIXTURE: png, HOME: tmp };
+    // Part 0 (cold start, unlabeled clickables) is tested in iosStressExtras.test.js.
+    return { PATH: `${path.join(tmp, 'bin')}:${process.env.PATH}`, PNG_FIXTURE: png, HOME: tmp, STRESS_EXTRAS: 'none' };
   }
 
   it('prints PROBE-TALLY per run, the immediate total, lost-tap shots, and flow 14: N/M; exits 0', () => {

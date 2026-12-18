@@ -1,5 +1,12 @@
 #!/bin/bash
-# iOS simulator stress run (workflow promptly-ios-stress). Three parts, all report only:
+# iOS simulator stress run (workflow promptly-ios-stress). All parts report only:
+#  0. two short report-only measures first, so a run that later hits the time budget still has them
+#     (STRESS_EXTRAS, workflow input extras; default "startup a11y", "none" skips both):
+#     startup  B104 iOS cold start, median of 5 launches to the app's first-render log line
+#              (startup-ios.sh, at most about 3 min; INCONCLUSIVE when the app predates the marker);
+#     a11y     B87-ios unlabeled clickables on Home, Setup, Record and Settings from `maestro
+#              hierarchy` (a11y-hierarchy-ios.sh, capped at 8 min), then the app's data is cleared
+#              (at most 2 min) so part 1 starts from a fresh app as before;
 #  1. the tap probe (.maestro/diag/ios-tap-probe.yaml, B109): Home's Settings button in three modes,
 #     plus `create-blank` (create sheet -> editor) and `onboarding-start` (cleared data -> Home), each
 #     counting taps that were accepted but did not open the expected screen, per time bucket, and
@@ -14,12 +21,60 @@
 # is skipped and the skip is printed and written to the summary.
 # Usage: ios-stress.sh <udid> <probe rounds per mode and target> <suite rounds> [<flow 14 rounds>]
 # Optional STRESS_PROBE_RUNS: space-separated target:mode pairs for part 1 (default all five).
+# Optional STRESS_EXTRAS: the part 0 measures to run, space-separated (default "startup a11y").
 UDID=$1; PROBE=${2:-20}; SUITE=${3:-3}; FLOW14=${4:-20}
 DEADLINE=${STRESS_DEADLINE:-}
 cd "$(dirname "$0")/../../promptly" || exit 0
 mkdir -p e2e-stress probe
 over_budget() { [ -n "$DEADLINE" ] && [ "$(date +%s)" -ge "$DEADLINE" ]; }
 summary() { if [ -n "$GITHUB_STEP_SUMMARY" ]; then cat >> "$GITHUB_STEP_SUMMARY"; else cat > /dev/null; fi; }
+
+echo "=== part 0: report-only extras (B104 cold start, B87-ios unlabeled clickables)"
+# Neither can change this script's exit code: each step script ends with `exit 0`, and a crash of one
+# (any non-zero status) is printed here and the run goes on. Both bound their own time (see each script).
+EXTRAS=${STRESS_EXTRAS:-startup a11y}
+echo "extras: $EXTRAS"
+EXTRA_ROWS=""
+set -f
+for X in $EXTRAS; do
+  case "$X" in
+    none) continue ;;
+    startup | a11y) ;;
+    *) echo "unknown extra \"$X\" skipped"; continue ;;
+  esac
+  if over_budget; then
+    echo "time budget (STRESS_DEADLINE) used up: skipped extra $X"
+    continue
+  fi
+  start=$(date +%s)
+  OUTF="e2e-stress/$X-ios.txt"
+  if [ "$X" = startup ]; then
+    STARTUP_OUT=e2e-stress sh ../.github/scripts/startup-ios.sh "$UDID" 2>&1 | tee "$OUTF"
+  else
+    A11Y_OUT=e2e-stress sh ../.github/scripts/a11y-hierarchy-ios.sh "$UDID" 2>&1 | tee "$OUTF"
+  fi
+  code=${PIPESTATUS[0]}
+  [ "$code" = 0 ] || echo "::warning::extra $X ended with exit $code (report only; the stress run goes on)"
+  if [ "$X" = a11y ]; then
+    # a11y/setup.yaml leaves a test script behind: clear the app's data (capped at 120 s), so part 1
+    # starts from a fresh app as it did before part 0 existed.
+    sh ../.github/scripts/run-capped.sh 120 maestro --device "$UDID" test -e CLEAR_STATE=true .maestro/shared/launch.yaml \
+      > e2e-stress/a11y-reset.log 2>&1 || echo "::warning::clearing the app data after the a11y walk failed (report only)"
+  fi
+  echo "extra $X: $(( $(date +%s) - start )) s"
+  # The result lines for the run summary: the median, or the per-screen lines and the total.
+  if [ "$X" = startup ]; then
+    line=$(grep '^iOS cold start median: ' "$OUTF" | tail -n 1)
+  else
+    line=$(grep -E '^(home|setup|record-no-camera|settings): |^unlabeled clickables in total: ' "$OUTF" | awk 'NR > 1 { printf "; " } { printf "%s", $0 }')
+  fi
+  EXTRA_ROWS="$EXTRA_ROWS- ${line:-$X: no result (see the log)}
+"
+done
+set +f
+if [ -n "$EXTRA_ROWS" ]; then
+  { echo "### Report-only extras (simulator)"; echo; printf '%s' "$EXTRA_ROWS"; echo; } | summary
+fi
 
 echo "=== part 1: tap probe, $PROBE rounds per mode and target"
 # B109 asks for at least 1,500 immediate-mode taps before reading the rate (0.2 % would then show about

@@ -1,0 +1,266 @@
+{
+ "attributes": {},
+ "children": [
+  {
+   "attributes": {
+    "accessibilityText": "Promptly",
+    "title": "",
+    "value": "",
+    "text": "",
+    "hintText": "",
+    "resource-id": "",
+    "bounds": "[0,0][402,874]",
+    "enabled": "true",
+    "focused": "false",
+    "selected": "false",
+    "checked": "false"
+   },
+   "children": [
+    {
+     "attributes": {
+      "accessibilityText": "",
+      "title": "",
+      "value": "",
+      "text": "",
+      "hintText": "",
+      "resource-id": "",
+      "bounds": "[0,0][402,874]",
+      "enabled": "true",
+      "focused": "false",
+      "selected": "false",
+      "checked": "false"
+     },
+     "children": [
+      {
+       "attributes": {
+        "accessibilityText": "",
+        "title": "",
+        "value": "",
+        "text": "",
+        "hintText": "",
+        "resource-id": "home-screen",
+        "bounds": "[0,0][402,874]",
+        "enabled": "true",
+        "focused": "false",
+        "selected": "false",
+        "checked": "false"
+       },
+       "children": [
+        {
+         "attributes": {
+          "accessibilityText": "Your scripts",
+          "title": "",
+          "value": "",
+          "text": "",
+          "hintText": "",
+          "resource-id": "home-title",
+          "bounds": "[16,80][300,120]",
+          "enabled": "true",
+          "focused": "false",
+          "selected": "false",
+          "checked": "false"
+         },
+         "children": [],
+         "clickable": null,
+         "enabled": true,
+         "focused": false,
+         "checked": false,
+         "selected": false
+        },
+        {
+         "attributes": {
+          "accessibilityText": "Create",
+          "title": "",
+          "value": "",
+          "text": "",
+          "hintText": "",
+          "resource-id": "home-create",
+          "bounds": "[16,700][386,760]",
+          "enabled": "true",
+          "focused": "false",
+          "selected": "false",
+          "checked": "false"
+         },
+         "children": [],
+         "clickable": null,
+         "enabled": true,
+         "focused": false,
+         "checked": false,
+         "selected": false
+        },
+        {
+         "attributes": {
+          "accessibilityText": "Settings",
+          "title": "",
+          "value": "",
+          "text": "",
+          "hintText": "",
+          "resource-id": "home-settings",
+          "bounds": "[340,60][386,106]",
+          "enabled": "true",
+          "focused": "false",
+          "selected": "false",
+          "checked": "false"
+         },
+         "children": [],
+         "clickable": null,
+         "enabled": true,
+         "focused": false,
+         "checked": false,
+         "selected": false
+        },
+        {
+         "attributes": {
+          "accessibilityText": "",
+          "title": "",
+          "value": "",
+          "text": "",
+          "hintText": "",
+          "resource-id": "home-icon-no-label",
+          "bounds": "[290,60][336,106]",
+          "enabled": "true",
+          "focused": "false",
+          "selected": "false",
+          "checked": "false"
+         },
+         "children": [],
+         "clickable": null,
+         "enabled": true,
+         "focused": false,
+         "checked": false,
+         "selected": false
+        },
+        {
+         "attributes": {
+          "accessibilityText": "",
+          "title": "",
+          "value": "",
+          "text": "",
+          "hintText": "Search scripts",
+          "resource-id": "home-search",
+          "bounds": "[16,130][386,170]",
+          "enabled": "true",
+          "focused": "false",
+          "selected": "false",
+          "checked": "false"
+         },
+         "children": [],
+         "clickable": null,
+         "enabled": true,
+         "focused": false,
+         "checked": false,
+         "selected": false
+        },
+        {
+         "attributes": {
+          "accessibilityText": "",
+          "title": "",
+          "value": "",
+          "text": "",
+          "hintText": "",
+          "resource-id": "home-zero-size",
+          "bounds": "[10,10][10,10]",
+          "enabled": "true",
+          "focused": "false",
+          "selected": "false",
+          "checked": "false"
+         },
+         "children": [],
+         "clickable": null,
+         "enabled": true,
+         "focused": false,
+         "checked": false,
+         "selected": false
+        },
+        {
+         "attributes": {
+          "accessibilityText": "",
+          "title": "",
+          "value": "",
+          "text": "",
+          "hintText": "",
+          "resource-id": "",
+          "bounds": "[0,180][402,182]",
+          "enabled": "true",
+          "focused": "false",
+          "selected": "false",
+          "checked": "false"
+         },
+         "children": [],
+         "clickable": null,
+         "enabled": true,
+         "focused": false,
+         "checked": false,
+         "selected": false
+        },
+        {
+         "attributes": {
+          "accessibilityText": "",
+          "title": "",
+          "value": "",
+          "text": "",
+          "hintText": "",
+          "resource-id": "home-list",
+          "bounds": "[0,200][402,680]",
+          "enabled": "true",
+          "focused": "false",
+          "selected": "false",
+          "checked": "false"
+         },
+         "children": [
+          {
+           "attributes": {
+            "accessibilityText": "My first script",
+            "title": "",
+            "value": "",
+            "text": "",
+            "hintText": "",
+            "resource-id": "script-row-1",
+            "bounds": "[16,200][386,260]",
+            "enabled": "true",
+            "focused": "false",
+            "selected": "false",
+            "checked": "false"
+           },
+           "children": [],
+           "clickable": null,
+           "enabled": true,
+           "focused": false,
+           "checked": false,
+           "selected": false
+          }
+         ],
+         "clickable": null,
+         "enabled": true,
+         "focused": false,
+         "checked": false,
+         "selected": false
+        }
+       ],
+       "clickable": null,
+       "enabled": true,
+       "focused": false,
+       "checked": false,
+       "selected": false
+      }
+     ],
+     "clickable": null,
+     "enabled": true,
+     "focused": false,
+     "checked": false,
+     "selected": false
+    }
+   ],
+   "clickable": null,
+   "enabled": true,
+   "focused": false,
+   "checked": false,
+   "selected": false
+  }
+ ],
+ "clickable": null,
+ "enabled": null,
+ "focused": null,
+ "checked": null,
+ "selected": null
+}

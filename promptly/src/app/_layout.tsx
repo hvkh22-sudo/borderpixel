@@ -10,6 +10,7 @@ import { createSheetDetents } from '../components/sheetDetents';
 import { useBootstrap } from '../hooks/useBootstrap';
 import { t } from '../localization/i18n';
 import { installGlobalErrorHandler, logDiagnostic } from '../services/diagnosticsLog';
+import { logFirstRender } from '../services/startupMarker';
 import { ThemeProvider, useTheme } from '../theme/ThemeProvider';
 
 // A deep link opened with the app closed (promptly://paywall, …/record/<id>) still gets Home under it,
@@ -77,6 +78,8 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
 }
 
 export default function RootLayout() {
+  // B104: a fixed "[startup] first-render" log line (no data) that CI times an iOS cold start against.
+  useEffect(() => logFirstRender(), []);
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
