@@ -1,6 +1,6 @@
 # Development plan
 
-Last updated: 2026-12-14. Statuses below cite `QUALITY_CHECKLIST.md` rows (quoted by their first
+Last updated: 2026-12-18. Statuses below cite `QUALITY_CHECKLIST.md` rows (quoted by their first
 column) or files; per-item status of the 2026-12-13 backlog is in the Status table of
 `docs/launch/autonomous-backlog-2026-12-13.md`. **Nothing in this plan has been run on a phone.**
 
@@ -11,7 +11,7 @@ column) or files; per-item status of the 2026-12-13 backlog is in the Status tab
 | 1 Research & spec | Market, pricing, feasibility, PRD | ✅ docs written (store pages could not be fetched directly — see research caveats) |
 | 2 Technical PoC | Record + overlay + Voice Follow coexistence on devices | 🟡 native code compiles and the app runs on the CI Android emulator and iOS Simulator (QUALITY_CHECKLIST "Runs on Android emulator", "E2E on emulator / simulator"); **device PoC not run** (backlog F12) |
 | 3 Design system & navigation | Tokens, components, all main screens | ✅ implemented; screens reviewed from CI screenshots in light, dark, large text and Hebrew (QUALITY_CHECKLIST "Dark mode", "Large text", "Localization framework + RTL flag"); not seen on a device |
-| 4 Recording engine | State machine, VisionCamera screen, finalize/recovery, preview, export | 🟡 unit- and screen-tested; record → take → export runs on the emulator's virtual camera (camera flows 03/04/18 gating since the 2026-12-13/14 night, QUALITY_CHECKLIST "Night 2026-12-13/14 additions"); video/audio quality, A/V sync and overlay absence not checked on a device |
+| 4 Recording engine | State machine, VisionCamera screen, finalize/recovery, preview, export | 🟡 unit- and screen-tested; record → take → export runs on the emulator's virtual camera (camera flows 03/04/18 gating since the 2026-12-13/14 night, QUALITY_CHECKLIST "Night 2026-12-13/14 additions"); overlay absence has Android emulator evidence only and mux timing Android emulator / iOS Simulator evidence only (QUALITY_CHECKLIST "Overlay absent from recording", "A/V sync"); video/audio quality, A/V sync and overlay absence not checked on a device |
 | 5 AI features | Aligner + controller, speech wrapper, captions pipeline, Studio + proxy | 🟡 logic tested; AI off (`server/wrangler.toml` `AI_ENABLED = "false"`; store builds carry no AI URL, guard test on `eas.json`); live speech recognition and a live model call never run |
 | 6 Monetization | Entitlements, paywall, restore, manage | 🟡 implemented and tested; only Voice Follow is Pro (10 free takes); store products and RevenueCat not configured (backlog F3) |
 | 7 Stabilization | Device matrix, profiling, accessibility audit | 🟡 accessibility audit code-level (`docs/design/accessibility-audit.md`), CI stress and mutation runs (QUALITY_CHECKLIST night rows); device matrix (`docs/testing/device-matrix.md`) not run |
@@ -54,12 +54,13 @@ Merged into `claude/youthful-volta-vdsr0x`, each with tests (375+ app tests, 50+
 - All screens reviewed in Hebrew on both platforms (screenshots); app cold start ≈0.8–0.9 s on the
   emulator (relative only).
 
-## Next actions (in order, 2026-12-14)
+## Next actions (in order, 2026-12-18)
 Founder-owned items are listed with their backlog ID (`docs/launch/autonomous-backlog-2026-12-13.md`,
 "Founder-blocked").
 1. **Real-phone pass (F12):** sideload the CI test APK and run `docs/testing/founder-checklist-he.md`;
    on iPhone, `docs/testing/iphone-first-test-he.md` once a signed build exists (needs F2). REC-02
-   (overlay absent from the saved file) is still a release blocker on both platforms.
+   (overlay absent from the saved file) is still a release blocker on both platforms (the B55 gate is
+   Android emulator evidence only).
 2. **Credentials and builds (F2):** the 5 GitHub secrets, then the TestFlight and Play internal runs.
 3. **Store setup (F1, F3, F8):** final name and bundle ID, RevenueCat products and prices, console forms.
 4. **Legal pages live:** merge the Promptly site into the branch GitHub Pages serves and open each
@@ -75,11 +76,12 @@ Earlier next actions now done: native code compiles in CI (2026-10-21); screen t
 emulator and simulator (2026-10-23); device attestation in the AI proxy (implemented and unit-tested,
 mode `report`, QUALITY_CHECKLIST "Known issues / risks").
 
-## December 2026 summary (2026-12-06 → 12-14)
-Details per night are in the QUALITY_CHECKLIST rows "Night 2026-12-06/07 additions" through "Night
-2026-12-13/14 additions". Current totals: 2109 app tests (`npx jest`) and 139 server tests (Vitest),
-all local. promptly-ci run 49214478754 on 76bb7a5 passed every job, including ios-e2e. All of this is
-Jest, CI emulator or CI simulator evidence; none of it was run on a phone.
+## December 2026 summary (2026-12-06 → 12-18)
+Details per night are in the QUALITY_CHECKLIST rows "Night 2026-12-06/07 additions" through "Day
+2026-12-16/17/18 additions". Current totals: 2459 app tests (`npx jest`) and 146 server tests (Vitest),
+all local, 2026-12-18. The latest fully green promptly-ci run is 50210873953 on 1ac6c46 (every job,
+including ios-e2e and the first gating runs of the 2026-12-18 promotions). All of this is Jest, CI
+emulator or CI simulator evidence; none of it was run on a phone.
 
 ## Code review of recording → export (2026-10-28)
 Fixed (unit-tested where JS; native compiled in CI, behaviour **not tested on a device**): Android back
@@ -88,11 +90,13 @@ Android mux placed unreadable segments untrimmed (shifting later audio); "saved 
 shown as a generic message; export double tap / cancel race; recording could start before the script loaded.
 Open (need a device or a design call):
 - Android Voice Follow: a recognizer error (e.g. `network`) or a failed `vf.start()` leaves the rest of
-  the take silent — the camera records video only. Options: keep the recognizer capturing audio after
-  errors, or stop the take and tell the user. Verify behaviour on a device first (VF-03).
-- Recognizer WAVs live in the cache dir until finalize; a crash mid-take loses the link (and the OS may
-  purge them). Fix: `recordingOptions.outputDirectory` under documents with a take-derived name — needs a
-  device check of the path format the library expects.
+  the take silent — the camera records video only. The record screen now tells the user ("Voice Follow
+  stopped, and sound is no longer being recorded", `voiceAudioStopped`); on the Android emulator VF-E2E
+  saw that notice after the recognizer stopped, and the take was saved with an audio stream (run 50214917761, job
+  154875955211). Keeping audio after the error is not built; behaviour on a device not checked (VF-03).
+- ✅ (code) Recognizer WAVs are written next to the take as `take_X_audio_N.wav` in the recordings
+  directory (`persistOptions`, `src/services/speechEngine.ts`), so recovery, take deletion and Delete all
+  find them. The path on a phone is not checked.
 - ✅ "Saved without sound" is stored on the recording row (`audio_missing`) and shown when reopened.
 - ✅ Camera error before recording: "Try again" remounts the camera, and a camera that comes back by itself returns to ready. `muxAudio` now times out (max(2 min, 3× take length)) and is handled as a merge failure.
 - ✅ Android `muxAudio`/`burnInCaptions` read durations off the main thread; a cancel before the Transformer starts is honoured.
@@ -158,8 +162,9 @@ the merge fails; the take screen offers **Restore sound**, which merges on reque
 launch — and removes the original, WAVs and timing file only once the merged file is in place). Open: Android audio extraction: Cancel now returns at once and the
 late WAV is deleted (the native decode itself still runs to its end);
 caption timing with per-utterance timestamps needs a long-take device test (Android 14, iOS 18); Voice
-Follow on iOS may still use server recognition for a language without an on-device model (documented in
-the privacy drafts); duplicate recovery: recovery re-reads the DB right before registering, and since B78 migration 6
+Follow on iOS always asks for on-device recognition (`wantsOnDeviceRecognition`, `src/services/speechEngine.ts`),
+but expo-speech-recognition applies it only when the recognizer for the chosen language supports it, so
+a language without an on-device model may still use Apple's servers (documented in the privacy drafts); duplicate recovery: recovery re-reads the DB right before registering, and since B78 migration 6
 merges duplicate rows (rows only, never files) and adds a UNIQUE index on `recordings.file_name`
 (`src/storage/migrations.ts`);
 repeated "Copy report" is announced again (fixed 2026-11-01).
