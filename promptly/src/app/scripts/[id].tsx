@@ -458,6 +458,18 @@ export default function Editor() {
     leavingForward.current = true;
     router.push(`/prepare/${id}`);
   };
+  // Studio and Takes go through the same guard as Record: a double tap would push the screen twice,
+  // and a Studio opened on the older text could later overwrite the newer draft.
+  const openStudio = async () => {
+    await flush();
+    leavingForward.current = true;
+    router.push(`/studio?scriptId=${id}`);
+  };
+  const openTakes = async () => {
+    await flush();
+    leavingForward.current = true;
+    router.push(`/takes?scriptId=${id}`);
+  };
 
   if (loadFailed) {
     return (
@@ -514,11 +526,7 @@ export default function Editor() {
               label={aiOn ? t("editor.aiImprove") : t("studio.history")}
               icon={aiOn ? "sparkles-outline" : "time-outline"}
               variant="secondary"
-              onPress={async () => (
-                await flush(),
-                (leavingForward.current = true),
-                router.push(`/studio?scriptId=${id}`)
-              )}
+              onPress={() => once(openStudio, 'open_studio')()}
             />
           ) : null}
           <Button
@@ -619,11 +627,7 @@ export default function Editor() {
               icon="film-outline"
               label={t("takes.editorChip", { n: takeCount })}
               accessibilityHint={t("takes.editorChipHint")}
-              onPress={async () => (
-                await flush(),
-                (leavingForward.current = true),
-                router.push(`/takes?scriptId=${id}`)
-              )}
+              onPress={() => once(openTakes, 'open_takes')()}
             />
           ) : null}
         </View>

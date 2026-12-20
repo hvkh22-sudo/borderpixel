@@ -12,6 +12,7 @@ import { LoadError } from '../components/LoadError';
 import { Text } from '../components/Text';
 import { sizeParts, totalBytes } from '../features/takes/takeFiles';
 import { useFocusData } from '../hooks/useAsyncData';
+import { useSingleFlight } from '../hooks/useSingleFlight';
 import { formatClock, formatDateTime, formatDecimal, t } from '../localization/i18n';
 import { contentDirectionStyle, flipInRtl } from '../localization/layoutDirection';
 import { getRepositories } from '../services/db';
@@ -23,7 +24,9 @@ import { radius, readable, spacing } from '../theme/tokens';
 
 type Colors = ReturnType<typeof useTheme>['colors'];
 
-const openTake = (id: string) => router.push(`/take/${id}`);
+const openTake = (id: string) => {
+  router.push(`/take/${id}`);
+};
 
 /** "12.5 MB" in the UI language's unit names and decimal separator ("12,5 MB" in German). */
 function formatSize(bytes: number): string {
@@ -61,6 +64,7 @@ const TakeRow = memo(function TakeRow({
   colors,
   showScript,
   size,
+  onOpen,
   onDeleted,
 }: {
   item: RecordingSummary;
@@ -69,6 +73,8 @@ const TakeRow = memo(function TakeRow({
   showScript: boolean;
   /** Bytes, shown in the storage view only (undefined elsewhere). */
   size: number | undefined;
+  /** Opens the take; single-flight, so a double tap opens one (auto-playing) take screen. */
+  onOpen: (id: string) => void;
   onDeleted: () => void;
 }) {
   const when = formatDateTime(item.createdAt);
@@ -91,7 +97,7 @@ const TakeRow = memo(function TakeRow({
         ]
           .filter(Boolean)
           .join(', ')}
-        onPress={() => openTake(item.id)}
+        onPress={() => onOpen(item.id)}
         style={({ pressed }) => [styles.row, { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.85 : 1 }]}
       >
         <View {...decorative} style={[styles.thumb, { backgroundColor: colors.surfaceRaised }]}>
@@ -160,11 +166,14 @@ export default function Takes() {
     if (!manage || !data) return null;
     return new Map(data.map((r) => [r.id, fileSizeAt(recordingFile(r.fileName).uri)]));
   }, [manage, data]);
+  const once = useSingleFlight();
+  // Stable across renders so the memoized rows do not re-render; two take screens would both play.
+  const onOpen = useMemo(() => once(openTake, 'open_take'), [once]);
   const renderItem = useCallback(
     ({ item }: { item: RecordingSummary }) => (
-      <TakeRow item={item} colors={colors} showScript={!filter} size={sizes?.get(item.id)} onDeleted={reload} />
+      <TakeRow item={item} colors={colors} showScript={!filter} size={sizes?.get(item.id)} onOpen={onOpen} onDeleted={reload} />
     ),
-    [colors, filter, sizes, reload],
+    [colors, filter, sizes, onOpen, reload],
   );
   // A failed read says so (an empty list would look like lost takes); a slow one shows Loading.
   const failed = !!error;

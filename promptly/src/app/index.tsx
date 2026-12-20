@@ -206,7 +206,7 @@ export default function Home() {
               <Button testID="home-see-all-takes" label={t('home.seeAll')} variant="ghost" onPress={() => router.push('/takes')} />
             </View>
             {data.takes.map((r) => (
-              <Card key={r.id} testID="home-take-item" onPress={() => router.push(`/take/${r.id}`)} accessibilityLabel={[r.scriptTitle, formatDateTime(r.createdAt), formatClock(r.durationMs), r.hasCues ? t('takes.captioned') : null].filter(Boolean).join(', ')}>
+              <Card key={r.id} testID="home-take-item" onPress={once(() => router.push(`/take/${r.id}`), 'open_take')} accessibilityLabel={[r.scriptTitle, formatDateTime(r.createdAt), formatClock(r.durationMs), r.hasCues ? t('takes.captioned') : null].filter(Boolean).join(', ')}>
                 <View style={styles.takeRow}>
                   <View style={[styles.thumb, { backgroundColor: colors.surfaceRaised }]}>
                     <Ionicons name="play" size={18} color={colors.text} />

@@ -4,7 +4,7 @@
 /* B113: takes and export additions. Script titles and a "Saved to Photos" badge on take rows, the
  * editor's own takes, a storage view with user-initiated deletes only (always confirmed), a
  * readable SRT file name and copying the caption text. Real storage (node:sqlite). */
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { Alert, type AlertButton } from 'react-native';
 
 import { createRepos, renderScreen } from './testUtils';
@@ -55,6 +55,16 @@ jest.mock('expo-router', () => {
 });
 
 const MB = 1024 * 1024;
+
+/** Two presses in the same frame (a quick double tap), then a moment for the first action to run. */
+async function doubleTap(target: Parameters<typeof fireEvent.press>[0]) {
+  await act(async () => {
+    fireEvent.press(target);
+    fireEvent.press(target);
+  });
+  await act(() => new Promise((r) => setTimeout(r, 50)));
+}
+const pushesTo = (prefix: string) => mockPush.mock.calls.filter(([p]) => String(p).startsWith(prefix));
 
 beforeEach(async () => {
   mockRepos = await createRepos();
@@ -193,6 +203,52 @@ describe('Editor: this script’s takes', () => {
     await renderScreen(<Editor />);
     await screen.findByTestId('editor-folder-chip');
     expect(screen.queryByTestId('editor-takes-chip')).toBeNull();
+  });
+});
+
+describe('Double taps open one screen', () => {
+  // Two take screens would both auto-play, and the hidden one keeps playing sound.
+  it('a take row opens one take screen', async () => {
+    const a = await take(null, 'a.mp4');
+    await renderScreen(<Takes />);
+    await waitFor(() => expect(screen.getAllByTestId('takes-item')).toHaveLength(1));
+    await doubleTap(screen.getByTestId('takes-item'));
+    expect(pushesTo('/take/')).toEqual([[`/take/${a.id}`]]);
+  });
+
+  it('a Home take card opens one take screen', async () => {
+    require('../../state/access').useAccess.setState({ loaded: true });
+    require('../../state/settings').useSettings.getState().hydrate({ onboardingDone: true });
+    const a = await take(null, 'a.mp4');
+    const Home = require('../index').default;
+    await renderScreen(<Home />);
+    await waitFor(() => expect(screen.getAllByTestId('home-take-item')).toHaveLength(1));
+    await doubleTap(screen.getByTestId('home-take-item'));
+    expect(pushesTo('/take/')).toEqual([[`/take/${a.id}`]]);
+  });
+
+  const Editor = () => {
+    const Screen = require('../scripts/[id]').default;
+    return <Screen />;
+  };
+
+  it('the editor’s takes chip opens one takes list', async () => {
+    const s = await mockRepos.scripts.create({ title: 'Launch', body: 'Hello there' });
+    await take(s.id, 'a.mp4');
+    mockParams.id = s.id;
+    await renderScreen(<Editor />);
+    await doubleTap(await screen.findByTestId('editor-takes-chip'));
+    expect(pushesTo('/takes')).toEqual([[`/takes?scriptId=${s.id}`]]);
+  });
+
+  // A second Studio would load the older text, and a draft applied from it overwrites the newer one.
+  it('the editor’s Studio/Versions button opens one Studio', async () => {
+    const s = await mockRepos.scripts.create({ title: 'Launch', body: 'Hello there' });
+    await mockRepos.scripts.addVersion(s.id, 'older', 'before_ai');
+    mockParams.id = s.id;
+    await renderScreen(<Editor />);
+    await doubleTap(await screen.findByTestId('editor-ai'));
+    expect(pushesTo('/studio')).toEqual([[`/studio?scriptId=${s.id}`]]);
   });
 });
 
