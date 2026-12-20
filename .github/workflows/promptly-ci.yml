@@ -713,8 +713,8 @@ jobs:
       # The steps live in a script (B44): an inline step runs under `bash -e` (no shell set here), which
       # ended it at the first failing optional command, before the diagnostics. The step fails with the
       # core flows' result, then the GATES list in ios-e2e.sh: Hebrew 07/01/06/10/15, the media self-test
-      # (flow 16, its report line, and the host check where the runner has ffmpeg), the new flows (but
-      # 06-paywall-links) and iPad flow 20 (B49, gate ipad-flow20 since 2026-12-15).
+      # (flow 16, its report line, and the host check where the runner has ffmpeg), the new flows (06-paywall-links
+      # too since 2026-12-20, N5) and iPad flow 20 (B49, gate ipad-flow20 since 2026-12-15).
       - name: Run flows on iOS Simulator
         run: bash ../.github/scripts/ios-e2e.sh
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0

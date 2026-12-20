@@ -3,7 +3,7 @@
  * in the same step, order and state as the runs that promoted them (every Android run since each
  * flow's last change passed: 6 to 11 runs, see docs/plans/2026-12-13-e2e-gating-tally.md). No retry
  * is added. On iOS they gate as `new-flows` since 2026-12-16, read flow by flow from the JUnit report,
- * except 06-paywall-links (Safari's open time: up to 13.3 s of its 15 s wait, a 17.8 s tap): see iosE2eScripts.test.js.
+ * 06-paywall-links included since 2026-12-20 (N5, 6 runs in a row with its 35 s Safari waits under half): see iosE2eScripts.test.js.
  */
 const fs = require('fs');
 const path = require('path');
@@ -33,9 +33,11 @@ describe('new flows gate android-e2e (Android only)', () => {
     expect(core.match(/--exclude-tags ([^ ]+)/)[1].split(',')).toContain('new');
   });
 
-  it('gates them on iOS flow by flow, with 06-paywall-links the only flow left non-gating', () => {
-    expect(ios).toContain('--junit new:gating-except-06-paywall-links:e2e-ios/junit/new.xml');
-    expect(ios).toContain('junit-gate.py e2e-ios/junit/new.xml .maestro new --non-gating 06-paywall-links\n');
+  it('gates every one of them on iOS flow by flow, 06-paywall-links included (N5)', () => {
+    expect(ios).toContain('--junit new:gating:e2e-ios/junit/new.xml');
+    expect(ios).toContain('junit-gate.py e2e-ios/junit/new.xml .maestro new\n');
+    expect(ios).not.toMatch(/--non-gating/);
+    expect(ios).not.toMatch(/gating-except/);
     expect(ios.match(/--include-tags new/g)).toHaveLength(1);
   });
 });

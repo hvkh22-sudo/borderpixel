@@ -8,7 +8,7 @@
 # 10 and 15 (one Maestro run, gated flow by flow from its JUnit report; N7), the media self-test (flow 16's
 # exit, the app's report and, where ffmpeg is available, the host check; IOS-GATES), iPad flow 20 (both
 # orientations; B49, gating since 9 runs in a row passed, acc191c to ebdd4a7) and the flows tagged `new`
-# except 06-paywall-links (gate new-flows, read flow by flow from the JUnit report). They write
+# (gate new-flows, read flow by flow from the JUnit report; 06-paywall-links too since N5, 2026-12-20). They write
 # e2e-ios/gates/<name> (0 = pass); a missing file counts as a failure. Every other group is
 # non-gating and says so in the log. Evidence and run IDs: docs/plans/2026-12-13-e2e-gating-tally.md.
 #
@@ -65,8 +65,8 @@ echo "core flows exit: $CODE"
 # Keep whatever Maestro wrote to its default location for the core flows before the tours add more.
 if [ -d ~/.maestro/tests ]; then cp -R ~/.maestro/tests e2e-ios/maestro-home || true; fi
 
-# --- Everything below is non-gating, except the B45 gates (the media self-test, new flows but
-# 06-paywall-links, Hebrew 07 and 01/06/10/15, iPad flow 20) ---
+# --- Everything below is non-gating, except the B45 gates (the media self-test, new flows,
+# Hebrew 07 and 01/06/10/15, iPad flow 20) ---
 sh ../.github/scripts/selftest-ios.sh "$UDID"
 # IOS-GATES: the host check needs ffmpeg from Homebrew, which this runner does not always have. It gates
 # only where it ran: selftest-ios.sh leaves the marker below (and a ::warning::) when ffmpeg was missing.
@@ -80,16 +80,18 @@ fi
 # run 49385497274). ios-flaky stays in --exclude-tags for a flow that needs the same treatment later.
 # New flows: gate new-flows since 2026-12-16. 01, 02, 12, 13 and 14-not-found passed all 12 saved
 # ios-e2e runs from c795861 to 1eb68dc's re-run; the group passed 6 in a row (faf6248 to 1eb68dc's re-run).
-# 06-paywall-links stays non-gating on iOS (still printed, with its timings): with the open-then-close
+# 06-paywall-links was non-gating on iOS until N5 (still printed, with its timings): with the open-then-close
 # Safari warm-up it passed 5 of 5 (faf6248, 0586205, 9fa372a, 1eb68dc twice), but its Terms step was slow in 4 of them: the wait for Safari to cover the app took 11.4, 12.9 and 13.3 s of 15, and the
 # Terms tap itself took 17.8 s on 1eb68dc. Leaving Safari running (cb3142d) passed with a 25.5 s wait. That time is
 # Safari's, not the app's. N5 (2026-12-18): its two waits for Safari to cover the app are 35 s here
 # (-e BROWSER_WAIT_MS=35000; about 2x the slowest measured pass, 16.9 s on 60c82d3; Android keeps the
-# flow's 15 s default); the flow stays non-gating here until those
-# waits stay under half that for 5-6 runs in a row (the --timings-only lines below show them).
+# flow's 15 s default). It gates since 2026-12-20: both 35 s waits stayed under half (no NEAR-TIMEOUT
+# line) in 6 ios-e2e runs in a row (1ac6c46, cb0c060, c05e977, ca13d89, 95796e7's re-run, 0513c41) and
+# the flow passed all 6. Its 15 s wait for the app to come back (step 31, paywall-privacy) took 11.5 s
+# and 8.4 s in two of them, under half in the other four: the --timings-only lines below keep showing it.
 # The gate is read per flow from the JUnit report, so a missing report or
 # flow (Maestro stopped early) fails it. Same step, order and state as those runs, no retry.
-echo "--- New flows (tag new; gating except 06-paywall-links)"
+echo "--- New flows (tag new; gating)"
 if grep -qx '  - new' .maestro/*.yaml; then
   # Safari warm-up: 06-paywall-links is the job's first flow to open Safari. With no warm-up it failed
   # 2 of 11 runs at the same wait, both at Safari's first launch: c795861 (paywall still shown after 22.3 s
@@ -116,7 +118,7 @@ if grep -qx '  - new' .maestro/*.yaml; then
     sh ../.github/scripts/print-e2e-diagnostics.sh e2e-ios/out-new
   fi
   mkdir -p e2e-ios/gates
-  python3 ../.github/scripts/junit-gate.py e2e-ios/junit/new.xml .maestro new --non-gating 06-paywall-links
+  python3 ../.github/scripts/junit-gate.py e2e-ios/junit/new.xml .maestro new
   echo "$?" > e2e-ios/gates/new-flows
 else echo "no flows tagged new"; mkdir -p e2e-ios/gates; echo 0 > e2e-ios/gates/new-flows; fi
 
@@ -313,7 +315,7 @@ fi
 echo "--- results summary (report only)"
 python3 ../.github/scripts/e2e-summary.py --platform iOS \
   --junit core:gating:e2e-ios/report.xml \
-  --junit new:gating-except-06-paywall-links:e2e-ios/junit/new.xml \
+  --junit new:gating:e2e-ios/junit/new.xml \
   --junit dark-tour:non-gating:e2e-ios/junit/tour-dark.xml \
   --junit large-text-tour:non-gating:e2e-ios/junit/tour-bigfont.xml \
   --results ipad:gating:e2e-ios/ipad/flow20-results.txt \

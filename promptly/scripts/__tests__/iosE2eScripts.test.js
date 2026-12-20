@@ -444,8 +444,9 @@ describe('print-e2e-diagnostics.sh slow taps (B109)', () => {
     const back = linkWaits.filter((w) => w.visible);
     expect(back.map((w) => w.visible.id)).toEqual(['paywall-privacy', 'paywall-title']);
     for (const w of back) expect(w.timeout).toBe(15000);
-    // Still measured, not gating on iOS, and still warmed up (until 5-6 runs stay under half of 35 s).
-    expect(lines.some((l) => /junit-gate\.py e2e-ios\/junit\/new\.xml \.maestro new --non-gating 06-paywall-links$/.test(l))).toBe(true);
+    // Gating on iOS since 2026-12-20 (6 runs in a row under half of 35 s), still measured and warmed up.
+    expect(lines.some((l) => /junit-gate\.py e2e-ios\/junit\/new\.xml \.maestro new$/.test(l))).toBe(true);
+    expect(lines.some((l) => /--non-gating 06-paywall-links/.test(l))).toBe(false);
     // No retry was added to the flow.
     expect(read('promptly/.maestro/06-paywall-links.yaml')).not.toMatch(/\bretry\b/);
   });

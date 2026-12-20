@@ -1,7 +1,7 @@
 /**
  * B45 on iOS (2026-12-16): the flows tagged `new` gate ios-e2e as `new-flows`, read flow by flow from
- * Maestro's JUnit report by .github/scripts/junit-gate.py, with 06-paywall-links left non-gating
- * (its Terms step, Safari's time, was slow in 4 of 5 runs: up to 13.3 s of its 15 s wait, a 17.8 s tap). The script runs against
+ * Maestro's JUnit report by .github/scripts/junit-gate.py. 06-paywall-links was left non-gating until
+ * N5 (2026-12-20); the --non-gating option stays, tested here, for a flow that needs it later. The script runs against
  * temporary flow folders and reports; ios-e2e.sh is checked for where it writes the gate.
  */
 const fs = require('fs');
@@ -134,7 +134,7 @@ describe('ios-e2e.sh writes gate new-flows from junit-gate.py', () => {
     const gates = lines.find((l) => /^GATES="/.test(l)).match(/^GATES="([^"]*)"/)[1].split(' ');
     expect(gates).toContain('new-flows');
     const run = at(/maestro --device "\$UDID" test \.maestro\/ --include-tags new/);
-    const call = at(/^\s*python3 \.\.\/\.github\/scripts\/junit-gate\.py e2e-ios\/junit\/new\.xml \.maestro new --non-gating 06-paywall-links$/);
+    const call = at(/^\s*python3 \.\.\/\.github\/scripts\/junit-gate\.py e2e-ios\/junit\/new\.xml \.maestro new$/);
     const write = at(/^\s*echo "\$\?" > e2e-ios\/gates\/new-flows$/);
     const fi = lines.findIndex((l, i) => i > run && /^\s*fi$/.test(l));
     expect(run).toBeGreaterThan(-1);
