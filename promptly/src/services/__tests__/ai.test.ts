@@ -94,3 +94,16 @@ describe('fetchAiBalance', () => {
     expect(mockIntegrity.headersFor).not.toHaveBeenCalled();
   });
 });
+
+// Bug hunt 2026-12-20: an abort during the (slow) integrity step was missed, so the request was sent.
+describe('runStudio cancelled during the integrity step', () => {
+  it('sends nothing and reports aborted', async () => {
+    const controller = new AbortController();
+    mockIntegrity.headersFor.mockImplementation(async () => {
+      controller.abort();
+      return { 'x-integrity-platform': 'ios' };
+    });
+    await expect(runStudio(req, controller.signal)).rejects.toEqual(new AiError('aborted'));
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

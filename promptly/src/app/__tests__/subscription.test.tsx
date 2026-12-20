@@ -9,10 +9,13 @@ import { useAccess } from '../../state/access';
 const mockRestore = jest.fn();
 const mockLog = jest.fn();
 const mockTrack = jest.fn();
+const mockManage = jest.fn();
+let mockAiOn = false;
 jest.mock('../../services/purchases', () => ({
   restore: () => mockRestore(),
-  openManageSubscriptions: jest.fn(),
+  openManageSubscriptions: () => mockManage(),
 }));
+jest.mock('../../services/ai', () => ({ aiAvailable: () => mockAiOn }));
 jest.mock('../../services/diagnosticsLog', () => ({ logDiagnostic: (...a: unknown[]) => mockLog(...a) }));
 jest.mock('../../services/analytics', () => ({ track: (e: unknown) => mockTrack(e) }));
 let mockVoiceFollowOk = true;
@@ -25,6 +28,8 @@ const proInfo = { entitlements: { active: { pro: { isActive: true, productIdenti
 beforeEach(() => {
   jest.clearAllMocks();
   mockVoiceFollowOk = true;
+  mockAiOn = false;
+  mockManage.mockResolvedValue(undefined);
   useAccess.setState({ access: FREE_ACCESS, loaded: true, usage: { voiceFollowSessionsUsed: 3 } });
 });
 
@@ -95,5 +100,42 @@ describe('Subscription screen', () => {
     useAccess.setState({ access: { ...FREE_ACCESS, isPro: true, source: 'lifetime' } });
     await renderScreen(<Subscription />);
     expect(screen.queryByTestId('subscription-restore')).toBeNull();
+  });
+
+  // Bug hunt 2026-12-20.
+  it('keeps Manage, and says why, for a Lifetime owner whose subscription still renews', async () => {
+    useAccess.setState({ access: { ...FREE_ACCESS, isPro: true, source: 'lifetime', subscriptionStillRenews: true } });
+    await renderScreen(<Subscription />);
+    expect(screen.getByTestId('subscription-still-renews')).toHaveTextContent(/earlier subscription is still set to renew/);
+    await fireEvent.press(screen.getByTestId('subscription-manage'));
+    expect(mockManage).toHaveBeenCalledTimes(1);
+  });
+
+  it('a Lifetime owner with nothing renewing sees no Manage and no note', async () => {
+    useAccess.setState({ access: { ...FREE_ACCESS, isPro: true, source: 'lifetime', subscriptionStillRenews: false } });
+    await renderScreen(<Subscription />);
+    expect(screen.queryByTestId('subscription-manage')).toBeNull();
+    expect(screen.queryByTestId('subscription-still-renews')).toBeNull();
+  });
+
+  it('says so and logs it when the store page cannot be opened', async () => {
+    useAccess.setState({ access: { ...FREE_ACCESS, isPro: true, source: 'subscription' } });
+    const err = new Error('UnsupportedPlatformError');
+    mockManage.mockRejectedValue(err);
+    await renderScreen(<Subscription />);
+    await fireEvent.press(screen.getByTestId('subscription-manage'));
+    expect(await screen.findByTestId('subscription-message')).toHaveTextContent(/Couldn’t open your subscriptions/);
+    expect(mockLog).toHaveBeenCalledWith('purchase', 'manage_failed', err);
+  });
+
+  it('offers no Upgrade where Pro unlocks nothing (no Voice Follow, AI off), but keeps Restore', async () => {
+    mockVoiceFollowOk = false;
+    const r = await renderScreen(<Subscription />);
+    expect(screen.queryByTestId('subscription-upgrade')).toBeNull();
+    expect(screen.getByTestId('subscription-restore')).toBeTruthy();
+    await r.unmount();
+    mockAiOn = true;
+    await renderScreen(<Subscription />);
+    expect(screen.getByTestId('subscription-upgrade')).toBeTruthy();
   });
 });

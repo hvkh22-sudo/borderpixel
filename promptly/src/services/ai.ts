@@ -77,6 +77,9 @@ export async function runStudio(req: StudioRequest, signal?: AbortSignal): Promi
   const sendIntegrity = integrityHeadersEnabled();
   const integrityHeaders = sendIntegrity ? await integrity.headersFor(body, integrityTransport(userId)) : {};
 
+  // Cancelled while the integrity check ran (it can take seconds): a listener added to an aborted
+  // signal never fires, so the request would still go out, use quota and be thrown away.
+  if (signal?.aborted) throw new AiError('aborted');
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   signal?.addEventListener('abort', () => controller.abort());

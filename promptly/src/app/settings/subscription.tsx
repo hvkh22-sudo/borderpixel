@@ -8,6 +8,7 @@ import { Text } from '../../components/Text';
 import { deriveAccess, LIMITS } from '../../features/monetization/entitlements';
 import { useAnnounce } from '../../hooks/useAnnounce';
 import { formatDate, t } from '../../localization/i18n';
+import { aiAvailable } from '../../services/ai';
 import { track } from '../../services/analytics';
 import { support } from '../../services/deviceSupport';
 import { logDiagnostic } from '../../services/diagnosticsLog';
@@ -30,6 +31,20 @@ export default function Subscription() {
   const total = LIMITS.freeVoiceFollowSessions;
   const left = Math.max(0, Math.min(total, total - used));
   const showFreeTakes = loaded && !access.isPro && support.voiceFollow().ok;
+  // Pro unlocks nothing on a device without Voice Follow while AI is off: nothing to sell here.
+  const proUsefulHere = support.voiceFollow().ok || aiAvailable();
+  // A Lifetime owner whose earlier subscription still renews keeps the way to cancel it.
+  const showManage = access.source === 'subscription' || access.subscriptionStillRenews === true;
+
+  const manage = async () => {
+    setMessage(null);
+    try {
+      await openManageSubscriptions();
+    } catch (e) {
+      logDiagnostic('purchase', 'manage_failed', e);
+      setMessage(t('subscription.manageFailed'));
+    }
+  };
 
   // After a reinstall Pro is only back once restored; offered here so nobody has to find it in the paywall.
   const doRestore = async () => {
@@ -64,14 +79,21 @@ export default function Subscription() {
           <Text muted>{access.willRenew ? t('subscription.renews', { date }) : t('subscription.expires', { date })}</Text>
         ) : null}
         {access.billingIssue ? <Text color={colors.warning}>{t('subscription.billingIssue')}</Text> : null}
+        {access.source === 'lifetime' && access.subscriptionStillRenews ? (
+          <Text testID="subscription-still-renews" color={colors.warning}>
+            {t('subscription.stillRenews')}
+          </Text>
+        ) : null}
         {showFreeTakes ? (
           <Text testID="subscription-free-takes" muted>
             {left > 0 ? t('subscription.freeTakesLeft', { n: left, total }) : t('subscription.freeTakesUsed', { total })}
           </Text>
         ) : null}
       </Card>
-      {access.source === 'subscription' ? <Button testID="subscription-manage" label={t('subscription.manage')} variant="secondary" onPress={() => void openManageSubscriptions()} /> : null}
-      {access.source !== 'lifetime' ? <Button testID="subscription-upgrade" label={t('subscription.upgrade')} onPress={() => router.push('/paywall')} /> : null}
+      {showManage ? <Button testID="subscription-manage" label={t('subscription.manage')} variant="secondary" onPress={() => void manage()} /> : null}
+      {access.source !== 'lifetime' && proUsefulHere ? (
+        <Button testID="subscription-upgrade" label={t('subscription.upgrade')} onPress={() => router.push('/paywall')} />
+      ) : null}
       {access.source !== 'lifetime' ? (
         <Button testID="subscription-restore" label={t('paywall.restore')} variant="ghost" onPress={() => void doRestore()} loading={busy} disabled={busy} />
       ) : null}

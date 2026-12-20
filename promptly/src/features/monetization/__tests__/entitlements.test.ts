@@ -28,6 +28,7 @@ function info(partial: Partial<CustomerInfoLike> & { pro?: Partial<NonNullable<C
         : {},
     },
     nonSubscriptionProductIds: partial.nonSubscriptionProductIds ?? [],
+    renewingSubscriptionIds: partial.renewingSubscriptionIds,
   };
 }
 
@@ -139,7 +140,17 @@ describe('entitlement details', () => {
 
   it('lifetime never renews and never reports a billing problem, whatever the store says', () => {
     const a = deriveAccess(info({ pro: { willRenew: true, billingIssueDetectedAt: '2026-10-01T00:00:00Z' }, nonSubscriptionProductIds: [PRODUCT_IDS.lifetime] }));
-    expect(a).toEqual({ isPro: true, source: 'lifetime', productId: PRODUCT_IDS.lifetime, expiresAt: null, willRenew: false, billingIssue: false });
+    expect(a).toEqual({ isPro: true, source: 'lifetime', productId: PRODUCT_IDS.lifetime, expiresAt: null, willRenew: false, billingIssue: false, subscriptionStillRenews: false });
+  });
+
+  // Bug hunt 2026-12-20: buying Lifetime does not cancel a running subscription, and the app hid Manage.
+  it('a Lifetime owner whose earlier subscription still renews is told so', () => {
+    const owns = { pro: {}, nonSubscriptionProductIds: [PRODUCT_IDS.lifetime] };
+    expect(deriveAccess(info({ ...owns, renewingSubscriptionIds: [PRODUCT_IDS.monthly] })).subscriptionStillRenews).toBe(true);
+    expect(deriveAccess(info({ ...owns, renewingSubscriptionIds: [] })).subscriptionStillRenews).toBe(false);
+    expect(deriveAccess(info({ ...owns, renewingSubscriptionIds: [PRODUCT_IDS.lifetime] })).subscriptionStillRenews).toBe(false);
+    // A subscriber (not Lifetime) is not flagged: the normal Manage button covers them.
+    expect(deriveAccess(info({ pro: {}, renewingSubscriptionIds: [PRODUCT_IDS.monthly] })).subscriptionStillRenews).toBeUndefined();
   });
 
   it('a healthy subscription reports its own product, expiry and renewal, without a billing issue', () => {

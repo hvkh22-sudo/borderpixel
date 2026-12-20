@@ -8,6 +8,7 @@ const OutputSchema = z.object({
   script: z.string(),
   alternatives: z.array(z.string()),
 });
+const OUTPUT_FORMAT = zodOutputFormat(OutputSchema);
 
 export interface LlmUsage {
   inputTokens: number;
@@ -38,35 +39,49 @@ export class AnthropicLlm implements LlmClient {
   }
 
   async complete(system: string, user: string, _wantsAlternatives: boolean, maxTokens: number, signal?: AbortSignal): Promise<LlmResult> {
+    let response: Anthropic.Message;
     try {
-      const response = await this.client.messages.parse(
+      // `create`, not `parse`: `parse` throws a plain error on a cut-off or refused reply, which
+      // would lose the stop reason and the billed usage.
+      response = await this.client.messages.create(
         {
           model: this.model,
           max_tokens: maxTokens,
           system,
           messages: [{ role: 'user', content: user }],
-          output_config: { effort: 'low', format: zodOutputFormat(OutputSchema) },
+          output_config: { effort: 'low', format: OUTPUT_FORMAT },
         },
         { signal },
       );
-      // Refused and unusable completions are still billed: report their usage.
-      const usage: LlmUsage = { inputTokens: response.usage.input_tokens, outputTokens: response.usage.output_tokens };
-      if (response.stop_reason === 'refusal') throw new LlmError('refused', undefined, usage);
-      const out = response.parsed_output;
-      if (!out || !out.script.trim()) throw new LlmError('bad_output', undefined, usage);
-      return {
-        text: out.script.trim(),
-        alternatives: out.alternatives.map((a) => a.trim()).filter(Boolean).slice(0, 3),
-        ...usage,
-      };
     } catch (e) {
-      if (e instanceof LlmError) throw e;
-      if (e instanceof Anthropic.APIUserAbortError) throw new LlmError('aborted');
-      if (e instanceof Anthropic.RateLimitError) throw new LlmError('rate_limited');
-      if (e instanceof Anthropic.InternalServerError) throw new LlmError('overloaded');
-      if (e instanceof Anthropic.APIConnectionError) throw new LlmError('upstream', 'connection');
-      if (e instanceof Anthropic.APIError) throw new LlmError('upstream', `status ${e.status}`);
-      throw new LlmError('upstream');
+      throw mapError(e);
     }
+    // Refused, cut-off and unusable completions are still billed: report their usage.
+    const usage: LlmUsage = { inputTokens: response.usage.input_tokens, outputTokens: response.usage.output_tokens };
+    if (response.stop_reason === 'refusal') throw new LlmError('refused', undefined, usage);
+    if (response.stop_reason === 'max_tokens') throw new LlmError('bad_output', 'max_tokens', usage);
+    const text = response.content.find((b): b is Anthropic.TextBlock => b.type === 'text')?.text;
+    let out: z.infer<typeof OutputSchema> | null = null;
+    try {
+      out = text === undefined ? null : OUTPUT_FORMAT.parse(text);
+    } catch {
+      out = null;
+    }
+    if (!out || !out.script.trim()) throw new LlmError('bad_output', undefined, usage);
+    return {
+      text: out.script.trim(),
+      alternatives: out.alternatives.map((a) => a.trim()).filter(Boolean).slice(0, 3),
+      ...usage,
+    };
   }
+}
+
+function mapError(e: unknown): LlmError {
+  if (e instanceof LlmError) return e;
+  if (e instanceof Anthropic.APIUserAbortError) return new LlmError('aborted');
+  if (e instanceof Anthropic.RateLimitError) return new LlmError('rate_limited');
+  if (e instanceof Anthropic.InternalServerError) return new LlmError('overloaded');
+  if (e instanceof Anthropic.APIConnectionError) return new LlmError('upstream', 'connection');
+  if (e instanceof Anthropic.APIError) return new LlmError('upstream', `status ${e.status}`);
+  return new LlmError('upstream');
 }

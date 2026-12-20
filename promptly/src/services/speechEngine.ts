@@ -30,7 +30,7 @@ const writeTimingFile: TimingWriter = (uri, text) => {
   const f = new File(uri);
   if (f.exists) f.delete();
   f.create();
-  f.write(text);
+  f.writeSync(text);
 };
 
 const KNOWN_ERRORS: ReadonlySet<SpeechErrorCode> = new Set([

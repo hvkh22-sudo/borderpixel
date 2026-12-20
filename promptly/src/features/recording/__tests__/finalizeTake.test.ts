@@ -6,7 +6,7 @@ import { canRestoreAudio, finalizeTake, muxTimeoutMs, restoreTakeAudio, type Fin
 
 const mockFs = new Map<string, number>(); // uri -> size in bytes
 const mockTexts = new Map<string, string>(); // uri -> written text
-const mockFail = { copy: false, move: false };
+const mockFail = { copy: false, move: false, write: false };
 const mockRecordings: { id: string; fileName: string; status: string; audioMissing?: boolean }[] = [];
 const mockRepoFail = { add: false, replace: false };
 /** A row that orphan recovery registers between finalizeTake's lookup and its insert. */
@@ -67,7 +67,12 @@ jest.mock('expo-file-system', () => {
     textSync() {
       return mockTexts.get(this.uri) ?? '';
     }
-    write(text: string) {
+    // expo-file-system 58's write() is async: unawaited, its failure escapes the caller's try/catch.
+    write(): Promise<void> {
+      return Promise.reject(new Error('use writeSync (or await write) so failures are caught'));
+    }
+    writeSync(text: string) {
+      if (mockFail.write) throw new Error('disk full');
       mockTexts.set(this.uri, text);
       mockFs.set(this.uri, text.length);
     }
@@ -127,6 +132,7 @@ beforeEach(() => {
   mockRecordings.length = 0;
   mockFail.copy = false;
   mockFail.move = false;
+  mockFail.write = false;
   mockRepoFail.add = false;
   mockRepoFail.replace = false;
   mockAddRace.row = null;
@@ -280,6 +286,15 @@ describe('finalizeTake', () => {
           { file: 'take_1_audio_1.wav', startedAt: 1_200 },
         ],
       });
+    });
+
+    // Bug hunt 2026-12-20: write() was not awaited, so a failure escaped and was never logged.
+    it('logs a failed timing write instead of leaking the error', async () => {
+      mockMux.mockRejectedValue(new Error('mux'));
+      mockFail.write = true;
+      const r = await finalizeTake({ ...base, separateAudio: [wav], expectSeparateAudio: true });
+      expect(r.audioMergeFailed).toBe(true);
+      expect(mockLog).toHaveBeenCalledWith('mux', 'timing_write_failed', expect.any(Error));
     });
 
     it('removes the timing file after a successful merge', async () => {

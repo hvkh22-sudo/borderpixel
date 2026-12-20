@@ -29,6 +29,7 @@ import { track } from '../services/analytics';
 import { config } from '../services/config';
 import { getRepositories } from '../services/db';
 import { logDiagnostic } from '../services/diagnosticsLog';
+import { useFirstRun } from '../state/firstRun';
 import { useSettings } from '../state/settings';
 import { deriveTitle, type Script, type ScriptVersionRow } from '../storage/repositories';
 import { useTheme } from '../theme/ThemeProvider';
@@ -98,7 +99,14 @@ export default function Studio() {
     const req: StudioRequest =
       tool === 'generate'
         ? { tool, topic, keyPoints: keyPoints || undefined, audience: audience || undefined, platform, tone, durationSec: duration }
-        : { tool, script: script?.body ?? '', platform, tone, durationSec: tool === 'shorten' ? duration : undefined };
+        : {
+            tool,
+            script: script?.body ?? '',
+            // Only what this tool shows a picker for: the hidden defaults would steer Improve or Shorten.
+            platform: tool === 'platform' || tool === 'hook' ? platform : undefined,
+            tone: tool === 'tone' ? tone : undefined,
+            durationSec: tool === 'shorten' ? duration : undefined,
+          };
     setBusy(true);
     setError(null);
     setResult(null);
@@ -142,6 +150,7 @@ export default function Studio() {
     if (!script) {
       const s = await repos.scripts.create({ title: deriveTitle(text, topic || t('common.untitled')), body: text });
       track({ name: 'script_created', source: 'ai' });
+      useFirstRun.getState().complete('firstScriptCreated');
       router.replace(`/scripts/${s.id}`);
       return;
     }

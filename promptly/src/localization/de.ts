@@ -540,6 +540,7 @@ export const de: Strings = {
     pending: 'Dein Kauf wartet auf Bestätigung.',
     failed: 'Der Kauf konnte nicht abgeschlossen werden. Bitte versuch es nochmal.',
     unavailable: 'Käufe sind gerade nicht möglich. Bitte versuch es später nochmal.',
+    noBenefitsHere: 'Pro-Funktionen sind auf diesem Gerät nicht verfügbar, daher gibt es hier nichts zu kaufen.',
     restoreUnavailable: 'Deine Käufe konnten gerade nicht geprüft werden. Bitte versuch es später nochmal.',
     legalSubIos: '{price}, wird bei Bestätigung deinem Apple Account belastet. Verlängert sich automatisch, wenn du nicht mindestens 24 Stunden vor Ende des Zeitraums kündigst. Verwalten oder kündigen kannst du jederzeit in den Einstellungen deines App-Store-Kontos.',
     legalSubAndroid: '{price}, wird bei Bestätigung deinem Google Play-Konto belastet. Verlängert sich automatisch, wenn du nicht vor Ende des Zeitraums kündigst. Verwalten oder kündigen kannst du jederzeit unter Google Play › Abos.',
@@ -569,6 +570,8 @@ export const de: Strings = {
     upgrade: 'Pro-Tarife ansehen',
     freeTakesLeft: 'Noch {n} von {total} Gratis-Takes mit Stimm-Tracking',
     freeTakesUsed: 'Du hast alle {total} Gratis-Takes mit Stimm-Tracking genutzt',
+    stillRenews: 'Du hast den Lifetime-Tarif, aber dein früheres Abo verlängert sich weiterhin. Kündige es in deinem Store-Konto, damit dir nichts mehr berechnet wird.',
+    manageFailed: 'Deine Abos konnten nicht geöffnet werden. Du kannst sie in deinem App-Store-Konto verwalten.',
   },
   settings: {
     title: 'Einstellungen',

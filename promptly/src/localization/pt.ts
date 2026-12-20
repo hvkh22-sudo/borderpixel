@@ -538,6 +538,7 @@ export const pt: Strings = {
     pending: 'Sua compra está aguardando aprovação.',
     failed: 'Não foi possível concluir a compra. Tente de novo.',
     unavailable: 'As compras não estão disponíveis agora. Tente de novo mais tarde.',
+    noBenefitsHere: 'Os recursos Pro não estão disponíveis neste aparelho, então não há nada para comprar aqui.',
     restoreUnavailable: 'Não foi possível verificar suas compras agora. Tente de novo mais tarde.',
     legalSubIos: '{price}, cobrado na sua Conta Apple quando você confirmar. A assinatura é renovada automaticamente, a menos que seja cancelada pelo menos 24 horas antes do fim do período. Gerencie ou cancele quando quiser nos ajustes da sua conta da App Store.',
     legalSubAndroid: '{price}, cobrado na sua conta do Google Play quando você confirmar. A assinatura é renovada automaticamente, a menos que seja cancelada antes do fim do período. Gerencie ou cancele quando quiser em Google Play › Assinaturas.',
@@ -567,6 +568,8 @@ export const pt: Strings = {
     upgrade: 'Ver planos Pro',
     freeTakesLeft: 'Resta 1 de {total} tomadas grátis com Rolagem por voz||Restam {n} de {total} tomadas grátis com Rolagem por voz',
     freeTakesUsed: 'Você já usou as {total} tomadas grátis com Rolagem por voz',
+    stillRenews: 'Você tem o plano Vitalício, mas sua assinatura anterior ainda está com renovação ativa. Cancele na sua conta da loja para não ser cobrado de novo.',
+    manageFailed: 'Não foi possível abrir suas assinaturas. Você pode gerenciá-las na sua conta da loja de apps.',
   },
   settings: {
     title: 'Ajustes',

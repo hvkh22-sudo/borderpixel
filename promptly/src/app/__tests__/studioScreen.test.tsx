@@ -98,6 +98,39 @@ describe('Studio', () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
+  // Bug hunt 2026-12-20: edit tools sent the hidden default platform and tone ('tiktok', 'friendly').
+  it.each([
+    ['improve', { platform: undefined, tone: undefined }],
+    ['shorten', { platform: undefined, tone: undefined }],
+    ['tone', { platform: undefined, tone: 'friendly' }],
+    ['platform', { platform: 'tiktok', tone: undefined }],
+    ['hook', { platform: 'tiktok', tone: undefined }],
+  ])('%s sends only the platform and tone it shows a picker for', async (tool, want) => {
+    const s = await mockRepos.scripts.create({ title: 'T', body: 'original' });
+    Object.assign(mockParams, { scriptId: s.id, tool });
+    mockRunStudio.mockResolvedValue({ text: 'x', remaining: 4 });
+    const Studio = require('../studio').default;
+    await renderScreen(<Studio />);
+    await waitFor(() => expect(screen.getByLabelText('Generate').props.accessibilityState?.disabled).toBeFalsy());
+    await fireEvent.press(screen.getByLabelText('Generate'));
+    await waitFor(() => expect(mockRunStudio).toHaveBeenCalled());
+    expect(mockRunStudio.mock.calls[0][0]).toMatchObject({ tool, ...want });
+  });
+
+  it('a new script from a generated draft completes the first-run "write" step', async () => {
+    const { useFirstRun } = require('../../state/firstRun');
+    const { INITIAL_FIRST_RUN } = require('../../features/onboarding/firstRun');
+    useFirstRun.getState().hydrate(INITIAL_FIRST_RUN);
+    mockRunStudio.mockResolvedValue({ text: 'A fresh draft', remaining: 4 });
+    const Studio = require('../studio').default;
+    await renderScreen(<Studio />);
+    await fireEvent.changeText(screen.getByLabelText('What is the video about?'), 'Morning routine');
+    await fireEvent.press(screen.getByLabelText('Generate'));
+    await fireEvent.press(await screen.findByLabelText('Use this draft'));
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    expect(useFirstRun.getState().flags.firstScriptCreated).toBe(true);
+  });
+
   it('says retrying will not help when the AI declines', async () => {
     const { AiError } = jest.requireActual('../../services/ai');
     mockRunStudio.mockRejectedValue(new AiError('refused'));

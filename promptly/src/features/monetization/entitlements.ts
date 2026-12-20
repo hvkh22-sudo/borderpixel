@@ -34,6 +34,11 @@ export interface AccessState {
   willRenew: boolean;
   /** True when the store reports a billing problem but access continues. */
   billingIssue: boolean;
+  /**
+   * Lifetime owners only: a subscription bought earlier is still set to renew (buying Lifetime does
+   * not cancel it). The subscription screen keeps "Manage subscription" and says so.
+   */
+  subscriptionStillRenews?: boolean;
 }
 
 export const FREE_ACCESS: AccessState = {
@@ -58,6 +63,8 @@ export interface CustomerInfoLike {
   entitlements: { active: Record<string, EntitlementInfoLike | undefined> };
   /** Product IDs of non-subscription purchases (lifetime, credit packs). */
   nonSubscriptionProductIds: string[];
+  /** Product IDs of subscriptions that are active and set to renew. */
+  renewingSubscriptionIds?: string[];
 }
 
 export function deriveAccess(info: CustomerInfoLike | null): AccessState {
@@ -75,6 +82,7 @@ export function deriveAccess(info: CustomerInfoLike | null): AccessState {
       expiresAt: null,
       willRenew: false,
       billingIssue: false,
+      subscriptionStillRenews: (info.renewingSubscriptionIds ?? []).some((id) => id !== PRODUCT_IDS.lifetime),
     };
   }
   if (pro?.isActive) {

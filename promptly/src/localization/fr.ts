@@ -542,6 +542,7 @@ export const fr: Strings = {
     pending: 'Votre achat est en attente d’approbation.',
     failed: 'L’achat n’a pas pu aboutir. Réessayez.',
     unavailable: 'Les achats ne sont pas disponibles pour le moment. Réessayez plus tard.',
+    noBenefitsHere: 'Les fonctionnalités Pro ne sont pas disponibles sur cet appareil : il n’y a rien à acheter ici.',
     restoreUnavailable: 'Impossible de vérifier vos achats pour le moment. Réessayez plus tard.',
     legalSubIos: '{price}, débité sur votre compte Apple lors de la confirmation. Renouvellement automatique, sauf annulation au moins 24 heures avant la fin de la période. Gérez ou annulez à tout moment dans les réglages de votre compte App Store.',
     legalSubAndroid: '{price}, débité sur votre compte Google Play lors de la confirmation. Renouvellement automatique, sauf annulation avant la fin de la période. Gérez ou annulez à tout moment dans Google Play › Abonnements.',
@@ -571,6 +572,8 @@ export const fr: Strings = {
     upgrade: 'Voir les formules Pro',
     freeTakesLeft: 'Encore 1 prise gratuite sur {total} avec le Suivi vocal||Encore {n} prises gratuites sur {total} avec le Suivi vocal',
     freeTakesUsed: 'Vous avez utilisé les {total} prises gratuites avec le Suivi vocal',
+    stillRenews: 'Vous avez l’offre À vie, mais votre abonnement précédent se renouvelle toujours. Résiliez-le dans votre compte de la boutique pour ne pas être débité à nouveau.',
+    manageFailed: 'Impossible d’ouvrir vos abonnements. Vous pouvez les gérer dans votre compte de la boutique d’applications.',
   },
   settings: {
     title: 'Réglages',

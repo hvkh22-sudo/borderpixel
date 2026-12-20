@@ -525,6 +525,7 @@ export const en = {
     pending: 'Your purchase is pending approval.',
     failed: 'The purchase couldn’t be completed. Please try again.',
     unavailable: 'Purchases aren’t available right now. Please try again later.',
+    noBenefitsHere: 'Pro features aren’t available on this device, so there’s nothing to buy here.',
     restoreUnavailable: 'We couldn’t check your purchases right now. Please try again later.',
     legalSubIos: '{price}, charged to your Apple Account when you confirm. Renews automatically unless cancelled at least 24 hours before the end of the period. Manage or cancel anytime in your App Store account settings.',
     legalSubAndroid: '{price}, charged to your Google Play account when you confirm. Renews automatically unless cancelled before the end of the period. Manage or cancel anytime in Google Play › Subscriptions.',
@@ -554,6 +555,8 @@ export const en = {
     upgrade: 'See Pro plans',
     freeTakesLeft: '{n} of {total} free Voice Follow takes left',
     freeTakesUsed: 'You’ve used all {total} free Voice Follow takes',
+    stillRenews: 'You own Lifetime, but your earlier subscription is still set to renew. Cancel it in your store account so you aren’t charged again.',
+    manageFailed: 'Couldn’t open your subscriptions. You can manage them in your app store account.',
   },
   settings: {
     title: 'Settings',

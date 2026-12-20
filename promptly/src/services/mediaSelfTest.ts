@@ -83,7 +83,7 @@ export async function runMediaSelfTest(onStep?: (step: 'prepare' | 'burnIn' | 'm
   const checks: SelfTestCheck[] = [];
   const writeReport = (text: string) => {
     try {
-      freshFile(selfTestDir(), 'report.txt').write(text);
+      freshFile(selfTestDir(), 'report.txt').writeSync(text);
     } catch {
       // The on-screen result is what matters; the file is for CI.
     }

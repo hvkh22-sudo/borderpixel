@@ -3,24 +3,30 @@ import { describe, expect, it } from 'vitest';
 
 import { AnthropicLlm, LlmError } from '../src/llm';
 
-function llmReturning(parse: () => Promise<unknown>) {
+function llmReturning(create: () => Promise<unknown>) {
   const llm = new AnthropicLlm('test-key', 'model');
-  (llm as unknown as { client: unknown }).client = { messages: { parse } };
+  (llm as unknown as { client: unknown }).client = { messages: { create } };
   return llm;
+}
+
+/** A reply whose single text block holds `json` (an object is serialised). */
+function reply(stop_reason: string, json: unknown) {
+  const text = typeof json === 'string' ? json : JSON.stringify(json);
+  return { stop_reason, usage, content: json === null ? [] : [{ type: 'text', text }] };
 }
 
 const usage = { input_tokens: 900, output_tokens: 40 };
 
 describe('AnthropicLlm', () => {
   it('carries the billed usage on a refusal', async () => {
-    const llm = llmReturning(async () => ({ stop_reason: 'refusal', usage, parsed_output: null }));
+    const llm = llmReturning(async () => reply('refusal', null));
     const err = await llm.complete('s', 'u', false, 1000).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(LlmError);
     expect(err).toMatchObject({ kind: 'refused', usage: { inputTokens: 900, outputTokens: 40 } });
   });
 
   it('carries the billed usage on unusable output', async () => {
-    const llm = llmReturning(async () => ({ stop_reason: 'end_turn', usage, parsed_output: { script: '  ', alternatives: [] } }));
+    const llm = llmReturning(async () => reply('end_turn', { script: '  ', alternatives: [] }));
     await expect(llm.complete('s', 'u', false, 1000)).rejects.toMatchObject({ kind: 'bad_output', usage: { inputTokens: 900, outputTokens: 40 } });
   });
 
@@ -36,9 +42,9 @@ describe('AnthropicLlm', () => {
     const llm = new AnthropicLlm('test-key', 'the-model');
     (llm as unknown as { client: unknown }).client = {
       messages: {
-        parse: async (body: Record<string, unknown>, opts: { signal?: AbortSignal }) => {
+        create: async (body: Record<string, unknown>, opts: { signal?: AbortSignal }) => {
           sent = { body, opts };
-          return { stop_reason: 'end_turn', usage, parsed_output: { script: '  Hook. Body.  ', alternatives: [' A ', '', 'B', '  ', 'C', 'D'] } };
+          return reply('end_turn', { script: '  Hook. Body.  ', alternatives: [' A ', '', 'B', '  ', 'C', 'D'] });
         },
       },
     };
@@ -54,14 +60,36 @@ describe('AnthropicLlm', () => {
       max_tokens: 1234,
       system: 'sys',
       messages: [{ role: 'user', content: 'usr' }],
-      output_config: { effort: 'low' },
+      output_config: { effort: 'low', format: { type: 'json_schema' } },
     });
     expect(sent?.opts.signal).toBe(signal);
   });
 
-  it('treats a missing parsed output as unusable', async () => {
-    const llm = llmReturning(async () => ({ stop_reason: 'end_turn', usage, parsed_output: null }));
-    await expect(llm.complete('s', 'u', false, 1000)).rejects.toMatchObject({ kind: 'bad_output' });
+  it('treats a reply with no text block as unusable, with usage', async () => {
+    const llm = llmReturning(async () => reply('end_turn', null));
+    await expect(llm.complete('s', 'u', false, 1000)).rejects.toMatchObject({ kind: 'bad_output', usage: { inputTokens: 900, outputTokens: 40 } });
+  });
+
+  it('maps a reply cut off at max_tokens to bad_output with the billed usage, not upstream', async () => {
+    const llm = llmReturning(async () => reply('max_tokens', '{"script": "Hook. Bo'));
+    await expect(llm.complete('s', 'u', false, 1000)).rejects.toMatchObject({
+      kind: 'bad_output',
+      message: 'max_tokens',
+      usage: { inputTokens: 900, outputTokens: 40 },
+    });
+  });
+
+  it('maps a refusal that carries partial text to refused, with usage', async () => {
+    const llm = llmReturning(async () => reply('refusal', '{"scr'));
+    await expect(llm.complete('s', 'u', false, 1000)).rejects.toMatchObject({ kind: 'refused', usage: { inputTokens: 900, outputTokens: 40 } });
+  });
+
+  it.each([
+    ['invalid JSON', 'not json'],
+    ['JSON that misses the schema', '{"script": 3}'],
+  ])('maps %s to bad_output with the billed usage', async (_name, text) => {
+    const llm = llmReturning(async () => reply('end_turn', text));
+    await expect(llm.complete('s', 'u', false, 1000)).rejects.toMatchObject({ kind: 'bad_output', usage: { inputTokens: 900, outputTokens: 40 } });
   });
 
   it.each([

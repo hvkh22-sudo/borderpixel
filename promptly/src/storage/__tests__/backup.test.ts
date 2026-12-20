@@ -12,7 +12,26 @@ async function setup(prefix: string) {
   let t = 1000;
   let n = 0;
   const deps = { db, now: () => (t += 10), newId: () => `${prefix}${++n}` };
-  return { scripts: new ScriptRepository(deps), folders: new FolderRepository(deps) };
+  return { db, scripts: new ScriptRepository(deps), folders: new FolderRepository(deps) };
+}
+
+/** The same repositories with a BEGIN/COMMIT/ROLLBACK transaction, as the app's exclusive one. */
+async function transactional(prefix: string) {
+  const r = await setup(prefix);
+  return {
+    ...r,
+    transaction: async <T,>(fn: (x: typeof r) => Promise<T>): Promise<T> => {
+      await r.db.execAsync('BEGIN');
+      try {
+        const out = await fn(r);
+        await r.db.execAsync('COMMIT');
+        return out;
+      } catch (e) {
+        await r.db.execAsync('ROLLBACK');
+        throw e;
+      }
+    },
+  };
 }
 
 /** A device with two folders, three scripts (one soft-deleted) and version history. */
@@ -101,6 +120,21 @@ describe('import merge', () => {
     const { repos: source } = await seeded();
     const text = serializeBackup(await collectBackup(source), 1);
     const target = await setup('t');
+    const result = await importBackup(target, text, fresh());
+    expect(result).toEqual({ scriptsAdded: 2, foldersAdded: 2, versionsAdded: 1, skippedScripts: 0 });
+    expect(await collectBackup(target)).toEqual(await collectBackup(source));
+  });
+
+  // Bug hunt 2026-12-20: the writes were not in a transaction, so a failure part way left half an import.
+  it('a failure part way stores nothing, and a retry then imports everything', async () => {
+    const { repos: source } = await seeded();
+    const text = serializeBackup(await collectBackup(source), 1);
+    const target = await transactional('t');
+    const insertVersion = jest.spyOn(target.scripts, 'insertImportedVersion').mockRejectedValueOnce(new Error('disk full'));
+    await expect(importBackup(target, text, fresh())).rejects.toThrow('disk full');
+    expect(await target.scripts.list({ sort: 'title' })).toEqual([]);
+    expect(await target.folders.list()).toEqual([]);
+    insertVersion.mockRestore();
     const result = await importBackup(target, text, fresh());
     expect(result).toEqual({ scriptsAdded: 2, foldersAdded: 2, versionsAdded: 1, skippedScripts: 0 });
     expect(await collectBackup(target)).toEqual(await collectBackup(source));

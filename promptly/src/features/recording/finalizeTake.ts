@@ -146,7 +146,7 @@ async function finalizeNamed(input: FinalizeInput, id: string, inPlace: string |
         const timing = recordingFile(audioTimingFileName(`${base}.mp4`));
         if (timing.exists) timing.delete();
         timing.create();
-        timing.write(serializeAudioTiming({ version: 1, recordingStartedAt: input.recordingStartedAt, segments }));
+        timing.writeSync(serializeAudioTiming({ version: 1, recordingStartedAt: input.recordingStartedAt, segments }));
       } catch (e) {
         logDiagnostic('mux', 'timing_write_failed', e);
       }

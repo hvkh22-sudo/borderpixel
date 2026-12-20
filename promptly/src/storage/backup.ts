@@ -259,6 +259,11 @@ export function planMerge(existing: ExistingState, incoming: BackupData, newId: 
 export interface BackupRepos {
   scripts: ScriptRepository;
   folders: FolderRepository;
+  /**
+   * Runs `fn` in one database transaction, with repositories bound to it: all of it is stored or
+   * none of it. Without it (tests over a bare executor) the writes run one by one.
+   */
+  transaction?<T>(fn: (repos: Pick<BackupRepos, 'scripts' | 'folders'>) => Promise<T>): Promise<T>;
 }
 
 export async function collectBackup(repos: BackupRepos): Promise<BackupData> {
@@ -278,15 +283,21 @@ export async function importBackup(repos: BackupRepos, text: string, newId: () =
   const incoming = parseBackup(text);
   const [folders, ids] = await Promise.all([repos.folders.list(), repos.scripts.existingIds()]);
   const plan = planMerge({ folders, scripts: ids.scripts, versionIds: ids.versions }, incoming, newId);
-  for (const f of plan.folders) await repos.folders.insert(f);
-  for (const s of plan.scripts) await repos.scripts.insertImported(s);
-  for (const s of plan.restoredScripts) {
-    // The stored (deleted) copy may be newer than the backup: keep it as a version, never overwrite it.
-    const stored = ids.scripts.get(s.id);
-    if (stored && stored.body !== s.body) await repos.scripts.addVersion(s.id, stored.body, 'before_restore');
-    await repos.scripts.restoreImported(s);
-  }
-  for (const v of plan.versions) await repos.scripts.insertImportedVersion(v);
+  // One transaction: a failure part way (disk full, a constraint) leaves storage as it was. Half an
+  // import would make a retry skip scripts whose versions were never written, or restore twice.
+  const write = async (r: Pick<BackupRepos, 'scripts' | 'folders'>) => {
+    for (const f of plan.folders) await r.folders.insert(f);
+    for (const s of plan.scripts) await r.scripts.insertImported(s);
+    for (const s of plan.restoredScripts) {
+      // The stored (deleted) copy may be newer than the backup: keep it as a version, never overwrite it.
+      const stored = ids.scripts.get(s.id);
+      if (stored && stored.body !== s.body) await r.scripts.addVersion(s.id, stored.body, 'before_restore');
+      await r.scripts.restoreImported(s);
+    }
+    for (const v of plan.versions) await r.scripts.insertImportedVersion(v);
+  };
+  if (repos.transaction) await repos.transaction(write);
+  else await write(repos);
   return {
     scriptsAdded: plan.scripts.length + plan.restoredScripts.length,
     foldersAdded: plan.folders.length,

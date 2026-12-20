@@ -540,6 +540,7 @@ export const es: Strings = {
     pending: 'Tu compra está pendiente de aprobación.',
     failed: 'No se pudo completar la compra. Inténtalo de nuevo.',
     unavailable: 'Las compras no están disponibles en este momento. Inténtalo más tarde.',
+    noBenefitsHere: 'Las funciones Pro no están disponibles en este dispositivo, así que aquí no hay nada que comprar.',
     restoreUnavailable: 'No pudimos comprobar tus compras en este momento. Inténtalo más tarde.',
     legalSubIos: '{price}, se cobra a tu Cuenta de Apple al confirmar. La suscripción se renueva automáticamente salvo que la canceles al menos 24 horas antes del fin del período. Adminístrala o cancélala cuando quieras en la configuración de tu cuenta del App Store.',
     legalSubAndroid: '{price}, se cobra a tu cuenta de Google Play al confirmar. La suscripción se renueva automáticamente salvo que la canceles antes del fin del período. Adminístrala o cancélala cuando quieras en Google Play › Suscripciones.',
@@ -569,6 +570,8 @@ export const es: Strings = {
     upgrade: 'Ver planes Pro',
     freeTakesLeft: 'Te queda 1 de {total} tomas gratis con Seguimiento de voz||Te quedan {n} de {total} tomas gratis con Seguimiento de voz',
     freeTakesUsed: 'Ya usaste las {total} tomas gratis con Seguimiento de voz',
+    stillRenews: 'Tienes el plan De por vida, pero tu suscripción anterior se sigue renovando. Cancélala en tu cuenta de la tienda para que no te vuelvan a cobrar.',
+    manageFailed: 'No se pudieron abrir tus suscripciones. Puedes administrarlas en tu cuenta de la tienda de apps.',
   },
   settings: {
     title: 'Configuración',

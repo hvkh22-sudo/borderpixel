@@ -64,3 +64,24 @@ it('restores a script that was deleted after the backup was made', async () => {
   await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Import finished. Scripts: 1 · Folders: 0'));
   expect((await mockRepos.scripts.get(s.id))?.body).toBe('deleted by mistake');
 });
+
+// Bug hunt 2026-12-20: a second tap while the picker was opening started another pick, which the
+// picker refuses ("Different document picking in progress"), and showed a generic error.
+it('ignores a second tap while the picker is open', async () => {
+  let resolvePick: (v: string | null) => void = () => {};
+  mockPick.mockReset();
+  mockPick.mockImplementation(() => new Promise((r) => (resolvePick = r)));
+  (Alert.alert as jest.Mock).mockClear();
+  const Privacy = require('../settings/privacy').default;
+  await renderScreen(<Privacy />);
+  await fireEvent.press(screen.getByLabelText('Import scripts'));
+  await fireEvent.press(screen.getByLabelText('Import scripts'));
+  expect(mockPick).toHaveBeenCalledTimes(1);
+  resolvePick(null);
+  await waitFor(() => expect(mockPick).toHaveBeenCalledTimes(1));
+  expect(Alert.alert).not.toHaveBeenCalled();
+  // Usable again once the first pick ended.
+  mockPick.mockResolvedValue(null);
+  await fireEvent.press(screen.getByLabelText('Import scripts'));
+  await waitFor(() => expect(mockPick).toHaveBeenCalledTimes(2));
+});

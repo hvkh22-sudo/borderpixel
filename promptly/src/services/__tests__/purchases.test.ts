@@ -131,7 +131,8 @@ describe('purchases', () => {
     expect(await p.appUserId()).toBeNull();
     expect(await p.fetchPackages()).toEqual({ monthly: null, annual: null, lifetime: null });
     p.subscribeCustomerInfo(jest.fn())();
-    await p.openManageSubscriptions();
+    // Nothing to open without RevenueCat: the caller shows "couldn't open" instead of doing nothing.
+    await expect(p.openManageSubscriptions()).rejects.toThrow();
     expect(mockPurchases.configure).not.toHaveBeenCalled();
     expect(mockPurchases.getCustomerInfo).not.toHaveBeenCalled();
     expect(mockPurchases.showManageSubscriptions).not.toHaveBeenCalled();
@@ -141,5 +142,48 @@ describe('purchases', () => {
     const p = load();
     mockPurchases.restorePurchases.mockResolvedValue(rcInfo({ active: true, product: PRODUCT_IDS.annual }));
     expect(deriveAccess(await p.restore()).productId).toBe(PRODUCT_IDS.annual);
+  });
+});
+
+// Bug hunt 2026-12-20: showManageSubscriptions is iOS only (it throws on Android), so Manage did
+// nothing for every Android subscriber.
+describe('openManageSubscriptions', () => {
+  const { Linking, Platform } = require('react-native');
+  afterEach(() => jest.restoreAllMocks());
+
+  it('iOS: StoreKit\'s sheet', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    await load().openManageSubscriptions();
+    expect(mockPurchases.showManageSubscriptions).toHaveBeenCalledTimes(1);
+  });
+
+  it("Android: the store's management URL, else Play's subscriptions page", async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    mockPurchases.getCustomerInfo.mockResolvedValue({ managementURL: 'https://play.google.com/store/account/subscriptions?sku=x' });
+    const p = load();
+    await p.openManageSubscriptions();
+    expect(open).toHaveBeenLastCalledWith('https://play.google.com/store/account/subscriptions?sku=x');
+    mockPurchases.getCustomerInfo.mockRejectedValue(new Error('offline'));
+    await p.openManageSubscriptions();
+    expect(open).toHaveBeenLastCalledWith(p.PLAY_SUBSCRIPTIONS_URL);
+    expect(mockPurchases.showManageSubscriptions).not.toHaveBeenCalled();
+  });
+});
+
+describe('renewing subscriptions', () => {
+  it('lists active subscriptions that will renew (a Lifetime owner may still have one)', () => {
+    const p = load();
+    const info = {
+      ...rcInfo({ active: true, product: PRODUCT_IDS.lifetime, nonSub: [PRODUCT_IDS.lifetime] }),
+      subscriptionsByProductIdentifier: {
+        [PRODUCT_IDS.monthly]: { isActive: true, willRenew: true },
+        [PRODUCT_IDS.annual]: { isActive: true, willRenew: false },
+        old: { isActive: false, willRenew: true },
+      },
+    };
+    const like = p.toCustomerInfoLike(info as never);
+    expect(like.renewingSubscriptionIds).toEqual([PRODUCT_IDS.monthly]);
+    expect(deriveAccess(like)).toMatchObject({ source: 'lifetime', subscriptionStillRenews: true });
   });
 });

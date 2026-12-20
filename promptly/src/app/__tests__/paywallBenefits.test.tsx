@@ -59,6 +59,21 @@ describe('Paywall benefits', () => {
     expect(screen.queryByText('Unlimited Voice Follow')).toBeNull();
   });
 
+  // Bug hunt 2026-12-20: with no benefit left the paywall still sold Pro (guideline 3.1 risk).
+  it('sells nothing where no Pro benefit works, and says why (Restore stays)', async () => {
+    mockSupport.voiceFollow = false;
+    await open();
+    expect(screen.getByTestId('paywall-no-benefits')).toHaveTextContent(/nothing to buy here/);
+    expect(screen.getByTestId('paywall-subscribe')).toBeDisabled();
+    expect(screen.getByTestId('paywall-restore')).not.toBeDisabled();
+  });
+
+  it('shows no such note and keeps buying possible where Voice Follow works', async () => {
+    await open();
+    expect(screen.queryByTestId('paywall-no-benefits')).toBeNull();
+    expect(screen.getByTestId('paywall-subscribe')).not.toBeDisabled();
+  });
+
   it.each([
     ['captionStyle', true],
     ['captionWordHighlight', true],

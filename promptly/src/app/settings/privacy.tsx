@@ -40,6 +40,7 @@ function analyticsConfigured(): boolean {
 export default function Privacy() {
   const analyticsEnabled = useSettings((s) => s.analyticsEnabled);
   const exporting = useRef(false);
+  const importing = useRef(false);
   // Anonymous RevenueCat id: purchases and (when AI is on) server-side AI counters are linked to it,
   // so a user can quote it when asking support for deletion.
   const [purchaseId, setPurchaseId] = useState<string | null>(null);
@@ -93,13 +94,19 @@ export default function Privacy() {
   };
 
   const importScripts = async () => {
+    // A second tap while the picker opens would start another pick, which the picker refuses.
+    if (importing.current) return;
+    importing.current = true;
     try {
       const text = await pickBackupText();
       if (text == null) return;
       const r = await importBackup(await getRepositories(), text, randomUUID);
       Alert.alert(r.scriptsAdded + r.foldersAdded === 0 ? t('privacy.importNothing') : t('privacy.importDone', { scripts: r.scriptsAdded, folders: r.foldersAdded }));
     } catch (e) {
+      if (!(e instanceof BackupError)) logDiagnostic('storage', 'backup_import_failed', e);
       Alert.alert(e instanceof BackupError ? t(e.code === 'too_large' ? 'privacy.importTooLarge' : 'privacy.importInvalid') : t('errors.generic'));
+    } finally {
+      importing.current = false;
     }
   };
 

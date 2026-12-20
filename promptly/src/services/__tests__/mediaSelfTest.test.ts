@@ -57,6 +57,9 @@ jest.mock('expo-file-system', () => {
     write(content: string | Uint8Array) {
       mockFiles.set(this.uri, content);
     }
+    writeSync(content: string | Uint8Array) {
+      mockFiles.set(this.uri, content);
+    }
     async copy(dest: File) {
       mockFiles.set(dest.uri, mockFiles.get(this.uri) ?? 'copied');
     }

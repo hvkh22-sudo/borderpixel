@@ -171,6 +171,10 @@ export default function Paywall() {
     ...(aiOn ? [selected === 'lifetime' ? t('paywall.benefitLifetimeAi', { n: LIMITS.lifetimeAiCreditGrant }) : t('paywall.benefit3')] : []),
   ];
 
+  // Nothing Pro unlocks works on this device (no Voice Follow, AI off): say so and sell nothing.
+  // Restore stays, for a purchase made elsewhere.
+  const noBenefitHere = benefits.length === 0;
+
   // Guideline 3.1.2: the purchase button, the selected plan's terms and the legal links stay together,
   // pinned below the plans or (B86, large text and landscape) at the end of the scroll view.
   const purchaseArea = (
@@ -179,7 +183,7 @@ export default function Paywall() {
         testID="paywall-subscribe"
         // Says what the tap does (App Review and Play police vague purchase buttons).
         label={!chosen ? t('paywall.subscribe') : chosen.key === 'lifetime' ? t('paywall.buyLifetime') : t('paywall.subscribeNow')}
-        size="lg" onPress={buy} loading={busy} disabled={options.length === 0} />
+        size="lg" onPress={buy} loading={busy} disabled={options.length === 0 || noBenefitHere} />
       <Button testID="paywall-restore" label={t('paywall.restore')} variant="ghost" onPress={doRestore} disabled={busy} />
       <Text testID="paywall-legal" variant="caption" muted center>
         {legal}
@@ -211,6 +215,12 @@ export default function Paywall() {
             </View>
           ))}
         </View>
+
+        {noBenefitHere ? (
+          <Text testID="paywall-no-benefits" variant="callout" color={colors.warning}>
+            {t('paywall.noBenefitsHere')}
+          </Text>
+        ) : null}
 
         {plan.noticeKey ? (
           <Text variant="callout" color={colors.warning}>

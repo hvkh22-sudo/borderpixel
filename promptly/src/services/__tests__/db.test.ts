@@ -45,7 +45,33 @@ describe('getRepositories', () => {
     expect(mockOpen).toHaveBeenCalledWith('promptly.db');
     expect(db.execAsync).toHaveBeenCalledWith('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
     expect(mockMigrate).toHaveBeenCalledTimes(1);
-    expect(Object.keys(a).sort()).toEqual(['folders', 'kv', 'recordings', 'scripts']);
+    expect(Object.keys(a).sort()).toEqual(['folders', 'kv', 'recordings', 'scripts', 'transaction']);
+  });
+
+  it('runs a transaction on the exclusive connection and returns its result', async () => {
+    const db = fakeDb();
+    const txn = fakeDb();
+    const withTxn = jest.fn(async (task: (t: typeof txn) => Promise<void>) => task(txn));
+    mockOpen.mockResolvedValue({ ...db, withExclusiveTransactionAsync: withTxn });
+    const { getRepositories } = load();
+    const repos = await getRepositories();
+    const out = await repos.transaction(async (r) => {
+      await r.kv.set('k', 'v');
+      return 'done';
+    });
+    expect(out).toBe('done');
+    expect(withTxn).toHaveBeenCalledTimes(1);
+    // Writes inside the transaction go to the transaction's connection, not the shared one.
+    expect(txn.runAsync).toHaveBeenCalled();
+    expect(db.runAsync).not.toHaveBeenCalled();
+  });
+
+  it('propagates a failure from inside the transaction', async () => {
+    const txn = fakeDb();
+    mockOpen.mockResolvedValue({ ...fakeDb(), withExclusiveTransactionAsync: async (task: (t: typeof txn) => Promise<void>) => task(txn) });
+    const { getRepositories } = load();
+    const repos = await getRepositories();
+    await expect(repos.transaction(async () => { throw new Error('boom'); })).rejects.toThrow('boom');
   });
 
   it('retries after a failed open: the second call opens again and migrates once', async () => {

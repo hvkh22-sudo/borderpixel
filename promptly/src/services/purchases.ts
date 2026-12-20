@@ -2,6 +2,7 @@
  * RevenueCat wrapper. The app never decides entitlement on its own: access is
  * derived from CustomerInfo (cached by the SDK for offline use).
  */
+import { Linking, Platform } from 'react-native';
 import Purchases, { CustomerInfo, LOG_LEVEL, PurchasesPackage } from 'react-native-purchases';
 
 import { CustomerInfoLike } from '../features/monetization/entitlements';
@@ -37,6 +38,9 @@ export function toCustomerInfoLike(info: CustomerInfo): CustomerInfoLike {
   return {
     entitlements: { active },
     nonSubscriptionProductIds: info.nonSubscriptionTransactions.map((t) => t.productIdentifier),
+    renewingSubscriptionIds: Object.entries(info.subscriptionsByProductIdentifier ?? {})
+      .filter(([, sub]) => sub.isActive && sub.willRenew)
+      .map(([id]) => id),
   };
 }
 
@@ -96,9 +100,22 @@ export async function restore(): Promise<CustomerInfoLike | null> {
   return toCustomerInfoLike(await Purchases.restorePurchases());
 }
 
+/** Google Play's subscription list (the store's own page; the user picks the subscription there). */
+export const PLAY_SUBSCRIPTIONS_URL = 'https://play.google.com/store/account/subscriptions';
+
+/**
+ * Opens the store's subscription management. iOS: StoreKit's sheet. Android: RevenueCat's
+ * `showManageSubscriptions` is iOS only (it throws on Android), so the store page opens instead:
+ * CustomerInfo's managementURL, else Play's subscriptions list. Throws when nothing could open.
+ */
 export async function openManageSubscriptions(): Promise<void> {
-  if (!configurePurchases()) return;
-  await Purchases.showManageSubscriptions();
+  if (!configurePurchases()) throw new Error('purchases not configured');
+  if (Platform.OS === 'ios') {
+    await Purchases.showManageSubscriptions();
+    return;
+  }
+  const url = await Purchases.getCustomerInfo().then((i) => i.managementURL, () => null);
+  await Linking.openURL(url ?? PLAY_SUBSCRIPTIONS_URL);
 }
 
 /** Anonymous RevenueCat app user id, used to authenticate AI requests. */
