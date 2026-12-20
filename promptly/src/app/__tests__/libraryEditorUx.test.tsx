@@ -58,13 +58,14 @@ const strip = (e: AnalyticsEvent) => {
 };
 
 describe('Library + button', () => {
-  it('tracks script_created with source library and completes the first-run step', async () => {
+  it('tracks script_created with source library; the first-run step waits for the editor to save text', async () => {
     await renderScreen(<Library />);
     await screen.findByText('No scripts yet');
     await fireEvent.press(screen.getByTestId('library-new-script'));
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith(expect.stringMatching(/^\/scripts\//)));
     expect(events.filter((e) => e.name === 'script_created').map(strip)).toEqual([{ name: 'script_created', source: 'library' }]);
-    expect(useFirstRun.getState().flags.firstScriptCreated).toBe(true);
+    // An untouched blank script is discarded (B100), so it must not tick "Write a script".
+    expect(useFirstRun.getState().flags.firstScriptCreated).toBe(false);
   });
 });
 
@@ -192,6 +193,19 @@ describe('Untouched empty scripts (B100)', () => {
     expect(await mockRepos.scripts.get(typed.id)).toMatchObject({ body: 'Hi' });
     expect(await mockRepos.scripts.get(existing.id)).toMatchObject({ body: 'Some text' });
     expect(await mockRepos.scripts.get(titled.id)).toMatchObject({ title: 'My idea' });
+  });
+
+  it('the first-run step completes when a blank script gets text or a typed title, not when it is left untouched', async () => {
+    const untouched = await mockRepos.scripts.create({ title: UNTITLED, body: '' });
+    await openAndLeave(untouched.id);
+    expect(useFirstRun.getState().flags.firstScriptCreated).toBe(false);
+    const titled = await mockRepos.scripts.create({ title: UNTITLED, body: '' });
+    await openAndLeave(titled.id, async (s) => void (await fireEvent.changeText(s.getByTestId('editor-title'), 'My idea')));
+    expect(useFirstRun.getState().flags.firstScriptCreated).toBe(true);
+    useFirstRun.getState().hydrate(INITIAL_FIRST_RUN);
+    const typed = await mockRepos.scripts.create({ title: UNTITLED, body: '' });
+    await openAndLeave(typed.id, async (s) => void (await fireEvent.changeText(s.getByTestId('editor-body'), 'Hi')));
+    expect(useFirstRun.getState().flags.firstScriptCreated).toBe(true);
   });
 
   it('an empty script with stored versions (Studio history) is kept: those versions are user text', async () => {

@@ -110,6 +110,24 @@ describe('Export', () => {
     expect(screen.queryByTestId('export-status')).toBeNull();
   });
 
+  it('hides Cancel once the burn-in is done, while the save to Photos can no longer be stopped', async () => {
+    const ml = require('expo-media-library');
+    let grant!: (v: { granted: boolean }) => void;
+    ml.requestPermissionsAsync.mockReturnValue(new Promise((r) => (grant = r)));
+    ml.Asset.create.mockResolvedValue({});
+    const Export = require('../export/[id]').default;
+    await renderScreen(<Export />);
+    await fireEvent.press(await screen.findByTestId('export-save-photos'));
+    await screen.findByTestId('export-progress');
+    await act(async () => mockJob.resolve!('file:///cache/exports/captioned.mp4'));
+    // The permission prompt is open: no progress bar, no Cancel that would not stop the save.
+    expect(screen.queryByTestId('export-progress')).toBeNull();
+    expect(screen.queryByLabelText('Cancel')).toBeNull();
+    await act(async () => grant({ granted: true }));
+    await waitFor(() => expect(ml.Asset.create).toHaveBeenCalledWith('file:///cache/exports/captioned.mp4'));
+    await screen.findByTestId('export-status');
+  });
+
   it('starts one export for a quick double tap', async () => {
     const Export = require('../export/[id]').default;
     await renderScreen(<Export />);

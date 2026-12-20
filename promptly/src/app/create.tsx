@@ -28,7 +28,8 @@ export default function Create() {
     const repos = await getRepositories();
     const s = await repos.scripts.create({ title: title || deriveTitle(body, t('common.untitled')), body });
     track({ name: 'script_created', source });
-    useFirstRun.getState().complete('firstScriptCreated');
+    // A blank script counts once the editor saves text into it: an untouched one is discarded (B100).
+    if (body.trim()) useFirstRun.getState().complete('firstScriptCreated');
     router.replace(`/scripts/${s.id}`);
   };
 

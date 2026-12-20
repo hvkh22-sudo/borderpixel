@@ -197,6 +197,9 @@ export default function ExportScreen() {
         setStatus({ kind: "idle" });
         return;
       }
+      // Past the burn-in nothing can be cancelled: drop the progress bar and its Cancel button,
+      // which would otherwise claim to stop a save that still lands in Photos.
+      setStatus({ kind: "idle" });
       if (action === "photos") {
         const perm = await MediaLibrary.requestPermissionsAsync(true);
         track({ name: "permission_result", permission: "photos", granted: perm.granted });

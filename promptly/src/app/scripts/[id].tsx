@@ -50,6 +50,7 @@ import { aiAvailable } from "../../services/ai";
 import { getRepositories } from "../../services/db";
 import { logDiagnostic } from "../../services/diagnosticsLog";
 import { deriveTitle, FolderNameTakenError, type Folder } from "../../storage/repositories";
+import { useFirstRun } from "../../state/firstRun";
 import { useSession } from "../../state/session";
 import { useDurationWpm } from "../../state/speakingRate";
 import { useTheme } from "../../theme/ThemeProvider";
@@ -258,6 +259,9 @@ export default function Editor() {
         body: pending.body,
       });
       saveFailing.current = false;
+      // A blank script becomes a kept one with text or a typed title (B100): the first-run step.
+      if (pending.body.trim() !== "" || !autoTitle.current)
+        useFirstRun.getState().complete("firstScriptCreated");
       // A list loaded on focus (Home, Library) shows the new title and preview even when it loaded
       // while this save was still running (the save on leaving the screen).
       useSession.getState().scriptsChanged();

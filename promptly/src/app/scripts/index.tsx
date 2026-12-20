@@ -24,7 +24,6 @@ import { track } from '../../services/analytics';
 import { getRepositories } from '../../services/db';
 import { logDiagnostic } from '../../services/diagnosticsLog';
 import { useAnnounce } from '../../hooks/useAnnounce';
-import { useFirstRun } from '../../state/firstRun';
 import { useDurationWpm } from '../../state/speakingRate';
 import { FolderNameTakenError, type FolderWithCount, type Script, type ScriptSort } from '../../storage/repositories';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -335,7 +334,7 @@ export default function Library() {
                 const folderId = activeFilter.kind === 'folder' ? activeFilter.id : null;
                 const s = await (await getRepositories()).scripts.create({ title: t('common.untitled'), body: '', folderId });
                 track({ name: 'script_created', source: 'library' });
-                useFirstRun.getState().complete('firstScriptCreated');
+                // The first-run step completes when the editor saves text (an untouched one is discarded).
                 router.push(`/scripts/${s.id}`);
               }, 'create_script')}
             />
