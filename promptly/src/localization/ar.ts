@@ -766,6 +766,7 @@ export const ar: Strings = {
       summaryFail: 'الفحوصات الفاشلة: {n} من أصل {total}',
       passed: 'نجح الاختبار الذاتي للوسائط.',
       failed: 'وجد الاختبار الذاتي للوسائط مشكلة. يُرجى نسخ التقرير وإرساله.',
+      reportOnly: 'للعلم فقط (لا يُحتسب في النتيجة)',
       check: {
         input: 'مقطع الاختبار',
         burnIn: 'اكتمل الطبع',
@@ -778,6 +779,8 @@ export const ar: Strings = {
         muxAudio: 'الدمج يضيف الصوت',
         muxAudioTiming: 'الصوت المدمج متزامن',
         muxOldAudioRemoved: 'الدمج يستبدل الصوت القديم',
+        burnInRtl: 'الطبع: تسمية توضيحية من اليمين إلى اليسار',
+        burnInHighlight: 'الطبع: إبراز الكلمات',
       },
     },
     copy: 'نسخ التقرير',

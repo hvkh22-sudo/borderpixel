@@ -11,6 +11,8 @@ const mockInfo: Record<string, { width: number; height: number; durationMs: numb
 /** Beep onsets (ms) "heard" in each output file's audio, by file name. */
 let mockBeeps: Record<string, number[]> = {};
 let mockBurnInError: Error | null = null;
+/** Per call, by cue text: make that burn-in reject, or throw before returning a job. */
+let mockBurnInFail: (text: string) => 'reject' | 'throw' | null = () => null;
 let mockSimulator = false;
 
 jest.mock('react-native', () => ({
@@ -100,11 +102,20 @@ jest.mock('../nativeMedia', () => ({
     isAvailable: () => true,
     isSimulator: () => mockSimulator,
     getVideoInfo: jest.fn(async (uri: string) => mockInfo[uri.split('/').pop()!] ?? { width: 0, height: 0, durationMs: 0, rotation: 0, hasAudio: false }),
-    burnInCaptions: jest.fn(() => ({
-      id: 'j1',
-      cancel() {},
-      promise: mockBurnInError ? Promise.reject(mockBurnInError) : (mockFiles.set('file:///cache/exports/captioned_1.mp4', 'video'), Promise.resolve('file:///cache/exports/captioned_1.mp4')),
-    })),
+    burnInCaptions: jest.fn((_uri: string, cues: { text: string }[]) => {
+      const fail = mockBurnInFail(cues[0]?.text ?? '');
+      if (fail === 'throw') throw new Error('native threw');
+      return {
+        id: 'j1',
+        cancel() {},
+        promise:
+          fail === 'reject'
+            ? Promise.reject(new Error('native rejected'))
+            : mockBurnInError
+              ? Promise.reject(mockBurnInError)
+              : (mockFiles.set('file:///cache/exports/captioned_1.mp4', 'video'), Promise.resolve('file:///cache/exports/captioned_1.mp4')),
+      };
+    }),
     muxAudio: jest.fn((video: string, segments: unknown[], out: string) => {
       mockFiles.set(out, 'video');
       return { id: 'j2', cancel() {}, promise: Promise.resolve(out) };
@@ -123,9 +134,13 @@ beforeEach(() => {
   mockFiles.clear();
   mockOs = 'android';
   mockBurnInError = null;
+  mockBurnInFail = () => null;
   mockSimulator = false;
+  jest.requireMock('../nativeMedia').PromptlyMedia.burnInCaptions.mockClear();
   mockInfo['clip.mp4'] = good;
   mockInfo['burnin.mp4'] = { ...good, durationMs: 2010 };
+  mockInfo['burnin-rtl.mp4'] = { ...good, durationMs: 2010 };
+  mockInfo['burnin-highlight.mp4'] = { ...good, durationMs: 2010 };
   mockInfo['mux.mp4'] = { ...good, durationMs: 2000 };
   mockBeeps = { 'burnin.mp4': [1000], 'mux.mp4': [700] };
 });
@@ -147,12 +162,17 @@ describe('runMediaSelfTest', () => {
       'muxAudio',
       'muxAudioTiming',
       'muxOldAudioRemoved',
+      // Report-only cases run last: every gated check and mux.mp4 exist before they start.
+      'burnInRtl',
+      'burnInHighlight',
     ]);
     expect(r.checks.filter((c) => !c.ok)).toEqual([]);
     expect(r.text.split('\n')[0]).toBe('media self-test (android): PASS');
     // Fixed names for CI to pull, and the decoded WAVs are cleaned up.
     expect(mockFiles.has('file:///cache/selftest/burnin.mp4')).toBe(true);
     expect(mockFiles.has('file:///cache/selftest/mux.mp4')).toBe(true);
+    expect(mockFiles.has('file:///cache/selftest/burnin-rtl.mp4')).toBe(true);
+    expect(mockFiles.has('file:///cache/selftest/burnin-highlight.mp4')).toBe(true);
     expect(mockFiles.get('file:///cache/selftest/report.txt')).toBe(r.text);
     expect([...mockFiles.keys()].filter((k) => k.endsWith('.wav') && k.includes('/exports/'))).toEqual([]);
     expect(mockFiles.has('file:///cache/exports/captioned_1.mp4')).toBe(false);
@@ -161,7 +181,8 @@ describe('runMediaSelfTest', () => {
   it('leaves the running step in the report, so a native crash mid-step is still traceable', async () => {
     const seen: Record<string, string> = {};
     await runMediaSelfTest((step) => {
-      seen[step] = String(mockFiles.get('file:///cache/selftest/report.txt'));
+      // First time each step runs (the Android extra burn-ins report as 'burnIn' again).
+      seen[step] ??= String(mockFiles.get('file:///cache/selftest/report.txt'));
     });
     expect(seen.burnIn).toMatch(/PASS input:.*\n\(running: burnIn\)$/s);
     expect(seen.mux).toMatch(/PASS burnIn: finished.*\n\(running: mux\)$/s);
@@ -225,5 +246,110 @@ describe('runMediaSelfTest', () => {
     const r = await runMediaSelfTest();
     // The input check fails but the native steps still run: a bad fixture read is itself a finding.
     expect(byId(r.checks).input!.ok).toBe(false);
+  });
+
+  it('burns in the RTL (RLM-prefixed) and word-highlight cases on Android, report-only', async () => {
+    const { PromptlyMedia } = jest.requireMock('../nativeMedia');
+    const r = await runMediaSelfTest();
+    const calls = PromptlyMedia.burnInCaptions.mock.calls as [string, { text: string; words?: unknown[] }[], { highlightColor: string | null }][];
+    expect(calls).toHaveLength(3);
+    expect(calls[0]![1][0]!.text).toBe('Promptly self-test');
+    // RTL majority, Latin first word: the payload starts with an RLM.
+    expect(calls[1]![1][0]!.text).toBe('\u200FPromptly שלום לכולם היום');
+    expect(calls[1]![1][0]!.words).toBeUndefined();
+    // Highlight: word timing sent, and the style's highlight colour.
+    expect(calls[2]![1][0]!.words).toEqual([
+      { startMs: 0, endMs: 500 },
+      { startMs: 500, endMs: 1000 },
+      { startMs: 1000, endMs: 1500 },
+      { startMs: 1500, endMs: 2000 },
+    ]);
+    expect(calls[2]![2].highlightColor).toBe('#FFE14D');
+    const c = byId(r.checks) as Record<string, { ok: boolean; reportOnly?: boolean; detail: string }>;
+    expect(c.burnInRtl).toMatchObject({ ok: true, reportOnly: true });
+    expect(c.burnInHighlight).toMatchObject({ ok: true, reportOnly: true });
+    expect(r.text).toContain('\nreport-only (not part of the verdict):\nREPORT-ONLY PASS burnInRtl: finished; ');
+    expect(r.text).toContain('\nREPORT-ONLY PASS burnInHighlight: finished; ');
+  });
+
+  it('a thrown or rejected extra case is reported, leaves the verdict PASS and the mux still runs', async () => {
+    const { PromptlyMedia } = jest.requireMock('../nativeMedia');
+    PromptlyMedia.muxAudio.mockClear();
+    mockBurnInFail = (text) => (text.includes('שלום') ? 'throw' : text === 'one two three four' ? 'reject' : null);
+    const seen: string[] = [];
+    const r = await runMediaSelfTest(() => seen.push(String(mockFiles.get('file:///cache/selftest/report.txt')).split('\n').pop()!));
+    const c = byId(r.checks);
+    expect(c.burnInRtl).toEqual({ id: 'burnInRtl', ok: false, reportOnly: true, detail: 'native threw' });
+    expect(c.burnInHighlight).toEqual({ id: 'burnInHighlight', ok: false, reportOnly: true, detail: 'native rejected' });
+    expect(PromptlyMedia.muxAudio).toHaveBeenCalledTimes(1);
+    expect(c.muxOldAudioRemoved!.ok).toBe(true);
+    expect(r.text.split('\n')[0]).toBe('media self-test (android): PASS');
+    expect(r.text).toContain('REPORT-ONLY FAIL burnInRtl: native threw');
+    expect(r.text).toContain('REPORT-ONLY FAIL burnInHighlight: native rejected');
+    // The report names the running extra case, in case it crashes the app.
+    expect(seen).toEqual(expect.arrayContaining(['(running: burnInRtl)', '(running: burnInHighlight)', '(running: mux)']));
+  });
+
+  it('a bad extra output fails only its report-only check', async () => {
+    mockInfo['burnin-highlight.mp4'] = { ...good, hasAudio: false };
+    const r = await runMediaSelfTest();
+    expect(byId(r.checks).burnInHighlight).toMatchObject({ ok: false, reportOnly: true });
+    expect(r.text.split('\n')[0]).toBe('media self-test (android): PASS');
+  });
+
+  it('runs the report-only cases only after the mux, so a crash in them cannot cost a gated check', async () => {
+    const { PromptlyMedia } = jest.requireMock('../nativeMedia');
+    PromptlyMedia.muxAudio.mockClear();
+    const order: string[] = [];
+    PromptlyMedia.muxAudio.mockImplementationOnce((video: string, segments: unknown[], out: string) => {
+      order.push('mux');
+      mockFiles.set(out, 'video');
+      return { id: 'j2', cancel() {}, promise: Promise.resolve(out) };
+    });
+    mockBurnInFail = (text) => {
+      order.push(text.includes('שלום') ? 'rtl' : text === 'one two three four' ? 'highlight' : 'main');
+      return null;
+    };
+    await runMediaSelfTest();
+    expect(order).toEqual(['main', 'mux', 'rtl', 'highlight']);
+  });
+
+  it('cancels a report-only burn-in that hangs, and still finishes with the gated verdict', async () => {
+    jest.useFakeTimers();
+    try {
+      const { PromptlyMedia } = jest.requireMock('../nativeMedia');
+      const cancel = jest.fn();
+      const realImpl = PromptlyMedia.burnInCaptions.getMockImplementation();
+      PromptlyMedia.burnInCaptions.mockImplementation((uri: string, cues: { text: string }[], style: unknown) =>
+        cues[0]?.text.includes('שלום') ? { id: 'hang', cancel, promise: new Promise(() => {}) } : realImpl(uri, cues, style),
+      );
+      const run = runMediaSelfTest();
+      await jest.advanceTimersByTimeAsync(30_000);
+      const r = await run;
+      PromptlyMedia.burnInCaptions.mockImplementation(realImpl);
+      expect(cancel).toHaveBeenCalledTimes(1);
+      expect(byId(r.checks).burnInRtl).toEqual({ id: 'burnInRtl', ok: false, reportOnly: true, detail: 'timed out after 30000 ms' });
+      expect(byId(r.checks).burnInHighlight!.ok).toBe(true);
+      expect(r.text.split('\n')[0]).toBe('media self-test (android): PASS');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('a failed report-only case leaves no earlier run\'s output behind for CI to pull', async () => {
+    mockFiles.set('file:///cache/selftest/burnin-rtl.mp4', 'old run');
+    mockBurnInFail = (text) => (text.includes('שלום') ? 'reject' : null);
+    await runMediaSelfTest();
+    expect(mockFiles.has('file:///cache/selftest/burnin-rtl.mp4')).toBe(false);
+  });
+
+  it('does not run the extra cases on iOS', async () => {
+    mockOs = 'ios';
+    const { PromptlyMedia } = jest.requireMock('../nativeMedia');
+    const r = await runMediaSelfTest();
+    expect(PromptlyMedia.burnInCaptions).toHaveBeenCalledTimes(1);
+    expect(r.checks.some((c) => c.reportOnly)).toBe(false);
+    expect(r.text).not.toContain('REPORT-ONLY');
+    expect(mockFiles.has('file:///cache/selftest/burnin-rtl.mp4')).toBe(false);
   });
 });

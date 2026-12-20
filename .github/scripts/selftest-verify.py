@@ -12,10 +12,17 @@ app cannot check on itself:
     keeps the clip's beep at 1000 ms, the mux places the WAV's beep at 700 ms, and the clip's own
     beep is gone after the mux.
 Prints one PASS/FAIL line per check. Exit code 0 always: the step is non-gating while new.
+
+Report-only (B118, never part of the "host check:" verdict, never an error exit): the Android-only
+extra burn-ins. burnin-rtl.mp4 must have captions drawn in the caption band (as burnin.mp4), and in
+burnin-highlight.mp4 the highlighted (yellow) word must move between 0.25 s ('one' lit) and 1.75 s
+('four' lit); times from SELFTEST_HIGHLIGHT_CUE in src/features/diagnostics/mediaSelfTest.ts.
+Lines start with "REPORT-ONLY"; a missing file prints a skip line (iOS never makes these files).
 """
 import json
 import math
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -47,6 +54,29 @@ def shown_size(path):
                "-vcodec", "pgm", "-pix_fmt", "gray", "-"])
     w, h = pgm.split(maxsplit=3)[1:3]
     return int(w), int(h)
+
+
+def rgb_frame(path, at_s):
+    raw = run(["ffmpeg", "-v", "error", "-ss", str(at_s), "-i", path, "-frames:v", "1",
+               "-vf", f"scale={W}:{H}", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"])
+    return raw[: W * H * 3]
+
+
+def _yellow(px, i):
+    r, g, b = px[i], px[i + 1], px[i + 2]
+    return r > 190 and g > 160 and b < 120
+
+
+def new_yellow_xs(src, out, y0, y1):
+    """x of each pixel in the band that is highlight-yellow in `out` but not in the source frame
+    (the test pattern has yellow of its own)."""
+    xs = []
+    for y in range(int(y0 * H), int(y1 * H)):
+        for x in range(W):
+            i = (y * W + x) * 3
+            if _yellow(out, i) and not _yellow(src, i):
+                xs.append(x)
+    return xs
 
 
 def band_diff(a, b, y0, y1):
@@ -90,7 +120,8 @@ def main():
     # The app skips the burn-in on the iOS Simulator (Apple simulator crash, see mediaSelfTest.ts);
     # its report then says "SKIP burnIn" and only the mux output is checked here.
     report = os.path.join(d, "report.txt")
-    skip_burn = os.path.exists(report) and "SKIP burnIn" in open(report, encoding="utf-8").read()
+    # Line start only: report-only lines ("REPORT-ONLY ... burnInRtl") must not match.
+    skip_burn = os.path.exists(report) and re.search(r"^SKIP burnIn:", open(report, encoding="utf-8").read(), re.M) is not None
     if skip_burn:
         print("SKIP host:burnin: skipped by the app (iOS Simulator)")
     outputs = (("mux", mux),) if skip_burn else (("burnin", burn), ("mux", mux))
@@ -137,8 +168,49 @@ def main():
     print(f"host check: {'PASS' if all(results) else 'FAIL ' + str(results.count(False))}")
 
 
+
+def report_only(d):
+    """B118 extra burn-ins (Android). Never counted in the verdict above."""
+    clip = os.path.join(d, "clip.mp4")
+
+    def note(name, ok, detail):
+        print(f"REPORT-ONLY {'PASS' if ok else 'FAIL'} host:{name}: {detail}")
+
+    print("report-only (not part of the host check verdict):")
+    rtl, hl = os.path.join(d, "burnin-rtl.mp4"), os.path.join(d, "burnin-highlight.mp4")
+    for name, path in (("burnInRtl", rtl), ("burnInHighlight", hl)):
+        if not os.path.exists(clip) or not os.path.exists(path):
+            print(f"REPORT-ONLY SKIP host:{name}: {os.path.basename(path)} not found")
+            continue
+        try:
+            if name == "burnInRtl":
+                src, out = gray_frame(clip, 1.0), gray_frame(path, 1.0)
+                caption = band_diff(src, out, CAPTION_Y - 0.04, CAPTION_Y + 0.04)
+                top = band_diff(src, out, 0.05, 0.40)
+                note("burnInRtlCaptionsDrawn", caption > 12 and caption > 3 * max(top, 1),
+                     f"mean pixel change in caption band {caption:.1f}, in top band {top:.1f}")
+            else:
+                # The background moves (test pattern), so a plain band difference between the two
+                # times proves nothing; the highlighted word's yellow must move to the right instead.
+                y0, y1 = CAPTION_Y - 0.05, CAPTION_Y + 0.05
+                a = new_yellow_xs(rgb_frame(clip, 0.25), rgb_frame(path, 0.25), y0, y1)
+                b = new_yellow_xs(rgb_frame(clip, 1.75), rgb_frame(path, 1.75), y0, y1)
+                ca = sum(a) / len(a) if a else None
+                cb = sum(b) / len(b) if b else None
+                ok = len(a) >= 30 and len(b) >= 30 and cb - ca > 40
+                fmt = lambda c: "none" if c is None else f"{c:.0f}"
+                note("burnInHighlightMoves", ok,
+                     f"highlight pixels {len(a)} at 0.25 s (centre x {fmt(ca)}), {len(b)} at 1.75 s (centre x {fmt(cb)})")
+        except Exception as e:  # report-only: never an error for the verdict
+            print(f"REPORT-ONLY ERROR host:{name}: {e}")
+
+
 if __name__ == "__main__":
     try:
         main()
     except Exception as e:  # non-gating: report and carry on
         print(f"host check: ERROR {e}")
+    try:
+        report_only(sys.argv[1])
+    except Exception as e:  # report-only: never changes the verdict or the exit status
+        print(f"REPORT-ONLY ERROR: {e}")

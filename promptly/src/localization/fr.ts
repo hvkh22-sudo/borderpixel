@@ -766,6 +766,7 @@ export const fr: Strings = {
       summaryFail: 'Échec : {n} vérifications sur {total}',
       passed: 'Autotest multimédia réussi.',
       failed: 'L’autotest multimédia a détecté un problème. Copiez le rapport et envoyez-le.',
+      reportOnly: 'Pour information (non compté dans le résultat)',
       check: {
         input: 'Clip de test',
         burnIn: 'Incrustation terminée',
@@ -778,6 +779,8 @@ export const fr: Strings = {
         muxAudio: 'La fusion ajoute le son',
         muxAudioTiming: 'Le son fusionné est synchronisé',
         muxOldAudioRemoved: 'La fusion remplace l’ancien son',
+        burnInRtl: 'Incrustation : sous-titre de droite à gauche',
+        burnInHighlight: 'Incrustation : mot surligné',
       },
     },
     copy: 'Copier le rapport',

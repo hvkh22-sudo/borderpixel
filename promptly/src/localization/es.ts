@@ -764,6 +764,7 @@ export const es: Strings = {
       summaryFail: 'Fallida: {n} de {total} comprobaciones',
       passed: 'La autoprueba multimedia se aprobó.',
       failed: 'La autoprueba multimedia encontró un problema. Copia el informe y envíalo.',
+      reportOnly: 'Solo informativo (no cuenta en el resultado)',
       check: {
         input: 'Clip de prueba',
         burnIn: 'Incrustación terminada',
@@ -776,6 +777,8 @@ export const es: Strings = {
         muxAudio: 'La unión agrega el sonido',
         muxAudioTiming: 'El sonido unido está sincronizado',
         muxOldAudioRemoved: 'La unión reemplaza el sonido anterior',
+        burnInRtl: 'Incrustación: subtítulo de derecha a izquierda',
+        burnInHighlight: 'Incrustación: palabra resaltada',
       },
     },
     copy: 'Copiar informe',

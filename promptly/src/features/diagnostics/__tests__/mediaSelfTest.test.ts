@@ -1,6 +1,10 @@
 import {
   CLIP_DURATION_MS,
+  SELFTEST_HIGHLIGHT_CUE,
+  SELFTEST_HIGHLIGHT_STYLE,
+  SELFTEST_RTL_CUE,
   checkBurnIn,
+  checkBurnInExtra,
   checkInput,
   checkMux,
   displaySize,
@@ -12,6 +16,8 @@ import {
   summarize,
   timingCheck,
 } from '../mediaSelfTest';
+import { burnInPayload } from '../../captions/burnIn';
+import { CAPTION_STYLES } from '../../captions/captionStyles';
 
 const clip = { width: 360, height: 640, durationMs: 2000, rotation: 0, hasAudio: true };
 
@@ -130,5 +136,61 @@ describe('summary and text', () => {
       'android',
     );
     expect(text).toBe('media self-test (android): FAIL 1\nPASS input: 360×640\nFAIL mux: boom');
+  });
+
+  it('keeps report-only checks out of the verdict and prints them in their own labeled block', () => {
+    const text = formatSelfTest(
+      [
+        { id: 'input', ok: true, detail: '360×640' },
+        { id: 'burnInRtl', ok: false, reportOnly: true, detail: 'boom' },
+        { id: 'burnInHighlight', ok: true, reportOnly: true, detail: 'finished' },
+        { id: 'mux', ok: true, detail: 'finished' },
+      ],
+      'android',
+    );
+    expect(text).toBe(
+      [
+        'media self-test (android): PASS',
+        'PASS input: 360×640',
+        'PASS mux: finished',
+        'report-only (not part of the verdict):',
+        'REPORT-ONLY FAIL burnInRtl: boom',
+        'REPORT-ONLY PASS burnInHighlight: finished',
+      ].join('\n'),
+    );
+    // The CI gate's grep still matches, and no report-only line starts like a gated one.
+    expect(text).toMatch(/^media self-test \(android\): PASS/);
+    expect(text.split('\n').filter((l) => /burnIn(Rtl|Highlight)/.test(l)).every((l) => l.startsWith('REPORT-ONLY '))).toBe(true);
+    expect(summarize([{ id: 'input', ok: true, detail: '' }, { id: 'burnInRtl', ok: false, reportOnly: true, detail: '' }])).toEqual({ passed: 1, failed: 0, ok: true });
+    // Report-only checks alone are not a pass, and a gated failure still fails.
+    expect(summarize([{ id: 'burnInRtl', ok: true, reportOnly: true, detail: '' }]).ok).toBe(false);
+    expect(formatSelfTest([{ id: 'mux', ok: false, detail: 'x' }, { id: 'burnInRtl', ok: true, reportOnly: true, detail: 'y' }], 'android').split('\n')[0]).toBe('media self-test (android): FAIL 1');
+    // No block when there are none (unchanged report on iOS).
+    expect(formatSelfTest([{ id: 'input', ok: true, detail: 'a' }], 'ios')).toBe('media self-test (ios): PASS\nPASS input: a');
+  });
+});
+
+describe('extra burn-in cases (B118, report-only)', () => {
+  it('folds finished + size / length / audio into one report-only check', () => {
+    const good = checkBurnInExtra('burnInRtl', clip, { ...clip, durationMs: 2010 });
+    expect(good).toEqual({ id: 'burnInRtl', ok: true, reportOnly: true, detail: 'finished; 360×640 → 360×640; 2010 ms (+10 ms); audio track kept' });
+    const bad = checkBurnInExtra('burnInHighlight', clip, { ...clip, hasAudio: false });
+    expect(bad).toMatchObject({ id: 'burnInHighlight', ok: false, reportOnly: true });
+    expect(bad.detail).toBe('finished; 360×640 → 360×640; 2000 ms (+0 ms); (bad) no audio track');
+    expect(checkBurnInExtra('burnInHighlight', clip, { ...clip, width: 720 }).ok).toBe(false);
+  });
+
+  it('the RTL cue gets the RLM prefix in the burn-in payload', () => {
+    expect(burnInPayload([SELFTEST_RTL_CUE], 'clean', 'lower', false).cues[0]!.text).toBe(`\u200F${SELFTEST_RTL_CUE.text}`);
+  });
+
+  it('the highlight cue keeps valid word timing and its style has a highlight colour', () => {
+    expect(CAPTION_STYLES[SELFTEST_HIGHLIGHT_STYLE].highlightColor).toBeTruthy();
+    const p = burnInPayload([SELFTEST_HIGHLIGHT_CUE], SELFTEST_HIGHLIGHT_STYLE, 'lower', true);
+    expect(p.style.highlightColor).toBe(CAPTION_STYLES[SELFTEST_HIGHLIGHT_STYLE].highlightColor);
+    expect(p.cues[0]!.words).toHaveLength(4);
+    // selftest-verify.py reads 0.25 s ('one' lit) and 1.75 s ('four' lit).
+    expect(SELFTEST_HIGHLIGHT_CUE.words![0]).toMatchObject({ text: 'one', startMs: 0, endMs: 500 });
+    expect(SELFTEST_HIGHLIGHT_CUE.words![3]).toMatchObject({ text: 'four', startMs: 1500, endMs: 2000 });
   });
 });

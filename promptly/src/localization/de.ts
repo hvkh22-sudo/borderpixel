@@ -764,6 +764,7 @@ export const de: Strings = {
       summaryFail: 'Fehlgeschlagen: {n} von {total} Prüfungen',
       passed: 'Medien-Selbsttest bestanden.',
       failed: 'Der Medien-Selbsttest hat ein Problem gefunden. Kopiere den Bericht und sende ihn.',
+      reportOnly: 'Nur zur Info (zählt nicht zum Ergebnis)',
       check: {
         input: 'Testclip',
         burnIn: 'Einbrennen abgeschlossen',
@@ -776,6 +777,8 @@ export const de: Strings = {
         muxAudio: 'Zusammenführen fügt den Ton hinzu',
         muxAudioTiming: 'Zusammengeführter Ton ist synchron',
         muxOldAudioRemoved: 'Zusammenführen ersetzt den alten Ton',
+        burnInRtl: 'Einbrennen: Untertitel von rechts nach links',
+        burnInHighlight: 'Einbrennen: Wort-Hervorhebung',
       },
     },
     copy: 'Bericht kopieren',

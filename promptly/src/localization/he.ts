@@ -765,6 +765,7 @@ export const he: Strings = {
       summaryFail: 'נכשל: {n} מתוך {total} בדיקות',
       passed: 'הבדיקה העצמית עברה.',
       failed: 'הבדיקה העצמית מצאה בעיה. העתיקו את הדוח ושלחו אותו.',
+      reportOnly: 'לדיווח בלבד (לא נספר בתוצאה)',
       check: {
         input: 'קליפ הבדיקה',
         burnIn: 'הצריבה הסתיימה',
@@ -777,6 +778,8 @@ export const he: Strings = {
         muxAudio: 'המיזוג מוסיף את הקול',
         muxAudioTiming: 'הקול הממוזג מסונכרן',
         muxOldAudioRemoved: 'המיזוג מחליף את הקול הישן',
+        burnInRtl: 'צריבה: כתובית מימין לשמאל',
+        burnInHighlight: 'צריבה: הדגשת מילים',
       },
     },
     copy: 'העתקת הדוח',

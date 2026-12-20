@@ -11,6 +11,7 @@
  * src/services/mediaSelfTest.ts.
  */
 import type { VideoInfo } from '../../../modules/promptly-media';
+import type { Cue } from '../captions/captions';
 
 export const CLIP_WIDTH = 360;
 export const CLIP_HEIGHT = 640;
@@ -35,7 +36,9 @@ export type SelfTestCheckId =
   | 'muxDuration'
   | 'muxAudio'
   | 'muxAudioTiming'
-  | 'muxOldAudioRemoved';
+  | 'muxOldAudioRemoved'
+  | 'burnInRtl'
+  | 'burnInHighlight';
 
 export interface SelfTestCheck {
   id: SelfTestCheckId;
@@ -44,7 +47,38 @@ export interface SelfTestCheck {
   skipped?: boolean;
   /** Measured values, numbers only (not translated). */
   detail: string;
+  /**
+   * Shown in its own labeled block and left out of the verdict (summarize / the PASS-FAIL line).
+   * For cases with no CI record yet: CI gates on "media self-test (android): PASS".
+   */
+  reportOnly?: boolean;
 }
+
+/**
+ * Android-only extra burn-ins (B118), report-only. Burn-in is off in production; these exercise
+ * the paths a real export can take that the plain cue does not. The host check
+ * (.github/scripts/selftest-verify.py) reads the outputs at times inside these cues, so keep the
+ * two in step.
+ */
+/** Mostly Hebrew but starting with a Latin word, so burnInPayload prefixes an RLM. */
+export const SELFTEST_RTL_CUE: Cue = { id: 'selftest-rtl', startMs: 0, endMs: 2000, text: 'Promptly שלום לכולם היום' };
+/**
+ * Word timing that stays valid (one word per space-separated token), burned with a style that has
+ * a highlight colour: 'one' is lit from 0 to 500 ms, 'four' from 1500 ms (host check: 0.25 s vs 1.75 s).
+ */
+export const SELFTEST_HIGHLIGHT_CUE: Cue = {
+  id: 'selftest-highlight',
+  startMs: 0,
+  endMs: 2000,
+  text: 'one two three four',
+  words: [
+    { text: 'one', startMs: 0, endMs: 500 },
+    { text: 'two', startMs: 500, endMs: 1000 },
+    { text: 'three', startMs: 1000, endMs: 1500 },
+    { text: 'four', startMs: 1500, endMs: 2000 },
+  ],
+};
+export const SELFTEST_HIGHLIGHT_STYLE = 'pop' as const;
 
 /**
  * Size as shown to the viewer. Both native modules already report width and height with the
@@ -75,6 +109,20 @@ export function checkBurnIn(input: VideoInfo, output: VideoInfo): SelfTestCheck[
     durationCheck('burnInDuration', input.durationMs, output.durationMs),
     { id: 'burnInAudio', ok: output.hasAudio, detail: output.hasAudio ? 'audio track kept' : 'no audio track' },
   ];
+}
+
+/**
+ * One report-only check for an extra burn-in: finished, then the same size / length / audio checks
+ * as the main burn-in, folded into one line.
+ */
+export function checkBurnInExtra(id: 'burnInRtl' | 'burnInHighlight', input: VideoInfo, output: VideoInfo): SelfTestCheck {
+  const parts = checkBurnIn(input, output);
+  return {
+    id,
+    ok: parts.every((c) => c.ok),
+    reportOnly: true,
+    detail: `finished; ${parts.map((c) => `${c.ok ? '' : '(bad) '}${c.detail}`).join('; ')}`,
+  };
 }
 
 export function checkMux(input: VideoInfo, output: VideoInfo): SelfTestCheck[] {
@@ -148,7 +196,9 @@ export interface SelfTestSummary {
   ok: boolean;
 }
 
-export function summarize(checks: SelfTestCheck[]): SelfTestSummary {
+/** Report-only checks are left out of the verdict and the counts. */
+export function summarize(all: SelfTestCheck[]): SelfTestSummary {
+  const checks = all.filter((c) => !c.reportOnly);
   const failed = checks.filter((c) => !c.ok).length;
   const skipped = checks.filter((c) => c.ok && c.skipped).length;
   return { passed: checks.length - failed - skipped, failed, ok: checks.length - skipped > 0 && failed === 0 };
@@ -157,6 +207,11 @@ export function summarize(checks: SelfTestCheck[]): SelfTestSummary {
 /** Plain text for the Diagnostics report and the CI log (no user content). */
 export function formatSelfTest(checks: SelfTestCheck[], platform: string): string {
   const s = summarize(checks);
-  const lines = checks.map((c) => `${!c.ok ? 'FAIL' : c.skipped ? 'SKIP' : 'PASS'} ${c.id}: ${c.detail}`);
-  return [`media self-test (${platform}): ${s.ok ? 'PASS' : `FAIL ${s.failed}`}`, ...lines].join('\n');
+  const line = (c: SelfTestCheck) => `${!c.ok ? 'FAIL' : c.skipped ? 'SKIP' : 'PASS'} ${c.id}: ${c.detail}`;
+  const lines = checks.filter((c) => !c.reportOnly).map(line);
+  // Report-only checks: after the verdict's checks, each line prefixed, so no CI grep for a
+  // "PASS"/"FAIL"/"SKIP" line start can mistake one for a gated check.
+  const extra = checks.filter((c) => c.reportOnly).map((c) => `REPORT-ONLY ${line(c)}`);
+  const block = extra.length ? ['report-only (not part of the verdict):', ...extra] : [];
+  return [`media self-test (${platform}): ${s.ok ? 'PASS' : `FAIL ${s.failed}`}`, ...lines, ...block].join('\n');
 }

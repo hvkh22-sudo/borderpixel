@@ -19,7 +19,8 @@ echo "--- app report ($D/report.txt)"
 adb shell cat "$D/report.txt" 2>/dev/null | tr -d '\r' > e2e/selftest/report.txt
 if grep -q '^media self-test' e2e/selftest/report.txt; then cat e2e/selftest/report.txt; else echo "(no report file)"; fi
 echo
-for f in clip.mp4 burnin.mp4 mux.mp4; do adb pull "$D/$f" "e2e/selftest/$f" >/dev/null 2>&1 || echo "(could not pull $f)"; done
+# burnin-rtl.mp4 and burnin-highlight.mp4: B118 report-only cases (host check reports them, never gates).
+for f in clip.mp4 burnin.mp4 mux.mp4 burnin-rtl.mp4 burnin-highlight.mp4; do adb pull "$D/$f" "e2e/selftest/$f" >/dev/null 2>&1 || echo "(could not pull $f)"; done
 echo "--- host check of the outputs"
 if command -v ffmpeg >/dev/null; then python3 ../.github/scripts/selftest-verify.py e2e/selftest | tee e2e/selftest/host-check.txt; else echo "ffmpeg not installed: host check skipped"; fi
 echo "--- crash buffer after the self-test"

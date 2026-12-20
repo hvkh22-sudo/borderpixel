@@ -750,6 +750,7 @@ export const en = {
       summaryFail: 'Failed: {n} of {total} checks',
       passed: 'Media self-test passed.',
       failed: 'Media self-test found a problem. Copy the report and send it.',
+      reportOnly: 'Report only (not counted in the result)',
       check: {
         input: 'Test clip',
         burnIn: 'Burn-in finished',
@@ -762,6 +763,8 @@ export const en = {
         muxAudio: 'Merge adds the sound',
         muxAudioTiming: 'Merged sound is in sync',
         muxOldAudioRemoved: 'Merge replaces the old sound',
+        burnInRtl: 'Burn-in: right-to-left caption',
+        burnInHighlight: 'Burn-in: word highlight',
       },
     },
     copy: 'Copy report',

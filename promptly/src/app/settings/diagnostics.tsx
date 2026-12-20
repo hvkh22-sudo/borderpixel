@@ -16,7 +16,10 @@ import { Screen } from "../../components/Screen";
 import { Section } from "../../components/Section";
 import { Segmented } from "../../components/Segmented";
 import { Text } from "../../components/Text";
-import { summarize } from "../../features/diagnostics/mediaSelfTest";
+import {
+  summarize,
+  type SelfTestCheck,
+} from "../../features/diagnostics/mediaSelfTest";
 import {
   formatDiagnosticsReport,
   type DiagnosticsData,
@@ -44,6 +47,11 @@ import { spacing } from "../../theme/tokens";
 type StrategyChoice = "default" | IosVoiceFollowAudio;
 type SelfTestStep = "prepare" | "burnIn" | "mux" | "audio";
 
+const renderCheck = (c: SelfTestCheck) => (
+  <Text key={c.id} testID={`selftest-${c.id}`} variant="caption" muted={c.ok}>
+    {`${!c.ok ? "✗" : c.skipped ? "–" : "✓"} ${t(`diagnostics.selfTest.check.${c.id}`)}: ${c.detail}`}
+  </Text>
+);
 const yn = (b: boolean) => (b ? t("diagnostics.yes") : t("diagnostics.no"));
 const supportText = (s: Support) =>
   s.ok ? t("diagnostics.supported") : t(`support.${s.reason}`);
@@ -195,16 +203,18 @@ function DiagnosticsScreen() {
                     total: selfSummary.passed + selfSummary.failed,
                   })}
             </Text>
-            {selfTest.result.checks.map((c) => (
-              <Text
-                key={c.id}
-                testID={`selftest-${c.id}`}
-                variant="caption"
-                muted={c.ok}
-              >
-                {`${!c.ok ? "✗" : c.skipped ? "–" : "✓"} ${t(`diagnostics.selfTest.check.${c.id}`)}: ${c.detail}`}
+            {selfTest.result.checks
+              .filter((c) => !c.reportOnly)
+              .map(renderCheck)}
+            {/* Not counted in the summary above (no CI record yet). */}
+            {selfTest.result.checks.some((c) => c.reportOnly) ? (
+              <Text testID="selftest-report-only" variant="caption" muted>
+                {t("diagnostics.selfTest.reportOnly")}
               </Text>
-            ))}
+            ) : null}
+            {selfTest.result.checks
+              .filter((c) => c.reportOnly)
+              .map(renderCheck)}
           </View>
         ) : null}
       </Section>

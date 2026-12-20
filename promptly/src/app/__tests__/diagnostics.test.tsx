@@ -158,6 +158,23 @@ describe('Diagnostics screen', () => {
     expect(screen.getByText('Passed: all 1 checks')).toBeTruthy();
   });
 
+  it('shows report-only checks under their own label, outside the pass count (B118)', async () => {
+    mockSelfTest.mockResolvedValue({
+      checks: [
+        { id: 'input', ok: true, detail: 'ok' },
+        { id: 'burnInRtl', ok: false, reportOnly: true, detail: 'boom' },
+      ],
+      text: 'media self-test (android): PASS',
+    });
+    await open();
+    await fireEvent.press(screen.getByTestId('selftest-run'));
+    expect(await screen.findByTestId('selftest-pass')).toBeTruthy();
+    expect(screen.getByText('Passed: all 1 checks')).toBeTruthy();
+    expect(screen.getByTestId('selftest-report-only')).toBeTruthy();
+    expect(screen.getByText('Report only (not counted in the result)')).toBeTruthy();
+    expect(screen.getByText('✗ Burn-in: right-to-left caption: boom')).toBeTruthy();
+  });
+
   it('clears the error list', async () => {
     diagnosticsLog.record('export', 'srt');
     await open();

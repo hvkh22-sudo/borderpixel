@@ -762,6 +762,7 @@ export const pt: Strings = {
       summaryFail: 'Falhou: {n} de {total} verificações',
       passed: 'O autoteste de mídia foi aprovado.',
       failed: 'O autoteste de mídia encontrou um problema. Copie o relatório e envie.',
+      reportOnly: 'Só informativo (não conta no resultado)',
       check: {
         input: 'Clipe de teste',
         burnIn: 'Legendas embutidas com sucesso',
@@ -774,6 +775,8 @@ export const pt: Strings = {
         muxAudio: 'Mesclar adiciona o som',
         muxAudioTiming: 'O som mesclado está sincronizado',
         muxOldAudioRemoved: 'Mesclar substitui o som antigo',
+        burnInRtl: 'Embutir: legenda da direita para a esquerda',
+        burnInHighlight: 'Embutir: destaque de palavras',
       },
     },
     copy: 'Copiar relatório',
