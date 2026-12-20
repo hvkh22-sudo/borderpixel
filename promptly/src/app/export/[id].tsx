@@ -332,7 +332,7 @@ export default function ExportScreen() {
           disabled={busy}
         />
         <Button
-          testID="export-share-file"
+          testID="export-share-video"
           label={t("export.shareVideo")}
           icon="share-outline"
           variant="secondary"
