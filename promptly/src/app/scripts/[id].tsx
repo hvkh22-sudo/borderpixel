@@ -428,6 +428,9 @@ export default function Editor() {
   };
 
   const createFolderAndMove = async (name: string) => {
+    // Close the form before the first await (as the Library does), so a second tap on Create or
+    // keyboard Done cannot create the folder again while this one is still being stored.
+    setFolderSheet(null);
     try {
       const repos = await getRepositories();
       const f = await repos.folders.create(name);

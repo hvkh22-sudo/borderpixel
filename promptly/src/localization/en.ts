@@ -215,6 +215,8 @@ export const en = {
       script_too_long: 'This script is too long for AI Studio. Shorten it and try again.',
       refused: 'AI Studio can’t help with this request. Try a different topic or wording.',
       quota_exceeded: 'You’ve used your AI requests for now.',
+      quota_exceeded_lifetime: 'You’ve used the one-time AI script credits included with Promptly Lifetime.',
+      quota_exceeded_monthly: 'You’ve used this month’s AI requests. They renew at the start of next month.',
       rate_limited: 'Too many requests. Please wait a moment.',
       unauthorized: 'Couldn’t verify this device. Please try again later.',
       offline: 'You appear to be offline.',

@@ -231,6 +231,8 @@ export const es: Strings = {
       script_too_long: 'Este guion es demasiado largo para AI Studio. Acórtalo e inténtalo de nuevo.',
       refused: 'AI Studio no puede ayudar con esta solicitud. Prueba con otro tema o redacción.',
       quota_exceeded: 'Ya usaste tus solicitudes de IA por ahora.',
+      quota_exceeded_lifetime: 'Ya usaste los créditos de guion con IA incluidos con Promptly de por vida (una sola vez).',
+      quota_exceeded_monthly: 'Ya usaste las solicitudes de IA de este mes. Se renuevan a principios del próximo mes.',
       rate_limited: 'Demasiadas solicitudes. Espera un momento.',
       unauthorized: 'No se pudo verificar este dispositivo. Inténtalo de nuevo más tarde.',
       offline: 'Parece que no tienes conexión.',

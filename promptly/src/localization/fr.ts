@@ -233,6 +233,8 @@ export const fr: Strings = {
       script_too_long: 'Ce script est trop long pour AI Studio. Raccourcissez-le et réessayez.',
       refused: 'AI Studio ne peut pas traiter cette demande. Essayez un autre sujet ou une autre formulation.',
       quota_exceeded: 'Vous avez utilisé toutes vos requêtes IA pour le moment.',
+      quota_exceeded_lifetime: 'Vous avez utilisé les crédits de script IA inclus avec Promptly à vie (non renouvelables).',
+      quota_exceeded_monthly: 'Vous avez utilisé les requêtes IA de ce mois-ci. Elles se renouvellent au début du mois prochain.',
       rate_limited: 'Trop de requêtes. Patientez un instant.',
       unauthorized: 'Impossible de vérifier cet appareil. Réessayez plus tard.',
       offline: 'Vous semblez être hors ligne.',

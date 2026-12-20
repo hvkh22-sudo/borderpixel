@@ -142,6 +142,64 @@ describe('Studio', () => {
   });
 });
 
+describe('Studio results and quota (bug hunt round 3)', () => {
+  afterEach(() => {
+    const { useAccess } = require('../../state/access');
+    const { FREE_ACCESS } = require('../../features/monetization/entitlements');
+    useAccess.getState().setAccess(FREE_ACCESS);
+  });
+
+  it('a hook with no alternatives still offers "Use this opening" for the returned hook', async () => {
+    const s = await mockRepos.scripts.create({ title: 'T', body: 'the body' });
+    Object.assign(mockParams, { scriptId: s.id, tool: 'hook' });
+    mockRunStudio.mockResolvedValue({ text: 'Stop scrolling.', alternatives: [], remaining: 4 });
+    const Studio = require('../studio').default;
+    await renderScreen(<Studio />);
+    await waitFor(() => expect(screen.getByLabelText('Generate').props.accessibilityState?.disabled).toBeFalsy());
+    await fireEvent.press(screen.getByLabelText('Generate'));
+    await fireEvent.press(await screen.findByLabelText('Use this opening'));
+    await waitFor(() => expect(router.back).toHaveBeenCalledTimes(1));
+    expect((await mockRepos.scripts.get(s.id))?.body).toMatch(/^Stop scrolling\./);
+  });
+
+  it('a used-up quota opens the paywall for a free user', async () => {
+    const { AiError } = jest.requireActual('../../services/ai');
+    mockRunStudio.mockRejectedValue(new AiError('quota_exceeded'));
+    const Studio = require('../studio').default;
+    await renderScreen(<Studio />);
+    await fireEvent.changeText(screen.getByLabelText('What is the video about?'), 'Something');
+    await fireEvent.press(screen.getByLabelText('Generate'));
+    expect(await screen.findByText('You’ve used your AI requests for now.')).toBeTruthy();
+    expect(router.push).toHaveBeenCalledWith('/paywall?trigger=general');
+  });
+
+  it('a subscriber who used this month’s AI requests is told they renew, with no paywall selling Lifetime', async () => {
+    const { useAccess } = require('../../state/access');
+    useAccess.getState().setAccess({ isPro: true, source: 'subscription', productId: 'promptly_pro_monthly', expiresAt: '2027-01-20T00:00:00Z', willRenew: true, billingIssue: false });
+    const { AiError } = jest.requireActual('../../services/ai');
+    mockRunStudio.mockRejectedValue(new AiError('quota_exceeded'));
+    const Studio = require('../studio').default;
+    await renderScreen(<Studio />);
+    await fireEvent.changeText(screen.getByLabelText('What is the video about?'), 'Something');
+    await fireEvent.press(screen.getByLabelText('Generate'));
+    expect(await screen.findByText(/renew at the start of next month/)).toBeTruthy();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('a Lifetime owner who used the one-time AI credits is told so, with no dead-end paywall', async () => {
+    const { useAccess } = require('../../state/access');
+    useAccess.getState().setAccess({ isPro: true, source: 'lifetime', productId: 'promptly_lifetime', expiresAt: null, willRenew: false, billingIssue: false });
+    const { AiError } = jest.requireActual('../../services/ai');
+    mockRunStudio.mockRejectedValue(new AiError('quota_exceeded'));
+    const Studio = require('../studio').default;
+    await renderScreen(<Studio />);
+    await fireEvent.changeText(screen.getByLabelText('What is the video about?'), 'Something');
+    await fireEvent.press(screen.getByLabelText('Generate'));
+    expect(await screen.findByText(/one-time AI script credits included with Promptly Lifetime/)).toBeTruthy();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+});
+
 describe('Version history (AI off)', () => {
   beforeEach(() => {
     mockAi.on = false;

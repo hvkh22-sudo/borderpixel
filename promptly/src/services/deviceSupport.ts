@@ -8,6 +8,13 @@ import { effectiveFlags, effectiveIosVoiceFollowAudio } from './diagnosticsOverr
 import { PromptlyMedia } from './nativeMedia';
 
 let cached: DeviceFacts | null = null;
+let recognitionProbedAt = 0;
+/**
+ * How often a "no recognizer" answer is checked again. The probe is a synchronous native call
+ * (iOS creates an SFSpeechRecognizer, Android asks the PackageManager), so it is throttled and
+ * done only where recognition is read: Voice Follow and captions support, not every deviceFacts().
+ */
+const RECOGNITION_REPROBE_MS = 3000;
 
 function safe<T>(fn: () => T, fallback: T): T {
   try {
@@ -21,6 +28,7 @@ export function deviceFacts(): DeviceFacts {
   // The platform can only differ between calls in tests; re-probe when it does.
   const os: DeviceFacts['os'] = Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'other';
   if (cached && cached.os === os) return cached;
+  recognitionProbedAt = Date.now();
   cached = {
     os,
     androidApiLevel: Platform.OS === 'android' ? Number(Platform.Version) : 0,
@@ -31,9 +39,24 @@ export function deviceFacts(): DeviceFacts {
   return cached;
 }
 
+/**
+ * Device facts for a decision that reads recognitionAvailable. Only a "yes" is kept for the session:
+ * the OS reports the recognizer unavailable for a while in some states (iOS: SFSpeechRecognizer
+ * right after a language change, or offline for a server-backed locale), and caching that "no" hid
+ * Voice Follow and the Subscription screen's Upgrade until a restart.
+ */
+function recognitionFacts(): DeviceFacts {
+  const d = deviceFacts();
+  if (d.recognitionAvailable || Date.now() - recognitionProbedAt < RECOGNITION_REPROBE_MS) return d;
+  recognitionProbedAt = Date.now();
+  if (!safe(() => ExpoSpeechRecognitionModule.isRecognitionAvailable(), false)) return d;
+  cached = { ...d, recognitionAvailable: true };
+  return cached;
+}
+
 export const support = {
-  voiceFollow: (): Support => voiceFollowSupport(deviceFacts(), effectiveFlags()),
-  captions: (): Support => captionsSupport(deviceFacts(), effectiveFlags()),
+  voiceFollow: (): Support => voiceFollowSupport(recognitionFacts(), effectiveFlags()),
+  captions: (): Support => captionsSupport(recognitionFacts(), effectiveFlags()),
   burnIn: (): Support => burnInSupport(deviceFacts(), effectiveFlags()),
 };
 

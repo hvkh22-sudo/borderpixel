@@ -231,6 +231,8 @@ export const de: Strings = {
       script_too_long: 'Dieses Skript ist zu lang für AI Studio. Kürze es und versuch es nochmal.',
       refused: 'Bei dieser Anfrage kann AI Studio nicht helfen. Probier ein anderes Thema oder eine andere Formulierung.',
       quota_exceeded: 'Deine KI-Anfragen sind fürs Erste aufgebraucht.',
+      quota_exceeded_lifetime: 'Du hast die einmaligen KI-Skript-Credits aus Promptly Lifetime aufgebraucht.',
+      quota_exceeded_monthly: 'Du hast die KI-Anfragen dieses Monats aufgebraucht. Sie erneuern sich zu Beginn des nächsten Monats.',
       rate_limited: 'Zu viele Anfragen. Bitte warte einen Moment.',
       unauthorized: 'Dieses Gerät konnte nicht verifiziert werden. Bitte versuch es später nochmal.',
       offline: 'Du scheinst offline zu sein.',

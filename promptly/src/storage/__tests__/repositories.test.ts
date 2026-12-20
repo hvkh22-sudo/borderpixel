@@ -11,6 +11,7 @@ import {
   deriveTitle,
   normalizeFolderName,
   normalizeTakeNote,
+  sliceUnits,
   toUsageCount,
 } from '../repositories';
 import { createTestDb } from './nodeSqlite';
@@ -152,6 +153,21 @@ describe('ScriptRepository', () => {
     expect(deriveTitle('\n\n  Hello world  \nmore', 'Untitled')).toBe('Hello world');
     expect(deriveTitle('', 'Untitled')).toBe('Untitled');
     expect(deriveTitle('x'.repeat(80), 'U').length).toBe(48);
+  });
+
+  it('never cuts an emoji in half when shortening a title, folder name or take note', () => {
+    // A lone surrogate becomes U+FFFD in SQLite, so the stored title would stop matching deriveTitle.
+    const lone = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+    const fire = '\u{1F525}'.repeat(30); // 60 code units: unit 47 is the first half of an emoji
+    const title = deriveTitle(fire, 'U');
+    expect(title).not.toMatch(lone);
+    expect(title).toBe(`${'\u{1F525}'.repeat(23)}…`);
+    expect(normalizeFolderName(`a${'\u{1F525}'.repeat(30)}`)).not.toMatch(lone);
+    expect(normalizeFolderName(`a${'\u{1F525}'.repeat(30)}`)).toBe(`a${'\u{1F525}'.repeat(19)}`);
+    expect(normalizeTakeNote(`a${'\u{1F525}'.repeat(200)}`)).not.toMatch(lone);
+    expect(sliceUnits('ab', 5)).toBe('ab');
+    expect(sliceUnits('a\u{1F525}', 2)).toBe('a');
+    expect(sliceUnits('a\u{1F525}', 3)).toBe('a\u{1F525}');
   });
 });
 

@@ -278,7 +278,12 @@ async function recognize(audioSource: AudioSourceOptions, locale: string, signal
       }),
       ExpoSpeechRecognitionModule.addListener('error', (e) => {
         if (e.error === 'no-speech' || e.error === 'speech-timeout') {
-          finish(() => (segments.length ? resolve({ segments, transcript: transcripts.join(' ') }) : reject(new TranscriptionError('no_speech'))));
+          // Same rule as 'end': text heard without word timing (Android 13, some engines) still counts.
+          finish(() =>
+            segments.length || transcripts.length
+              ? resolve({ segments, transcript: transcripts.join(' ') })
+              : reject(new TranscriptionError('no_speech')),
+          );
           return;
         }
         const code: TranscriptionErrorCode =

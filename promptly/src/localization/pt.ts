@@ -229,6 +229,8 @@ export const pt: Strings = {
       script_too_long: 'Este roteiro é longo demais para o AI Studio. Encurte e tente de novo.',
       refused: 'O AI Studio não pode ajudar com este pedido. Tente outro tema ou outras palavras.',
       quota_exceeded: 'Você usou suas solicitações de IA por enquanto.',
+      quota_exceeded_lifetime: 'Você usou os créditos de roteiro com IA incluídos no Promptly Vitalício (uma única vez).',
+      quota_exceeded_monthly: 'Você usou as solicitações de IA deste mês. Elas se renovam no início do próximo mês.',
       rate_limited: 'Solicitações demais. Aguarde um momento.',
       unauthorized: 'Não foi possível verificar este aparelho. Tente de novo mais tarde.',
       offline: 'Parece que você está sem conexão.',

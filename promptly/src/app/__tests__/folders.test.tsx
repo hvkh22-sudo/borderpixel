@@ -233,6 +233,33 @@ describe('Editor folder chip', () => {
   });
 });
 
+describe('Editor new folder', () => {
+  it('closes the form on Create before storing, so a second tap cannot create the folder twice', async () => {
+    const s = await mockRepos.scripts.create({ title: 'Draft', body: 'Hello there' });
+    mockParams.id = s.id;
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const realCreate = mockRepos.folders.create.bind(mockRepos.folders);
+    const create = jest.spyOn(mockRepos.folders, 'create').mockImplementation(async (name: string) => {
+      await gate;
+      return realCreate(name);
+    });
+    const Editor = require('../scripts/[id]').default;
+    await renderScreen(<Editor />);
+    await fireEvent.press(await screen.findByLabelText('Folder: No folder'));
+    await fireEvent.press(sheetButton('New folder'));
+    await fireEvent.changeText(await screen.findByLabelText('Folder name'), 'Ideas');
+    await fireEvent.press(screen.getByLabelText('Create'));
+    // The create call is still pending, and the form (with its Create button) is already gone.
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(screen.queryByLabelText('Create')).toBeNull();
+    await act(async () => release());
+    expect(await screen.findByLabelText('Folder: Ideas')).toBeTruthy();
+    expect(create).toHaveBeenCalledTimes(1);
+    expect((await mockRepos.folders.list()).map((f) => f.name)).toEqual(['Ideas']);
+  });
+});
+
 describe('Export my scripts', () => {
   it('shares one versioned JSON file with scripts, versions and folders', async () => {
     const f = await mockRepos.folders.create('Hooks');

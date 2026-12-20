@@ -233,6 +233,8 @@ export const he: Strings = {
       script_too_long: 'התסריט ארוך מדי עבור AI Studio. קצרו אותו ונסו שוב.',
       refused: 'AI Studio לא יכול לעזור עם הבקשה הזו. נסו נושא או ניסוח אחר.',
       quota_exceeded: 'ניצלתם את בקשות ה-AI לבינתיים.',
+      quota_exceeded_lifetime: 'ניצלתם את הקרדיטים החד-פעמיים ל-AI לתסריטים שכלולים ב-Promptly לכל החיים.',
+      quota_exceeded_monthly: 'ניצלתם את בקשות ה-AI של החודש. הן מתחדשות בתחילת החודש הבא.',
       rate_limited: 'יותר מדי בקשות. המתינו רגע.',
       unauthorized: 'לא הצלחנו לאמת את המכשיר. נסו שוב מאוחר יותר.',
       offline: 'נראה שאין חיבור לאינטרנט.',

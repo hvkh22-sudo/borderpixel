@@ -29,6 +29,7 @@ import { track } from '../services/analytics';
 import { config } from '../services/config';
 import { getRepositories } from '../services/db';
 import { logDiagnostic } from '../services/diagnosticsLog';
+import { useAccess } from '../state/access';
 import { useFirstRun } from '../state/firstRun';
 import { useSettings } from '../state/settings';
 import { deriveTitle, type Script, type ScriptVersionRow } from '../storage/repositories';
@@ -121,9 +122,15 @@ export default function Studio() {
       const code = e instanceof AiError ? e.code : 'server_error';
       // The screen was left: no error on a screen that is gone, no paywall over another one.
       if (code === 'aborted' || controller.signal.aborted) return;
-      setError(t(`studio.errors.${code}` as TKey));
+      // Only a free user is sent to the paywall. A Lifetime owner's AI credits are one-time and there is
+      // nothing more to sell; a subscriber's allowance renews monthly, and the paywall would only offer
+      // Lifetime, which swaps that allowance for the one-time grant.
+      const source = useAccess.getState().access.source;
+      const quotaKey: TKey | null =
+        code !== 'quota_exceeded' ? null : source === 'lifetime' ? 'studio.errors.quota_exceeded_lifetime' : source === 'subscription' ? 'studio.errors.quota_exceeded_monthly' : null;
+      setError(t(quotaKey ?? (`studio.errors.${code}` as TKey)));
       track({ name: 'ai_request', tool, ok: false });
-      if (code === 'quota_exceeded') router.push('/paywall?trigger=general');
+      if (code === 'quota_exceeded' && quotaKey === null) router.push('/paywall?trigger=general');
     } finally {
       setBusy(false);
     }
@@ -312,8 +319,9 @@ export default function Studio() {
             </Text>
             {script && tool !== 'hook' ? <Button label={t('studio.compare')} variant="ghost" selected={compare} onPress={() => setCompare((c) => !c)} /> : null}
           </View>
-          {tool === 'hook' && result.alternatives?.length ? (
-            result.alternatives.map((h) => (
+          {tool === 'hook' ? (
+            // The strongest opening is in `text`; with no alternatives it still gets its Insert button.
+            (result.alternatives?.length ? result.alternatives : [result.text]).map((h) => (
               <Card key={h}>
                 <Text>{h}</Text>
                 <Button label={t('studio.insertHook')} variant="secondary" onPress={() => apply(applyHook(script?.body ?? '', h))} disabled={applying} />

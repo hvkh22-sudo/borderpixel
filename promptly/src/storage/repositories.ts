@@ -52,11 +52,21 @@ export interface Deps {
   now: () => number;
 }
 
+/**
+ * First `max` UTF-16 code units of `s`, never ending in half of a surrogate pair. A lone high
+ * surrogate (an emoji cut in two) is turned into U+FFFD on its way into SQLite, so the stored text
+ * would no longer equal the text kept in memory.
+ */
+export function sliceUnits(s: string, max: number): string {
+  const cut = s.slice(0, max);
+  return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
+}
+
 /** Derive a title from the first line when the user has not named the script. */
 export function deriveTitle(body: string, fallback: string): string {
   const first = body.split('\n').find((l) => l.trim().length > 0)?.trim() ?? '';
   if (!first) return fallback;
-  return first.length > 48 ? `${first.slice(0, 47).trimEnd()}…` : first;
+  return first.length > 48 ? `${sliceUnits(first, 47).trimEnd()}…` : first;
 }
 
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
@@ -294,7 +304,7 @@ export const FOLDER_NAME_MAX = 40;
 
 /** Trim, collapse whitespace and cap the length of a user-entered folder name. */
 export function normalizeFolderName(name: string): string {
-  return name.replace(/\s+/g, ' ').trim().slice(0, FOLDER_NAME_MAX).trim();
+  return sliceUnits(name.replace(/\s+/g, ' ').trim(), FOLDER_NAME_MAX).trim();
 }
 
 /** Comparison key for folder names: letter case is ignored (in every script, not only ASCII). */
@@ -471,7 +481,7 @@ const toRecording = (r: RecordingRow): Recording => ({
 export const TAKE_NOTE_MAX = 280;
 
 export function normalizeTakeNote(note: string): string | null {
-  const v = note.replace(/\s+/g, ' ').trim().slice(0, TAKE_NOTE_MAX).trim();
+  const v = sliceUnits(note.replace(/\s+/g, ' ').trim(), TAKE_NOTE_MAX).trim();
   return v || null;
 }
 

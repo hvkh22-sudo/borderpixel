@@ -17,6 +17,8 @@ let mockScript: (uri: string) => {
   segments?: { segment: string; startTimeMillis: number; endTimeMillis: number }[];
   /** Text without segments (Android 13, non-Google engines). */
   transcript?: string;
+  /** An error sent after the final result (e.g. 'speech-timeout' on trailing silence), then "end". */
+  trailingError?: string;
 };
 
 jest.mock('react-native', () => ({ Platform: { OS: 'android' } }));
@@ -91,6 +93,11 @@ jest.mock('expo-speech-recognition', () => ({
         }
         const segments = (out.segments ?? []).map((s) => ({ ...s, confidence: 0.9 }));
         emit('result', { isFinal: true, results: [{ transcript: out.transcript ?? segments.map((s) => s.segment).join(' '), segments }] });
+        if (out.trailingError) {
+          emit('error', { error: out.trailingError, message: out.trailingError });
+          setTimeout(() => emit('end', {}), 0);
+          return;
+        }
         emit('end', {});
       }, 0);
     },
@@ -248,4 +255,16 @@ it('flags a one-word part without timing as estimated', async () => {
   mockScript = (uri) => (part(uri) === 2 ? { transcript: 'hello' } : { error: 'no-speech' });
   const r = await transcribeRecording('file:///docs/take.mp4', 'en-US');
   expect(hasWordLevelTiming(segmentsToWords(r.segments))).toBe(false);
+});
+
+// Bug hunt round 3: text without word timing, then a no-speech/speech-timeout error on the trailing
+// silence, was rejected as no_speech (the 'end' path keeps it), so the part's words were dropped.
+it.each(['speech-timeout', 'no-speech'])('keeps a part heard without timing when %s follows its result', async (err) => {
+  mockScript = (uri) =>
+    part(uri) === 2
+      ? { transcript: 'and that is why we ship weekly', trailingError: err }
+      : { segments: [{ segment: `p${part(uri)}`, startTimeMillis: 5_000, endTimeMillis: 5_300 }] };
+  const r = await transcribeRecording('file:///docs/take.mp4', 'en-US');
+  expect(r.segments.map((s) => s.text).join(' ')).toContain('ship weekly');
+  expect(r.gaps).toBeUndefined();
 });
