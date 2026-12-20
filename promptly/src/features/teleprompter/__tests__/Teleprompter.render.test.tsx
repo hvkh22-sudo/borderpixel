@@ -265,3 +265,26 @@ describe('Teleprompter accessibility (B87)', () => {
     for (const g of guides) expect(g.props.accessibilityLabel).toBeUndefined();
   });
 });
+
+// The prompter lays the script out in its dominant script's direction, not the first letter's.
+describe('Teleprompter script direction', () => {
+  const ui = (script: string) => (
+    <GestureHandlerRootView>
+      <Teleprompter script={script} settings={DEFAULT_PROMPTER} mode="manual" playing={false} followCharOffset={null} highlightCharOffset={0} />
+    </GestureHandlerRootView>
+  );
+  const directions = () => chunkTexts().map((c) => [flatStyle(c.props.style).writingDirection, flatStyle(c.props.style).textAlign]);
+
+  it('lays out a Hebrew script that opens with a Latin title right-to-left, on every line', async () => {
+    await render(ui('Promptly: שלום לכולם וברוכים הבאים.\n\nהיום נדבר על תאורה לסרטונים.'));
+    expect(directions().length).toBeGreaterThan(1);
+    // DEFAULT_PROMPTER aligns to the start of the line: the right edge for an RTL script in an LTR layout.
+    for (const d of directions()) expect(d).toEqual(['rtl', 'right']);
+  });
+
+  it('keeps a mostly English script that opens with a Hebrew word left-to-right', async () => {
+    await render(ui('שלום! Today we are going to talk about lighting.\n\nFirst, the key light.'));
+    expect(directions().length).toBeGreaterThan(1);
+    for (const d of directions()) expect(d).toEqual(['ltr', 'left']);
+  });
+});

@@ -11,7 +11,7 @@
  */
 import { I18nManager } from 'react-native';
 
-import { detectDirection } from '../features/teleprompter/textDirection';
+import { majorityDirection } from '../features/teleprompter/textDirection';
 import { isRtl } from './i18n';
 
 export interface DirectionManager {
@@ -41,7 +41,8 @@ export function flipInRtl(): { transform: { scaleX: number }[] } | undefined {
 
 /**
  * Style for user content (scripts, captions) in text inputs: direction follows
- * the content itself; empty text follows the UI so the placeholder reads right.
+ * the content's dominant script (as in the prompter); empty text follows the UI
+ * so the placeholder reads right.
  *
  * TextInput does not swap 'left'/'right' in an RTL layout the way <Text> does (seen in Hebrew
  * on both the Android emulator and the iOS Simulator: RTL script text sat on the left edge),
@@ -51,6 +52,6 @@ export function contentDirectionStyle(
   text: string,
   layoutRtl: boolean = I18nManager.isRTL,
 ): { writingDirection: 'rtl' | 'ltr'; textAlign: 'left' | 'right' } {
-  const direction = detectDirection(text, layoutRtl ? 'rtl' : 'ltr');
+  const direction = majorityDirection(text, layoutRtl ? 'rtl' : 'ltr');
   return { writingDirection: direction, textAlign: direction === 'rtl' ? 'right' : 'left' };
 }

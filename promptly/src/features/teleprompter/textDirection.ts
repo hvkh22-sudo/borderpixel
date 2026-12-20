@@ -29,10 +29,16 @@ export function detectDirection(text: string, fallback: TextDirection = 'ltr'): 
   return fallback;
 }
 
+/** Letters counted by majorityDirection: enough to tell the dominant script, bounded per keystroke in the editor. */
+export const MAJORITY_SAMPLE_LETTERS = 2000;
+
 /**
- * Direction of a short caption line by majority of strong letters, not the first one: a Hebrew
- * caption cut so that it starts with "iPhone" is still a right-to-left line. Ties and text with no
- * letters fall back to the first-strong rule.
+ * Direction by majority of strong letters, not the first one: a Hebrew caption cut so that it
+ * starts with "iPhone", or a Hebrew script that opens with a Latin brand or title ("Promptly:
+ * שלום לכולם ..."), is still right-to-left. The prompter and the script editor use this for the
+ * script's base direction. Only the first MAJORITY_SAMPLE_LETTERS letters are counted. Digits,
+ * punctuation, emoji and whitespace do not count. Ties and text with no letters fall back to
+ * the first-strong rule.
  */
 export function majorityDirection(text: string, fallback: TextDirection = 'ltr'): TextDirection {
   let rtl = 0;
@@ -41,6 +47,7 @@ export function majorityDirection(text: string, fallback: TextDirection = 'ltr')
     if (!LETTER.test(ch)) continue;
     if (STRONG_RTL.test(ch)) rtl++;
     else ltr++;
+    if (rtl + ltr >= MAJORITY_SAMPLE_LETTERS) break;
   }
   if (rtl === ltr) return detectDirection(text, fallback);
   return rtl > ltr ? 'rtl' : 'ltr';

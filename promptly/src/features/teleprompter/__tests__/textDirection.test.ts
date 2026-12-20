@@ -51,3 +51,48 @@ describe('majorityDirection (captions)', () => {
     expect(majorityDirection('123 !')).toBe('ltr');
   });
 });
+
+describe('majorityDirection (script base direction for the prompter and the editor)', () => {
+  const { majorityDirection, MAJORITY_SAMPLE_LETTERS } = require('../textDirection') as typeof import('../textDirection');
+
+  it('reads a Hebrew or Arabic script that opens with a Latin title as right-to-left', () => {
+    expect(majorityDirection('Promptly: שלום לכולם וברוכים הבאים לסרטון החדש')).toBe('rtl');
+    expect(majorityDirection('YouTube Shorts\n\nמה שלומכם? היום נדבר על תאורה')).toBe('rtl');
+    expect(majorityDirection('Promptly: مرحبا بكم في قناتنا اليوم')).toBe('rtl');
+  });
+
+  it('reads a mostly English script that opens with a Hebrew word as left-to-right', () => {
+    expect(majorityDirection('שלום! Today we are going to talk about lighting for video.')).toBe('ltr');
+  });
+
+  it('leaves single-script text unchanged', () => {
+    expect(majorityDirection('שלום לכולם')).toBe('rtl');
+    expect(majorityDirection('مرحبا بالعالم')).toBe('rtl');
+    expect(majorityDirection('Hello world')).toBe('ltr');
+    expect(majorityDirection('Привет мир')).toBe('ltr');
+  });
+
+  it('falls back like detectDirection for empty text', () => {
+    expect(majorityDirection('')).toBe('ltr');
+    expect(majorityDirection('', 'rtl')).toBe('rtl');
+    expect(majorityDirection('   \n\n')).toBe(detectDirection('   \n\n'));
+  });
+
+  it('ignores digits, punctuation and emoji, including Hebrew and Arabic punctuation', () => {
+    // Many neutrals before a short Hebrew word: only the letters count.
+    expect(majorityDirection('2024 — 100% !!! ??? 🎬🎬🎬 1234567890 שלום')).toBe('rtl');
+    // Maqaf, geresh, Arabic comma/semicolon/question mark and Arabic-Indic digits are not letters.
+    expect(majorityDirection('Hi ־׳״ ،؛؟ ٠١٢٣٤٥٦٧٨٩')).toBe('ltr');
+    expect(majorityDirection('123 !?')).toBe('ltr');
+    expect(majorityDirection('123 !?', 'rtl')).toBe('rtl');
+  });
+
+  it('breaks a tie with the first strong letter', () => {
+    expect(majorityDirection('ab אב')).toBe('ltr');
+    expect(majorityDirection('אב ab')).toBe('rtl');
+  });
+
+  it('counts a bounded sample of letters so long scripts stay cheap per keystroke', () => {
+    expect(majorityDirection('x'.repeat(MAJORITY_SAMPLE_LETTERS) + 'ש'.repeat(MAJORITY_SAMPLE_LETTERS * 2))).toBe('ltr');
+  });
+});

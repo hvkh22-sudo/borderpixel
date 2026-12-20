@@ -31,7 +31,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import type { PrompterSettings, ScrollMode } from '../../state/settings';
 import { countWords } from '../voice-follow/text';
-import { detectDirection, scriptTextAlign } from './textDirection';
+import { majorityDirection, scriptTextAlign } from './textDirection';
 import { BLOCK_SIZE, ChunkBlock, blockSpokenEnd } from './ScriptChunk';
 import {
   type ChunkLayout,
@@ -102,8 +102,9 @@ export const Teleprompter = forwardRef<TeleprompterHandle, Props>(function Telep
 
   const topPad = viewport * settings.readingLine;
   const wordCount = useMemo(() => countWords(script), [script]);
-  // Direction follows the script's content, not the UI language.
-  const direction = useMemo(() => detectDirection(script), [script]);
+  // Direction follows the script's content, not the UI language: the dominant script, so a
+  // Hebrew script that opens with a Latin title still reads right-to-left (same rule as the editor).
+  const direction = useMemo(() => majorityDirection(script), [script]);
 
   const rebuildIndex = useCallback(() => {
     rebuildTimer.current = null;

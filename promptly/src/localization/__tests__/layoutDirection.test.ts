@@ -49,6 +49,11 @@ describe('contentDirectionStyle', () => {
     expect(contentDirectionStyle('Hello', false)).toEqual({ writingDirection: 'ltr', textAlign: 'left' });
   });
 
+  it('follows the dominant script, like the prompter: a Hebrew script that opens with a Latin title is right-to-left', () => {
+    expect(contentDirectionStyle('Promptly: שלום לכולם וברוכים הבאים', false)).toEqual({ writingDirection: 'rtl', textAlign: 'right' });
+    expect(contentDirectionStyle('שלום! Today we talk about lighting for video', true)).toEqual({ writingDirection: 'ltr', textAlign: 'left' });
+  });
+
   it('empty text follows the UI direction so the placeholder reads right', () => {
     expect(contentDirectionStyle('', true)).toEqual({ writingDirection: 'rtl', textAlign: 'right' });
     expect(contentDirectionStyle('', false)).toEqual({ writingDirection: 'ltr', textAlign: 'left' });
