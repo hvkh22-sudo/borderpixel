@@ -316,6 +316,17 @@ describe('run-capped.sh (timeout for the macOS runners)', () => {
     expect(r.status).toBe(124);
     expect((Date.now() - t0) / 1000).toBeLessThan(6);
   }, 20000);
+  // The first version ran the command with `&`: SIGINT ignored (inherited by its children) and stdin
+  // from /dev/null. Every Maestro call started that way on the macOS runner hung after its last command.
+  it('runs the command in the foreground: SIGINT not ignored, the caller\'s stdin', () => {
+    const py = 'import signal,sys; print(signal.getsignal(signal.SIGINT) == signal.SIG_IGN); print(sys.stdin.read().strip())';
+    const r = spawnSync('sh', [RC, '5', 'python3', '-c', py], { encoding: 'utf8', input: 'from-stdin\n' });
+    expect(r.status).toBe(0);
+    expect(r.stdout).toBe('False\nfrom-stdin\n');
+  });
+  it('refuses a missing command', () => {
+    expect(spawnSync('sh', [RC, '5'], { encoding: 'utf8' }).status).toBe(2);
+  });
   it('kills a command that ignores SIGTERM, 3 s later', () => {
     const t0 = Date.now();
     const r = spawnSync('sh', [RC, '1', 'sh', '-c', "trap '' TERM; while :; do sleep 1; done"], { encoding: 'utf8', timeout: 20000 });
