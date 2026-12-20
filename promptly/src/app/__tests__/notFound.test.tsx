@@ -6,8 +6,14 @@ import { renderScreen, unnamedControls } from './testUtils';
 
 const mockReplace = jest.fn();
 const mockPush = jest.fn();
+const mockDismissTo = jest.fn();
 jest.mock('expo-router', () => ({
-  router: { replace: (...a: unknown[]) => mockReplace(...a), push: (...a: unknown[]) => mockPush(...a), back: jest.fn() },
+  router: {
+    replace: (...a: unknown[]) => mockReplace(...a),
+    push: (...a: unknown[]) => mockPush(...a),
+    dismissTo: (...a: unknown[]) => mockDismissTo(...a),
+    back: jest.fn(),
+  },
   Stack: { Screen: () => null },
 }));
 
@@ -15,18 +21,21 @@ afterEach(() => {
   setLanguage('en');
   mockReplace.mockClear();
   mockPush.mockClear();
+  mockDismissTo.mockClear();
 });
 
 describe('+not-found', () => {
-  it('says the link leads nowhere and replaces itself with Home', async () => {
+  it('says the link leads nowhere and returns to the existing Home', async () => {
     const NotFound = require('../+not-found').default;
     await renderScreen(<NotFound />);
     expect(screen.getByTestId('notfound-title')).toHaveTextContent('Page not found');
     expect(screen.getByText('This link doesn’t lead anywhere in the app.')).toBeTruthy();
     expect(screen.queryByText(/Unmatched Route/)).toBeNull();
     await fireEvent.press(screen.getByTestId('notfound-home'));
-    // Replace, not push: Back from Home must not lead to the dead link again.
-    expect(mockReplace).toHaveBeenCalledWith('/');
+    // dismissTo pops back to the Home under the link (replacing only when there is none), so Back
+    // from Home neither returns to the dead link nor shows a second Home (see notFoundNavigation).
+    expect(mockDismissTo).toHaveBeenCalledWith('/');
+    expect(mockReplace).not.toHaveBeenCalled();
     expect(mockPush).not.toHaveBeenCalled();
     expect(unnamedControls()).toEqual([]);
   });

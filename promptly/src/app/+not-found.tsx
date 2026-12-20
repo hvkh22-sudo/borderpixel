@@ -20,8 +20,11 @@ export default function NotFound() {
       <Text muted center accessibilityLiveRegion="polite">
         {t('errors.linkNotFoundBody')}
       </Text>
-      {/* Replace, not push: Back from Home must not return to the dead link. */}
-      <Button testID="notfound-home" label={t('errors.goHome')} variant="secondary" onPress={() => router.replace('/')} />
+      {/* Return to the Home already in the stack (initialRouteName 'index' puts it under a cold-start
+          link) rather than replacing this screen with a second Home: Back from Home then leaves the
+          app, and screens a warm link opened over are dropped. With no Home in the stack,
+          dismissTo replaces this screen, so Back never returns to the dead link either way. */}
+      <Button testID="notfound-home" label={t('errors.goHome')} variant="secondary" onPress={() => router.dismissTo('/')} />
     </Screen>
   );
 }
