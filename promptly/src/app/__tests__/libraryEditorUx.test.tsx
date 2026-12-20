@@ -242,6 +242,69 @@ describe('Untouched empty scripts (B100)', () => {
     await waitFor(() => expect(screen.queryByText(UNTITLED)).toBeNull());
   });
 
+  // Bug hunt 2026-12-20: emptyAtLoad looked only at the text, so any older empty auto-titled script
+  // (emptied on an earlier visit, starred, with takes, filed) was soft-deleted by opening it and going Back.
+  describe('an older or kept empty script is never discarded', () => {
+    const expectKept = async (id: string, remove: jest.SpyInstance) => {
+      expect(remove).not.toHaveBeenCalled();
+      expect(await mockRepos.scripts.get(id)).not.toBeNull();
+    };
+
+    it('emptied and saved on an earlier visit', async () => {
+      const remove = jest.spyOn(mockRepos.scripts, 'remove');
+      const s = await mockRepos.scripts.create({ title: UNTITLED, body: 'old text' });
+      await mockRepos.scripts.create({ title: 'Other', body: 'x' }); // the test clock moves on new ids
+      await mockRepos.scripts.update(s.id, { body: '' });
+      await openAndLeave(s.id);
+      await expectKept(s.id, remove);
+    });
+
+    it('opened before (not its first visit since it was made)', async () => {
+      const remove = jest.spyOn(mockRepos.scripts, 'remove');
+      const s = await mockRepos.scripts.create({ title: UNTITLED, body: '' });
+      await mockRepos.scripts.create({ title: 'Other', body: 'x' });
+      await mockRepos.scripts.markOpened(s.id);
+      await openAndLeave(s.id);
+      await expectKept(s.id, remove);
+    });
+
+    it('with takes', async () => {
+      const remove = jest.spyOn(mockRepos.scripts, 'remove');
+      const s = await mockRepos.scripts.create({ title: UNTITLED, body: '' });
+      await mockRepos.recordings.add({ scriptId: s.id, fileName: 'take.mp4', durationMs: 4000, width: null, height: null, status: 'ready' });
+      await openAndLeave(s.id);
+      await expectKept(s.id, remove);
+    });
+
+    it('starred', async () => {
+      const remove = jest.spyOn(mockRepos.scripts, 'remove');
+      const s = await mockRepos.scripts.create({ title: UNTITLED, body: '' });
+      await mockRepos.scripts.update(s.id, { favorite: true });
+      await openAndLeave(s.id);
+      await expectKept(s.id, remove);
+    });
+
+    it('filed into a folder from the editor', async () => {
+      const remove = jest.spyOn(mockRepos.scripts, 'remove');
+      const folder = await mockRepos.folders.create('Ideas');
+      const s = await mockRepos.scripts.create({ title: UNTITLED, body: '' });
+      await openAndLeave(s.id, async (sc) => {
+        await fireEvent.press(sc.getByTestId('editor-folder-chip'));
+        await fireEvent.press(await sc.findByTestId('folder-choice'));
+        await waitFor(async () => expect((await mockRepos.scripts.get(s.id))?.folderId).toBe(folder.id));
+      });
+      await expectKept(s.id, remove);
+    });
+
+    it('a new blank script made inside a folder (Library + there) still goes', async () => {
+      const remove = jest.spyOn(mockRepos.scripts, 'remove');
+      const folder = await mockRepos.folders.create('Ideas');
+      const s = await mockRepos.scripts.create({ title: UNTITLED, body: '', folderId: folder.id });
+      await openAndLeave(s.id);
+      expect(remove).toHaveBeenCalledWith(s.id);
+    });
+  });
+
   it('an existing script the user emptied is kept (only scripts that were empty when opened go)', async () => {
     const remove = jest.spyOn(mockRepos.scripts, 'remove');
     const s = await mockRepos.scripts.create({ title: UNTITLED, body: 'old text' });

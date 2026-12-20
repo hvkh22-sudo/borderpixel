@@ -125,8 +125,15 @@ function splitLongLine(line: string, base: number, out: ScriptChunk[]): void {
       if (mark) cut = mark[0] > pos ? mark[0] : mark[1];
       // Next to a `*` or `/`, a cut changes how marks parse (the chunk is parsed on its own: `abc*d*`
       // or `https://` would become a mark). Step back past them when a cut is in reach.
+      // Stepping back can walk into an `*emphasis*` span that ends at the cut: then go to the span's
+      // start and step back again from there (each round moves left, so this ends).
       let c = cut;
-      while (c > lo && (CONTINUATION_RE.test(line[c]!) || MARK_CHAR_RE.test(line[c]!) || MARK_CHAR_RE.test(line[c - 1]!))) c--;
+      for (;;) {
+        while (c > lo && (CONTINUATION_RE.test(line[c]!) || MARK_CHAR_RE.test(line[c]!) || MARK_CHAR_RE.test(line[c - 1]!))) c--;
+        const inner = c > lo ? emphasis.find(([s, e]) => c > s && c < e) : undefined;
+        if (!inner) break;
+        c = inner[0];
+      }
       if (c > lo) cut = c;
       else while (cut > pos + 1 && CONTINUATION_RE.test(line[cut]!)) cut--;
     }

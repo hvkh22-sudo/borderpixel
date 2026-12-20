@@ -60,3 +60,34 @@ describe("screens format dates through formatDateTime/formatDate", () => {
     expect(offenders).toEqual([]);
   });
 });
+
+// Bug hunt 2026-12-20: Takes storage sizes passed a raw number to t(), so German showed "12.5 MB".
+describe("formatDecimal", () => {
+  const { formatDecimal } = require("../i18n") as typeof import("../i18n");
+
+  it.each([
+    ["en", "12.5"],
+    ["he", "12.5"],
+    ["de", "12,5"],
+    ["fr", "12,5"],
+    ["es", "12,5"],
+    ["pt", "12,5"],
+    ["ar", "12.5"],
+  ])("%s: 12.5 reads %s with Latin digits", (lang, want) => {
+    setLanguage(lang);
+    // Arabic may add direction marks around the separator; the digits stay Latin.
+    expect(formatDecimal(12.5).replace(/[\u200e\u200f\u061c]/g, "")).toBe(want);
+  });
+
+  it("drops a zero fraction by default, keeps the requested digits, never groups", () => {
+    setLanguage("de");
+    expect(formatDecimal(2)).toBe("2");
+    expect(formatDecimal(0.3, { min: 1, max: 2 })).toBe("0,3");
+    expect(formatDecimal(1234.5)).toBe("1234,5");
+  });
+
+  it("no screen passes a size from sizeParts to t() unformatted", () => {
+    const src = readFileSync(join(__dirname, "../../app/takes.tsx"), "utf8");
+    expect(src).toMatch(/\{ n: formatDecimal\(n\) \}/);
+  });
+});

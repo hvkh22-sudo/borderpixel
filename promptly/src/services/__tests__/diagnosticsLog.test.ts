@@ -79,6 +79,38 @@ describe('diagnosticsLog', () => {
     expect((store.value as DiagnosticsEntry[]).map((e) => e.code)).toEqual(['recorder_error', 'audio-capture']);
   });
 
+  // Bug hunt 2026-12-20: a failed first read counted as "loaded", so the next save replaced the
+  // earlier launches' entries with this launch's (e.g. after bootstrap_storage_failed).
+  it('a failed first read is retried, and nothing is saved over the old entries until it succeeds', async () => {
+    const earlier: DiagnosticsEntry[] = [{ at: 5, source: 'render', code: 'old_crash' }];
+    const { storage, store } = memoryStorage(earlier);
+    let failNext = true;
+    const flaky = {
+      load: () => (failNext ? ((failNext = false), Promise.reject(new Error('db not open'))) : storage.load()),
+      save: storage.save,
+    };
+    let now = 10;
+    const log = createDiagnosticsLog(flaky, { now: () => now++ });
+    log.record('storage', 'bootstrap_storage_failed');
+    await flush();
+    await flush();
+    expect(store.saves).toBe(0);
+    expect(store.value).toEqual(earlier);
+    log.record('storage', 'later');
+    await flush();
+    await flush();
+    expect((store.value as DiagnosticsEntry[]).map((e) => e.code)).toEqual(['old_crash', 'bootstrap_storage_failed', 'later']);
+  });
+
+  it('a corrupt (non-list) saved log still counts as read: later saves replace it', async () => {
+    const { storage, store } = memoryStorage({ not: 'a list' });
+    const log = createDiagnosticsLog(storage, { now: () => 1 });
+    log.record('mux', 'x');
+    await flush();
+    await flush();
+    expect((store.value as DiagnosticsEntry[]).map((e) => e.code)).toEqual(['x']);
+  });
+
   it('clear() empties memory and storage', async () => {
     const { storage, store } = memoryStorage([{ at: 1, source: 'mux', code: 'x' }]);
     const log = createDiagnosticsLog(storage);

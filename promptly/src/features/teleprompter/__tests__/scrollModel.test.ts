@@ -139,6 +139,18 @@ describe('scrollModel', () => {
   });
 
   describe('render chunks (long lines without line breaks)', () => {
+    // Bug hunt 2026-12-20: the fallback cut stepped back past the closing `*` into the span.
+    it('a mark that ends exactly at the chunk limit stays whole (no sentence or space cut in reach)', () => {
+      const { hasMarks } = require('../marks') as typeof import('../marks');
+      const script = 'あ'.repeat(595) + '「*強調*」' + 'あ'.repeat(100);
+      expect(script.indexOf('*強調*') + '*強調*'.length).toBe(RENDER_CHUNK_MAX_CHARS);
+      const chunks = splitRenderChunks(script);
+      expect(chunks.map((c) => c.text).join('')).toBe(script);
+      expect(chunks.filter((c) => c.text.includes('*強調*'))).toHaveLength(1);
+      expect(chunks.some((c) => hasMarks(c.text))).toBe(true);
+      for (const c of chunks) expect(c.text.length).toBeLessThanOrEqual(RENDER_CHUNK_MAX_CHARS);
+    });
+
     const MAX = RENDER_CHUNK_MAX_CHARS;
     const contiguous = (script: string) => {
       const chunks = splitRenderChunks(script);

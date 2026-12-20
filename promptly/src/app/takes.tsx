@@ -12,7 +12,7 @@ import { LoadError } from '../components/LoadError';
 import { Text } from '../components/Text';
 import { sizeParts, totalBytes } from '../features/takes/takeFiles';
 import { useFocusData } from '../hooks/useAsyncData';
-import { formatClock, formatDateTime, t } from '../localization/i18n';
+import { formatClock, formatDateTime, formatDecimal, t } from '../localization/i18n';
 import { contentDirectionStyle, flipInRtl } from '../localization/layoutDirection';
 import { getRepositories } from '../services/db';
 import { deleteRecordingFile, fileSizeAt, recordingFile } from '../services/files';
@@ -25,10 +25,10 @@ type Colors = ReturnType<typeof useTheme>['colors'];
 
 const openTake = (id: string) => router.push(`/take/${id}`);
 
-/** "12.5 MB" in the UI language's unit names. */
+/** "12.5 MB" in the UI language's unit names and decimal separator ("12,5 MB" in German). */
 function formatSize(bytes: number): string {
   const { n, unit } = sizeParts(bytes);
-  return t(unit === 'gb' ? 'takes.sizeGb' : unit === 'mb' ? 'takes.sizeMb' : 'takes.sizeKb', { n });
+  return t(unit === 'gb' ? 'takes.sizeGb' : unit === 'mb' ? 'takes.sizeMb' : 'takes.sizeKb', { n: formatDecimal(n) });
 }
 
 /**

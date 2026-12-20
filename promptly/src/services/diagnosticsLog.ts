@@ -68,23 +68,38 @@ export function createDiagnosticsLog(storage: DiagnosticsStorage, opts: { now?: 
   const now = opts.now ?? Date.now;
   const max = opts.max ?? DIAGNOSTICS_LOG_MAX;
   let entries: DiagnosticsEntry[] = [];
-  let loaded: Promise<void> | null = null;
+  /** Resolves true once the earlier launches' entries are merged in; a failed read is retried later. */
+  let loaded: Promise<boolean> | null = null;
 
-  const load = (): Promise<void> =>
-    (loaded ??= (async () => {
-      try {
-        const raw = await storage.load();
-        const saved = Array.isArray(raw) ? raw.filter(isEntry) : [];
-        entries = [...saved, ...entries].sort((a, b) => a.at - b.at).slice(-max);
-      } catch {
-        // Unreadable log: start empty.
-      }
-    })());
+  const tryLoad = (): Promise<boolean> => {
+    if (!loaded) {
+      const attempt = (async () => {
+        try {
+          const raw = await storage.load();
+          // Readable but not a list (corrupt): start empty, and later saves replace it.
+          const saved = Array.isArray(raw) ? raw.filter(isEntry) : [];
+          entries = [...saved, ...entries].sort((a, b) => a.at - b.at).slice(-max);
+          return true;
+        } catch {
+          return false;
+        }
+      })();
+      loaded = attempt;
+      // An unreadable log (e.g. storage failing to open this once) is read again on the next call,
+      // instead of counting as empty and being overwritten by this launch's entries.
+      void attempt.then((ok) => {
+        if (!ok && loaded === attempt) loaded = null;
+      });
+    }
+    return loaded;
+  };
+  const load = (): Promise<void> => tryLoad().then(() => undefined);
 
   // Saved only after the earlier launches' entries were merged in, so they are never overwritten.
+  // Until then this launch's entries wait in memory; the next record() tries again.
   const persist = () => {
-    void load()
-      .then(() => storage.save(entries.slice()))
+    void tryLoad()
+      .then((ok) => (ok ? storage.save(entries.slice()) : undefined))
       .catch(() => {
         // Diagnostics must never break the feature that failed.
       });

@@ -108,6 +108,8 @@ export default function Editor() {
   /** B100: the script had no text when opened (Create › Blank, Library +); see `discardIfUntouchedEmpty`. */
   const emptyAtLoad = useRef(false);
   const discarded = useRef(false);
+  /** The folder when opened: a blank script the user files into a folder is kept (B100). */
+  const folderAtLoad = useRef<string | null>(null);
   /** Set when this screen opens Studio or Prepare on top of itself: that blur is not "leaving" (B100). */
   const leavingForward = useRef(false);
 
@@ -118,6 +120,10 @@ export default function Editor() {
   const selection = useRef<{ start: number; end: number } | null>(null);
   /** B113: how many takes this script has (the "Takes" chip opens them). */
   const [takeCount, setTakeCount] = useState(0);
+
+  useEffect(() => {
+    if (loadedOnce.current && folderId !== folderAtLoad.current) emptyAtLoad.current = false;
+  }, [folderId]);
 
   // Counted on every focus: a take recorded from Prepare is counted on the way back.
   useFocusEffect(
@@ -206,7 +212,20 @@ export default function Editor() {
             s.title === "" ||
             allTranslations("common.untitled").includes(s.title) ||
             s.title === deriveTitle(s.body, untitled);
-          emptyAtLoad.current = s.body.trim() === "" && storedVersions === 0;
+          // Only a script that was just made: never saved or reopened since it was created, not
+          // starred, and with no takes. An older script the user emptied earlier is kept.
+          const takesNow = s.body.trim() === ""
+            ? await repos.recordings.countForScript(id).catch(() => 1)
+            : 0;
+          if (!alive) return;
+          emptyAtLoad.current =
+            s.body.trim() === "" &&
+            storedVersions === 0 &&
+            takesNow === 0 &&
+            !s.favorite &&
+            s.updatedAt === s.createdAt &&
+            s.lastOpenedAt === s.createdAt;
+          folderAtLoad.current = s.folderId;
           setFolders(allFolders);
           setFolderId(s.folderId);
           setTitle(s.title);
@@ -266,7 +285,8 @@ export default function Editor() {
   /**
    * B100: a script that was empty when opened and is still empty with an automatic title (Create ›
    * Blank or Library +, then Back) is soft-deleted instead of leaving an empty "Untitled" row. Never
-   * a script with any text or a typed title, nor an existing script the user emptied. Restorable
+   * a script with any text or a typed title, nor an existing script the user emptied (on this visit
+   * or an earlier one), nor one that is starred, has takes or was filed into a folder. Restorable
    * (`scripts.restore`), and restored if the user comes back to this screen. True when discarded.
    */
   const discardIfUntouchedEmpty = useCallback((): boolean => {

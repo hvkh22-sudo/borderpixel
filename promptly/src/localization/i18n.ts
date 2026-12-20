@@ -134,6 +134,26 @@ function dateLocale(): string {
 }
 
 /**
+ * A decimal number in the UI language: "12.5" in English, "12,5" in German, French, Spanish and
+ * Portuguese. Digits stay Latin (`nu-latn`), like every other number the app shows.
+ */
+export function formatDecimal(
+  n: number,
+  digits: { min?: number; max?: number } = {},
+): string {
+  const { min = 0, max = 1 } = digits;
+  try {
+    return n.toLocaleString(`${dateLocale()}-u-nu-latn`, {
+      minimumFractionDigits: min,
+      maximumFractionDigits: max,
+      useGrouping: false,
+    });
+  } catch {
+    return String(n);
+  }
+}
+
+/**
  * Dates follow the app language, not the device locale. Digits stay Latin (`nu-latn`) so Arabic
  * dates match every other number the app shows (durations, counters, clocks).
  */

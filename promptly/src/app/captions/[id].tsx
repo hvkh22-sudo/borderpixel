@@ -48,7 +48,7 @@ import {
 } from '../../features/captions/captions';
 import { CAPTION_STYLES, type CaptionPosition, type CaptionStyleId } from '../../features/captions/captionStyles';
 import { useAnnounce } from '../../hooks/useAnnounce';
-import { currentLanguage, formatClock, t } from '../../localization/i18n';
+import { formatClock, formatDecimal, t } from '../../localization/i18n';
 import { contentDirectionStyle, flipInRtl } from '../../localization/layoutDirection';
 import { track } from '../../services/analytics';
 import { support } from '../../services/deviceSupport';
@@ -75,13 +75,7 @@ interface SavedCaptions {
 
 /** Seconds for the shift readout, e.g. "0.3" / "0,3" (Latin digits, like every other number here). */
 function formatSeconds(ms: number): string {
-  const v = Math.abs(ms) / 1000;
-  const lang = currentLanguage();
-  try {
-    return v.toLocaleString(`${lang === 'pt' ? 'pt-BR' : lang}-u-nu-latn`, { minimumFractionDigits: 1, maximumFractionDigits: 2 });
-  } catch {
-    return String(v);
-  }
+  return formatDecimal(Math.abs(ms) / 1000, { min: 1, max: 2 });
 }
 
 export default function CaptionsEditor() {
