@@ -7,7 +7,7 @@
 # Env: ORIENT (PORTRAIT | LANDSCAPE_LEFT) and SHOT (names the screenshots, e.g. ipad-portrait).
 # CLEARS APP DATA. Not part of a full run: config.yaml only picks 0*/1* flows, and the tag keeps it
 # out if that ever changes. CI runs it on an iPad Simulator in both orientations from
-# .github/scripts/ios-e2e.sh, NON-GATING until it has a passing record (see that script):
+# .github/scripts/ios-e2e.sh, gating as `ipad-flow20` since 2026-12-15 (B49; see that script):
 #   maestro test -e ORIENT=LANDSCAPE_LEFT -e SHOT=ipad-landscape .maestro/20-ipad.yaml
 appId: app.promptly.placeholder
 tags:
