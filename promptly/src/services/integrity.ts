@@ -89,32 +89,44 @@ export function createIntegrityClient(env: IntegrityEnv) {
     return keyId;
   }
 
+  async function iosHeaders(
+    native: Native,
+    body: string,
+    transport: IntegrityTransport,
+    mayRetry: boolean,
+  ): Promise<Record<string, string>> {
+    iosKey ??= ensureIosKey(native, transport).finally(() => {
+      iosKey = null;
+    });
+    const keyId = await iosKey;
+    if (!keyId) return {};
+    const challenge = await transport.challenge();
+    if (!challenge) return {};
+    let assertion: string;
+    try {
+      // The module hashes its challenge argument: clientDataHash = SHA256(body + challenge).
+      assertion = await native.generateAssertionAsync(keyId, body + challenge);
+    } catch (e) {
+      await reset();
+      // After a reinstall the Keychain still names a key App Attest no longer has: attest a new
+      // key and assert once more now, so this request is not sent without integrity headers.
+      if (mayRetry) return iosHeaders(native, body, transport, false);
+      throw e;
+    }
+    return {
+      'x-integrity-platform': 'ios',
+      'x-integrity-challenge': challenge,
+      'x-integrity-key-id': keyId,
+      'x-integrity-assertion': assertion,
+    };
+  }
+
   async function headersUnsafe(body: string, transport: IntegrityTransport): Promise<Record<string, string>> {
     const native = env.native;
     if (!native) return {};
     if (env.platform === 'ios') {
       if (!native.isSupported) return {};
-      iosKey ??= ensureIosKey(native, transport).finally(() => {
-        iosKey = null;
-      });
-      const keyId = await iosKey;
-      if (!keyId) return {};
-      const challenge = await transport.challenge();
-      if (!challenge) return {};
-      let assertion: string;
-      try {
-        // The module hashes its challenge argument: clientDataHash = SHA256(body + challenge).
-        assertion = await native.generateAssertionAsync(keyId, body + challenge);
-      } catch (e) {
-        await reset();
-        throw e;
-      }
-      return {
-        'x-integrity-platform': 'ios',
-        'x-integrity-challenge': challenge,
-        'x-integrity-key-id': keyId,
-        'x-integrity-assertion': assertion,
-      };
+      return iosHeaders(native, body, transport, true);
     }
     if (env.platform === 'android') {
       if (!/^\d+$/.test(env.cloudProjectNumber)) return {};

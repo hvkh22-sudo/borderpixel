@@ -83,6 +83,33 @@ describe('integrity client', () => {
     expect(native.generateKeyAsync).toHaveBeenCalledTimes(2);
   });
 
+  it('iOS: a stored key App Attest no longer knows (reinstall) is replaced and asserted again in the same call', async () => {
+    const native = nativeMock();
+    native.generateKeyAsync.mockResolvedValueOnce('NEW=');
+    native.generateAssertionAsync.mockImplementation(async (k: string, c: string) => {
+      if (k === 'OLD=') throw new Error('invalid key');
+      return `ASSERT(${k}:${c})`;
+    });
+    const storage = memoryStorage();
+    // The Keychain survived the reinstall: it still names the old, registered key.
+    storage.map.set('promptly.appattest.keyId', 'OLD=');
+    storage.map.set('promptly.appattest.registered', 'OLD=');
+    const client = createIntegrityClient(env({ native, storage }));
+    const t = transport();
+    const h = await client.headersFor('{}', t);
+    expect(h['x-integrity-key-id']).toBe('NEW=');
+    expect(h['x-integrity-assertion']).toMatch(/^ASSERT\(NEW=:/);
+    expect(t.attest).toHaveBeenCalledWith('NEW=', 'ATTESTATION', expect.any(String));
+  });
+
+  it('iOS: retries a failed assertion only once', async () => {
+    const native = nativeMock();
+    native.generateAssertionAsync.mockRejectedValue(new Error('broken'));
+    const client = createIntegrityClient(env({ native }));
+    expect(await client.headersFor('{}', transport())).toEqual({});
+    expect(native.generateAssertionAsync).toHaveBeenCalledTimes(2);
+  });
+
   it('Android: prepares the provider once and binds requestHash = sha256(body + challenge)', async () => {
     const native = nativeMock();
     const client = createIntegrityClient(env({ platform: 'android', native }));
