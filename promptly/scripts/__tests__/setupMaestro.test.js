@@ -79,6 +79,7 @@ describe('every job that runs Maestro uses the setup-maestro action (B102)', () 
       'promptly-ci.yml android-e2e',
       'promptly-ci.yml android-e2e-extra',
       'promptly-ci.yml android-e2e-wide',
+      'promptly-ci.yml android-upgrade',
       'promptly-ci.yml ios-e2e',
       'promptly-ios-stress.yml ios-stress',
       'promptly-store-screenshots.yml screenshots',

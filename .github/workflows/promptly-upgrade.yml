@@ -1,8 +1,8 @@
-# Upgrade-path e2e (B52) and the offline pass (B48) on the Android emulator. NON-GATING: two runs so far
-# (49176160130, 49214478764; 12-14): upgrade PASS on both, offline 3 of 4 then 4 of 4.
-# This is its own workflow, not part of promptly-ci, and nothing waits for it.
-# Its result is written to the run summary (with a warning annotation on a failure) instead of
-# failing the run; once it has a record of green runs it can move into android-e2e and gate.
+# Upgrade-path e2e (B52) and the offline pass (B48) on the Android emulator, run BY HAND (workflow_dispatch)
+# for a chosen pair of builds. NON-GATING here. The same check now runs on every push as promptly-ci's
+# `android-upgrade` job, which gates on the upgrade path (moved there 2026-12-20 after five green runs
+# here: 49176160130, 49214478764, 50206163005, 50210873921, 50626955846). Use this workflow to compare
+# two specific builds, e.g. a store release against a candidate.
 #
 # Upgrade path: installs an OLDER promptly-ci test APK, creates a script with it, installs the NEWER
 # APK over it with `adb install -r` (data kept, as a store update does) and checks the script is still
@@ -14,15 +14,6 @@
 name: promptly-upgrade
 
 on:
-  push:
-    branches: [claude/youthful-volta-vdsr0x]
-    paths:
-      - '.github/workflows/promptly-upgrade.yml'
-      - '.github/scripts/upgrade-android.sh'
-      - '.github/scripts/offline-android.sh'
-      - '.github/scripts/pick-artifact-run.sh'
-      - 'promptly/.maestro/upgrade/**'
-      - 'promptly/.maestro/offline/**'
   workflow_dispatch:
     inputs:
       new_run_id:

@@ -7,7 +7,9 @@
 # Usage: pick-artifact-run.sh NAME [EXCLUDE_SHA]
 #   NAME         artifact name, e.g. promptly-android-test-apk
 #   EXCLUDE_SHA  skip artifacts built from this commit (the upgrade test wants an older build)
-# Env: GH_TOKEN and GITHUB_REPOSITORY (both set in GitHub Actions).
+# Env: GH_TOKEN and GITHUB_REPOSITORY (both set in GitHub Actions). PICK_BEFORE_RUN (optional): only
+#   runs with a smaller id, i.e. started before that run (promptly-ci's upgrade job passes its own id,
+#   so a newer push that finished first is never taken as the "older" build).
 # Output: the run id on stdout, and which run and commit it is on stderr. Prints nothing and exits 0
 # when there is no such artifact (the caller decides whether that is an error). Exits 1 when the API
 # call fails, 2 on a bad argument. Looks at the newest 100 artifacts of that name.
@@ -15,6 +17,8 @@ NAME="${1:-}"
 EXCLUDE="${2:-}"
 case "$NAME" in '' | *[!A-Za-z0-9._-]*) echo "pick-artifact-run: bad artifact name" >&2; exit 2 ;; esac
 case "$EXCLUDE" in *[!0-9a-f]*) echo "pick-artifact-run: bad commit sha" >&2; exit 2 ;; esac
+BEFORE="${PICK_BEFORE_RUN:-}"
+case "$BEFORE" in *[!0-9]*) echo "pick-artifact-run: PICK_BEFORE_RUN must be a run id" >&2; exit 2 ;; esac
 [ -n "${GITHUB_REPOSITORY:-}" ] || { echo "pick-artifact-run: GITHUB_REPOSITORY is not set" >&2; exit 2; }
 
 LIST=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$NAME&per_page=100" \
@@ -22,9 +26,9 @@ LIST=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$NAME&per_page=10
         | "\(.workflow_run.id) \(.workflow_run.head_sha) \(.workflow_run.head_branch) \(.created_at)"') \
   || { echo "pick-artifact-run: the artifacts API call failed" >&2; exit 1; }
 
-LINE=$(printf '%s\n' "$LIST" | awk -v x="$EXCLUDE" 'NF >= 2 && (x == "" || $2 != x) { print; exit }')
+LINE=$(printf '%s\n' "$LIST" | awk -v x="$EXCLUDE" -v b="$BEFORE" 'NF >= 2 && (x == "" || $2 != x) && (b == "" || $1 + 0 < b + 0) { print; exit }')
 if [ -z "$LINE" ]; then
-  echo "pick-artifact-run: no non-expired $NAME artifact${EXCLUDE:+ from a commit other than $EXCLUDE}" >&2
+  echo "pick-artifact-run: no non-expired $NAME artifact${EXCLUDE:+ from a commit other than $EXCLUDE}${BEFORE:+ in a run before $BEFORE}" >&2
   exit 0
 fi
 # shellcheck disable=SC2086 # split the line into its four fields on purpose

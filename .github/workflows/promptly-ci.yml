@@ -344,6 +344,105 @@ jobs:
             promptly/screenshots
           retention-days: 7
 
+  # Upgrade path (B52, N13) and offline pass (B48), moved here from promptly-upgrade.yml after five green
+  # runs there (49176160130, 49214478764, 50206163005, 50210873921, 50626955846: upgrade PASS on all;
+  # offline 4 of 4 on the last four, 3 of 4 on the first). Installs the newest test APK of an EARLIER
+  # run from another commit, creates a script with it, installs this run's APK over it (`adb install -r`,
+  # data kept, as a store update does) and checks the script survived.
+  # GATING on the upgrade path: the job fails unless it is PASS. The offline pass stays report-only
+  # (a warning). With no earlier APK to compare (all expired), the job says so and passes: there is
+  # nothing to upgrade from, which is not a result either way.
+  android-upgrade:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Pick the older APK (an earlier run, another commit)
+        id: pick
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PICK_BEFORE_RUN: ${{ github.run_id }}
+        run: |
+          OLD=$(sh .github/scripts/pick-artifact-run.sh promptly-android-test-apk "$GITHUB_SHA")
+          if [ -z "$OLD" ]; then
+            echo "::notice::Upgrade path not run: no non-expired test APK from an earlier run of another commit."
+            echo "old=" >> "$GITHUB_OUTPUT"
+          else
+            echo "older APK: promptly-ci run $OLD; newer APK: this run ($GITHUB_SHA)"
+            echo "old=$OLD" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: steps.pick.outputs.old != ''
+        with:
+          name: promptly-android-test-apk
+          path: apk-old
+          run-id: ${{ steps.pick.outputs.old }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: steps.pick.outputs.old != ''
+        with:
+          name: promptly-android-test-apk
+          path: apk-new
+      - name: Enable KVM
+        if: steps.pick.outputs.old != ''
+        working-directory: .
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      # B102: Maestro 2.13.0 from the official release zip, sha256-pinned and cached; the action fails
+      # unless `maestro --version` prints 2.13.0, and puts it on PATH for later steps (was curl | bash).
+      - uses: ./.github/actions/setup-maestro
+        if: steps.pick.outputs.old != ''
+      # The runner executes each script line on its own and ends the step at the first failing line, so
+      # the upgrade script's exit code is saved and the gate step below decides; the offline pass still
+      # runs on the same emulator, with the newer APK (re)installed first.
+      - name: Upgrade path, then offline pass
+        if: steps.pick.outputs.old != ''
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          ram-size: 4096M
+          cores: 4
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+          disable-animations: true
+          working-directory: promptly
+          script: |
+            mkdir -p e2e/upgrade e2e/offline
+            sh ../.github/scripts/upgrade-android.sh ; echo $? > e2e/upgrade/exit-code
+            NEW_APK=$(find ../apk-new -maxdepth 1 -name '*.apk' | head -n 1) ; adb install -r "$NEW_APK" >/dev/null 2>&1 || { echo "offline pass: clean install of the newer APK (the upgrade step left it off)"; adb uninstall app.promptly.placeholder >/dev/null 2>&1; adb install "$NEW_APK"; } || echo "offline pass: the newer APK did not install"
+            sh ../.github/scripts/offline-android.sh
+            sh ../.github/scripts/print-failure-shots.sh e2e/offline
+      # The gate: fails unless the upgrade path printed PASS (a missing result fails too).
+      - name: Upgrade gate (offline pass report only)
+        if: ${{ !cancelled() && steps.pick.outputs.old != '' }}
+        run: |
+          UP=$(cat e2e/upgrade/result.txt 2>/dev/null || echo "no result (the emulator step did not get that far)")
+          OFF=$(cat e2e/offline/result.txt 2>/dev/null || echo "offline pass: no result")
+          {
+            echo "## Upgrade path (gating) and offline pass (report only)"
+            echo "- older APK: promptly-ci run ${{ steps.pick.outputs.old }}; newer APK: this run"
+            echo "- upgrade path: $UP"
+            echo "- $OFF"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "upgrade path: $UP"
+          echo "$OFF"
+          case "$OFF" in *" 0 failed"*) ;; *) echo "::warning::Offline pass (report only): $OFF" ;; esac
+          case "$UP" in PASS*) ;; *) echo "::error::Upgrade path: $UP"; exit 1 ;; esac
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ always() && steps.pick.outputs.old != '' }}
+        with:
+          name: promptly-android-upgrade-offline
+          path: promptly/e2e
+          retention-days: 7
+
   # Frames the raw Google Play captures that android-e2e takes (play-store-android.sh, en and he)
   # at frame.py's play-phone size, plus the feature graphic, and checks Play's screenshot rules
   # (scripts/store-screenshots/checkShots.js): at least 2 shots per language (5 expected), each
