@@ -121,6 +121,12 @@ export default function CaptionsEditor() {
   // build) they would only change this preview, so they are neither offered nor sold here.
   const burnInOk = support.burnIn().ok;
   const abortRef = useRef<AbortController | null>(null);
+  /**
+   * The take has captions stored on disk (loaded, or saved here, by hand or by the background save).
+   * Generate again asks before replacing them even with no edits on screen: once the new captions
+   * are ready, the background save writes them over the stored ones.
+   */
+  const onDiskRef = useRef(false);
 
   const uri = rec ? recordingFile(rec.fileName).uri : null;
   const player = useVideoPlayer(uri, (p) => {
@@ -145,6 +151,7 @@ export default function CaptionsEditor() {
         setStyleId(r.captionStyle ?? 'clean');
         setPosition(r.captionPosition);
         setSaved({ cues: loaded, styleId: r.captionStyle ?? 'clean', position: r.captionPosition });
+        onDiskRef.current = true;
         setPhase('ready');
       }
     })().catch((e: unknown) => {
@@ -230,6 +237,7 @@ export default function CaptionsEditor() {
     try {
       await (await getRepositories()).recordings.saveCaptions(id, capCueLines(normalizeCueTexts(snapshot.cues)), snapshot.styleId, snapshot.position);
       setSaved(snapshot);
+      onDiskRef.current = snapshot.cues.length > 0;
       return true;
     } catch (e) {
       logDiagnostic('storage', 'captions_save_failed', e);
@@ -241,10 +249,10 @@ export default function CaptionsEditor() {
     if (!(await persist())) return;
     router.back();
   };
-  /** Back to the Generate step; hand edits not yet saved are only thrown away after asking. */
+  /** Back to the Generate step; edits not yet saved, or captions stored on disk, are only replaced after asking. */
   const regenerate = () => {
-    if (!dirty) return setPhase('idle');
-    Alert.alert(t('captions.regenerateTitle'), t('captions.regenerateBody'), [
+    if (!dirty && !onDiskRef.current) return setPhase('idle');
+    Alert.alert(t('captions.regenerateTitle'), t(onDiskRef.current ? 'captions.regenerateSavedBody' : 'captions.regenerateBody'), [
       { text: t('common.cancel'), style: 'cancel' },
       { text: t('captions.regenerate'), style: 'destructive', onPress: () => setPhase('idle') },
     ]);

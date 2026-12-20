@@ -476,6 +476,7 @@ export const he: Strings = {
     regenerate: 'יצירה מחדש',
     regenerateTitle: 'ליצור את הכתוביות מחדש?',
     regenerateBody: 'העריכות שלכם יוחלפו בכתוביות חדשות.',
+    regenerateSavedBody: 'הכתוביות השמורות וכל העריכות שלכם יוחלפו בכתוביות חדשות.',
     saved: 'הכתוביות נשמרו',
   },
   export: {

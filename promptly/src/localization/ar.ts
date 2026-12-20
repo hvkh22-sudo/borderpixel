@@ -477,6 +477,7 @@ export const ar: Strings = {
     regenerate: 'إعادة الإنشاء',
     regenerateTitle: 'إعادة إنشاء التسميات التوضيحية؟',
     regenerateBody: 'ستُستبدل التعديلات بتسميات توضيحية جديدة.',
+    regenerateSavedBody: 'ستُستبدل التسميات التوضيحية المحفوظة وأي تعديلات بتسميات توضيحية جديدة.',
     saved: 'تم حفظ التسميات التوضيحية',
   },
   export: {

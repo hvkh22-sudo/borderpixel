@@ -460,6 +460,7 @@ export const en = {
     regenerate: 'Generate again',
     regenerateTitle: 'Generate the captions again?',
     regenerateBody: 'Your edits will be replaced by new captions.',
+    regenerateSavedBody: 'Your saved captions and any edits will be replaced by new captions.',
     saved: 'Captions saved',
   },
   export: {

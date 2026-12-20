@@ -475,6 +475,7 @@ export const de: Strings = {
     regenerate: 'Neu erstellen',
     regenerateTitle: 'Untertitel neu erstellen?',
     regenerateBody: 'Deine Änderungen werden durch neue Untertitel ersetzt.',
+    regenerateSavedBody: 'Deine gespeicherten Untertitel und alle Änderungen werden durch neue Untertitel ersetzt.',
     saved: 'Untertitel gespeichert',
   },
   export: {

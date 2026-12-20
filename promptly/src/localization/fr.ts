@@ -477,6 +477,7 @@ export const fr: Strings = {
     regenerate: 'Générer à nouveau',
     regenerateTitle: 'Générer à nouveau les sous-titres ?',
     regenerateBody: 'Vos modifications seront remplacées par de nouveaux sous-titres.',
+    regenerateSavedBody: 'Vos sous-titres enregistrés et toutes vos modifications seront remplacés par de nouveaux sous-titres.',
     saved: 'Sous-titres enregistrés',
   },
   export: {

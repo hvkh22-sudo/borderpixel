@@ -475,6 +475,7 @@ export const es: Strings = {
     regenerate: 'Volver a generar',
     regenerateTitle: '¿Volver a generar los subtítulos?',
     regenerateBody: 'Tus cambios se reemplazarán por subtítulos nuevos.',
+    regenerateSavedBody: 'Tus subtítulos guardados y cualquier cambio se reemplazarán por subtítulos nuevos.',
     saved: 'Subtítulos guardados',
   },
   export: {

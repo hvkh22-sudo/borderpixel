@@ -423,21 +423,16 @@ describe('Captions editor: small UX fixes (B99)', () => {
     expect(screen.queryByTestId('captions-loading')).toBeNull();
   });
 
-  it('asks before Generate again throws away hand edits, and goes straight back when nothing was edited', async () => {
+  it('asks before Generate again throws away edits not yet saved', async () => {
     const { Alert } = require('react-native');
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-    const r = await setupTake();
-    await mockRepos.recordings.saveCaptions(r.id, [{ id: 'c1', startMs: 0, endMs: 1000, text: 'saved words' }], 'clean', 'lower');
+    await setupTake();
+    mockTranscribe.mockResolvedValue(timedResult);
     const Captions = require('../captions/[id]').default;
     await renderScreen(<Captions />);
-    // Nothing edited since loading: no question.
-    await fireEvent.press(await screen.findByLabelText('Generate again'));
-    expect(alert).not.toHaveBeenCalled();
-    expect(await screen.findByLabelText('Generate captions')).toBeTruthy();
-    await screen.unmount();
-
-    await renderScreen(<Captions />);
-    await fireEvent.changeText(await screen.findByDisplayValue('saved words'), 'my own words');
+    // Generated captions live only on screen until saved: replacing them asks first.
+    await fireEvent.press(await screen.findByLabelText('Generate captions'));
+    await fireEvent.changeText(await screen.findByDisplayValue('Write your script'), 'my own words');
     await fireEvent.press(screen.getByLabelText('Generate again'));
     expect(alert).toHaveBeenCalledTimes(1);
     const [title, message, buttons] = alert.mock.calls[0] as [string, string, { text: string; style?: string; onPress?: () => void }[]];
@@ -449,6 +444,106 @@ describe('Captions editor: small UX fixes (B99)', () => {
     await act(async () => buttons.find((b) => b.style === 'destructive')!.onPress!());
     expect(await screen.findByLabelText('Generate captions')).toBeTruthy();
     alert.mockRestore();
+  });
+
+  it('goes straight back to Generate when nothing is on screen to lose and nothing is stored', async () => {
+    const { Alert } = require('react-native');
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const r = await setupTake();
+    mockTranscribe.mockResolvedValue(timedResult);
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    await fireEvent.press(await screen.findByLabelText('Generate captions'));
+    // Every caption deleted and that saved: nothing stored, nothing edited.
+    await fireEvent.press(await screen.findByLabelText('Delete caption'));
+    await fireEvent.press(screen.getByLabelText('Save captions'));
+    await waitFor(async () => expect((await mockRepos.recordings.get(r.id))?.cues).toEqual([]));
+    await fireEvent.press(screen.getByLabelText('Generate again'));
+    expect(alert).not.toHaveBeenCalled();
+    expect(await screen.findByLabelText('Generate captions')).toBeTruthy();
+    alert.mockRestore();
+  });
+});
+
+describe('Captions editor: Generate again over stored captions', () => {
+  /** Captures AppState listeners so a test can send the app to the background. */
+  function captureAppState() {
+    const { AppState } = require('react-native');
+    const listeners: ((s: string) => void)[] = [];
+    const original = AppState.addEventListener;
+    AppState.addEventListener = (e: string, h: (s: string) => void) => {
+      if (e === 'change') listeners.push(h);
+      return { remove: () => {} };
+    };
+    return {
+      background: () => act(async () => listeners.forEach((l) => l('background'))),
+      restore: () => (AppState.addEventListener = original),
+    };
+  }
+  type Button = { text: string; style?: string; onPress?: () => void };
+  const stored = [{ id: 'c1', startMs: 0, endMs: 1000, text: 'my hand-edited words' }];
+  let appState: ReturnType<typeof captureAppState>;
+  beforeEach(() => {
+    appState = captureAppState();
+  });
+  afterEach(() => appState.restore());
+
+  async function openStored() {
+    const r = await setupTake();
+    await mockRepos.recordings.saveCaptions(r.id, stored, 'clean', 'lower');
+    mockTranscribe.mockResolvedValue(timedResult);
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    await screen.findByDisplayValue('my hand-edited words');
+    return r;
+  }
+  const storedTexts = async (id: string) => (await mockRepos.recordings.get(id))?.cues?.map((c) => c.text);
+
+  it('does not let the background save replace stored captions with a regeneration nobody chose', async () => {
+    const { Alert } = require('react-native');
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const r = await openStored();
+    // No edits on screen, but the stored captions are about to be replaced: the user is asked.
+    await fireEvent.press(screen.getByLabelText('Generate again'));
+    const call = alert.mock.calls[0] as [string, string, Button[]] | undefined;
+    if (call) await act(async () => call[2].find((b) => b.style === 'cancel')!.onPress?.());
+    // Without the question this would be the Generate step, and the new captions would follow.
+    const generateButton = screen.queryByLabelText('Generate captions');
+    if (generateButton) {
+      await fireEvent.press(generateButton);
+      await screen.findByLabelText('Save captions');
+    }
+    await appState.background();
+    await act(async () => {});
+    expect(await storedTexts(r.id)).toEqual(['my hand-edited words']);
+    expect(call?.[0]).toBe('Generate the captions again?');
+    expect(call?.[1]).toBe('Your saved captions and any edits will be replaced by new captions.');
+    expect(screen.getByDisplayValue('my hand-edited words')).toBeTruthy();
+    alert.mockRestore();
+  });
+
+  it('replaces stored captions once the user chose Generate again, and the background save keeps the new ones', async () => {
+    const { Alert } = require('react-native');
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const r = await openStored();
+    await fireEvent.press(screen.getByLabelText('Generate again'));
+    const [, , buttons] = alert.mock.calls[0] as [string, string, Button[]];
+    await act(async () => buttons.find((b) => b.style === 'destructive')!.onPress!());
+    await fireEvent.press(await screen.findByLabelText('Generate captions'));
+    await screen.findByDisplayValue('Write your script');
+    await appState.background();
+    await waitFor(async () => expect(await storedTexts(r.id)).toEqual(['Write your script']));
+    // Saved by the background save: a second Generate again asks again.
+    await fireEvent.press(screen.getByLabelText('Generate again'));
+    expect(alert).toHaveBeenCalledTimes(2);
+    alert.mockRestore();
+  });
+
+  it('still saves hand edits to stored captions when the app goes to the background', async () => {
+    const r = await openStored();
+    await fireEvent.changeText(screen.getByDisplayValue('my hand-edited words'), 'edited again');
+    await appState.background();
+    await waitFor(async () => expect(await storedTexts(r.id)).toEqual(['edited again']));
   });
 });
 

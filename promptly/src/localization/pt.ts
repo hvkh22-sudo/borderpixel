@@ -473,6 +473,7 @@ export const pt: Strings = {
     regenerate: 'Gerar de novo',
     regenerateTitle: 'Gerar as legendas de novo?',
     regenerateBody: 'Suas edições serão substituídas por legendas novas.',
+    regenerateSavedBody: 'Suas legendas salvas e qualquer edição serão substituídas por legendas novas.',
     saved: 'Legendas salvas',
   },
   export: {
