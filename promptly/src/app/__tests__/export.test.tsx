@@ -82,7 +82,7 @@ describe('Export', () => {
   it.each(['Cancelled', 'ERR_CANCELLED'])('shows no error after the user cancels the burn-in (%s)', async (code) => {
     const Export = require('../export/[id]').default;
     await renderScreen(<Export />);
-    await fireEvent.press(await screen.findByTestId('export-share-video'));
+    await fireEvent.press(await screen.findByTestId('export-share-file'));
     await fireEvent.press(await screen.findByLabelText('Cancel'));
     expect(mockJob.cancel).toHaveBeenCalled();
     mockJob.reject!(cancelledError(code));
@@ -93,7 +93,7 @@ describe('Export', () => {
   it('still reports a real failure', async () => {
     const Export = require('../export/[id]').default;
     await renderScreen(<Export />);
-    await fireEvent.press(await screen.findByTestId('export-share-video'));
+    await fireEvent.press(await screen.findByTestId('export-share-file'));
     await screen.findByTestId('export-progress');
     mockJob.reject!(Object.assign(new Error('boom'), { code: 'ERR_EXPORT_FAILED' }));
     await waitFor(() => expect(screen.getByTestId('export-status')).toBeTruthy());
@@ -102,7 +102,7 @@ describe('Export', () => {
   it('shares nothing when the burn-in finishes just as the user cancels', async () => {
     const Export = require('../export/[id]').default;
     await renderScreen(<Export />);
-    await fireEvent.press(await screen.findByTestId('export-share-video'));
+    await fireEvent.press(await screen.findByTestId('export-share-file'));
     await fireEvent.press(await screen.findByLabelText('Cancel'));
     mockJob.resolve!('file:///cache/exports/captioned.mp4');
     await new Promise((r) => setTimeout(r, 20));
@@ -131,7 +131,7 @@ describe('Export', () => {
   it('starts one export for a quick double tap', async () => {
     const Export = require('../export/[id]').default;
     await renderScreen(<Export />);
-    const share = await screen.findByTestId('export-share-video');
+    const share = await screen.findByTestId('export-share-file');
     await act(async () => {
       fireEvent.press(share);
       fireEvent.press(share);
@@ -188,7 +188,7 @@ describe('Export', () => {
   it('keeps a shared captioned copy (the receiving app may still read it)', async () => {
     const Export = require('../export/[id]').default;
     await renderScreen(<Export />);
-    await fireEvent.press(await screen.findByTestId('export-share-video'));
+    await fireEvent.press(await screen.findByTestId('export-share-file'));
     await screen.findByTestId('export-progress');
     mockJob.resolve!('file:///cache/exports/captioned_2.mp4');
     await waitFor(() => expect(require('expo-sharing').shareAsync).toHaveBeenCalled());
@@ -198,7 +198,7 @@ describe('Export', () => {
   it('a progress event after Cancel does not bring the progress bar back', async () => {
     const Export = require('../export/[id]').default;
     await renderScreen(<Export />);
-    await fireEvent.press(await screen.findByTestId('export-share-video'));
+    await fireEvent.press(await screen.findByTestId('export-share-file'));
     await fireEvent.press(await screen.findByLabelText('Cancel'));
     await act(async () => mockProgress!(0.6));
     expect(screen.queryByTestId('export-progress')).toBeNull();
@@ -353,7 +353,7 @@ describe('Export: funnel events', () => {
   it('shared video and SRT report the share destination', async () => {
     const Export = require('../export/[id]').default;
     await renderScreen(<Export />);
-    await fireEvent.press(await screen.findByTestId('export-share-video'));
+    await fireEvent.press(await screen.findByTestId('export-share-file'));
     await screen.findByTestId('export-progress');
     mockJob.resolve!('file:///cache/exports/captioned_4.mp4');
     await waitFor(() => expect(named('export_completed')).toHaveLength(1));
