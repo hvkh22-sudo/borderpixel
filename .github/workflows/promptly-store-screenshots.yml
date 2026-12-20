@@ -76,7 +76,7 @@ jobs:
       run: ${{ steps.pick.outputs.run }}
       intl: ${{ steps.pick.outputs.intl }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           sparse-checkout: promptly/scripts/store-screenshots
       - name: Find the promptly-ci simulator app for this commit
@@ -141,12 +141,12 @@ jobs:
       run:
         working-directory: promptly
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       # B65: exactly XCODE_VERSION (workflow env), fail-loud when the runner image lacks it.
       - name: Select Xcode
         working-directory: .
         run: bash .github/scripts/select-xcode.sh
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
           cache: npm
@@ -174,7 +174,7 @@ jobs:
       - name: Keep the simulator app
         working-directory: promptly/ios
         run: ditto -c -k --keepParent build/Build/Products/Release-iphonesimulator/Promptly.app Promptly-sim.zip
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: promptly-store-sim-app
           path: promptly/ios/Promptly-sim.zip
@@ -191,19 +191,19 @@ jobs:
       run:
         working-directory: promptly
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       # B65: exactly XCODE_VERSION (workflow env), fail-loud when the runner image lacks it.
       - name: Select Xcode
         working-directory: .
         run: bash .github/scripts/select-xcode.sh
       # Node only runs checkShots.js (no dependencies), so no npm ci here.
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
       # B101: the app from promptly-ci (same commit) or from build-app above.
       - name: Download the promptly-ci simulator app
         if: needs.app.outputs.run != ''
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: promptly-ios-sim-app
           path: promptly/ios-sim-app
@@ -211,7 +211,7 @@ jobs:
           github-token: ${{ github.token }}
       - name: Download the simulator app built in this run
         if: needs.app.outputs.run == ''
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: promptly-store-sim-app
           path: promptly/ios-sim-app
@@ -291,7 +291,7 @@ jobs:
           check ipad-en apple-ipad
           check ipad-he apple-ipad
           exit $RC
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         if: always()
         with:
           name: promptly-store-screenshots
@@ -313,19 +313,19 @@ jobs:
       run:
         working-directory: promptly
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       # B65: exactly XCODE_VERSION (workflow env), fail-loud when the runner image lacks it.
       - name: Select Xcode
         working-directory: .
         run: bash .github/scripts/select-xcode.sh
       # Node only runs checkShots.js (no dependencies), so no npm ci here.
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
       # B101: the app from promptly-ci (same commit) or from build-app above.
       - name: Download the promptly-ci simulator app
         if: needs.app.outputs.run != ''
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: promptly-ios-sim-app
           path: promptly/ios-sim-app
@@ -333,7 +333,7 @@ jobs:
           github-token: ${{ github.token }}
       - name: Download the simulator app built in this run
         if: needs.app.outputs.run == ''
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: promptly-store-sim-app
           path: promptly/ios-sim-app
@@ -355,7 +355,7 @@ jobs:
         run: |
           # shellcheck disable=SC2086 # one argument per language, on purpose
           bash scripts/store-screenshots/capture-intl.sh "$DEVICE" $STORE_LANGS_INTL
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         if: always()
         with:
           name: promptly-store-screenshots-intl-${{ matrix.device }}
@@ -372,20 +372,20 @@ jobs:
       run:
         working-directory: promptly
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: promptly-store-screenshots
           path: promptly/store-shots
       # The intl captures go to the same folder (file names differ by language). A missing artifact
       # does not stop the en/he framing; the framed-set check below fails on every missing set.
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         if: needs.app.outputs.intl != 'false'
         continue-on-error: true
         with:
           name: promptly-store-screenshots-intl-iphone
           path: promptly/store-shots
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         if: needs.app.outputs.intl != 'false'
         continue-on-error: true
         with:
@@ -445,7 +445,7 @@ jobs:
             done
           done
           exit $RC
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         if: always()
         with:
           name: promptly-store-screenshots-framed
@@ -467,7 +467,7 @@ jobs:
       run:
         working-directory: promptly
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           sparse-checkout: promptly/scripts/store-screenshots
       - name: Find a store run of this commit with the other app
@@ -495,13 +495,13 @@ jobs:
           echo "source=${OTHER#* }" >> "$GITHUB_OUTPUT"
       - name: Download this run's captures
         if: steps.other.outputs.run != ''
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: promptly-store-screenshots
           path: promptly/compare/this
       - name: Download the other run's captures
         if: steps.other.outputs.run != ''
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: promptly-store-screenshots
           path: promptly/compare/other
