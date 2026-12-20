@@ -6,8 +6,9 @@ name: promptly-ci
 on:
   push:
     branches: [claude/youthful-volta-vdsr0x]
-    # Docs-only changes do not need native builds.
-    paths: ['promptly/**', '!promptly/**/*.md', '!promptly/docs/**', '.github/workflows/promptly-ci.yml', '.github/scripts/**', 'apps/promptly/**']
+    # Docs-only changes do not need native builds; promptly-docs-gates.yml runs the JS tests and the
+    # store-claims check that read docs and store texts. .github/actions/** holds setup-maestro.
+    paths: ['promptly/**', '!promptly/**/*.md', '!promptly/docs/**', '.github/workflows/promptly-ci.yml', '.github/scripts/**', '.github/actions/**', 'apps/promptly/**']
   workflow_dispatch:
 
 # No run-level concurrency: js, android and android-e2e start on every push. Only the macOS jobs

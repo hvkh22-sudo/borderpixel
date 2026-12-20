@@ -1,0 +1,46 @@
+# Promptly docs gates: the JS tests and the store-claims check for pushes that touch only docs or store
+# texts. promptly-ci.yml skips *.md and promptly/docs/** so a docs push does not start its native and
+# macOS jobs, yet its js job's tests (appReviewNotes, privacyWording, storeMetadata, privacyManifest,
+# androidBackupManifest, ...) and scripts/storeClaims.js read exactly those files. This workflow runs
+# that part of the js job, same setup, for those paths only. No signing, no secrets.
+name: promptly-docs-gates
+
+on:
+  push:
+    branches: [claude/youthful-volta-vdsr0x]
+    paths: ['promptly/docs/**', 'promptly/store/**', 'promptly/**/*.md', '.github/workflows/promptly-docs-gates.yml']
+  pull_request:
+    paths: ['promptly/docs/**', 'promptly/store/**', 'promptly/**/*.md', '.github/workflows/promptly-docs-gates.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: promptly
+
+jobs:
+  docs-gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 22
+          cache: npm
+          # Both lock files, as in promptly-ci's js job, so the two workflows share one npm cache.
+          cache-dependency-path: |
+            promptly/package-lock.json
+            promptly/server/package-lock.json
+      - run: npm ci
+      # The whole Jest suite, as in promptly-ci's js job (about 2.5 minutes): many tests read docs and
+      # store files, and a list of them here would drift.
+      - run: npm test -- --ci
+      # Same check and profiles as promptly-ci's js job (App Review 2.3.1).
+      - name: Store claims
+        run: |
+          rc=0
+          for p in production testflight play; do node scripts/storeClaims.js "$p" --site || rc=1; done
+          exit $rc

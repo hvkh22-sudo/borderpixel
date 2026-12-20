@@ -126,6 +126,76 @@ describe('junit-gate.py', () => {
   });
 });
 
+describe('junit-gate.py reads tags the way Maestro does (quoted, commented, any indentation)', () => {
+  // Maestro's `--include-tags new` runs these flows, so the gate must expect them: before, only an exact
+  // `  - new` line counted and a failure of such a flow was ignored.
+  const header = (tagLines) => `appId: app.promptly.placeholder\ntags:\n${tagLines.join('\n')}\n---\n- launchApp\n`;
+  function tolerantWorkspace() {
+    const ws = workspace();
+    fs.writeFileSync(path.join(ws.flows, '15-commented-tag.yaml'), header(['  - new  # promoted 2026-12-20']));
+    fs.writeFileSync(path.join(ws.flows, '16-quoted-tag.yaml'), header(['  - "new"', "  - 'camera-free' # quoted too"]));
+    fs.writeFileSync(path.join(ws.flows, '17-indented-tag.yaml'), header(["    # a comment line inside the list", "    - 'new'"]));
+    fs.writeFileSync(path.join(ws.flows, '18-similar-tags.yaml'), header(['  - newer', '  - "new-ish"', '  - renew # new']));
+    return ws;
+  }
+  const TOLERANT_PASS = [...ALL_PASS, ['15-commented-tag', 'PASS'], ['16-quoted-tag', 'PASS'], ['17-indented-tag', 'PASS']];
+
+  it('expects a flow tagged new with an inline comment, in quotes, or indented deeper', () => {
+    const r = gate(tolerantWorkspace(), TOLERANT_PASS);
+    expect(r.status).toBe(0);
+    expect(r.stdout.trim().split('\n')).toEqual([
+      '01-first-run-checklist: PASS (gating)',
+      '06-paywall-links: PASS (non-gating)',
+      '13-take-retake-delete: PASS (gating)',
+      '15-commented-tag: PASS (gating)',
+      '16-quoted-tag: PASS (gating)',
+      '17-indented-tag: PASS (gating)',
+    ]);
+  });
+
+  it.each(['15-commented-tag', '16-quoted-tag', '17-indented-tag'])('fails the gate when %s fails or is missing', (name) => {
+    const failed = gate(tolerantWorkspace(), TOLERANT_PASS.map(([n, res]) => [n, n === name ? 'FAIL' : res]));
+    expect(failed.status).toBe(1);
+    expect(failed.stdout).toContain(`${name}: FAIL (gating)`);
+    const missing = gate(tolerantWorkspace(), TOLERANT_PASS.filter(([n]) => n !== name));
+    expect(missing.status).toBe(1);
+    expect(missing.stdout).toContain(`${name}: MISSING (gating)`);
+  });
+
+  it('still ignores testcases outside the expected set', () => {
+    const r = gate(tolerantWorkspace(), [...TOLERANT_PASS, ['18-similar-tags', 'FAIL'], ['02-script-crud', 'FAIL']]);
+    expect(r.status).toBe(0);
+    expect(r.stdout).not.toContain('18-similar-tags');
+  });
+});
+
+describe('the e2e scripts start the new-flows step for the same tag lines', () => {
+  // The guard before `maestro test .maestro/ --include-tags new`: with no match the step is skipped and
+  // the gate passes, so it must see every tag line Maestro and junit-gate.py see.
+  const guardOf = (rel) => {
+    const line = code(read(rel)).split('\n').find((l) => /^if grep .*\.maestro\/\*\.yaml; then$/.test(l));
+    expect(line).toBeDefined();
+    return line.replace(/^if /, '').replace(/; then$/, '');
+  };
+  const matches = (guard, tagLine) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'new-guard-'));
+    fs.mkdirSync(path.join(dir, '.maestro'));
+    fs.writeFileSync(path.join(dir, '.maestro', '01-a.yaml'), `appId: x\ntags:\n${tagLine}\n---\n- launchApp\n`);
+    fs.writeFileSync(path.join(dir, '.maestro', '02-b.yaml'), 'appId: x\ntags:\n  - core\n---\n- launchApp\n');
+    return spawnSync('sh', ['-c', guard], { cwd: dir }).status === 0;
+  };
+
+  it.each(['.github/scripts/ios-e2e.sh', '.github/scripts/android-e2e.sh'])('%s', (rel) => {
+    const guard = guardOf(rel);
+    for (const tagLine of ['  - new', '  - new  # promoted', '  - "new"', "    - 'new' # x", '- new', '\t-\tnew']) {
+      expect([tagLine, matches(guard, tagLine)]).toEqual([tagLine, true]);
+    }
+    for (const tagLine of ['  - newer', '  - renew # new', '  # - new', '  - core']) {
+      expect([tagLine, matches(guard, tagLine)]).toEqual([tagLine, false]);
+    }
+  });
+});
+
 describe('ios-e2e.sh writes gate new-flows from junit-gate.py', () => {
   const lines = code(read('.github/scripts/ios-e2e.sh')).split('\n');
   const at = (re) => lines.findIndex((l) => re.test(l));

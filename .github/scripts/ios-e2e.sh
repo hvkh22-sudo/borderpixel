@@ -92,7 +92,9 @@ fi
 # The gate is read per flow from the JUnit report, so a missing report or
 # flow (Maestro stopped early) fails it. Same step, order and state as those runs, no retry.
 echo "--- New flows (tag new; gating)"
-if grep -qx '  - new' .maestro/*.yaml; then
+# Any flow with a `- new` list item (any indentation, quoted or with an inline # comment, as Maestro
+# reads tags; junit-gate.py reads them the same way).
+if grep -qE "^[[:space:]]*-[[:space:]]+[\"']?new[\"']?[[:space:]]*(#.*)?\$" .maestro/*.yaml; then
   # Safari warm-up: 06-paywall-links is the job's first flow to open Safari. With no warm-up it failed
   # 2 of 11 runs at the same wait, both at Safari's first launch: c795861 (paywall still shown after 22.3 s
   # of 15, Safari's first-run start page 0% loaded) and 6171cf5 (15.1 s of 15, then the next wait ran

@@ -418,7 +418,7 @@ describe('print-e2e-diagnostics.sh slow taps (B109)', () => {
     const newRun = at(/maestro --device "\$UDID" test \.maestro\/ --include-tags new/);
     const open = at(/xcrun simctl openurl "\$UDID" "https:\/\/[^"]+\/terms\/"/);
     const close = at(/xcrun simctl terminate "\$UDID" com\.apple\.mobilesafari/);
-    expect(open).toBeGreaterThan(at(/^if grep -qx '  - new' \.maestro\/\*\.yaml; then/));
+    expect(open).toBeGreaterThan(at(/^if grep -qE ".*new.*" \.maestro\/\*\.yaml; then$/));
     // The measured variant (3 of 3, Terms wait at most 12.9 s of 15); leaving Safari running took 25.5 s once.
     expect(close).toBeGreaterThan(open);
     expect(newRun).toBeGreaterThan(close);

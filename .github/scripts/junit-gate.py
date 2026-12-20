@@ -12,6 +12,7 @@ gating flow passed, 1 otherwise.
 """
 import fnmatch
 import os
+import re
 import sys
 import xml.etree.ElementTree as ET
 
@@ -33,6 +34,21 @@ def config_list(flows_dir, key):
     return items
 
 
+def list_item(line):
+    """The value of a YAML block-list item line (`- new`, at any indentation), or None for any other line.
+    A quoted value loses its quotes; an unquoted one loses an inline ` # comment`, as YAML (and Maestro)
+    reads them: `  - new  # note` and `  - "new"` are both the tag `new`."""
+    item = line.strip()
+    if item != "-" and not item.startswith(("- ", "-\t")):
+        return None
+    value = item[1:].strip()
+    if value[:1] in ("'", '"'):
+        end = value.find(value[0], 1)
+        if end > 0:
+            return value[1:end]
+    return re.split(r"\s#", " " + value, maxsplit=1)[0].strip()
+
+
 def flow_tags(path):
     """The tags listed in a flow's header (before the first `---`)."""
     tags, in_tags = [], False
@@ -42,9 +58,14 @@ def flow_tags(path):
                 break
             if line.startswith("tags:"):
                 in_tags = True
-            elif in_tags and line.startswith("  - "):
-                tags.append(line[4:].strip())
-            elif in_tags and line.strip() and not line.startswith(" "):
+                continue
+            if not in_tags or not line.strip() or line.lstrip().startswith("#"):
+                continue
+            item = list_item(line)
+            if item is not None:
+                if item:
+                    tags.append(item)
+            elif not line[0].isspace():
                 in_tags = False
     return tags
 

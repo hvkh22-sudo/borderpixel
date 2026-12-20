@@ -134,7 +134,9 @@ find e2e/out-camera screenshots \( -name '03-1-camera-ready.png' -o -name '03-3-
 # passed, 6 to 11 runs (docs/plans/2026-12-13-e2e-gating-tally.md). Same step, order and state as those
 # runs, no retry. On iOS they gate too since 2026-12-16, 06-paywall-links since 2026-12-20 (ios-e2e.sh).
 echo "--- new flows (tag new, gating on Android)"
-if grep -qx '  - new' .maestro/*.yaml; then
+# Any flow with a `- new` list item (any indentation, quoted or with an inline # comment, as Maestro
+# reads tags; junit-gate.py reads them the same way).
+if grep -qE "^[[:space:]]*-[[:space:]]+[\"']?new[\"']?[[:space:]]*(#.*)?\$" .maestro/*.yaml; then
   if maestro test .maestro/ --include-tags new --format junit --output e2e/junit/new.xml --test-output-dir e2e/out-new; then
     echo "new flows: PASS"
     gate new-flows 0
