@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { decorative } from '../../components/a11y';
@@ -28,10 +28,11 @@ import {
 } from '../../features/recording/micCheckMemory';
 import { activePreset, applyPreset, getPreset, RECORDING_PRESETS, type PresetId } from '../../features/recording/presets';
 import { sampleLanguageOf } from '../../features/scripts/sample';
+import { countPauses } from '../../features/teleprompter/marks';
 import { suggestedTimedWpm } from '../../features/teleprompter/speakingRate';
 import { MAX_WPM, MIN_WPM, WPM_STEP } from '../../features/teleprompter/scrollModel';
 import { Teleprompter } from '../../features/teleprompter/Teleprompter';
-import { estimateSpeakingSeconds } from '../../features/voice-follow/text';
+import { countWords, speakingSecondsFromWords } from '../../features/voice-follow/text';
 import { canonicalSpeechLocale, speechLocaleName } from '../../features/settings/speechLocales';
 import { baseLanguage, formatDecimal, formatDuration, t, UI_LANGUAGES, type TKey } from '../../localization/i18n';
 import { track } from '../../services/analytics';
@@ -202,6 +203,11 @@ export default function Prepare() {
   // Compared with the live speech language: the note goes once the user changes it in Settings.
   const sampleMismatch = !!sampleLang && UI_LANGUAGES.includes(sampleLang) && sampleLang !== baseLanguage(speechLocale);
 
+  // Counted once per script, not on every render: each stepper tap re-renders this screen, and only
+  // the speed changes the estimate.
+  const scriptWords = useMemo(() => (script ? countWords(script.body) : 0), [script]);
+  const scriptPauses = useMemo(() => (script ? countPauses(script.body) : 0), [script]);
+
   const modeHint =
     mode === 'manual' ? t('prepare.modeManualHint') : mode === 'timed' ? t('prepare.modeTimedHint') : t('prepare.modeVoiceHint');
 
@@ -348,7 +354,7 @@ export default function Prepare() {
             max={MAX_WPM}
             step={WPM_STEP}
             onChange={(wpm) => setPrompter({ wpm })}
-            hint={script ? t('prepare.estimate', { duration: formatDuration(estimateSpeakingSeconds(script.body, prompter.wpm)) }) : undefined}
+            hint={script ? t('prepare.estimate', { duration: formatDuration(speakingSecondsFromWords(scriptWords, scriptPauses, prompter.wpm)) }) : undefined}
           />
         ) : null}
         {mode === 'timed' && learnedWpm != null && paceWpm != null ? (

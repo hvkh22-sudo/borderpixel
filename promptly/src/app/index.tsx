@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Redirect, router, useIsFocused } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -66,6 +66,12 @@ export default function Home() {
   useEffect(() => {
     if (data && firstRunHydrated) useFirstRun.getState().reconcile({ scripts: scriptCount, takes: takeCount });
   }, [data, firstRunHydrated, scriptCount, takeCount]);
+  // Each recent script's estimate reads its whole body: worked out once per load or pace change, not
+  // twice per script on every render (focus and blur re-render Home).
+  const durations = useMemo(
+    () => new Map(data?.scripts.map((s) => [s.id, `~${formatDuration(estimateSpeakingSeconds(s.body, paceWpm))}`])),
+    [data, paceWpm],
+  );
 
   // One screen and one script per tap, however fast the taps.
   const once = useSingleFlight();
@@ -194,7 +200,7 @@ export default function Home() {
               // The record shortcut sits beside the card, not inside it: a button nested in an accessible
               // card is unreachable for VoiceOver/TalkBack.
               <View key={s.id} style={styles.scriptRow}>
-                <Card testID="home-script-item" style={styles.flex} onPress={once(() => router.push(`/scripts/${s.id}`), 'open_script')} accessibilityLabel={`${s.title}, ~${formatDuration(estimateSpeakingSeconds(s.body, paceWpm))}`} accessibilityHint={t('a11y.openScriptHint')}>
+                <Card testID="home-script-item" style={styles.flex} onPress={once(() => router.push(`/scripts/${s.id}`), 'open_script')} accessibilityLabel={`${s.title}, ${durations.get(s.id)}`} accessibilityHint={t('a11y.openScriptHint')}>
                   <Text variant="headline" numberOfLines={1}>
                     {s.title}
                   </Text>
@@ -202,7 +208,7 @@ export default function Home() {
                     {s.body}
                   </Text>
                   <Text variant="caption" muted>
-                    ~{formatDuration(estimateSpeakingSeconds(s.body, paceWpm))}
+                    {durations.get(s.id)}
                   </Text>
                 </Card>
                 {s.body.trim() ? (
