@@ -86,6 +86,9 @@ export function foldForSearch(text: string): string {
     .toLocaleLowerCase();
 }
 
+/** Version rows kept per script, including the pinned oldest one. */
+export const MAX_STORED_VERSIONS = 30;
+
 const TITLE_COLLATOR = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 
 export class ScriptRepository {
@@ -207,11 +210,14 @@ export class ScriptRepository {
       'INSERT INTO script_versions (id, script_id, body, source, created_at) VALUES (?, ?, ?, ?, ?)',
       [v.id, scriptId, body, source, v.createdAt],
     );
-    // Keep the newest 30 versions per script.
+    // Keep at most MAX_STORED_VERSIONS per script: the oldest (the user's original text, which must
+    // stay restorable) plus the newest MAX_STORED_VERSIONS - 1.
     await this.deps.db.runAsync(
-      `DELETE FROM script_versions WHERE script_id = ? AND id NOT IN (
-         SELECT id FROM script_versions WHERE script_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 30)`,
-      [scriptId, scriptId],
+      `DELETE FROM script_versions WHERE script_id = ?
+         AND id <> (SELECT id FROM script_versions WHERE script_id = ? ORDER BY created_at ASC, rowid ASC LIMIT 1)
+         AND id NOT IN (
+           SELECT id FROM script_versions WHERE script_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?)`,
+      [scriptId, scriptId, scriptId, MAX_STORED_VERSIONS - 1],
     );
     return v;
   }

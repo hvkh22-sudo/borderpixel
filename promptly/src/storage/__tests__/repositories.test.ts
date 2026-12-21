@@ -149,6 +149,22 @@ describe('ScriptRepository', () => {
     expect(versions[0]!.body).toBe('v34');
   });
 
+  it('keeps the oldest version restorable when the history cap prunes', async () => {
+    const { scripts } = await setup();
+    const a = await scripts.create({ title: 't', body: 'original' });
+    // 16 AI applies, each writing a before_ai row and the applied draft (user edits in between).
+    for (let i = 0; i < 16; i++) {
+      await scripts.addVersion(a.id, i === 0 ? 'original' : `edited${i}`, 'before_ai');
+      await scripts.addVersion(a.id, `draft${i}`, 'improve');
+    }
+    const versions = await scripts.listVersions(a.id);
+    expect(versions).toHaveLength(30);
+    expect(versions[0]!.body).toBe('draft15');
+    expect(versions[versions.length - 1]).toMatchObject({ body: 'original', source: 'before_ai' });
+    // The newest 29 follow the pinned original.
+    expect(versions[versions.length - 2]!.body).toBe('draft1');
+  });
+
   it('derives titles from the first non-empty line', () => {
     expect(deriveTitle('\n\n  Hello world  \nmore', 'Untitled')).toBe('Hello world');
     expect(deriveTitle('', 'Untitled')).toBe('Untitled');
