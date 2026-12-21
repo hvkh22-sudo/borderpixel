@@ -1044,3 +1044,35 @@ describe('Captions editor: follow-ups (dirty state, cursors, timing panel, take 
     expect(screen.getByLabelText('End 0.1 seconds later').props.accessibilityState).toMatchObject({ disabled: true });
   });
 });
+
+describe('Captions editor: keyboard and safe area', () => {
+  type HostNode = { type: unknown; props: Record<string, unknown>; parent: HostNode | null };
+  const ancestors = (n: HostNode) => {
+    const out: HostNode[] = [];
+    for (let p = n.parent; p; p = p.parent) out.push(p);
+    return out;
+  };
+
+  it('keeps the edited caption and the Save footer above the keyboard and clear of the home indicator', async () => {
+    const r = await setupTake();
+    await mockRepos.recordings.saveCaptions(r.id, [{ id: 'c1', startMs: 0, endMs: 1000, text: 'hello' }], 'clean', 'lower');
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    await screen.findByDisplayValue('hello');
+
+    const footer = screen.getByTestId('captions-save') as unknown as HostNode;
+    const list = screen.getByTestId('captions-list') as unknown as HostNode;
+    // The list lets the keyboard be dragged away and keeps taps on the controls while it is up.
+    expect(list.props.keyboardDismissMode).toBe('interactive');
+    expect(list.props.keyboardShouldPersistTaps).toBe('handled');
+    // Like Screen: the list and the pinned footer sit in one keyboard-avoiding view, so the footer rides
+    // on top of the keyboard and the list shrinks with it (the last cues can scroll above it).
+    const avoider = screen.getByTestId('captions-keyboard') as unknown as HostNode;
+    expect(ancestors(footer)).toContain(avoider);
+    expect(ancestors(list)).toContain(avoider);
+    // The footer is padded by the bottom inset (home indicator / Android navigation bar).
+    const safe = ancestors(footer).find((n) => n.type === 'RNCSafeAreaView');
+    expect(safe?.props.edges).toMatchObject({ bottom: 'additive', left: 'additive', right: 'additive' });
+    expect(ancestors(avoider)).toContain(safe);
+  });
+});

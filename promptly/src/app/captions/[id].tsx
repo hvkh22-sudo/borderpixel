@@ -1,9 +1,22 @@
 import { useEvent } from 'expo';
 import { router, useLocalSearchParams } from 'expo-router';
-import { usePreventRemove } from 'expo-router/react-navigation';
+import { HeaderHeightContext, usePreventRemove } from 'expo-router/react-navigation';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, FlatList, Linking, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  AppState,
+  FlatList,
+  KeyboardAvoidingView,
+  Linking,
+  Platform,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '../../components/Button';
 import { DelayedLoading } from '../../components/DelayedLoading';
@@ -98,6 +111,8 @@ export default function CaptionsEditor() {
   useRecheckUntil(captionsSettled);
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors } = useTheme();
+  // The header grows with the text size, so offset the keyboard by its measured height (as Screen does).
+  const headerHeight = useContext(HeaderHeightContext) ?? 90;
   const speechLocale = useSettings((s) => s.speechLocale);
   const [rec, setRec] = useState<Recording | null>(null);
   // The take is gone (deleted, or a stale link): say so instead of a Generate button that does nothing.
@@ -556,128 +571,140 @@ export default function CaptionsEditor() {
   );
 
   return (
-    <View style={[styles.flex, { backgroundColor: colors.background }]}>
-      <FlatList
-        data={phase === 'ready' ? cues : []}
-        keyExtractor={(c) => c.id}
-        ListHeaderComponent={header}
-        contentContainerStyle={styles.list}
-        keyboardShouldPersistTaps="handled"
-        extraData={`${timingFor ?? ''}|${active?.id ?? ''}`}
-        renderItem={({ item, index }) => (
-          // Not one accessible element: on iOS that would hide the text field and the cue buttons
-          // from VoiceOver. The timestamp is its own "play from" button instead.
-          <View
-            testID="caption-cue"
-            style={[styles.cue, { backgroundColor: active?.id === item.id ? colors.primarySoft : colors.surface, borderColor: colors.border }]}
-          >
-            <View style={styles.cueRow}>
-              <Pressable
-                testID="caption-cue-seek"
-                accessibilityRole="button"
-                accessibilityLabel={t('a11y.cueSeek', { time: formatClock(item.startMs) })}
-                accessibilityState={{ selected: active?.id === item.id }}
-                onPress={() => {
-                  player.currentTime = item.startMs / 1000;
-                }}
-                style={styles.time}
-              >
-                <Text variant="caption" muted style={styles.timeText}>
-                  {formatClock(item.startMs)}
-                </Text>
-              </Pressable>
-              <TextInput
-                maxFontSizeMultiplier={MAX_FONT_SCALE}
-                value={item.text}
-                // Never shorter than the text already there: maxLength counts UTF-16 units, so a cue with
-                // emoji can fit two lines and still be longer, and Android cuts text past maxLength.
-                maxLength={Math.max(MAX_CUE_CHARS, item.text.length)}
-                onChangeText={(v) => editCues((c) => updateCueText(c, item.id, v), `text:${item.id}`)}
-                onSelectionChange={(e) => {
-                  cursorRef.current[item.id] = e.nativeEvent.selection.start;
-                }}
-                style={[styles.cueInput, { color: colors.text }, contentDirectionStyle(item.text)]}
-                multiline
-                accessibilityLabel={t('a11y.cueText', { n: index + 1, time: formatClock(item.startMs) })}
-              />
-            </View>
-            <View style={styles.cueActions}>
-              <IconButton
-                icon="timer-outline"
-                size={18}
-                label={t('captions.adjustTiming')}
-                color={timingFor === item.id ? colors.primary : undefined}
-                expanded={timingFor === item.id}
-                onPress={() => setTimingFor((open) => (open === item.id ? null : item.id))}
-              />
-              <IconButton
-                icon="cut-outline"
-                size={18}
-                label={t('captions.split')}
-                accessibilityHint={t('captions.splitHint')}
-                onPress={() => {
-                  const cursor = cursorRef.current[item.id];
-                  delete cursorRef.current[item.id];
-                  editCues((c) => splitCueAtCursor(c, item.id, cursor));
-                }}
-              />
-              <IconButton
-                icon="git-merge-outline"
-                size={18}
-                label={t('captions.merge')}
-                disabled={!canMergeWithNext(cues, item.id)}
-                onPress={() => {
-                  forgetCursors(item.id, cues[index + 1]?.id);
-                  editCues((c) => mergeWithNext(c, item.id));
-                }}
-              />
-              <IconButton
-                icon="trash-outline"
-                size={18}
-                label={t('captions.deleteCue')}
-                onPress={() => {
-                  forgetCursors(item.id);
-                  editCues((c) => deleteCue(c, item.id));
-                }}
-              />
-            </View>
-            {timingFor === item.id ? (
-              <View style={styles.timingRow}>
-                {(['start', 'end'] as const).map((edge) => (
-                  <View key={edge} style={styles.nudgeGroup}>
-                    <Text variant="caption" accessibilityLiveRegion="polite" style={styles.timeText}>
-                      {t(edge === 'start' ? 'captions.cueStart' : 'captions.cueEnd', { time: formatCueTime(edge === 'start' ? item.startMs : item.endMs) })}
-                    </Text>
-                    <IconButton
-                      icon="play-back"
-                      size={18}
-                      iconStyle={flipInRtl()}
-                      label={t(edge === 'start' ? 'a11y.startEarlier' : 'a11y.endEarlier')}
-                      disabled={!canNudgeCue(cues, index, edge, -NUDGE_STEP_MS, takeMs)}
-                      onPress={() => nudge(item.id, edge, -NUDGE_STEP_MS)}
-                    />
-                    <IconButton
-                      icon="play-forward"
-                      size={18}
-                      iconStyle={flipInRtl()}
-                      label={t(edge === 'start' ? 'a11y.startLater' : 'a11y.endLater')}
-                      disabled={!canNudgeCue(cues, index, edge, NUDGE_STEP_MS, takeMs)}
-                      onPress={() => nudge(item.id, edge, NUDGE_STEP_MS)}
-                    />
-                  </View>
-                ))}
+    // Like Screen: the bottom inset keeps the footer off the home indicator / Android navigation bar
+    // (edge-to-edge), and the list plus the pinned footer avoid the keyboard together, so the footer
+    // rides on top of it and the cue being edited (even the last one) can scroll above it.
+    <SafeAreaView edges={['bottom', 'left', 'right']} style={[styles.flex, { backgroundColor: colors.background }]}>
+      <KeyboardAvoidingView
+        testID="captions-keyboard"
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={headerHeight}
+      >
+        <FlatList
+          testID="captions-list"
+          data={phase === 'ready' ? cues : []}
+          keyExtractor={(c) => c.id}
+          ListHeaderComponent={header}
+          contentContainerStyle={styles.list}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          extraData={`${timingFor ?? ''}|${active?.id ?? ''}`}
+          renderItem={({ item, index }) => (
+            // Not one accessible element: on iOS that would hide the text field and the cue buttons
+            // from VoiceOver. The timestamp is its own "play from" button instead.
+            <View
+              testID="caption-cue"
+              style={[styles.cue, { backgroundColor: active?.id === item.id ? colors.primarySoft : colors.surface, borderColor: colors.border }]}
+            >
+              <View style={styles.cueRow}>
+                <Pressable
+                  testID="caption-cue-seek"
+                  accessibilityRole="button"
+                  accessibilityLabel={t('a11y.cueSeek', { time: formatClock(item.startMs) })}
+                  accessibilityState={{ selected: active?.id === item.id }}
+                  onPress={() => {
+                    player.currentTime = item.startMs / 1000;
+                  }}
+                  style={styles.time}
+                >
+                  <Text variant="caption" muted style={styles.timeText}>
+                    {formatClock(item.startMs)}
+                  </Text>
+                </Pressable>
+                <TextInput
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
+                  value={item.text}
+                  // Never shorter than the text already there: maxLength counts UTF-16 units, so a cue with
+                  // emoji can fit two lines and still be longer, and Android cuts text past maxLength.
+                  maxLength={Math.max(MAX_CUE_CHARS, item.text.length)}
+                  onChangeText={(v) => editCues((c) => updateCueText(c, item.id, v), `text:${item.id}`)}
+                  onSelectionChange={(e) => {
+                    cursorRef.current[item.id] = e.nativeEvent.selection.start;
+                  }}
+                  style={[styles.cueInput, { color: colors.text }, contentDirectionStyle(item.text)]}
+                  multiline
+                  accessibilityLabel={t('a11y.cueText', { n: index + 1, time: formatClock(item.startMs) })}
+                />
               </View>
-            ) : null}
+              <View style={styles.cueActions}>
+                <IconButton
+                  icon="timer-outline"
+                  size={18}
+                  label={t('captions.adjustTiming')}
+                  color={timingFor === item.id ? colors.primary : undefined}
+                  expanded={timingFor === item.id}
+                  onPress={() => setTimingFor((open) => (open === item.id ? null : item.id))}
+                />
+                <IconButton
+                  icon="cut-outline"
+                  size={18}
+                  label={t('captions.split')}
+                  accessibilityHint={t('captions.splitHint')}
+                  onPress={() => {
+                    const cursor = cursorRef.current[item.id];
+                    delete cursorRef.current[item.id];
+                    editCues((c) => splitCueAtCursor(c, item.id, cursor));
+                  }}
+                />
+                <IconButton
+                  icon="git-merge-outline"
+                  size={18}
+                  label={t('captions.merge')}
+                  disabled={!canMergeWithNext(cues, item.id)}
+                  onPress={() => {
+                    forgetCursors(item.id, cues[index + 1]?.id);
+                    editCues((c) => mergeWithNext(c, item.id));
+                  }}
+                />
+                <IconButton
+                  icon="trash-outline"
+                  size={18}
+                  label={t('captions.deleteCue')}
+                  onPress={() => {
+                    forgetCursors(item.id);
+                    editCues((c) => deleteCue(c, item.id));
+                  }}
+                />
+              </View>
+              {timingFor === item.id ? (
+                <View style={styles.timingRow}>
+                  {(['start', 'end'] as const).map((edge) => (
+                    <View key={edge} style={styles.nudgeGroup}>
+                      <Text variant="caption" accessibilityLiveRegion="polite" style={styles.timeText}>
+                        {t(edge === 'start' ? 'captions.cueStart' : 'captions.cueEnd', { time: formatCueTime(edge === 'start' ? item.startMs : item.endMs) })}
+                      </Text>
+                      <IconButton
+                        icon="play-back"
+                        size={18}
+                        iconStyle={flipInRtl()}
+                        label={t(edge === 'start' ? 'a11y.startEarlier' : 'a11y.endEarlier')}
+                        disabled={!canNudgeCue(cues, index, edge, -NUDGE_STEP_MS, takeMs)}
+                        onPress={() => nudge(item.id, edge, -NUDGE_STEP_MS)}
+                      />
+                      <IconButton
+                        icon="play-forward"
+                        size={18}
+                        iconStyle={flipInRtl()}
+                        label={t(edge === 'start' ? 'a11y.startLater' : 'a11y.endLater')}
+                        disabled={!canNudgeCue(cues, index, edge, NUDGE_STEP_MS, takeMs)}
+                        onPress={() => nudge(item.id, edge, NUDGE_STEP_MS)}
+                      />
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+            </View>
+          )}
+        />
+        {phase === 'ready' ? (
+          <View style={[styles.footer, styles.footerRow, { borderTopColor: colors.border }]}>
+            <IconButton testID="captions-undo" icon="arrow-undo" iconStyle={flipInRtl()} label={t('captions.undo')} disabled={history.past.length === 0} onPress={undo} />
+            <Button testID="captions-save" label={t('captions.save')} onPress={() => once(save, 'save_captions')()} style={styles.flex} />
           </View>
-        )}
-      />
-      {phase === 'ready' ? (
-        <View style={[styles.footer, styles.footerRow, { borderTopColor: colors.border }]}>
-          <IconButton testID="captions-undo" icon="arrow-undo" iconStyle={flipInRtl()} label={t('captions.undo')} disabled={history.past.length === 0} onPress={undo} />
-          <Button testID="captions-save" label={t('captions.save')} onPress={() => once(save, 'save_captions')()} style={styles.flex} />
-        </View>
-      ) : null}
-    </View>
+        ) : null}
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 
