@@ -448,6 +448,85 @@ describe('RecordingSession', () => {
     expect(h.status()).toBe('ready');
   });
 
+  // A camera error that ends a take with nothing saved must offer the camera "Try again" (which
+  // remounts the camera), not a Retry that waits in 'preparing' for a camera that never starts.
+  it('a camera error while the recorder is starting ends in camera_unavailable, and Try again recovers', async () => {
+    const h = setup({ manualCreate: true });
+    const p = h.session.start(manual);
+    await flush();
+    h.session.cameraError();
+    h.session.cameraStopped(); // iOS fires onStopped together with onError
+    h.create(0).resolve(h.rec(0));
+    await p;
+    expect(h.rec(0).onFinished).toBeUndefined(); // never started
+    expect(h.session.hasActiveTake).toBe(false);
+    expect(h.session.getState()).toMatchObject({ status: 'unrecoverableFailure', error: 'camera_unavailable' });
+    h.session.retry(); // not offered here; must not move the screen to a dead 'preparing'
+    expect(h.status()).toBe('unrecoverableFailure');
+    h.session.retryCamera();
+    expect(h.status()).toBe('preparing');
+    h.session.cameraStarted();
+    expect(h.status()).toBe('ready');
+  });
+
+  it('a camera error while startRecording is pending, then a rejected start, ends in camera_unavailable', async () => {
+    const h = setup();
+    const p = h.session.start(manual);
+    await flush();
+    h.session.cameraError();
+    h.rec(0).started.reject(new Error('session stopped'));
+    await p;
+    expect(h.session.getState()).toMatchObject({ status: 'unrecoverableFailure', error: 'camera_unavailable' });
+    expect(h.deps.onFailure).toHaveBeenCalledWith('camera_unavailable');
+  });
+
+  it('a camera error mid-take with nothing written ends in camera_unavailable, and Try again recovers', async () => {
+    const h = setup();
+    const rec = await startRecording(h);
+    h.session.cameraError();
+    h.session.cameraStopped();
+    await flush();
+    expect(rec.stopCalls).toBe(1);
+    rec.onError?.(new Error('session stopped')); // fileSize 0: nothing to salvage
+    await flush();
+    expect(h.finalize).not.toHaveBeenCalled();
+    expect(h.session.hasActiveTake).toBe(false);
+    expect(h.session.getState()).toMatchObject({ status: 'unrecoverableFailure', error: 'camera_unavailable', partialFilePath: null });
+    h.session.retryCamera();
+    expect(h.status()).toBe('preparing');
+    h.session.cameraStarted();
+    expect(h.status()).toBe('ready');
+  });
+
+  it('Retry after a failure while the camera is not running offers the camera Try again instead of waiting', async () => {
+    const h = setup({ finalize: () => Promise.reject(new Error('disk')) });
+    const rec = await startRecording(h);
+    h.files.set(rec.filePath, 4_000_000);
+    h.session.cameraError();
+    h.session.cameraStopped();
+    await flush();
+    rec.finish();
+    await flush();
+    // The take's file was written: kept, reported as today.
+    expect(h.session.getState()).toMatchObject({ status: 'recoverableFailure', error: 'write_failed', partialFilePath: rec.filePath });
+    h.session.retry();
+    expect(h.session.getState()).toMatchObject({ status: 'unrecoverableFailure', error: 'camera_unavailable', partialFilePath: null });
+    h.session.cameraStarted(); // the camera came back by itself
+    expect(h.status()).toBe('ready');
+  });
+
+  it('a camera that restarted after an error no longer turns a failed start into camera_unavailable', async () => {
+    const h = setup();
+    h.session.cameraError();
+    h.session.cameraStarted();
+    expect(h.status()).toBe('ready');
+    const p = h.session.start(manual);
+    await flush();
+    h.rec(0).started.reject(new Error('boom'));
+    await p;
+    expect(h.session.getState()).toMatchObject({ status: 'recoverableFailure', error: 'unknown' });
+  });
+
   it('prepare goes straight to ready when the camera already runs', () => {
     const h = setup();
     h.session.dispatch({ type: 'DISCARD' });

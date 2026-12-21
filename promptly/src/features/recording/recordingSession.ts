@@ -131,6 +131,8 @@ export class RecordingSession {
   private listeners = new Set<() => void>();
   private take: Take | null = null;
   private cameraRunning = false;
+  /** The camera reported an error and has not started since: a take that ends unsaved needs a camera remount. */
+  private cameraFailed = false;
   private disposed = false;
   private timeouts: SessionTimeouts;
 
@@ -174,12 +176,17 @@ export class RecordingSession {
   /** Retry after a recoverable failure. The camera may already be running (no new onStarted). */
   retry(): void {
     if (this.take) return;
+    if (this.state.status !== 'previewable' && this.state.status !== 'recoverableFailure') return;
     this.dispatch({ type: 'RETRY' });
     if (this.cameraRunning) this.dispatch({ type: 'CAMERA_READY' });
+    // No running camera (it errored or stopped): 'preparing' would wait for an onStarted that may never
+    // come. Offer the camera "Try again", which remounts it; cameraStarted() still recovers by itself.
+    else this.dispatch({ type: 'FAILED', error: 'camera_unavailable' });
   }
 
   cameraStarted(): void {
     this.cameraRunning = true;
+    this.cameraFailed = false;
     // The camera came back after an error with no take running (another app released it): ready again.
     if (!this.take && this.state.status === 'unrecoverableFailure' && this.state.error === 'camera_unavailable') {
       this.dispatch({ type: 'PREPARE' });
@@ -191,6 +198,7 @@ export class RecordingSession {
   retryCamera(): void {
     if (this.take || this.state.error !== 'camera_unavailable') return;
     this.cameraRunning = false;
+    this.cameraFailed = false;
     this.dispatch({ type: 'PREPARE' });
   }
 
@@ -201,15 +209,17 @@ export class RecordingSession {
   /**
    * Camera session error. During a take: stop and save what was recorded
    * (the recorder reports finished or error; both paths keep the file).
-   * Otherwise the camera is unusable.
+   * Otherwise the camera is unusable. Either way the camera is no longer running: a take that
+   * ends without a saved file reports camera_unavailable (see unsavedTakeError()).
    */
   cameraError(): void {
+    this.cameraRunning = false;
+    this.cameraFailed = true;
     if (this.take) {
       void this.stop('interrupted');
       return;
     }
     if (this.state.status === 'countdown') this.dispatch({ type: 'CANCEL_COUNTDOWN' });
-    this.cameraRunning = false;
     this.dispatch({ type: 'FAILED', error: 'camera_unavailable' });
   }
 
@@ -255,14 +265,15 @@ export class RecordingSession {
     } catch (e) {
       this.deps.log?.('createRecorder failed', e);
       this.endTake(take);
-      this.dispatch({ type: 'FAILED', error: 'unknown' });
-      this.deps.onFailure?.('unknown');
+      this.failUnsavedTake();
       return;
     }
     if (take.stopRequested || this.disposed) {
       // Nothing was recorded yet: abandon quietly (the recorder was never started).
       this.endTake(take);
       this.dispatch({ type: 'START_ABORTED' });
+      // Stopped by a camera error: 'ready' on a dead camera would accept Record and do nothing.
+      if (this.cameraFailed) this.dispatch({ type: 'FAILED', error: 'camera_unavailable' });
       return;
     }
     take.recorder = recorder;
@@ -277,8 +288,7 @@ export class RecordingSession {
       if (take.phase === 'settled') return;
       take.phase = 'settled';
       this.endTake(take);
-      this.dispatch({ type: 'FAILED', error: 'unknown' });
-      this.deps.onFailure?.('unknown');
+      this.failUnsavedTake();
       return;
     }
     if (take.phase !== 'starting') return; // finished/failed before the start promise resolved
@@ -402,7 +412,18 @@ export class RecordingSession {
     }
     await this.stopVoiceFollow(take);
     this.endTake(take);
-    this.dispatch({ type: 'FAILED', error: 'unknown', partialFilePath: null });
+    this.dispatch({ type: 'FAILED', error: this.unsavedTakeError(), partialFilePath: null });
+  }
+
+  /** A take ended with nothing saved: after a camera error the camera must be remounted, not retried. */
+  private unsavedTakeError(): RecordingErrorCode {
+    return this.cameraFailed ? 'camera_unavailable' : 'unknown';
+  }
+
+  private failUnsavedTake(): void {
+    const error = this.unsavedTakeError();
+    this.dispatch({ type: 'FAILED', error });
+    this.deps.onFailure?.(error);
   }
 
   private async complete(take: Take, path: string, finishedAt: number, salvaged: boolean): Promise<void> {
