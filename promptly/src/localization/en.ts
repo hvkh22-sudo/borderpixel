@@ -123,6 +123,7 @@ export const en = {
     newScript: 'New script',
     deleted: 'Script deleted',
     duplicated: 'Copy created',
+    restored: 'Script restored',
     favorite: 'Favorite',
     unfavorite: 'Remove favorite',
     moreActions: 'More actions',

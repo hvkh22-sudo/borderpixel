@@ -143,6 +143,7 @@ export const ar: Strings = {
     newScript: 'نص جديد',
     deleted: 'تم حذف النص',
     duplicated: 'تم إنشاء نسخة',
+    restored: 'تمت استعادة النص',
     favorite: 'إضافة إلى المفضّلة',
     unfavorite: 'إزالة من المفضّلة',
     moreActions: 'إجراءات أخرى',

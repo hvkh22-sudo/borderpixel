@@ -141,6 +141,7 @@ export const fr: Strings = {
     newScript: 'Nouveau script',
     deleted: 'Script supprimé',
     duplicated: 'Copie créée',
+    restored: 'Script restauré',
     favorite: 'Ajouter aux favoris',
     unfavorite: 'Retirer des favoris',
     moreActions: 'Plus d’actions',

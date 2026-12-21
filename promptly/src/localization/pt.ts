@@ -137,6 +137,7 @@ export const pt: Strings = {
     newScript: 'Novo roteiro',
     deleted: 'Roteiro excluído',
     duplicated: 'Cópia criada',
+    restored: 'Roteiro restaurado',
     favorite: 'Favoritar',
     unfavorite: 'Remover dos favoritos',
     moreActions: 'Mais ações',

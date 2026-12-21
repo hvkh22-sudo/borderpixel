@@ -139,6 +139,7 @@ export const es: Strings = {
     newScript: 'Nuevo guion',
     deleted: 'Guion eliminado',
     duplicated: 'Copia creada',
+    restored: 'Guion restaurado',
     favorite: 'Agregar a favoritos',
     unfavorite: 'Quitar de favoritos',
     moreActions: 'Más acciones',

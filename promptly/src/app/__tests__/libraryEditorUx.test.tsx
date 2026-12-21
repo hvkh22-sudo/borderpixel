@@ -193,6 +193,39 @@ describe('Duplicate in the Favorites filter', () => {
   });
 });
 
+// Undo unmounts the snackbar (and its Android live region) under the user's focus, so the restore
+// is announced on both platforms.
+describe('Library Undo after delete', () => {
+  const deleteThenUndo = async (os: 'ios' | 'android') => {
+    jest.replaceProperty(Platform, 'OS', os);
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    const s = await mockRepos.scripts.create({ title: 'Keeper', body: 'Hello there' });
+    await renderScreen(<Library />);
+    await fireEvent(await screen.findByTestId('library-script-item'), 'accessibilityAction', { nativeEvent: { actionName: 'delete' } });
+    await waitFor(async () => expect(await mockRepos.scripts.get(s.id)).toBeNull());
+    announce.mockClear();
+    return { announce, s };
+  };
+
+  it.each(['ios', 'android'] as const)('%s: announces the restore', async (os) => {
+    const { announce, s } = await deleteThenUndo(os);
+    await fireEvent.press(await screen.findByTestId('library-undo'));
+    await waitFor(() => expect(announce).toHaveBeenCalledWith('Script restored'));
+    expect(await mockRepos.scripts.get(s.id)).toMatchObject({ title: 'Keeper' });
+    expect(screen.queryByTestId('library-undo-snackbar')).toBeNull();
+  });
+
+  it('says nothing when the restore fails', async () => {
+    const { announce } = await deleteThenUndo('android');
+    const { Alert } = require('react-native');
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    jest.spyOn(mockRepos.scripts, 'restore').mockRejectedValueOnce(new Error('disk'));
+    await fireEvent.press(await screen.findByTestId('library-undo'));
+    await waitFor(() => expect(alert).toHaveBeenCalled());
+    expect(announce).not.toHaveBeenCalledWith('Script restored');
+  });
+});
+
 describe('Editor paste with an empty clipboard', () => {
   it('says the clipboard is empty and changes nothing', async () => {
     const s = await mockRepos.scripts.create({ title: 'Draft', body: 'Hello there' });

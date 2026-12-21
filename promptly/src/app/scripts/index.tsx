@@ -438,6 +438,9 @@ export default function Library() {
               act(async (r) => {
                 await r.scripts.restore(undoId);
                 setUndoId(null);
+                // The snackbar (and its Android live region) unmounts under the user's focus, so
+                // both platforms are told. Skipped when the restore throws.
+                announce(t('library.restored'), 'all');
               })
             }
           />

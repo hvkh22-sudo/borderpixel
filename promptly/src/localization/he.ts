@@ -141,6 +141,7 @@ export const he: Strings = {
     newScript: 'תסריט חדש',
     deleted: 'התסריט נמחק',
     duplicated: 'נוצר עותק',
+    restored: 'התסריט שוחזר',
     favorite: 'הוספה למועדפים',
     unfavorite: 'הסרה מהמועדפים',
     moreActions: 'פעולות נוספות',
