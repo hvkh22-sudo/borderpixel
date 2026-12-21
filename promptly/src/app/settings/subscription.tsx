@@ -67,6 +67,7 @@ export default function Subscription() {
       }
       const a = deriveAccess(info);
       useAccess.getState().setAccess(a);
+      if (a.isPro) useAccess.getState().markProGranted();
       track({ name: 'purchase_restored', found: a.isPro });
       setMessage(a.isPro ? t('paywall.restored') : t('paywall.nothingToRestore'));
     } catch (e) {

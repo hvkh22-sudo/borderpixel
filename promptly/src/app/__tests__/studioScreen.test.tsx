@@ -170,6 +170,7 @@ describe('Studio results and quota (bug hunt round 3)', () => {
     const { useAccess } = require('../../state/access');
     const { FREE_ACCESS } = require('../../features/monetization/entitlements');
     useAccess.getState().setAccess(FREE_ACCESS);
+    useAccess.setState({ proGrantedAt: null });
   });
 
   it('a hook with no alternatives still offers "Use this opening" for the returned hook', async () => {
@@ -236,6 +237,49 @@ describe('Studio results and quota (bug hunt round 3)', () => {
     await fireEvent.press(screen.getByLabelText('Generate'));
     expect(await screen.findByText(/one-time AI script credits included with Promptly Lifetime/)).toBeTruthy();
     expect(router.push).not.toHaveBeenCalled();
+  });
+
+  // Bug hunt: the server keeps a free entitlement for 30 s after a 402. A user who bought Pro from the
+  // quota paywall and retried at once got quota_exceeded again and was told the allowance was used up.
+  const SUBSCRIBER = { isPro: true, source: 'subscription', productId: 'promptly_pro_monthly', expiresAt: '2027-01-20T00:00:00Z', willRenew: true, billingIssue: false };
+  const quotaAfterGrant = async (access: object, grantedAgoMs: number | null) => {
+    const { useAccess } = require('../../state/access');
+    useAccess.getState().setAccess(access);
+    useAccess.setState({ proGrantedAt: grantedAgoMs === null ? null : Date.now() - grantedAgoMs });
+    const { AiError } = jest.requireActual('../../services/ai');
+    mockRunStudio.mockRejectedValue(new AiError('quota_exceeded'));
+    const Studio = require('../studio').default;
+    await renderScreen(<Studio />);
+    await fireEvent.changeText(screen.getByLabelText('What is the video about?'), 'Something');
+    await fireEvent.press(screen.getByLabelText('Generate'));
+  };
+
+  it('a quota error right after buying Pro says the plan is activating, with no paywall', async () => {
+    await quotaAfterGrant(SUBSCRIBER, 5_000);
+    expect(await screen.findByText('Your Pro plan is activating. Try again in a moment.')).toBeTruthy();
+    expect(screen.queryByText(/renew at the start of next month/)).toBeNull();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('a quota error right after restoring Lifetime also says the plan is activating', async () => {
+    await quotaAfterGrant({ isPro: true, source: 'lifetime', productId: 'promptly_lifetime', expiresAt: null, willRenew: false, billingIssue: false }, 30_000);
+    expect(await screen.findByText('Your Pro plan is activating. Try again in a moment.')).toBeTruthy();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('a quota error more than a minute after buying keeps the used-up message', async () => {
+    await quotaAfterGrant(SUBSCRIBER, 61_000);
+    expect(await screen.findByText(/renew at the start of next month/)).toBeTruthy();
+    expect(screen.queryByText('Your Pro plan is activating. Try again in a moment.')).toBeNull();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('a free user (access not Pro) still gets the paywall even with a recent grant time', async () => {
+    const { FREE_ACCESS } = require('../../features/monetization/entitlements');
+    await quotaAfterGrant(FREE_ACCESS, 5_000);
+    expect(await screen.findByText('You’ve used your AI requests for now.')).toBeTruthy();
+    expect(screen.queryByText('Your Pro plan is activating. Try again in a moment.')).toBeNull();
+    expect(router.push).toHaveBeenCalledWith('/paywall?trigger=general');
   });
 
   it('a daily AI cap says it resets tomorrow (not "wait a moment"), with no paywall', async () => {

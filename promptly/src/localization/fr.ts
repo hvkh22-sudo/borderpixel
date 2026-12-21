@@ -236,6 +236,7 @@ export const fr: Strings = {
       quota_exceeded: 'Vous avez utilisé toutes vos requêtes IA pour le moment.',
       quota_exceeded_lifetime: 'Vous avez utilisé les crédits de script IA inclus avec Promptly à vie (non renouvelables).',
       quota_exceeded_monthly: 'Vous avez utilisé les requêtes IA de ce mois-ci. Elles se renouvellent au début du mois prochain.',
+      activating: 'Votre formule Pro est en cours d’activation. Réessayez dans un instant.',
       rate_limited: 'Trop de requêtes. Patientez un instant.',
       daily_limit: 'Limite IA quotidienne atteinte. Elle sera réinitialisée demain.',
       unauthorized: 'Impossible de vérifier cet appareil. Réessayez plus tard.',

@@ -29,7 +29,7 @@ import { track } from '../services/analytics';
 import { config } from '../services/config';
 import { getRepositories } from '../services/db';
 import { logDiagnostic } from '../services/diagnosticsLog';
-import { useAccess } from '../state/access';
+import { proJustGranted, useAccess } from '../state/access';
 import { useFirstRun } from '../state/firstRun';
 import { useSettings } from '../state/settings';
 import { deriveTitle, type Script, type ScriptVersionRow } from '../storage/repositories';
@@ -127,9 +127,19 @@ export default function Studio() {
       // Only a free user is sent to the paywall. A Lifetime owner's AI credits are one-time and there is
       // nothing more to sell; a subscriber's allowance renews monthly, and the paywall would only offer
       // Lifetime, which swaps that allowance for the one-time grant.
+      // Right after a purchase or restore the AI server can still see Free (it caches that for 30 s
+      // after a 402): say the plan is activating instead of "used up", and sell nothing.
       const source = useAccess.getState().access.source;
       const quotaKey: TKey | null =
-        code !== 'quota_exceeded' ? null : source === 'lifetime' ? 'studio.errors.quota_exceeded_lifetime' : source === 'subscription' ? 'studio.errors.quota_exceeded_monthly' : null;
+        code !== 'quota_exceeded'
+          ? null
+          : proJustGranted()
+            ? 'studio.errors.activating'
+            : source === 'lifetime'
+              ? 'studio.errors.quota_exceeded_lifetime'
+              : source === 'subscription'
+                ? 'studio.errors.quota_exceeded_monthly'
+                : null;
       setError(t(quotaKey ?? (`studio.errors.${code}` as TKey)));
       track({ name: 'ai_request', tool, ok: false });
       if (code === 'quota_exceeded' && quotaKey === null) oncePaywall(() => router.push('/paywall?trigger=general'), 'open_paywall')();

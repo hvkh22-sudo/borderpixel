@@ -30,7 +30,7 @@ beforeEach(() => {
   mockVoiceFollowOk = true;
   mockAiOn = false;
   mockManage.mockResolvedValue(undefined);
-  useAccess.setState({ access: FREE_ACCESS, loaded: true, usage: { voiceFollowSessionsUsed: 3 } });
+  useAccess.setState({ access: FREE_ACCESS, loaded: true, usage: { voiceFollowSessionsUsed: 3 }, proGrantedAt: null });
 });
 
 describe('Subscription screen', () => {
@@ -83,6 +83,8 @@ describe('Subscription screen', () => {
     expect(useAccess.getState().access).toMatchObject({ isPro: true, source: 'subscription' });
     expect(screen.getByText('Pro')).toBeTruthy();
     expect(mockTrack).toHaveBeenCalledWith({ name: 'purchase_restored', found: true });
+    // AI Studio reads this to say "activating" while the AI server still sees Free.
+    expect(useAccess.getState().proGrantedAt).not.toBeNull();
   });
 
   it('says nothing was found, and that purchases could not be checked when the store fails', async () => {
@@ -90,6 +92,7 @@ describe('Subscription screen', () => {
     await renderScreen(<Subscription />);
     await fireEvent.press(screen.getByTestId('subscription-restore'));
     expect(await screen.findByTestId('subscription-message')).toHaveTextContent('No previous purchases found');
+    expect(useAccess.getState().proGrantedAt).toBeNull();
 
     const err = new Error('network');
     mockRestore.mockRejectedValue(err);

@@ -130,7 +130,9 @@ export default function Paywall() {
     if (res.status !== 'purchased') track({ name: 'purchase_failed', product: selected, reason: res.status });
     if (res.status === 'purchased') {
       gotProRef.current = true;
-      useAccess.getState().setAccess(deriveAccess(res.info));
+      const granted = deriveAccess(res.info);
+      useAccess.getState().setAccess(granted);
+      if (granted.isPro) useAccess.getState().markProGranted();
       track({ name: 'purchase_completed', product: selected });
       if (mountedRef.current) router.back();
     } else if (res.status === 'pending') setMessage(t('paywall.pending'));
@@ -155,6 +157,7 @@ export default function Paywall() {
       track({ name: 'purchase_restored', found: a.isPro });
       if (a.isPro) {
         gotProRef.current = true;
+        useAccess.getState().markProGranted();
         // Pro is back: this paywall would only sell what the user owns. Announced here because the
         // screen closes before a message on it could be read (TalkBack has no live region left).
         if (mountedRef.current) {

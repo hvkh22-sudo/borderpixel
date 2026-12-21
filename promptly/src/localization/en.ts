@@ -218,6 +218,7 @@ export const en = {
       quota_exceeded: 'You’ve used your AI requests for now.',
       quota_exceeded_lifetime: 'You’ve used the one-time AI script credits included with Promptly Lifetime.',
       quota_exceeded_monthly: 'You’ve used this month’s AI requests. They renew at the start of next month.',
+      activating: 'Your Pro plan is activating. Try again in a moment.',
       rate_limited: 'Too many requests. Please wait a moment.',
       daily_limit: 'Daily AI limit reached. It resets tomorrow.',
       unauthorized: 'Couldn’t verify this device. Please try again later.',

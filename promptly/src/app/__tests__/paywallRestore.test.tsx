@@ -34,6 +34,7 @@ const info = (active: Record<string, { isActive: boolean; productIdentifier: str
 beforeEach(() => {
   jest.clearAllMocks();
   useAccess.getState().setAccess(FREE_ACCESS);
+  useAccess.setState({ proGrantedAt: null });
   mockFetchPackages.mockResolvedValue({ monthly, annual: null, lifetime });
 });
 
@@ -146,5 +147,35 @@ describe('Paywall benefits', () => {
     await screen.findByLabelText('Monthly, $4.99/month');
     expect(screen.getByText('Unlimited Voice Follow')).toBeTruthy();
     expect(screen.queryByText('All caption styles + word highlighting')).toBeNull();
+  });
+});
+
+// Studio tells a just-upgraded user the plan is activating (the AI server can still see Free briefly),
+// so the paywall records when a purchase or restore granted Pro in this session.
+describe('Paywall records when Pro was granted', () => {
+  const proInfo = info({ pro: { isActive: true, productIdentifier: 'promptly_pro_monthly', willRenew: true, expirationDate: null } });
+
+  it('after a purchase', async () => {
+    const { purchase } = require('../../services/purchases');
+    (purchase as jest.Mock).mockResolvedValue({ status: 'purchased', info: proInfo });
+    await renderScreen(<Paywall />);
+    await screen.findByLabelText('Monthly, $4.99/month');
+    const before = Date.now();
+    await fireEvent.press(screen.getByTestId('paywall-subscribe'));
+    await waitFor(() => expect(useAccess.getState().proGrantedAt).not.toBeNull());
+    expect(useAccess.getState().proGrantedAt).toBeGreaterThanOrEqual(before);
+  });
+
+  it('after a restore that found Pro, and not after one that found nothing', async () => {
+    mockRestore.mockResolvedValue(info({}));
+    await renderScreen(<Paywall />);
+    await screen.findByLabelText('Monthly, $4.99/month');
+    await fireEvent.press(screen.getByTestId('paywall-restore'));
+    await screen.findByTestId('paywall-message');
+    expect(useAccess.getState().proGrantedAt).toBeNull();
+
+    mockRestore.mockResolvedValue(proInfo);
+    await fireEvent.press(screen.getByTestId('paywall-restore'));
+    await waitFor(() => expect(useAccess.getState().proGrantedAt).not.toBeNull());
   });
 });

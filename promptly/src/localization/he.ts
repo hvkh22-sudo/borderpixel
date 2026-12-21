@@ -236,6 +236,7 @@ export const he: Strings = {
       quota_exceeded: 'ניצלתם את בקשות ה-AI לבינתיים.',
       quota_exceeded_lifetime: 'ניצלתם את הקרדיטים החד-פעמיים ל-AI לתסריטים שכלולים ב-Promptly לכל החיים.',
       quota_exceeded_monthly: 'ניצלתם את בקשות ה-AI של החודש. הן מתחדשות בתחילת החודש הבא.',
+      activating: 'תוכנית ה-Pro בהפעלה. אפשר לנסות שוב בעוד רגע.',
       rate_limited: 'יותר מדי בקשות. המתינו רגע.',
       daily_limit: 'הגעתם למגבלת ה-AI היומית. היא תתאפס מחר.',
       unauthorized: 'לא הצלחנו לאמת את המכשיר. נסו שוב מאוחר יותר.',
