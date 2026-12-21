@@ -120,6 +120,9 @@ export default function Paywall() {
   // Lifetime package): say purchases are unavailable and offer Retry, as for an empty offering.
   const nothingToOffer = !!packages && options.length === 0 && (plan.showSubscriptions || plan.showLifetime);
   const unavailable = loadFailed || nothingToOffer;
+  // The text below is a live region for TalkBack; VoiceOver hears it through this. null while Retry
+  // reloads (the text unmounts), so a repeat failure is announced again.
+  useAnnounce(unavailable ? t('paywall.unavailable') : null);
   // The cancel-the-subscription warning is about buying Lifetime: only while Lifetime is offered.
   const showNotice = !!plan.noticeKey && (plan.noticeKey !== 'paywall.notice.cancelSubAfterLifetime' || options.some((o) => o.key === 'lifetime'));
   // The offering may lack the preferred plan: fall back to the first available one so Subscribe always works.
@@ -297,7 +300,7 @@ export default function Paywall() {
         {!packages && !loadFailed ? <ActivityIndicator color={colors.primary} accessibilityLabel={t('common.loading')} /> : null}
         {unavailable ? (
           <>
-            <Text testID="paywall-unavailable" muted center>
+            <Text testID="paywall-unavailable" muted center accessibilityLiveRegion="polite">
               {t('paywall.unavailable')}
             </Text>
             {/* Offline when it opened: try again here instead of closing and reopening. */}
