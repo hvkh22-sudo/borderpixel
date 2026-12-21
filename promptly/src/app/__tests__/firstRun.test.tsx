@@ -292,6 +292,96 @@ describe('Take screen tip', () => {
   });
 });
 
+// VoiceOver ignores live regions: a saved-take warning must be announced, and the first-take tip
+// (announced on its own) must not be spoken in its place.
+describe('Take screen warnings for VoiceOver', () => {
+  const NO_AUDIO = 'Saved without sound: the audio could not be added to this video.';
+  const STORAGE_FULL = 'Recording stopped because your device is almost out of storage. Your take was saved.';
+  const INTERRUPTED = 'Recording was interrupted. Everything up to that point was saved.';
+  const TIP = /^Next: tap Add captions/;
+  let said: jest.SpyInstance;
+  let os: string;
+  beforeEach(() => {
+    const { AccessibilityInfo, Platform } = require('react-native');
+    os = Platform.OS;
+    Platform.OS = 'ios';
+    said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    // An earlier test's spy may still be installed: only this test's announcements count.
+    said.mockClear();
+  });
+  afterEach(() => {
+    require('react-native').Platform.OS = os;
+    said.mockRestore();
+  });
+  const spoken = () => said.mock.calls.map(([m]) => String(m));
+
+  it('announces "Saved without sound" instead of the tip', async () => {
+    const take = await addTake();
+    mockParams.id = take.id;
+    mockParams.audioIssue = '1';
+    const Take = require('../take/[id]').default;
+    await renderScreen(<Take />);
+    await screen.findByTestId('take-tip');
+    await waitFor(() => expect(spoken()).toContain(NO_AUDIO));
+    expect(spoken().some((m) => TIP.test(m))).toBe(false);
+  });
+
+  it('announces a take saved without sound earlier (no params)', async () => {
+    const take = await mockRepos.recordings.add({ scriptId: null, fileName: 'take.mp4', durationMs: 4000, width: null, height: null, status: 'ready', audioMissing: true });
+    mockParams.id = take.id;
+    const Take = require('../take/[id]').default;
+    await renderScreen(<Take />);
+    await screen.findByTestId('take-tip');
+    await waitFor(() => expect(spoken()).toContain(NO_AUDIO));
+    expect(spoken().some((m) => TIP.test(m))).toBe(false);
+  });
+
+  it.each([
+    ['storage_full', STORAGE_FULL],
+    ['interrupted', INTERRUPTED],
+  ])('announces the %s notice instead of the tip', async (notice, text) => {
+    const take = await addTake();
+    mockParams.id = take.id;
+    mockParams.notice = notice;
+    const Take = require('../take/[id]').default;
+    await renderScreen(<Take />);
+    await screen.findByTestId('take-tip');
+    await waitFor(() => expect(spoken()).toContain(text));
+    expect(spoken().some((m) => TIP.test(m))).toBe(false);
+  });
+
+  it('keeps the tip quiet after the warning goes away, so it does not talk over "Sound restored"', async () => {
+    const take = await mockRepos.recordings.add({ scriptId: null, fileName: 'take.mp4', durationMs: 4000, width: null, height: null, status: 'ready', audioMissing: true });
+    mockParams.id = take.id;
+    mockRestore.can = true;
+    mockRestore.run.mockImplementation(async () => {
+      await mockRepos.recordings.replaceWithMerged(take.id, 'take_av.mp4');
+      return { fileName: 'take_av.mp4' };
+    });
+    try {
+      const Take = require('../take/[id]').default;
+      await renderScreen(<Take />);
+      await fireEvent.press(await screen.findByTestId('take-restore-sound'));
+      await waitFor(() => expect(screen.queryByTestId('take-restore-sound')).toBeNull());
+      await screen.findByTestId('take-tip');
+      expect(spoken()).toContain('Sound restored');
+      expect(spoken().some((m) => TIP.test(m))).toBe(false);
+    } finally {
+      mockRestore.can = false;
+      mockRestore.run.mockReset();
+    }
+  });
+
+  it('still announces the tip when there is no warning', async () => {
+    const take = await addTake();
+    mockParams.id = take.id;
+    const Take = require('../take/[id]').default;
+    await renderScreen(<Take />);
+    await screen.findByTestId('take-tip');
+    await waitFor(() => expect(spoken().some((m) => TIP.test(m))).toBe(true));
+  });
+});
+
 // Launch build review 2026-12-13: the production build exports captions only as an SRT file.
 describe('Take screen in the launch build', () => {
   it('does not promise captions in the exported video when burn-in is off', async () => {

@@ -102,6 +102,32 @@ describe('Paywall restore', () => {
     await waitFor(() => expect(screen.getByTestId('paywall-restore')).not.toBeDisabled());
   });
 
+  // VoiceOver hears the message only through useAnnounce, which skips an unchanged string.
+  // The store answers later (a network call), as on a device: the cleared message renders in between.
+  const later = (v: unknown) => () => mockRestore.mockImplementation(() => new Promise((r) => setTimeout(() => r(v), 10)));
+  it.each([
+    ['nothing found', later(info({})), 'No previous purchases found'],
+    ['purchases unavailable', later(null), 'We couldn’t check your purchases right now. Please try again later.'],
+  ])('announces a second identical restore result (%s) again', async (_name, arrange, text) => {
+    const { Platform } = require('react-native');
+    const os = Platform.OS;
+    Platform.OS = 'ios';
+    const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    try {
+      arrange();
+      await renderScreen(<Paywall />);
+      await screen.findByLabelText('Monthly, $4.99/month');
+      await fireEvent.press(screen.getByTestId('paywall-restore'));
+      await waitFor(() => expect(said.mock.calls.filter(([m]) => m === text)).toHaveLength(1));
+      await waitFor(() => expect(screen.getByTestId('paywall-restore')).not.toBeDisabled());
+      await fireEvent.press(screen.getByTestId('paywall-restore'));
+      await waitFor(() => expect(said.mock.calls.filter(([m]) => m === text)).toHaveLength(2));
+    } finally {
+      Platform.OS = os;
+      said.mockRestore();
+    }
+  });
+
   it('keeps an existing Pro state when restore cannot reach the store', async () => {
     useAccess.getState().setAccess({ ...FREE_ACCESS, isPro: true, source: 'subscription', productId: 'promptly_pro_monthly' });
     mockRestore.mockRejectedValue(new Error('network'));

@@ -18,12 +18,14 @@ interface Props {
   icon?: keyof typeof Ionicons.glyphMap;
   onDismiss: () => void;
   testID?: string;
+  /** False while a more important status on the screen is announced instead (default true). */
+  announce?: boolean;
 }
 
 /** Inline, dismissible hint (not a modal): never blocks the flow it sits in. */
-export function InlineTip({ message, children, icon = 'bulb-outline', onDismiss, testID }: Props) {
+export function InlineTip({ message, children, icon = 'bulb-outline', onDismiss, testID, announce = true }: Props) {
   const { colors } = useTheme();
-  useAnnounce(message);
+  useAnnounce(announce ? message : null);
   return (
     <View testID={testID} style={[styles.tip, { backgroundColor: colors.primarySoft, borderColor: colors.border }]}>
       <Ionicons {...decorative} name={icon} size={20} color={colors.primaryText} style={styles.icon} />

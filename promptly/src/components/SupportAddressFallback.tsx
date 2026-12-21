@@ -20,6 +20,8 @@ interface Props {
  */
 export function SupportAddressFallback({ address, testIDPrefix }: Props) {
   const [notice, setNotice] = useState<string | null>(null);
+  // VoiceOver ignores the live region below: the message is announced once when the card appears.
+  useAnnounce(t('help.contactFallback'));
   useAnnounce(notice);
 
   const copy = async () => {

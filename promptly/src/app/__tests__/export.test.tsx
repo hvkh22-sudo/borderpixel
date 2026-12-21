@@ -56,6 +56,7 @@ jest.mock('expo-file-system', () => ({
 }));
 jest.mock('expo-media-library', () => ({ requestPermissionsAsync: jest.fn(), Asset: { create: jest.fn() } }));
 jest.mock('expo-sharing', () => ({ shareAsync: jest.fn() }));
+jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(() => Promise.resolve(true)) }));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn() },
   useLocalSearchParams: () => mockParams,
@@ -446,5 +447,32 @@ describe('Export: funnel events', () => {
       { name: 'export_completed', captions: true, kind: 'srt', destination: 'share' },
     ]);
     expect(named('permission_result')).toEqual([]);
+  });
+});
+
+// VoiceOver hears the status only through useAnnounce, which skips an unchanged message.
+describe('Export: copy caption text', () => {
+  it('announces a second copy too (the status is cleared before each copy)', async () => {
+    const { AccessibilityInfo, Platform } = require('react-native');
+    const clipboard = require('expo-clipboard');
+    // The copy settles on a later tick, as on a device: the cleared status renders in between.
+    jest.mocked(clipboard.setStringAsync).mockClear().mockImplementation(() => new Promise((r) => setTimeout(() => r(true), 10)));
+    const os = Platform.OS;
+    Platform.OS = 'ios';
+    const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    said.mockClear();
+    const copied = () => said.mock.calls.filter(([m]) => m === 'Caption text copied. Paste it into your post description.');
+    try {
+      const Export = require('../export/[id]').default;
+      await renderScreen(<Export />);
+      await fireEvent.press(await screen.findByTestId('export-copy-captions'));
+      await waitFor(() => expect(copied()).toHaveLength(1));
+      await fireEvent.press(screen.getByTestId('export-copy-captions'));
+      await waitFor(() => expect(copied()).toHaveLength(2));
+      expect(clipboard.setStringAsync).toHaveBeenCalledTimes(2);
+    } finally {
+      Platform.OS = os;
+      said.mockRestore();
+    }
   });
 });

@@ -145,6 +145,8 @@ export default function Paywall() {
 
   const doRestore = async () => {
     setBusy(true);
+    // Cleared first so the same result twice (offline again, still nothing) is announced again.
+    setMessage(null);
     try {
       const info = await restore();
       // null: purchases are not set up in this build or on this device. "Nothing found" would mislead.

@@ -300,6 +300,8 @@ export default function ExportScreen() {
   const copyCaptions = async () => {
     if (!rec.cues || !hasCaptions) return;
     setPhotosBlocked(false);
+    // Cleared first so a second copy is announced again.
+    setStatus({ kind: "idle" });
     try {
       await Clipboard.setStringAsync(captionPlainText(rec.cues));
       setStatus({ kind: "done", message: t("export.captionsCopied") });

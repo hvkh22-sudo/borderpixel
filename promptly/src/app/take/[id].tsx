@@ -23,7 +23,7 @@ import { takeTip } from "../../features/onboarding/firstRun";
 import { TakeReview } from "../../features/recording/TakeReview";
 import { useFocusData } from "../../hooks/useAsyncData";
 import { useSingleFlight } from "../../hooks/useSingleFlight";
-import { announce } from "../../hooks/useAnnounce";
+import { announce, useAnnounce } from "../../hooks/useAnnounce";
 import { formatClock, formatDateTime, t } from "../../localization/i18n";
 import { getRepositories } from "../../services/db";
 import { support } from "../../services/deviceSupport";
@@ -170,6 +170,29 @@ export default function Take() {
           burnIn: burnInOk,
         })
       : null;
+
+  // A take saved with a problem. An unreadable video: the unplayable message says enough, and
+  // merging its sound back can only fail.
+  const noAudioText =
+    rec && ((audioIssue && !restored) || rec.audioMissing) && !unplayable
+      ? t("record.savedNoAudio")
+      : null;
+  const noticeText = !rec
+    ? null
+    : notice === "storage_full"
+      ? t("record.savedStorageFull")
+      : notice === "audio_partial"
+        ? t("record.savedAudioPartial")
+        : notice === "interrupted"
+          ? t("record.savedInterrupted")
+          : null;
+  // VoiceOver ignores the live regions below, so the warnings are announced (useAnnounce header).
+  const warning = [noAudioText, noticeText].filter(Boolean).join(" ") || null;
+  useAnnounce(warning);
+  // The first-take tip announces itself; once a warning was shown it stays quiet, so it neither
+  // replaces the warning nor talks over "Sound restored" when the warning goes away.
+  const [warned, setWarned] = useState(false);
+  if (warning && !warned) setWarned(true);
 
   if (!rec) {
     // Loading (nothing yet), or a stale link / failed load: say so instead of a blank screen.
@@ -325,10 +348,9 @@ export default function Take() {
           {t("preview.captionsPreviewOnly")}
         </Text>
       ) : null}
-      {/* An unreadable video: the unplayable message says enough, and merging its sound back can only fail. */}
-      {((audioIssue && !restored) || rec.audioMissing) && !unplayable ? (
+      {noAudioText ? (
         <Text variant="callout" muted center accessibilityLiveRegion="polite">
-          {t("record.savedNoAudio")}
+          {noAudioText}
         </Text>
       ) : null}
       {restorable && !unplayable ? (
@@ -350,22 +372,15 @@ export default function Take() {
           {t("preview.recoveredNote")}
         </Text>
       ) : null}
-      {notice === "interrupted" ||
-      notice === "storage_full" ||
-      notice === "audio_partial" ? (
+      {noticeText ? (
         <Text variant="callout" muted center accessibilityLiveRegion="polite">
-          {t(
-            notice === "storage_full"
-              ? "record.savedStorageFull"
-              : notice === "audio_partial"
-                ? "record.savedAudioPartial"
-                : "record.savedInterrupted",
-          )}
+          {noticeText}
         </Text>
       ) : null}
       {tip ? (
         <InlineTip
           testID="take-tip"
+          announce={!warning && !warned}
           icon={tip === "export" ? "share-outline" : "text-outline"}
           message={t(
             tip === "captions"
