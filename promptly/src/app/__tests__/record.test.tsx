@@ -7,7 +7,7 @@
  * countdown, the recording timer and the Voice Follow stop delay.
  */
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
-import { AccessibilityInfo, AppState, Linking, Platform } from 'react-native';
+import { AccessibilityInfo, AppState, Linking, Platform, StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
 
 import { FREE_ACCESS, LIMITS } from '../../features/monetization/entitlements';
 import { INITIAL_FIRST_RUN } from '../../features/onboarding/firstRun';
@@ -17,6 +17,7 @@ import { useAccess } from '../../state/access';
 import { useFirstRun } from '../../state/firstRun';
 import { useSettings } from '../../state/settings';
 import { useSpeakingRate } from '../../state/speakingRate';
+import { AA, contrastRatio } from '../../theme/contrast';
 import { createRepos, renderScreen, unnamedControls } from './testUtils';
 
 // ---------------------------------------------------------------------------
@@ -456,6 +457,26 @@ describe('Record: permission gate', () => {
     await press('record-permission-allow');
     expect(openSettings).not.toHaveBeenCalled();
     expect(mockCam.requests).toEqual(['camera']);
+  });
+
+  // The gate is always black (ink950), but a ghost Back took the theme's primaryText: in Light that is
+  // violet600, 3.41:1 on black for 15 pt text (needs 4.5:1).
+  it.each(['light', 'dark'] as const)('Back is readable on the black gate in %s appearance', async (appearance) => {
+    useSettings.getState().set({ appearance });
+    mockCam.perms = { camera: { has: false, canRequest: true }, mic: { has: false, canRequest: true } };
+    mockParams.id = (await mockRepos.scripts.create({ title: 'T', body: SCRIPT })).id;
+    await renderScreen(<RecordWithScript />);
+    const back = screen.getByTestId('record-permission-back');
+    const label = within(back).getByText('Back');
+    const fg = (StyleSheet.flatten(label.props.style) as TextStyle).color as string;
+    // What the label sits on: the nearest opaque fill (its own button, or the gate behind it).
+    let bg: string | undefined;
+    for (let el: typeof label | null = label; el && !bg; el = el.parent) {
+      const fill = (StyleSheet.flatten(el.props.style) as ViewStyle | undefined)?.backgroundColor;
+      if (typeof fill === 'string' && fill !== 'transparent') bg = fill;
+    }
+    expect(bg).toBeDefined();
+    expect(contrastRatio(fg, bg!)).toBeGreaterThanOrEqual(AA.text);
   });
 });
 

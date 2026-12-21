@@ -658,7 +658,7 @@ export default function CaptionsEditor() {
                 accessibilityLabel={t('captions.find')}
                 autoCapitalize="none"
                 autoCorrect={false}
-                style={[styles.findInput, { color: colors.text, borderColor: colors.border }, contentDirectionStyle(findText)]}
+                style={[styles.findInput, { color: colors.text, borderColor: colors.inputBorder }, contentDirectionStyle(findText)]}
               />
               <TextInput
                 testID="captions-replace"
@@ -673,7 +673,7 @@ export default function CaptionsEditor() {
                 accessibilityLabel={t('captions.replaceWith')}
                 autoCapitalize="none"
                 autoCorrect={false}
-                style={[styles.findInput, { color: colors.text, borderColor: colors.border }, contentDirectionStyle(replaceText)]}
+                style={[styles.findInput, { color: colors.text, borderColor: colors.inputBorder }, contentDirectionStyle(replaceText)]}
               />
               <View style={styles.shiftRow}>
                 <Text variant="caption" muted accessibilityLiveRegion="polite" style={styles.flex}>
@@ -836,7 +836,8 @@ const styles = StyleSheet.create({
   controls: { gap: spacing.sm },
   shiftRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
   findPanel: { gap: spacing.sm },
-  findInput: { minHeight: touchTarget, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.md, paddingHorizontal: spacing.md, fontSize: 16 },
+  // B84: outlined fields draw a 1 pt inputBorder outline (≥ 3:1), not a hairline divider.
+  findInput: { minHeight: touchTarget, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.md, fontSize: 16 },
   list: { padding: spacing.lg, gap: spacing.sm, paddingBottom: 100, ...readable },
   cue: { gap: spacing.xs, padding: spacing.sm, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth },
   cueRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

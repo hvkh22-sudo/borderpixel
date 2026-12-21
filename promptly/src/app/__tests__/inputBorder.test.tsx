@@ -8,7 +8,7 @@
  * The script editor and the caption cue fields are borderless writing surfaces inside a card and
  * are not covered here (docs/design/accessibility-audit.md, "Input boundaries").
  */
-import { screen } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
 import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 
 import { NameForm } from '../../components/NameForm';
@@ -21,13 +21,23 @@ import { createRepos, renderScreen } from './testUtils';
 type Host = { type: unknown; props: Record<string, unknown>; parent: Host | null };
 
 let mockRepos: Awaited<ReturnType<typeof createRepos>>;
+const mockParams: Record<string, string> = {};
 jest.mock('../../services/db', () => ({ getRepositories: () => Promise.resolve(mockRepos) }));
+jest.mock('../../services/files', () => ({
+  ...jest.requireActual('../../services/files'),
+  recordingFile: (name: string) => ({ uri: `file:///docs/${name}`, exists: true }),
+}));
+jest.mock('expo-video', () => ({
+  useVideoPlayer: () => ({ currentTime: 0, duration: 10, play: jest.fn(), pause: jest.fn() }),
+  VideoView: () => null,
+}));
+jest.mock('expo', () => ({ ...jest.requireActual('expo'), useEvent: (_p: unknown, _e: string, initial: unknown) => initial }));
 jest.mock('../../services/ai', () => ({ ...jest.requireActual('../../services/ai'), aiAvailable: () => true, runStudio: jest.fn() }));
 jest.mock('expo-router', () => {
   const React = jest.requireActual('react');
   return {
     router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
-    useLocalSearchParams: () => ({}),
+    useLocalSearchParams: () => mockParams,
     useFocusEffect: (cb: () => void | (() => void)) => React.useEffect(cb, [cb]),
     Stack: { Screen: () => null },
   };
@@ -35,6 +45,7 @@ jest.mock('expo-router', () => {
 
 beforeEach(async () => {
   mockRepos = await createRepos();
+  for (const k of Object.keys(mockParams)) delete mockParams[k];
   useSettings.getState().hydrate({ onboardingDone: true, aiConsent: true });
 });
 
@@ -76,4 +87,15 @@ it('the Studio fields', async () => {
   const Studio = require('../studio').default;
   await renderScreen(<Studio />);
   for (const label of ['What is the video about?', 'Key points (optional)', 'Audience (optional)']) expectStrongOutline(await screen.findByLabelText(label));
+});
+
+it('the caption Find and Replace fields', async () => {
+  const take = await mockRepos.recordings.add({ scriptId: null, fileName: 'a.mp4', durationMs: 4000, width: null, height: null, status: 'ready' });
+  await mockRepos.recordings.saveCaptions(take.id, [{ id: 'c1', startMs: 0, endMs: 1000, text: 'Hello' }] as never, 'clean');
+  mockParams.id = take.id;
+  const Captions = require('../captions/[id]').default;
+  await renderScreen(<Captions />);
+  await fireEvent.press(await screen.findByTestId('captions-find-toggle'));
+  expectStrongOutline(screen.getByTestId('captions-find'));
+  expectStrongOutline(screen.getByTestId('captions-replace'));
 });

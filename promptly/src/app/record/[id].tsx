@@ -623,7 +623,9 @@ export default function RecordScreen() {
             }
           }}
         />
-        <Button testID="record-permission-back" label={t('common.back')} variant="ghost" onPress={() => router.back()} />
+        {/* Secondary, not ghost: the gate is black in every theme, and a ghost label takes the theme's
+            primaryText (violet600 in Light, 3.4:1 on black). Secondary draws its own readable fill. */}
+        <Button testID="record-permission-back" label={t('common.back')} variant="secondary" onPress={() => router.back()} />
       </SafeAreaView>
     );
   }
