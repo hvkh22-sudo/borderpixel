@@ -450,6 +450,74 @@ describe('Export: funnel events', () => {
   });
 });
 
+// Bug hunt (android-photos-permission): on Android 11+ expo-media-library inserts the app's own
+// video into MediaStore with no permission check (AssetModernFactory), while requestPermissionsAsync(true)
+// still asks for the broad WRITE_EXTERNAL_STORAGE on API 30-32, whose denial blocked the save
+// with export.photosPermission. Android 10 (AssetLegacyFactory) does need the permission.
+describe('Export: Photos permission by platform (photosPermission)', () => {
+  const { Platform } = require('react-native');
+  const originalOS = Platform.OS;
+  const originalVersion = Platform.Version;
+  const setOS = (os: 'ios' | 'android', version: number | string) => {
+    Object.defineProperty(Platform, 'OS', { value: os, configurable: true });
+    Object.defineProperty(Platform, 'Version', { value: version, configurable: true });
+  };
+  let ml: { requestPermissionsAsync: jest.Mock; Asset: { create: jest.Mock } };
+  beforeEach(async () => {
+    ml = require('expo-media-library');
+    ml.requestPermissionsAsync.mockReset();
+    ml.Asset.create.mockReset();
+    // No captions, so the save starts right away without a burn-in.
+    await mockRepos.recordings.saveCaptions(mockParams.id!, [] as never, 'clean');
+  });
+  afterEach(() => {
+    Object.defineProperty(Platform, 'OS', { value: originalOS, configurable: true });
+    Object.defineProperty(Platform, 'Version', { value: originalVersion, configurable: true });
+  });
+
+  const saveToPhotos = async () => {
+    const Export = require('../export/[id]').default;
+    await renderScreen(<Export />);
+    await fireEvent.press(await screen.findByTestId('export-save-photos'));
+  };
+
+  it('saves on Android 12 (API 31) without asking for the storage permission', async () => {
+    setOS('android', 31);
+    ml.requestPermissionsAsync.mockResolvedValue({ granted: false, canAskAgain: true });
+    ml.Asset.create.mockResolvedValue({});
+    await saveToPhotos();
+    await waitFor(() => expect(screen.getByTestId('export-status')).toHaveTextContent('Saved to your Photos'));
+    expect(ml.requestPermissionsAsync).not.toHaveBeenCalled();
+    expect(ml.Asset.create).toHaveBeenCalledWith('file:///docs/take.mp4');
+  });
+
+  it('still asks on Android 10 (API 29), where the save needs it', async () => {
+    setOS('android', 29);
+    ml.requestPermissionsAsync.mockResolvedValue({ granted: false, canAskAgain: true });
+    await saveToPhotos();
+    await waitFor(() => expect(screen.getByTestId('export-status')).toHaveTextContent('Allow Photos access to save your video.'));
+    expect(ml.requestPermissionsAsync).toHaveBeenCalledWith(true);
+    expect(ml.Asset.create).not.toHaveBeenCalled();
+  });
+
+  it('still asks on iOS', async () => {
+    setOS('ios', '18.0');
+    ml.requestPermissionsAsync.mockResolvedValue({ granted: true });
+    ml.Asset.create.mockResolvedValue({});
+    await saveToPhotos();
+    await waitFor(() => expect(screen.getByTestId('export-status')).toHaveTextContent('Saved to your Photos'));
+    expect(ml.requestPermissionsAsync).toHaveBeenCalledWith(true);
+  });
+
+  it('a failed save on Android 12 shows the export failure', async () => {
+    setOS('android', 31);
+    ml.Asset.create.mockRejectedValue(new Error('insert failed'));
+    await saveToPhotos();
+    await waitFor(() => expect(screen.getByTestId('export-status')).toHaveTextContent('Export failed. Your original take is safe. Try again.'));
+    expect(ml.requestPermissionsAsync).not.toHaveBeenCalled();
+  });
+});
+
 // VoiceOver hears the status only through useAnnounce, which skips an unchanged message.
 describe('Export: copy caption text', () => {
   it('announces a second copy too (the status is cleared before each copy)', async () => {

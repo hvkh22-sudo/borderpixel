@@ -5,7 +5,7 @@ import * as MediaLibrary from "expo-media-library";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Sharing from "expo-sharing";
 import { useEffect, useRef, useState } from "react";
-import { Linking, StyleSheet, View } from "react-native";
+import { Linking, Platform, StyleSheet, View } from "react-native";
 
 import { decorative } from "../../components/a11y";
 import { DelayedLoading } from "../../components/DelayedLoading";
@@ -48,6 +48,15 @@ type Status =
 
 /** Re-read while the screen is open: the recognizer can report unavailable for a while (useRecheckUntil). */
 const voiceFollowSettled = () => recognizerSettled(support.voiceFollow());
+
+/**
+ * Android 11+ (API 30): expo-media-library inserts the app's own video into MediaStore with no
+ * permission check (AssetModernFactory), so asking would only show the broad storage dialog on
+ * API 30-32, and its denial would block a save that needs no permission. Android 10 and below
+ * (AssetLegacyFactory) require the write permission; iOS needs Photos add access.
+ */
+const savesWithoutPermission = () =>
+  Platform.OS === "android" && typeof Platform.Version === "number" && Platform.Version >= 30;
 
 export default function ExportScreen() {
   useRecheckUntil(voiceFollowSettled);
@@ -215,13 +224,15 @@ export default function ExportScreen() {
       // which would otherwise claim to stop a save that still lands in Photos.
       setStatus({ kind: "idle" });
       if (action === "photos") {
-        const perm = await MediaLibrary.requestPermissionsAsync(true);
-        track({ name: "permission_result", permission: "photos", granted: perm.granted });
-        if (!perm.granted) {
-          // Denied for good: only the system setting can change it.
-          setPhotosBlocked(!perm.canAskAgain);
-          setStatus({ kind: "error", message: t("export.photosPermission") });
-          return;
+        if (!savesWithoutPermission()) {
+          const perm = await MediaLibrary.requestPermissionsAsync(true);
+          track({ name: "permission_result", permission: "photos", granted: perm.granted });
+          if (!perm.granted) {
+            // Denied for good: only the system setting can change it.
+            setPhotosBlocked(!perm.canAskAgain);
+            setStatus({ kind: "error", message: t("export.photosPermission") });
+            return;
+          }
         }
         await MediaLibrary.Asset.create(uri);
         // The video is in Photos now: a failed bookkeeping write must not invite a duplicate save.
