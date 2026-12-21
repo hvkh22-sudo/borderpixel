@@ -171,6 +171,8 @@ export const pt: Strings = {
     saved: 'Salvo',
     saving: 'Salvando…',
     notSaved: 'Não salvo, tentando novamente…',
+    unsavedLeaveTitle: 'As últimas alterações não foram salvas',
+    unsavedLeaveBody: 'Não foi possível armazená-las, talvez por falta de espaço no telefone. Se você sair agora, elas serão perdidas.',
     record: 'Gravar',
     aiImprove: 'IA',
     pasteAppend: 'Colar',

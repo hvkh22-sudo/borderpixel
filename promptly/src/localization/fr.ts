@@ -175,6 +175,8 @@ export const fr: Strings = {
     saved: 'Enregistré',
     saving: 'Enregistrement…',
     notSaved: 'Non enregistré, nouvelle tentative…',
+    unsavedLeaveTitle: 'Dernières modifications non enregistrées',
+    unsavedLeaveBody: 'Elles n’ont pas pu être stockées, peut-être faute d’espace sur le téléphone. En quittant maintenant, elles seront perdues.',
     record: 'Filmer',
     aiImprove: 'IA',
     pasteAppend: 'Coller',

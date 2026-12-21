@@ -157,6 +157,8 @@ export const en = {
     saved: 'Saved',
     saving: 'Saving…',
     notSaved: 'Not saved, retrying…',
+    unsavedLeaveTitle: 'Latest changes not saved',
+    unsavedLeaveBody: 'They could not be stored, perhaps because the phone is out of space. Leaving now loses them.',
     record: 'Record',
     aiImprove: 'AI',
     pasteAppend: 'Paste',

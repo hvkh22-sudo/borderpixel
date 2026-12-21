@@ -173,6 +173,8 @@ export const de: Strings = {
     saved: 'Gespeichert',
     saving: 'Wird gespeichert…',
     notSaved: 'Nicht gespeichert, neuer Versuch…',
+    unsavedLeaveTitle: 'Letzte Änderungen nicht gespeichert',
+    unsavedLeaveBody: 'Sie konnten nicht gespeichert werden, vielleicht weil der Speicher des Telefons voll ist. Wenn du jetzt gehst, gehen sie verloren.',
     record: 'Aufnehmen',
     aiImprove: 'KI',
     pasteAppend: 'Einfügen',

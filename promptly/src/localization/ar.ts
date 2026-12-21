@@ -177,6 +177,8 @@ export const ar: Strings = {
     saved: 'تم الحفظ',
     saving: 'جارٍ الحفظ…',
     notSaved: 'لم يُحفظ، جارٍ إعادة المحاولة…',
+    unsavedLeaveTitle: 'لم تُحفظ التغييرات الأخيرة',
+    unsavedLeaveBody: 'تعذّر تخزينها، ربما بسبب امتلاء مساحة الهاتف. الخروج الآن يعني فقدانها.',
     record: 'تسجيل',
     aiImprove: '\u200FAI',
     pasteAppend: 'لصق',

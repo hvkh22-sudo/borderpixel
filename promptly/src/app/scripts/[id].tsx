@@ -5,8 +5,10 @@ import {
   useFocusEffect,
   useLocalSearchParams,
 } from "expo-router";
+import { usePreventRemove } from "expo-router/react-navigation";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Alert,
   AppState,
   StyleSheet,
   TextInput,
@@ -107,7 +109,9 @@ export default function Editor() {
     }
   }, [saveState]);
   /** The latest flush, for the retry timer that a failed flush sets. */
-  const flushRef = useRef<() => Promise<void>>(async () => {});
+  const flushRef = useRef<() => Promise<boolean>>(async () => true);
+  /** The save that is writing now, if any: leaving waits for it before saving again. */
+  const inFlight = useRef<Promise<boolean> | null>(null);
   const mounted = useRef(true);
   const [history, setHistory] = useState<VersionHistory>(() =>
     createHistory("", Date.now()),
@@ -278,38 +282,49 @@ export default function Editor() {
     }, [id, aiOn, loadAttempt]), // eslint-disable-line react-hooks/exhaustive-deps
   );
 
-  const flush = useCallback(async () => {
-    if (!latest.current.dirty) return;
-    const pending = latest.current;
-    pending.dirty = false;
-    setSaveState((st) => (st === "failed" ? st : "saving"));
-    try {
-      const repos = await getRepositories();
-      await repos.scripts.update(id, {
-        title: pending.title,
-        body: pending.body,
-      });
-      saveFailing.current = false;
-      // A blank script becomes a kept one with text or a typed title (B100): the first-run step.
-      if (pending.body.trim() !== "" || !autoTitle.current)
-        useFirstRun.getState().complete("firstScriptCreated");
-      // A list loaded on focus (Home, Library) shows the new title and preview even when it loaded
-      // while this save was still running (the save on leaving the screen).
-      useSession.getState().scriptsChanged();
-      setSaveState(latest.current.dirty ? "saving" : "saved");
-    } catch (e) {
-      // Not saved: stay dirty so a retry, the next change, background or leaving the screen saves it.
-      if (latest.current === pending) pending.dirty = true;
-      // Logged once per run of failures, not on every retry.
-      if (!saveFailing.current)
-        logDiagnostic("storage", "script_save_failed", e);
-      saveFailing.current = true;
-      setSaveState("failed");
-      if (mounted.current && !saveTimer.current) {
-        saveTimer.current = setTimeout(() => {
-          saveTimer.current = null;
-          void flushRef.current();
-        }, SAVE_RETRY_MS);
+  /** Saves the pending edit, if any. True when nothing is left to save, false when the write failed. */
+  const flush = useCallback((): Promise<boolean> => {
+    if (!latest.current.dirty) return Promise.resolve(true);
+    const run = write();
+    inFlight.current = run;
+    void run.then(() => {
+      if (inFlight.current === run) inFlight.current = null;
+    });
+    return run;
+    async function write(): Promise<boolean> {
+      const pending = latest.current;
+      pending.dirty = false;
+      setSaveState((st) => (st === "failed" ? st : "saving"));
+      try {
+        const repos = await getRepositories();
+        await repos.scripts.update(id, {
+          title: pending.title,
+          body: pending.body,
+        });
+        saveFailing.current = false;
+        // A blank script becomes a kept one with text or a typed title (B100): the first-run step.
+        if (pending.body.trim() !== "" || !autoTitle.current)
+          useFirstRun.getState().complete("firstScriptCreated");
+        // A list loaded on focus (Home, Library) shows the new title and preview even when it loaded
+        // while this save was still running (the save on leaving the screen).
+        useSession.getState().scriptsChanged();
+        setSaveState(latest.current.dirty ? "saving" : "saved");
+        return true;
+      } catch (e) {
+        // Not saved: stay dirty so a retry, the next change, background or leaving the screen saves it.
+        if (latest.current === pending) pending.dirty = true;
+        // Logged once per run of failures, not on every retry.
+        if (!saveFailing.current)
+          logDiagnostic("storage", "script_save_failed", e);
+        saveFailing.current = true;
+        setSaveState("failed");
+        if (mounted.current && !saveTimer.current) {
+          saveTimer.current = setTimeout(() => {
+            saveTimer.current = null;
+            void flushRef.current();
+          }, SAVE_RETRY_MS);
+        }
+        return false;
       }
     }
   }, [id]);
@@ -371,6 +386,42 @@ export default function Editor() {
       if (!discardIfUntouchedEmpty()) void flush();
     };
   }, [flush, discardIfUntouchedEmpty]);
+
+  /**
+   * While the last save failed (e.g. a full phone), leaving is held: once the screen is gone a failed
+   * save is not retried, and a save still running on the way out could fail unseen, so the edit would
+   * be lost silently. Try again waits for a running save, saves, and leaves only when it worked;
+   * Discard leaves without saving the edit; Cancel stays (the automatic retry keeps going).
+   */
+  const saveBeforeLeaving = async (): Promise<boolean> => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    if (inFlight.current) await inFlight.current;
+    return flush();
+  };
+  usePreventRemove(saveState === "failed", ({ repeat }) => {
+    Alert.alert(t("editor.unsavedLeaveTitle"), t("editor.unsavedLeaveBody"), [
+      { text: t("common.cancel"), style: "cancel" },
+      {
+        text: t("captions.discard"),
+        style: "destructive",
+        onPress: () => {
+          latest.current.dirty = false;
+          if (saveTimer.current) clearTimeout(saveTimer.current);
+          saveTimer.current = null;
+          setSaveState("saved");
+          repeat();
+        },
+      },
+      {
+        text: t("common.retry"),
+        onPress: () =>
+          void saveBeforeLeaving().then((ok) => {
+            if (ok && mounted.current) repeat();
+          }),
+      },
+    ]);
+  });
 
   const schedule = (nextTitle: string, nextBody: string) => {
     // Nothing is written before the stored script has loaded: an early edit would overwrite it

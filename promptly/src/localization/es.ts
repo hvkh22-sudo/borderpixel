@@ -173,6 +173,8 @@ export const es: Strings = {
     saved: 'Guardado',
     saving: 'Guardando…',
     notSaved: 'No guardado, reintentando…',
+    unsavedLeaveTitle: 'Los últimos cambios no se guardaron',
+    unsavedLeaveBody: 'No se pudieron almacenar, quizá porque el teléfono no tiene espacio. Si sales ahora, se perderán.',
     record: 'Grabar',
     aiImprove: 'IA',
     pasteAppend: 'Pegar',

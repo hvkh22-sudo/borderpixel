@@ -175,6 +175,8 @@ export const he: Strings = {
     saved: 'נשמר',
     saving: 'שומרים…',
     notSaved: 'לא נשמר, מנסים שוב…',
+    unsavedLeaveTitle: 'השינויים האחרונים לא נשמרו',
+    unsavedLeaveBody: 'לא ניתן היה לאחסן אותם, אולי כי אין מספיק מקום בטלפון. ביציאה עכשיו הם יאבדו.',
     record: 'הקלטה',
     aiImprove: '\u200FAI',
     pasteAppend: 'הדבקה',
