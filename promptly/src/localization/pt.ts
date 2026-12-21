@@ -136,6 +136,7 @@ export const pt: Strings = {
     emptySearch: 'Nenhum roteiro corresponde a “{q}”',
     newScript: 'Novo roteiro',
     deleted: 'Roteiro excluído',
+    duplicated: 'Cópia criada',
     favorite: 'Favoritar',
     unfavorite: 'Remover dos favoritos',
     moreActions: 'Mais ações',

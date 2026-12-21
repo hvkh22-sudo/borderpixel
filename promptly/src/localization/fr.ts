@@ -140,6 +140,7 @@ export const fr: Strings = {
     emptySearch: 'Aucun script ne correspond à « {q} »',
     newScript: 'Nouveau script',
     deleted: 'Script supprimé',
+    duplicated: 'Copie créée',
     favorite: 'Ajouter aux favoris',
     unfavorite: 'Retirer des favoris',
     moreActions: 'Plus d’actions',

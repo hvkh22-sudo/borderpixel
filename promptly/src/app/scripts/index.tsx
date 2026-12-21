@@ -198,12 +198,17 @@ export default function Library() {
       // change-only announcement would skip. The custom 'delete' action has no other feedback.
       announce(t('library.deleted'));
     });
+  // The copy lands in the list without moving focus or scrolling to it, so a screen reader is told.
+  const duplicateScript = (s: Script) =>
+    act(async (r) => {
+      if (await r.scripts.duplicate(s.id, t('common.copySuffix'))) announce(t('library.duplicated'));
+    });
 
   /** One screen-reader element per row; the row menu is also offered as custom actions. */
   const onRowAction = (s: Script, action: string) => {
     if (action === 'favorite') void toggleFavorite(s);
     else if (action === 'move') setSheet({ kind: 'move', script: s });
-    else if (action === 'duplicate') void act((r) => r.scripts.duplicate(s.id, t('common.copySuffix')));
+    else if (action === 'duplicate') void duplicateScript(s);
     else if (action === 'delete') void deleteScript(s);
     else showActions(s);
   };
@@ -229,7 +234,7 @@ export default function Library() {
               onPress: () => toggleFavorite(s),
             },
             { testID: 'script-action-move', label: t('library.moveToFolder'), icon: 'folder-open-outline', onPress: () => setSheet({ kind: 'move', script: s }) },
-            { testID: 'script-action-duplicate', label: t('common.duplicate'), icon: 'copy-outline', onPress: () => act((r) => r.scripts.duplicate(s.id, t('common.copySuffix'))) },
+            { testID: 'script-action-duplicate', label: t('common.duplicate'), icon: 'copy-outline', onPress: () => duplicateScript(s) },
             {
               testID: 'script-action-delete',
               label: t('common.delete'),

@@ -138,6 +138,7 @@ export const de: Strings = {
     emptySearch: 'Keine Skripte zu „{q}“',
     newScript: 'Neues Skript',
     deleted: 'Skript gelöscht',
+    duplicated: 'Kopie erstellt',
     favorite: 'Zu Favoriten',
     unfavorite: 'Aus Favoriten entfernen',
     moreActions: 'Weitere Aktionen',

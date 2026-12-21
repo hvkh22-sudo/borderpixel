@@ -140,6 +140,7 @@ export const he: Strings = {
     emptySearch: 'לא נמצאו תסריטים עבור "{q}"',
     newScript: 'תסריט חדש',
     deleted: 'התסריט נמחק',
+    duplicated: 'נוצר עותק',
     favorite: 'הוספה למועדפים',
     unfavorite: 'הסרה מהמועדפים',
     moreActions: 'פעולות נוספות',

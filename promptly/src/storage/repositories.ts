@@ -123,21 +123,21 @@ const TITLE_COLLATOR = new Intl.Collator(undefined, { sensitivity: 'base', numer
 export class ScriptRepository {
   constructor(private readonly deps: Deps) {}
 
-  async create(input: { title: string; body: string; folderId?: string | null }): Promise<Script> {
+  async create(input: { title: string; body: string; folderId?: string | null; favorite?: boolean }): Promise<Script> {
     const now = this.deps.now();
     const script: Script = {
       id: this.deps.newId(),
       title: input.title,
       body: input.body,
-      favorite: false,
+      favorite: input.favorite ?? false,
       createdAt: now,
       updatedAt: now,
       lastOpenedAt: now,
       folderId: input.folderId ?? null,
     };
     await this.deps.db.runAsync(
-      'INSERT INTO scripts (id, title, body, favorite, created_at, updated_at, last_opened_at, folder_id) VALUES (?, ?, ?, 0, ?, ?, ?, ?)',
-      [script.id, script.title, script.body, now, now, now, script.folderId],
+      'INSERT INTO scripts (id, title, body, favorite, created_at, updated_at, last_opened_at, folder_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      [script.id, script.title, script.body, script.favorite ? 1 : 0, now, now, now, script.folderId],
     );
     return script;
   }
@@ -209,10 +209,11 @@ export class ScriptRepository {
     await this.deps.db.runAsync('UPDATE scripts SET last_opened_at = ? WHERE id = ?', [this.deps.now(), id]);
   }
 
+  /** The copy keeps the original's folder and star, so it shows in the filter the original was found in. */
   async duplicate(id: string, copySuffix: string): Promise<Script | null> {
     const s = await this.get(id);
     if (!s) return null;
-    return this.create({ title: `${s.title} ${copySuffix}`.trim(), body: s.body, folderId: s.folderId });
+    return this.create({ title: `${s.title} ${copySuffix}`.trim(), body: s.body, folderId: s.folderId, favorite: s.favorite });
   }
 
   /** Soft delete so an accidental delete can be undone from the snackbar. */

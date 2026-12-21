@@ -138,6 +138,7 @@ export const es: Strings = {
     emptySearch: 'Ningún guion coincide con “{q}”',
     newScript: 'Nuevo guion',
     deleted: 'Guion eliminado',
+    duplicated: 'Copia creada',
     favorite: 'Agregar a favoritos',
     unfavorite: 'Quitar de favoritos',
     moreActions: 'Más acciones',

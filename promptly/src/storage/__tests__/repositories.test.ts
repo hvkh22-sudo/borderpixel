@@ -126,6 +126,20 @@ describe('ScriptRepository', () => {
     expect((await scripts.list({ sort: 'title' })).map((s) => s.title)).toEqual(['Camera tips', 'Morning routine']);
   });
 
+  it('a duplicate of a favorite is a favorite, so it shows in the Favorites filter', async () => {
+    const { scripts } = await setup();
+    const fav = await scripts.create({ title: 'Starred', body: 'body' });
+    await scripts.update(fav.id, { favorite: true });
+    const plain = await scripts.create({ title: 'Plain', body: 'body' });
+    const favCopy = await scripts.duplicate(fav.id, '(copy)');
+    const plainCopy = await scripts.duplicate(plain.id, '(copy)');
+    expect(favCopy?.favorite).toBe(true);
+    expect((await scripts.get(favCopy!.id))?.favorite).toBe(true);
+    expect(plainCopy?.favorite).toBe(false);
+    expect((await scripts.get(plainCopy!.id))?.favorite).toBe(false);
+    expect((await scripts.list({ favoritesOnly: true })).map((s) => s.id).sort()).toEqual([fav.id, favCopy!.id].sort());
+  });
+
   it('duplicates, soft-deletes, restores and purges', async () => {
     const { scripts } = await setup();
     const a = await scripts.create({ title: 'Hook ideas', body: 'body' });

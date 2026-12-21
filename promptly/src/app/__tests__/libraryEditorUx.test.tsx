@@ -165,6 +165,34 @@ describe('Duplicate folder names', () => {
   });
 });
 
+describe('Duplicate in the Favorites filter', () => {
+  const setupFavorite = async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    const s = await mockRepos.scripts.create({ title: 'Starred', body: 'Hello there' });
+    await mockRepos.scripts.update(s.id, { favorite: true });
+    await renderScreen(<Library />);
+    await fireEvent.press(await screen.findByTestId('folder-chip-favorites'));
+    await screen.findByText('Starred');
+    return announce;
+  };
+
+  it('the row menu copy is listed and announced', async () => {
+    const announce = await setupFavorite();
+    await fireEvent.press(screen.getByTestId('library-script-more'));
+    await fireEvent.press(await screen.findByTestId('script-action-duplicate'));
+    expect(await screen.findByText('Starred (copy)')).toBeTruthy();
+    expect(announce).toHaveBeenCalledWith('Copy created');
+  });
+
+  it('the screen-reader action copy is listed and announced', async () => {
+    const announce = await setupFavorite();
+    await fireEvent(screen.getByTestId('library-script-item'), 'accessibilityAction', { nativeEvent: { actionName: 'duplicate' } });
+    expect(await screen.findByText('Starred (copy)')).toBeTruthy();
+    expect(announce).toHaveBeenCalledWith('Copy created');
+  });
+});
+
 describe('Editor paste with an empty clipboard', () => {
   it('says the clipboard is empty and changes nothing', async () => {
     const s = await mockRepos.scripts.create({ title: 'Draft', body: 'Hello there' });

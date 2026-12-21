@@ -142,6 +142,7 @@ export const ar: Strings = {
     emptySearch: 'لا توجد نصوص تطابق «{q}»',
     newScript: 'نص جديد',
     deleted: 'تم حذف النص',
+    duplicated: 'تم إنشاء نسخة',
     favorite: 'إضافة إلى المفضّلة',
     unfavorite: 'إزالة من المفضّلة',
     moreActions: 'إجراءات أخرى',

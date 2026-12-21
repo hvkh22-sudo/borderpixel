@@ -122,6 +122,7 @@ export const en = {
     emptySearch: 'No scripts match “{q}”',
     newScript: 'New script',
     deleted: 'Script deleted',
+    duplicated: 'Copy created',
     favorite: 'Favorite',
     unfavorite: 'Remove favorite',
     moreActions: 'More actions',
