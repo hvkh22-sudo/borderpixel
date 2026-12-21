@@ -255,6 +255,33 @@ describe('split at the cursor', () => {
     expect(splitCueAtCursor(timed, 'a', 4).map((c) => c.text)).toEqual(['one', 'two three', 'four']);
   });
 
+  it('splits a cue in a script without spaces in the middle when there is no usable cursor', () => {
+    const zh = '今天我们来谈谈新产品';
+    const cues = [cue('a', 0, 2000, zh), cue('b', 2000, 3000, 'next')];
+    for (const cursor of [undefined, 0, zh.length]) {
+      const out = splitCueAtCursor(cues, 'a', cursor);
+      expect(out).toHaveLength(3);
+      expect(out.map((c) => c.text)).toEqual(['今天我们来', '谈谈新产品', 'next']);
+      expect(out[0]!.text + out[1]!.text).toBe(zh);
+      expect(out[0]).toMatchObject({ id: 'a', startMs: 0, endMs: 1000 });
+      expect(out[1]).toMatchObject({ startMs: 1000, endMs: 2000 });
+      assertOrdered(out);
+    }
+    // Thai has no spaces between words either; the middle never cuts a letter from its marks.
+    const th = 'สวัสดีครับ';
+    const t = splitCueAtCursor([cue('a', 0, 1000, th)], 'a', undefined);
+    expect(t).toHaveLength(2);
+    expect(t.every((c) => c.text.length > 0)).toBe(true);
+    expect(t[0]!.text + t[1]!.text).toBe(th);
+  });
+
+  it('leaves a single-grapheme cue unchanged', () => {
+    for (const text of ['字', '👩‍💻', '🇯🇵', 'é']) {
+      const cues = [cue('a', 0, 1000, text)];
+      expect(splitCueAtCursor(cues, 'a', undefined)).toBe(cues);
+    }
+  });
+
   it('keeps both parts within the two-line cap and gives the new part a fresh id', () => {
     const long = 'aaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbb cccccccccccccc dd';
     const out = splitCueAt([cue('c2', 0, 3000, long), cue('a', 3000, 4000, 'x')], 'c2', long.length - 3);

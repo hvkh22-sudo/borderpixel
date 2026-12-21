@@ -964,7 +964,12 @@ export function splitCueAt(cues: Cue[], id: string, offset: number): Cue[] {
   return capCueLines(out, new Set(ids));
 }
 
-/** Split at the cursor when it is inside the text; otherwise (no cursor, or at an end) at the middle word. */
+/**
+ * Split at the cursor when it is inside the text; otherwise (no cursor, or at an end) at the middle word.
+ * A cue with a single word, as in Chinese, Japanese or Thai (no spaces between words), splits at the
+ * middle character instead; splitCueAt moves that offset past any grapheme it lands in, so a cue of a
+ * single grapheme stays as it is.
+ */
 export function splitCueAtCursor(cues: Cue[], id: string, cursor: number | undefined): Cue[] {
   if (cursor !== undefined) {
     const out = splitCueAt(cues, id, cursor);
@@ -972,8 +977,12 @@ export function splitCueAtCursor(cues: Cue[], id: string, cursor: number | undef
   }
   const c = cues.find((x) => x.id === id);
   if (!c) return cues;
-  const words = c.text.trim().split(/\s+/);
-  if (words.length < 2) return cues;
+  const trimmed = c.text.trim();
+  const words = trimmed.split(/\s+/);
+  if (words.length < 2) {
+    const leading = c.text.length - c.text.trimStart().length;
+    return splitCueAt(cues, id, leading + Math.floor(trimmed.length / 2));
+  }
   const leading = c.text.length - c.text.trimStart().length;
   const middle = leading + words.slice(0, Math.ceil(words.length / 2)).join(' ').length;
   // The middle offset lands on a space only for single-spaced text; otherwise split by words.
