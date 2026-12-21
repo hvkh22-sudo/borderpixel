@@ -414,3 +414,60 @@ describe('ScriptAligner manual controls', () => {
     expect(a.cursor).toBe(-1);
   });
 });
+
+describe('scripts in other writing systems', () => {
+  /** A recognizer for an unspaced language: the transcript grows a few characters at a time, no spaces. */
+  function speakChars(aligner: ScriptAligner, spoken: string, step = 2) {
+    const chars = [...spoken];
+    for (let i = step; i < chars.length + step; i += step) aligner.update(chars.slice(0, Math.min(i, chars.length)).join(''));
+  }
+
+  it('follows a Chinese script read character by character', () => {
+    const script = '大家好，今天我想和大家分享三个简单的习惯。第一，录制之前先写好脚本。第二，大声读一遍。';
+    const a = new ScriptAligner(script);
+    expect(a.wordCount).toBe([...script].filter((c) => /\p{L}/u.test(c)).length);
+    speakChars(a, '大家好今天我想和大家分享三个简单的习惯');
+    expect(script.slice(0, a.charOffsetForCursor())).toBe('大家好，今天我想和大家分享三个简单的习惯');
+    a.resetUtterance();
+    speakChars(a, '第一录制之前先写好脚本第二大声读一遍', 3);
+    expect(a.isComplete).toBe(true);
+    expect(a.charOffsetForCursor()).toBe(script.length - 1);
+  });
+
+  it('follows a Japanese script mixing kanji and kana', () => {
+    const script = '皆さん、こんにちは。今日は動画の撮り方を紹介します。まず台本を書きましょう。';
+    const a = new ScriptAligner(script);
+    speakChars(a, '皆さんこんにちは今日は動画の撮り方を紹介します');
+    expect(script.slice(0, a.charOffsetForCursor())).toBe('皆さん、こんにちは。今日は動画の撮り方を紹介します');
+    a.resetUtterance();
+    speakChars(a, 'まず台本を書きましょう');
+    expect(a.isComplete).toBe(true);
+  });
+
+  it('follows a Thai script', () => {
+    const script = 'สวัสดีทุกคน วันนี้ผมอยากแบ่งปันนิสัยง่ายๆ สามอย่าง';
+    const a = new ScriptAligner(script);
+    speakChars(a, 'สวัสดีทุกคนวันนี้ผมอยาก');
+    expect(script.slice(0, a.charOffsetForCursor())).toBe('สวัสดีทุกคน วันนี้ผมอยาก');
+    speakChars(a, 'สวัสดีทุกคนวันนี้ผมอยากแบ่งปันนิสัยง่ายๆสามอย่าง', 3);
+    expect(a.isComplete).toBe(true);
+  });
+
+  it('matches a script typed with ´ for the apostrophe against a transcript with \'', () => {
+    const script = 'I don´t think it´s ready, but we´re close and you`ll see why.';
+    const a = new ScriptAligner(script);
+    expect(a.wordCount).toBe(12);
+    speak(a, "I don't think it's ready but we're close and you'll see why".split(' '));
+    expect(a.isComplete).toBe(true);
+  });
+
+  it('matches Arabic-Indic digits in the script against ASCII digits in the transcript', () => {
+    const a = new ScriptAligner('انتظرت ٣٠ يوما قبل أن أنشر هذا الفيديو');
+    // The number itself must match: a one-word step needs two matched words.
+    speak(a, ['انتظرت', '30']);
+    expect(a.cursor).toBe(1);
+    const b = new ScriptAligner('انتظرت 30 يوما قبل أن أنشر هذا الفيديو');
+    speak(b, ['انتظرت', '۳۰']);
+    expect(b.cursor).toBe(1);
+  });
+});

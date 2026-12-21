@@ -3,7 +3,7 @@
  * Voice Follow take. buildWordIndex precomputes the answer once per script; countWordsFrom must
  * give exactly what countWords(script.slice(offset)) gives, for every offset.
  */
-import { buildWordIndex, countWords, countWordsFrom, tokenize } from '../text';
+import { buildWordIndex, countWords, countWordsFrom, normalizeWord, tokenize } from '../text';
 
 const SCRIPTS: Record<string, string> = {
   english: "Hello and welcome to the channel. Today we're talking about cameras, lights and sound — don't skip it!",
@@ -16,13 +16,21 @@ const SCRIPTS: Record<string, string> = {
   empty: '',
 };
 
+/**
+ * The word matches countWords was defined over: tokenize as it was before it split runs of Han, kana
+ * and Thai-family letters into one token per character (frozen copy of its word pattern then).
+ */
+const OLD_WORD_RE =
+  /[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}]|[\u00AD\u200C\u200D\u2060\uFEFF](?=[\p{L}\p{M}\p{N}]))*(?:(?:['’\-׳״]|[,.](?=\p{N}))[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}]|[\u00AD\u200C\u200D\u2060\uFEFF](?=[\p{L}\p{M}\p{N}]))*)*/gu;
+
 /** countWords as it was before word units became integers (float sum, rounded at the end). */
 function floatCountWords(text: string): number {
   const cjkRe = /[\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]/gu;
   const seaRe = /(?=\p{L})[\u0E00-\u0EFF\u1000-\u109F\u1780-\u17FF]/gu;
   let words = 0;
-  for (const token of tokenize(text, { mergeNumbers: false })) {
-    const raw = text.slice(token.start, token.end);
+  for (const match of text.matchAll(OLD_WORD_RE)) {
+    const raw = match[0];
+    if (!normalizeWord(raw)) continue;
     const cjk = raw.match(cjkRe)?.length ?? 0;
     const sea = raw.match(seaRe)?.length ?? 0;
     if (cjk === 0 && sea === 0) {

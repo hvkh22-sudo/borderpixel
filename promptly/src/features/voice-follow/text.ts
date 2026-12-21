@@ -21,9 +21,15 @@ export interface Token {
 
 // Combining marks (Hebrew niqqud, decomposed accents) belong to the word they sit on. So do invisible
 // joiners between two letters (soft hyphen, ZWNJ, ZWJ, word joiner, BOM); a zero-width space still
-// separates words (Thai and Khmer use it as the word break).
+// separates words (Thai and Khmer use it as the word break). Between two letters an apostrophe or one
+// of the characters typed for it (´ ` ‘ ʼ ‛), a hyphen or a Hebrew geresh/gershayim joins a word;
+// between two digits a comma or period (Western or Arabic) joins a number.
 const WORD_RE =
-  /[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}]|[\u00AD\u200C\u200D\u2060\uFEFF](?=[\p{L}\p{M}\p{N}]))*(?:(?:['’\-׳״]|[,.](?=\p{N}))[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}]|[\u00AD\u200C\u200D\u2060\uFEFF](?=[\p{L}\p{M}\p{N}]))*)*/gu;
+  /[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}]|[\u00AD\u200C\u200D\u2060\uFEFF](?=[\p{L}\p{M}\p{N}]))*(?:(?:['’\u00B4\u0060\u2018\u02BC\u201B\-׳״]|[,.\u066B\u066C](?=\p{N}))[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}]|[\u00AD\u200C\u200D\u2060\uFEFF](?=[\p{L}\p{M}\p{N}]))*)*/gu;
+/** Apostrophes, their look-alikes, Hebrew geresh/gershayim and quotes: never part of a word's spelling. */
+const APOSTROPHES_RE = /['’\u00B4\u0060\u2018\u02BC\u201B׳״"]/g;
+/** Arabic-Indic (U+0660-0669) and Persian (U+06F0-06F9) digits and the Arabic decimal and thousands separators. */
+const EASTERN_DIGITS_RE = /[\u0660-\u066C\u06F0-\u06F9]/g;
 const COMBINING_MARKS_RE = /\p{M}/gu;
 /** Arabic tatweel (a stretching letter, \p{Lm}) and invisible format characters: never part of a word's spelling. */
 const INVISIBLE_RE = /[\u0640\u00AD\u200B-\u200D\u2060\uFEFF]/g;
@@ -68,14 +74,15 @@ function numberWord(w: string): string | undefined {
   return undefined;
 }
 
+function easternDigit(c: string): string {
+  const code = c.charCodeAt(0);
+  if (code === 0x066b) return '.';
+  if (code === 0x066c) return ',';
+  return String(code >= 0x06f0 ? code - 0x06f0 : code - 0x0660);
+}
+
 export function normalizeWord(word: string): string {
-  const base = word
-    .normalize('NFKD')
-    .replace(COMBINING_MARKS_RE, '')
-    .replace(INVISIBLE_RE, '')
-    .toLowerCase()
-    .replace(/[’'׳״"]/g, '')
-    .replace(/-/g, '');
+  const base = bareWord(word);
   // Digit groups: "1,000" and "1000" are the same number.
   if (/^\p{N}[\p{N},.]*$/u.test(base)) return base.replace(/,/g, '');
   return numberWord(base) ?? base;
@@ -83,7 +90,19 @@ export function normalizeWord(word: string): string {
 
 /** Word stripped the way normalizeWord does, without turning number words into digits. */
 function bareWord(word: string): string {
-  return word.normalize('NFKD').replace(COMBINING_MARKS_RE, '').replace(INVISIBLE_RE, '').toLowerCase().replace(/[’'׳״"]/g, '').replace(/-/g, '');
+  return (
+    word
+      // Before NFKD, which turns ´ into a space and a combining accent.
+      .replace(APOSTROPHES_RE, '')
+      .normalize('NFKD')
+      .replace(COMBINING_MARKS_RE, '')
+      .replace(INVISIBLE_RE, '')
+      .toLowerCase()
+      // Again after NFKD, which turns full-width apostrophes and quotes into ASCII ones.
+      .replace(APOSTROPHES_RE, '')
+      .replace(/-/g, '')
+      .replace(EASTERN_DIGITS_RE, easternDigit)
+  );
 }
 
 /**
@@ -104,12 +123,44 @@ export interface TokenizeOptions {
   mergeNumbers?: boolean;
 }
 
-export function tokenize(text: string, { mergeNumbers = true }: TokenizeOptions = {}): Token[] {
-  const tokens: Token[] = [];
-  let pending: { raw: string; start: number } | null = null;
+// Scripts written without spaces between words: a word match there is a whole phrase or sentence,
+// which a recognizer's transcript would never reproduce as one token. Matching splits it into one
+// token per Han or kana character, and one per Thai, Lao, Khmer or Burmese letter together with its
+// marks (and a subscript consonant after a Khmer coeng or Burmese virama). The ranges are the ones
+// CJK_CHAR_RE and SOUTHEAST_ASIAN_LETTER_RE count for timing.
+const UNSPACED_RE = /[\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]|(?=\p{L})[\u0E00-\u0EFF\u1000-\u109F\u1780-\u17FF]/u;
+const UNSPACED_UNIT_RE =
+  /(?:[\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]|(?=\p{L})[\u0E00-\u0EFF\u1000-\u109F\u1780-\u17FF])(?:[\u17D2\u1039]\p{L}|\p{M}|[\u00AD\u200C\u200D\u2060\uFEFF](?=\p{M}))*/gu;
+
+/** Word matches of the text, with runs of an unspaced script split into one piece per character. */
+function* wordPieces(text: string): Generator<{ raw: string; start: number }> {
   for (const match of text.matchAll(WORD_RE)) {
     const raw = match[0];
     const start = match.index ?? 0;
+    if (!UNSPACED_RE.test(raw)) {
+      yield { raw, start };
+      continue;
+    }
+    let at = 0;
+    // Text between two units (Latin letters, digits) is matched as words of its own.
+    const between = function* (to: number) {
+      const gap = raw.slice(at, to);
+      for (const m of gap.matchAll(WORD_RE)) yield { raw: m[0], start: start + at + (m.index ?? 0) };
+    };
+    for (const unit of raw.matchAll(UNSPACED_UNIT_RE)) {
+      const unitStart = unit.index ?? 0;
+      yield* between(unitStart);
+      yield { raw: unit[0], start: start + unitStart };
+      at = unitStart + unit[0].length;
+    }
+    yield* between(raw.length);
+  }
+}
+
+export function tokenize(text: string, { mergeNumbers = true }: TokenizeOptions = {}): Token[] {
+  const tokens: Token[] = [];
+  let pending: { raw: string; start: number } | null = null;
+  for (const { raw, start } of wordPieces(text)) {
     if (mergeNumbers && pending && /^\s+$/u.test(text.slice(pending.start + pending.raw.length, start))) {
       const value = compoundNumber(pending.raw, raw);
       if (value !== undefined) {
@@ -192,9 +243,11 @@ function tokenWordUnits(raw: string): number {
   return Math.max(UNITS_PER_WORD, cjk * CJK_UNITS_PER_CHAR + sea * SOUTHEAST_ASIAN_UNITS_PER_LETTER + (rest > 0 ? UNITS_PER_WORD : 0));
 }
 
+// Counted over whole word matches, not tokenize's pieces: a run of Han or Thai is weighed as a whole
+// (a lone character there is less than a word).
 function wordUnits(text: string): number {
   let units = 0;
-  for (const token of tokenize(text, { mergeNumbers: false })) units += tokenWordUnits(text.slice(token.start, token.end));
+  for (const match of text.matchAll(WORD_RE)) if (normalizeWord(match[0])) units += tokenWordUnits(match[0]);
   return units;
 }
 
