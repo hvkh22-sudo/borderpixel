@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, FlatList, Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, FlatList, Linking, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button } from '../../components/Button';
 import { DelayedLoading } from '../../components/DelayedLoading';
@@ -82,6 +82,13 @@ function formatSeconds(ms: number): string {
 
 /** Re-read while the screen is open: the recognizer can report unavailable for a while (useRecheckUntil). */
 const captionsSettled = () => recognizerSettled(support.captions());
+
+/**
+ * The speech permission is RECORD_AUDIO alone on Android ("Microphone" in Settings); on iOS it is
+ * denied when either the microphone or Speech Recognition is off. The copy names what to allow.
+ */
+const permissionDeniedKey = () =>
+  Platform.OS === 'android' ? 'captions.errors.permission_denied_android' : 'captions.errors.permission_denied';
 
 export default function CaptionsEditor() {
   useRecheckUntil(captionsSettled);
@@ -221,7 +228,7 @@ export default function CaptionsEditor() {
       track({ name: 'captions_generated', words: words.length, durationSec: Math.round((Date.now() - started) / 1000) });
     } catch (e) {
       const code = e instanceof TranscriptionError ? e.code : 'failed';
-      setErrorKey(`captions.errors.${code}`);
+      setErrorKey(code === 'permission_denied' ? permissionDeniedKey() : `captions.errors.${code}`);
       setPhase('error');
       // A cancel (button or leaving the screen) is the user's choice, not a failure to count.
       if (code !== 'cancelled') {
@@ -435,7 +442,7 @@ export default function CaptionsEditor() {
                 </Text>
               ) : null}
               {scriptBody ? <ListRow testID="captions-use-script" title={t('captions.useScript')} toggle={{ value: useScript, onChange: setUseScript }} /> : null}
-              {errorKey === 'captions.errors.permission_denied' ? (
+              {errorKey === permissionDeniedKey() ? (
                 // Denied for good: asking again does nothing, so offer the system setting.
                 <Button testID="captions-open-settings" label={t('common.openSettings')} variant="secondary" onPress={() => void Linking.openSettings()} />
               ) : null}

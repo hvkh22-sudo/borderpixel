@@ -19,6 +19,8 @@ jest.mock('../../services/db', () => ({ getRepositories: () => Promise.resolve(m
 let mockBurnInOk = true;
 // Captions supported unless a test turns speech recognition off (e.g. the iOS Simulator in CI).
 let mockCaptionsOk = true;
+// Supported whatever the platform facts say (a test that switches Platform.OS to Android).
+let mockCaptionsForceOk = false;
 jest.mock('../../services/deviceSupport', () => {
   const actual = jest.requireActual('../../services/deviceSupport');
   return {
@@ -26,7 +28,8 @@ jest.mock('../../services/deviceSupport', () => {
     support: {
       ...actual.support,
       burnIn: () => (mockBurnInOk ? { ok: true } : { ok: false, reason: 'flag_off' }),
-      captions: () => (mockCaptionsOk ? actual.support.captions() : { ok: false, reason: 'no_recognizer' }),
+      captions: () =>
+        mockCaptionsForceOk ? { ok: true } : mockCaptionsOk ? actual.support.captions() : { ok: false, reason: 'no_recognizer' },
     },
   };
 });
@@ -54,6 +57,7 @@ beforeEach(async () => {
   mockTranscribe.mockReset();
   mockBurnInOk = true;
   mockCaptionsOk = true;
+  mockCaptionsForceOk = false;
   useAccess.setState({ access: FREE_ACCESS });
   useSettings.setState({ captionWordHighlight: false });
 });
@@ -212,6 +216,31 @@ describe('Captions editor', () => {
       expect(mockTranscribe).not.toHaveBeenCalled();
     } finally {
       speech.getPermissionsAsync = getPerm;
+    }
+  });
+
+  // The combined permission is only RECORD_AUDIO on Android ("Microphone" in Settings); on iOS it
+  // is denied when either the microphone or Speech Recognition is off. The copy names what to allow.
+  it.each([
+    ['android', 'To create captions, allow the microphone in Settings.'],
+    ['ios', 'To create captions, allow the microphone and speech recognition in Settings.'],
+  ] as const)('names the permissions to allow on %s when denied', async (os, copy) => {
+    await setupTake();
+    const { Platform } = require('react-native');
+    jest.replaceProperty(Platform, 'OS', os);
+    mockCaptionsForceOk = true;
+    const speech = jest.requireMock('expo-speech-recognition').ExpoSpeechRecognitionModule;
+    const getPerm = speech.getPermissionsAsync;
+    speech.getPermissionsAsync = () => Promise.resolve({ granted: false, canAskAgain: false });
+    try {
+      const Captions = require('../captions/[id]').default;
+      await renderScreen(<Captions />);
+      await fireEvent.press(await screen.findByLabelText('Generate captions'));
+      expect((await screen.findByTestId('captions-error')).props.children).toBe(copy);
+      expect(screen.getByTestId('captions-open-settings')).toBeTruthy();
+    } finally {
+      speech.getPermissionsAsync = getPerm;
+      jest.restoreAllMocks();
     }
   });
 

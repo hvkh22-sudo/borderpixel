@@ -453,7 +453,10 @@ export const en = {
       language_not_supported: 'This language isn’t supported for on-device captions.',
       no_speech: 'We didn’t hear any speech in this take.',
       cancelled: 'Caption generation was cancelled.',
-      permission_denied: 'To create captions, allow speech recognition in Settings.',
+      // iOS: the combined permission is denied when either the microphone or Speech Recognition is off.
+      permission_denied: 'To create captions, allow the microphone and speech recognition in Settings.',
+      // Android: the combined permission is RECORD_AUDIO only ("Microphone" in Settings).
+      permission_denied_android: 'To create captions, allow the microphone in Settings.',
       failed: 'Captions couldn’t be created. Please try again.',
     },
     save: 'Save captions',
