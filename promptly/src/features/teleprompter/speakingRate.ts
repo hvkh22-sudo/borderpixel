@@ -86,24 +86,31 @@ export interface PaceTracker {
   takeStart: boolean;
   /** Cursor the take started at; the first segment starts at the first move from it. */
   restingAt: number | null;
+  /**
+   * Words read through a cursor (countWords units, the unit every duration and Timed speed uses).
+   * The cursor counts tokens, one per character or letter in scripts written without spaces, so a
+   * raw cursor delta is not a word count there. Absent: a cursor delta counts as words.
+   */
+  wordsAt?: (cursor: number) => number;
 }
 
-export function createPaceTracker(): PaceTracker {
-  return { words: 0, ms: 0, segment: null, broken: false, takeStart: false, restingAt: null };
+export function createPaceTracker(wordsAt?: (cursor: number) => number): PaceTracker {
+  return { words: 0, ms: 0, segment: null, broken: false, takeStart: false, restingAt: null, ...(wordsAt ? { wordsAt } : {}) };
 }
 
 /**
  * Tracker for a new take. The cursor at the take start may come from a line tapped before the
  * take: the time until speech moves it (recognizer start-up, the speaker's lead-in) is not reading.
  */
-export function startPaceTracker(): PaceTracker {
-  return { ...createPaceTracker(), takeStart: true };
+export function startPaceTracker(wordsAt?: (cursor: number) => number): PaceTracker {
+  return { ...createPaceTracker(wordsAt), takeStart: true };
 }
 
 function closeSegment(t: PaceTracker): PaceTracker {
   if (!t.segment) return t;
   const s = t.segment;
-  return { ...t, words: t.words + Math.max(0, s.lastCursor - s.startCursor), ms: t.ms + Math.max(0, s.lastAt - s.startAt), segment: null };
+  const read = t.wordsAt ? t.wordsAt(s.lastCursor) - t.wordsAt(s.startCursor) : s.lastCursor - s.startCursor;
+  return { ...t, words: t.words + Math.max(0, read), ms: t.ms + Math.max(0, s.lastAt - s.startAt), segment: null };
 }
 
 export function trackCursor(t: PaceTracker, cursor: number, at: number): PaceTracker {

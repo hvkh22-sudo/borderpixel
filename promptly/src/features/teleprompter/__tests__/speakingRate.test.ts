@@ -18,6 +18,7 @@ import {
   type RateSample,
   type SpeakingRateHistory,
 } from '../speakingRate';
+import { cumulativeTokenWords, tokenize, wordsThroughToken } from '../../voice-follow/text';
 
 const s = (wpm: number, at = 0): RateSample => ({ wpm, at, source: 'voice' });
 const hist = (...wpms: number[]): SpeakingRateHistory => wpms.reduce((h, w, i) => addSample(h, s(w, i)), EMPTY_RATE_HISTORY);
@@ -89,6 +90,38 @@ describe('Voice Follow pace tracker', () => {
     t = trackCursor(t, 130, 14_000);
     t = trackCursor(t, 160, 26_000);
     expect(paceTotals(t)).toEqual({ words: 60, ms: 24_000 });
+  });
+
+  it('learns words, not characters, from a Chinese take (250 characters a minute ≈ 150 wpm)', () => {
+    // 150 Han characters, no punctuation: the aligner cursor counts one token per character.
+    const zh = '大家好今天我想和大家分享三个简单的习惯第一每天早上喝一杯水第二散步二十分钟'.repeat(5).slice(0, 150);
+    expect(tokenize(zh)).toHaveLength(150);
+    const cumulative = cumulativeTokenWords(zh);
+    let t = startPaceTracker((cursor) => wordsThroughToken(cumulative, cursor));
+    t = trackCursor(t, -1, 0);
+    const msPerChar = 60_000 / 250;
+    for (let cursor = 0; cursor < 150; cursor++) t = trackCursor(t, cursor, 1_000 + cursor * msPerChar);
+    const sample = voiceSample(t, 0);
+    expect(sample).not.toBeNull();
+    expect(sample!.wpm).toBeCloseTo(150, 0);
+  });
+
+  it('learns the same pace from an English take with the word converter', () => {
+    const en = Array.from({ length: 60 }, (_, i) => `word${i}`).join(' ');
+    const cumulative = cumulativeTokenWords(en);
+    let plain = startPaceTracker();
+    let converted = startPaceTracker((cursor) => wordsThroughToken(cumulative, cursor));
+    const feed = (cursor: number, at: number) => {
+      plain = trackCursor(plain, cursor, at);
+      converted = trackCursor(converted, cursor, at);
+    };
+    feed(-1, 0);
+    for (let cursor = 0; cursor < 60; cursor++) feed(cursor, 1_000 + cursor * 400);
+    plain = breakPaceSegment(plain);
+    converted = breakPaceSegment(converted);
+    expect(paceTotals(converted)).toEqual(paceTotals(plain));
+    expect(paceTotals(converted)).toEqual({ words: 59, ms: 59 * 400 });
+    expect(voiceSample(converted, 0)).toEqual(voiceSample(plain, 0));
   });
 
   it('gives no sample for a short take', () => {

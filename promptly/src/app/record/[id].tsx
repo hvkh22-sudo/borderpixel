@@ -43,7 +43,7 @@ import {
 } from '../../features/teleprompter/takeProgress';
 import { Teleprompter, type TeleprompterHandle } from '../../features/teleprompter/Teleprompter';
 import { DEFAULT_ALIGNER_CONFIG } from '../../features/voice-follow/aligner';
-import { buildWordIndex, countWordsFrom } from '../../features/voice-follow/text';
+import { buildWordIndex, countWordsFrom, cumulativeTokenWords, wordsThroughToken } from '../../features/voice-follow/text';
 import { useVoiceFollow } from '../../features/voice-follow/useVoiceFollow';
 import { useAnnounce } from '../../hooks/useAnnounce';
 import { USAGE_VF_KEY } from '../../hooks/useBootstrap';
@@ -128,8 +128,12 @@ export default function RecordScreen() {
   // Built once per script: the words left during a Voice Follow take are read on every render.
   const wordIndex = useMemo(() => buildWordIndex(script ?? ''), [script]);
   const scriptWords = useMemo(() => countWordsFrom(wordIndex, 0), [wordIndex]);
+  // The Voice Follow cursor counts tokens (one per character in Chinese or Japanese, one per letter in
+  // Thai): the learned pace reads it as words in the unit durations and Timed speeds use.
+  const tokenWords = useMemo(() => cumulativeTokenWords(script ?? ''), [script]);
 
   // Speaking-rate measurement (refs only: nothing here re-renders the camera screen).
+  // Replaced at every take start, with the script's cursor-to-words converter.
   const paceRef = useRef(startPaceTracker());
   const playedMsRef = useRef(0);
   const playSinceRef = useRef(0);
@@ -143,7 +147,7 @@ export default function RecordScreen() {
   const { session, state } = useRecordingSession(videoOutput, {
     onRecordingStarted: (at) => {
       startedAtRef.current = at;
-      paceRef.current = startPaceTracker();
+      paceRef.current = startPaceTracker((cursor) => wordsThroughToken(tokenWords, cursor));
       playedMsRef.current = 0;
       timedEndMsRef.current = null;
       // A take that starts mid-script would teach a too-fast pace (whole script, part of the time).

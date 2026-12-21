@@ -132,29 +132,30 @@ const UNSPACED_RE = /[\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]|(?=\
 const UNSPACED_UNIT_RE =
   /(?:[\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]|(?=\p{L})[\u0E00-\u0EFF\u1000-\u109F\u1780-\u17FF])(?:[\u17D2\u1039]\p{L}|\p{M}|[\u00AD\u200C\u200D\u2060\uFEFF](?=\p{M}))*/gu;
 
+/** One word match, with a run of an unspaced script split into one piece per character. */
+function* matchPieces(raw: string, start: number): Generator<{ raw: string; start: number }> {
+  if (!UNSPACED_RE.test(raw)) {
+    yield { raw, start };
+    return;
+  }
+  let at = 0;
+  // Text between two units (Latin letters, digits) is matched as words of its own.
+  const between = function* (to: number) {
+    const gap = raw.slice(at, to);
+    for (const m of gap.matchAll(WORD_RE)) yield { raw: m[0], start: start + at + (m.index ?? 0) };
+  };
+  for (const unit of raw.matchAll(UNSPACED_UNIT_RE)) {
+    const unitStart = unit.index ?? 0;
+    yield* between(unitStart);
+    yield { raw: unit[0], start: start + unitStart };
+    at = unitStart + unit[0].length;
+  }
+  yield* between(raw.length);
+}
+
 /** Word matches of the text, with runs of an unspaced script split into one piece per character. */
 function* wordPieces(text: string): Generator<{ raw: string; start: number }> {
-  for (const match of text.matchAll(WORD_RE)) {
-    const raw = match[0];
-    const start = match.index ?? 0;
-    if (!UNSPACED_RE.test(raw)) {
-      yield { raw, start };
-      continue;
-    }
-    let at = 0;
-    // Text between two units (Latin letters, digits) is matched as words of its own.
-    const between = function* (to: number) {
-      const gap = raw.slice(at, to);
-      for (const m of gap.matchAll(WORD_RE)) yield { raw: m[0], start: start + at + (m.index ?? 0) };
-    };
-    for (const unit of raw.matchAll(UNSPACED_UNIT_RE)) {
-      const unitStart = unit.index ?? 0;
-      yield* between(unitStart);
-      yield { raw: unit[0], start: start + unitStart };
-      at = unitStart + unit[0].length;
-    }
-    yield* between(raw.length);
-  }
+  for (const match of text.matchAll(WORD_RE)) yield* matchPieces(match[0], match.index ?? 0);
 }
 
 export function tokenize(text: string, { mergeNumbers = true }: TokenizeOptions = {}): Token[] {
@@ -257,6 +258,62 @@ function wordUnits(text: string): number {
  */
 export function countWords(text: string): number {
   return Math.round(wordUnits(text) / UNITS_PER_WORD);
+}
+
+/**
+ * Word units of one matchPieces piece before countWords' whole-match rules (the one-word minimum, a
+ * Latin part counted once): a Han/kana unit 0.6 words, a Thai-family unit 1/3.5 per letter, else one.
+ */
+function pieceWordUnits(raw: string): number {
+  if (!UNSPACED_RE.test(raw)) return UNITS_PER_WORD;
+  const cjk = raw.match(CJK_CHAR_RE)?.length ?? 0;
+  const sea = raw.match(SOUTHEAST_ASIAN_LETTER_RE)?.length ?? 0;
+  return cjk * CJK_UNITS_PER_CHAR + sea * SOUTHEAST_ASIAN_UNITS_PER_LETTER;
+}
+
+/**
+ * Words (countWords units) up to and including each token of tokenize(text): entry i is how many
+ * words a Voice Follow cursor at token i has read. Spaced scripts give 1, 2, 3…; in unspaced scripts a
+ * token is one character or letter, so a cursor delta is not a word count there. Each word match's
+ * countWords weight is spread over its pieces in proportion to their own weight, so the last entry is
+ * the unrounded countWords(text).
+ */
+export function cumulativeTokenWords(text: string): number[] {
+  const pieceEnds: number[] = [];
+  const pieceUnits: number[] = [];
+  for (const match of text.matchAll(WORD_RE)) {
+    const raw = match[0];
+    // tokenize drops a match that normalizes to nothing: it counts no words.
+    const total = normalizeWord(raw) ? tokenWordUnits(raw) : 0;
+    if (total === 0) continue;
+    const pieces = [...matchPieces(raw, match.index ?? 0)];
+    const weights = pieces.map((p) => pieceWordUnits(p.raw));
+    const sum = weights.reduce((a, b) => a + b, 0);
+    pieces.forEach((p, i) => {
+      pieceEnds.push(p.start + p.raw.length);
+      pieceUnits.push((total * weights[i]!) / sum);
+    });
+  }
+  const tokens = tokenize(text);
+  const cumulative: number[] = [];
+  let units = 0;
+  let next = 0;
+  for (const token of tokens) {
+    // A merged number token spans two matches; a dropped piece's words go to the next token.
+    while (next < pieceEnds.length && pieceEnds[next]! <= token.end) units += pieceUnits[next++]!;
+    cumulative.push(units / UNITS_PER_WORD);
+  }
+  if (cumulative.length > 0) {
+    while (next < pieceEnds.length) units += pieceUnits[next++]!;
+    cumulative[cumulative.length - 1] = units / UNITS_PER_WORD;
+  }
+  return cumulative;
+}
+
+/** Words read by a cursor at token `cursor` (none before the first token), from cumulativeTokenWords. */
+export function wordsThroughToken(cumulative: readonly number[], cursor: number): number {
+  if (cursor < 0 || cumulative.length === 0) return 0;
+  return cumulative[Math.min(cursor, cumulative.length - 1)]!;
 }
 
 /** Precomputed word counts for every suffix of one text (see countWordsFrom). */
