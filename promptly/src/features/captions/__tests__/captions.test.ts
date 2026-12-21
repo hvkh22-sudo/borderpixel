@@ -584,6 +584,39 @@ describe('correctWithScript on long takes (chunked alignment)', () => {
     const wrong = out.map((w, i) => (w.text === cap(said[i]!) ? -1 : i)).filter((i) => i >= 0);
     expect(wrong).toEqual([]);
   });
+
+  // Bug hunt: a take that starts far into a long script (part 3 of a 20,000-word script) was aligned
+  // only against the script's first 5,000 words, so nothing was corrected.
+  it('finds where a take starts deep into a long script', () => {
+    const base = makeWords(20_000);
+    const said = base.slice(12_000, 14_500);
+    const out = correctWithScript(timed(said.map(misheard)), base.map(cap).join(' '));
+    const wrong = out.map((w, i) => (w.text === cap(said[i]!) ? -1 : i)).filter((i) => i >= 0);
+    expect(wrong).toEqual([]);
+  });
+
+  it('leaves a chunk with no confident match as recognized, and picks the script up after it', () => {
+    const base = makeWords(20_000);
+    // Off-script speech built from the script's own vocabulary, in an order the script never has:
+    // a few words match by chance, which must not be applied.
+    let seed = 99;
+    const pick = () => (seed = (seed * 1103515245 + 12345) % 2147483648) % 20_000;
+    const garbage = Array.from({ length: 1000 }, (_, i) => misheard(base[pick()]!, i));
+    const said = [...base.slice(12_000, 13_000).map(misheard), ...garbage, ...base.slice(13_000, 14_000).map(misheard)];
+    const expected = [...base.slice(12_000, 13_000).map(cap), ...garbage, ...base.slice(13_000, 14_000).map(cap)];
+    const out = correctWithScript(timed(said), base.map(cap).join(' '));
+    const wrong = out.map((w, i) => (w.text === expected[i] ? -1 : i)).filter((i) => i >= 0);
+    expect(wrong).toEqual([]);
+  });
+
+  it('follows the speaker back to an earlier part of the script', () => {
+    const base = makeWords(8000);
+    // Reads 5,000–7,000, then restarts from 1,000.
+    const said = [...base.slice(5000, 7000), ...base.slice(1000, 2000)];
+    const out = correctWithScript(timed(said.map(misheard)), base.map(cap).join(' '));
+    const wrong = out.map((w, i) => (w.text === cap(said[i]!) ? -1 : i)).filter((i) => i >= 0);
+    expect(wrong).toEqual([]);
+  });
 });
 
 describe('cue editing edges', () => {

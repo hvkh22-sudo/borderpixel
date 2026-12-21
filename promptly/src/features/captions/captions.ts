@@ -281,27 +281,97 @@ export function correctWithScript(words: TimedWord[], script: string, minSimilar
   }
   // Long takes: the full table would need (words × script words) cells (gigabytes for an hour).
   // Align a chunk of speech at a time against a window of the script that starts where the previous
-  // chunk ended. A window with few matches (ad-libbing, a jump ahead) widens the next one.
-  let scriptFrom = 0;
+  // chunk ended. Where the take starts, and where a chunk goes after a jump (ahead, back, a restart),
+  // is found by looking up runs of spoken words in an index of the whole script.
+  const locate = scriptLocator(spoken, target);
+  let scriptFrom = locate(0) ?? 0;
   for (let from = 0; from < spoken.length; from += ALIGN_CHUNK) {
     const to = Math.min(spoken.length, from + ALIGN_CHUNK);
     const size = to - from;
-    const run = (span: number) => {
+    const confident = (found: [number, number][]) => found.length >= size * 0.5;
+    const run = (start: number, span: number) => {
       const found: [number, number][] = [];
-      alignRange(spokenIds, targetIds, from, to, Math.max(0, scriptFrom - ALIGN_MARGIN), Math.min(target.length, scriptFrom + span), sim, minSimilarity, (i, j) => found.push([i, j]));
+      alignRange(spokenIds, targetIds, from, to, Math.max(0, start - ALIGN_MARGIN), Math.min(target.length, start + span), sim, minSimilarity, (i, j) => found.push([i, j]));
       return found;
     };
-    let found = run(Math.ceil(size * 1.5) + ALIGN_MARGIN);
-    // Few matches: the speaker ad-libbed or jumped ahead. Look once more, much further along.
-    if (found.length < size * 0.5) {
-      const wider = run(ALIGN_WIDE_WINDOW);
-      if (wider.length > found.length) found = wider;
+    const span = Math.ceil(size * 1.5) + ALIGN_MARGIN;
+    let found = run(scriptFrom, span);
+    // Few matches: the speaker ad-libbed or jumped elsewhere in the script. Look where this chunk's
+    // words occur in the whole script, or, when no run of them does (many misheard words), further along.
+    if (!confident(found)) {
+      const at = locate(from);
+      const retry = at !== null ? run(at, span) : run(scriptFrom, ALIGN_WIDE_WINDOW);
+      if (retry.length > found.length) found = retry;
     }
+    // Only a confident chunk is corrected and followed: repeated words match by chance anywhere, and a
+    // chance match would put a wrong word in the captions.
+    if (!confident(found)) continue;
     for (const [i, j] of found) apply(i, j);
-    // Follow the script only on a confident chunk (repeated words match by chance anywhere).
-    if (found.length >= size * 0.5) scriptFrom = Math.max(scriptFrom, ...found.map(([, j]) => j)) + 1;
+    let last = 0;
+    for (const [, j] of found) if (j > last) last = j;
+    scriptFrom = last + 1;
   }
   return out;
+}
+
+/** Spoken words read from a chunk's start to find where it is in the script. */
+const ANCHOR_WORDS = 50;
+/** Words per anchor: a run this long rarely repeats by chance in a script. */
+const ANCHOR_LENGTH = 3;
+/** A run found more often than this (a refrain, "one of the") says nothing about where the speaker is. */
+const ANCHOR_MAX_HITS = 8;
+/** Anchors that must agree on a place before the speaker is taken to be there. */
+const ANCHOR_MIN_VOTES = 2;
+/** How far apart anchors may point and still agree (lines skipped or ad-libbed within the run). */
+const ANCHOR_SPREAD = 40;
+
+/**
+ * Finds where in the script a stretch of speech is, in time linear in the script: every run of
+ * ANCHOR_LENGTH script words is indexed once, then the runs among the first ANCHOR_WORDS spoken words
+ * from a given index vote for the script position of that spoken word. Returns null when no place
+ * gets enough agreeing votes (off-script speech, too many misheard words).
+ */
+function scriptLocator(spoken: string[], target: string[]): (from: number) => number | null {
+  const key = (list: string[], at: number) => {
+    let k = '';
+    for (let x = 0; x < ANCHOR_LENGTH; x++) {
+      const w = list[at + x]!;
+      if (!w) return null;
+      k += (x ? '\u0001' : '') + w;
+    }
+    return k;
+  };
+  const index = new Map<string, number[]>();
+  for (let j = 0; j + ANCHOR_LENGTH <= target.length; j++) {
+    const k = key(target, j);
+    if (k === null) continue;
+    const hits = index.get(k);
+    if (!hits) index.set(k, [j]);
+    else if (hits.length <= ANCHOR_MAX_HITS) hits.push(j);
+  }
+  return (from) => {
+    const starts: number[] = [];
+    const end = Math.min(spoken.length, from + ANCHOR_WORDS);
+    for (let i = from; i + ANCHOR_LENGTH <= end; i++) {
+      const k = key(spoken, i);
+      const hits = k === null ? undefined : index.get(k);
+      if (!hits || hits.length > ANCHOR_MAX_HITS) continue;
+      for (const j of hits) starts.push(j - (i - from));
+    }
+    if (starts.length < ANCHOR_MIN_VOTES) return null;
+    starts.sort((a, b) => a - b);
+    // The densest group of votes within ANCHOR_SPREAD of each other; its first vote is the start.
+    let best = 0;
+    let bestAt = 0;
+    for (let lo = 0, hi = 0; hi < starts.length; hi++) {
+      while (starts[hi]! - starts[lo]! > ANCHOR_SPREAD) lo++;
+      if (hi - lo + 1 > best) {
+        best = hi - lo + 1;
+        bestAt = lo;
+      }
+    }
+    return best >= ANCHOR_MIN_VOTES ? Math.max(0, starts[bestAt]!) : null;
+  };
 }
 
 /** Up to ~2,000 spoken words against a ~2,000-word script in one table (a 13-minute take). */
