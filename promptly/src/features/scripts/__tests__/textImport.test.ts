@@ -1,4 +1,5 @@
 import { decodeText, importTextFile, MAX_IMPORT_BYTES, normalizeScriptText, stripMarkdown, titleFromFileName } from '../textImport';
+import { unfilledBlanks } from '../templates';
 
 const utf8 = (s: string) => new TextEncoder().encode(s);
 function utf16(s: string, littleEndian: boolean): Uint8Array {
@@ -354,5 +355,63 @@ describe('caption files (WebVTT, SRT, SBV)', () => {
     expect(titleFromFileName('my-video.vtt')).toBe('my-video');
     expect(titleFromFileName('/sdcard/Subs/Episode_1.SRT')).toBe('Episode 1');
     expect(titleFromFileName('captions.sbv')).toBe('captions');
+  });
+});
+
+// Bug: a setext H1 underline ('====='), code fence lines and Obsidian wikilinks were imported as
+// script text, and a leftover '[[Page]]' then counted as a template blank in the editor stats.
+describe('Markdown setext headings, code fences and wikilinks', () => {
+  const note = [
+    'My talk',
+    '=======',
+    '',
+    'Start with [[Opening ideas]] and then [[Research/Sources|the sources]].',
+    '![[diagram.png]]',
+    '',
+    '```js',
+    'const x = 1;',
+    '```',
+    '',
+    '~~~',
+    'raw notes',
+    '~~~',
+    'Thanks for listening.',
+  ].join('\n');
+
+  it('imports an Obsidian-like note as spoken text only', () => {
+    expect(importTextFile(utf8(note), 'talk.md')).toEqual({
+      ok: true,
+      title: 'talk',
+      body: 'My talk\n\nStart with Opening ideas and then the sources.\n\nThanks for listening.',
+    });
+  });
+
+  it('leaves no template blank behind', () => {
+    const result = importTextFile(utf8(note), 'talk.md');
+    expect(result.ok && unfilledBlanks(result.body)).toEqual([]);
+  });
+
+  it('drops a setext underline only right under a text line', () => {
+    expect(stripMarkdown('Title\n===')).toBe('Title\n');
+    expect(stripMarkdown('Title\n   ==  ')).toBe('Title\n');
+    expect(stripMarkdown('\n===')).toBe('\n===');
+    expect(stripMarkdown('a == b')).toBe('a == b');
+    expect(stripMarkdown('Title\n    ===')).toBe('Title\n    ===');
+  });
+
+  it('drops a closed fenced block with its content, but keeps the text after an unclosed fence', () => {
+    expect(stripMarkdown('a\n````\n```\nstill code\n````\nb')).toBe('a\nb');
+    expect(stripMarkdown('a\n~~~ python\ncode\n~~~\nb')).toBe('a\nb');
+    expect(stripMarkdown('a\n```\nkept words')).toBe('a\nkept words');
+    expect(stripMarkdown('use ``` here')).toBe('use ``` here');
+  });
+
+  it('turns wikilinks into their visible text and drops embeds', () => {
+    expect(stripMarkdown('See [[Page]] and [[Page|Alias]].')).toBe('See Page and Alias.');
+    expect(stripMarkdown('![[photo.jpg|200]] after')).toBe(' after');
+  });
+
+  it('leaves .txt files unchanged', () => {
+    expect(importTextFile(utf8('Title\n===\n[[Page]]'), 'a.txt')).toMatchObject({ ok: true, body: 'Title\n===\n[[Page]]' });
   });
 });

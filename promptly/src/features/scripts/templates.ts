@@ -300,12 +300,19 @@ const CHECKBOX_RE = /^[xX]$/;
 
 /**
  * Blanks still to fill in. Every template blank holds words, so text pasted or imported from
- * elsewhere does not count: footnotes (`[1]`), checkboxes (`[ ]`, `[x]`) and Markdown links have no
- * letters, a space inside, a lone x or a `(` right after. A wiki-style `[citation needed]` still
- * counts: it reads exactly like a template blank (`[the myth]`).
+ * elsewhere does not count: footnotes (`[1]`), checkboxes (`[ ]`, `[x]`), Markdown links and
+ * wikilinks (`[[Page]]`) have no letters, a space inside, a lone x, a `(` right after or a bracket
+ * around them. A wiki-style `[citation needed]` still counts: it reads exactly like a template
+ * blank (`[the myth]`).
  */
 export function unfilledBlanks(body: string): string[] {
   return [...body.matchAll(BLANK_RE)]
+    .filter((m) => !insideBrackets(body, m.index, m[0].length))
     .map((m) => m[1]!)
     .filter((inner) => LETTER_RE.test(inner) && !CHECKBOX_RE.test(inner));
+}
+
+/** A pair right inside another one, as in a pasted wikilink (`[[Page]]`), is not a blank. */
+function insideBrackets(body: string, at: number, length: number): boolean {
+  return body[at - 1] === '[' && body[at + length] === ']';
 }

@@ -6,8 +6,9 @@
  * mojibake that the user then has to read aloud). The picker's 'text/*' also lets RTF, HTML, XML
  * and CSV through: those are rejected by extension, and RTF or HTML markup by its opening even
  * under a .txt name, so the markup is never read aloud as the script. Markdown is reduced to the
- * words: heading marks, emphasis marks, list bullets and link targets are dropped, line breaks
- * are kept. A leading YAML front matter block (Obsidian, Jekyll, Hugo) is dropped from Markdown.
+ * words: heading marks (also a setext '===' underline), emphasis marks, list bullets, link targets
+ * and fenced code blocks are dropped, wikilinks keep their visible text, line breaks are kept. A
+ * leading YAML front matter block (Obsidian, Jekyll, Hugo) is dropped from Markdown.
  * Caption files (WebVTT, SRT, SBV; Android's 'text/*' matches text/vtt) are reduced to their cue
  * text: headers, comments, cue numbers, timecodes and inline tags are dropped.
  */
@@ -91,10 +92,42 @@ function toEmphasis(inner: string, before: string, after: string): string {
   return fits && edge(before) && edge(after) ? `*${inner}*` : inner;
 }
 
+/** Opening code fence: three or more backticks or tildes; a backtick fence's info string has no backtick. */
+const FENCE_OPEN = /^\s{0,3}(?:(`{3,})[^`]*|(~{3,}).*)$/;
+/** Setext H1 underline. The '---' H2 underline is already dropped as a horizontal rule. */
+const SETEXT_H1 = /^\s{0,3}=+\s*$/;
+
+/**
+ * Line-level Markdown that spans lines: fenced code blocks and setext H1 underlines are dropped.
+ * Fenced code is not spoken, so a closed block goes with its content. An unclosed fence loses only
+ * its own line: CommonMark would run it to the end of the file, which would silently drop the rest
+ * of a script over one stray fence. A setext underline counts only right under a text line; a line
+ * of '=' alone stays.
+ */
+function dropBlockMarkdown(lines: string[]): string[] {
+  const kept: string[] = [];
+  let afterText = false; // the previous line is a kept, non-blank line
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    const open = FENCE_OPEN.exec(line);
+    if (open) {
+      const fence = open[1] ?? open[2]!;
+      const close = new RegExp(`^\\s{0,3}${fence[0] === '`' ? '`' : '~'}{${fence.length},}\\s*$`);
+      const end = lines.findIndex((l, k) => k > i && close.test(l));
+      if (end !== -1) i = end;
+      afterText = false;
+      continue;
+    }
+    const underline: boolean = afterText && SETEXT_H1.test(line);
+    kept.push(underline ? '' : line);
+    afterText = !underline && line.trim() !== '';
+  }
+  return kept;
+}
+
 /** Markdown to spoken text: keeps the words, the line structure and numbered list markers. */
 export function stripMarkdown(text: string): string {
-  return text
-    .split('\n')
+  return dropBlockMarkdown(text.split('\n'))
     .map((line) =>
       line
         .replace(/^\s{0,3}#{1,6}\s+/, '') // headings
@@ -103,6 +136,11 @@ export function stripMarkdown(text: string): string {
         .replace(/^\s*(?:[-*_]\s*){3,}$/, '') // horizontal rules
         // Bullets only: "1." and "2)" are spoken, so numbered markers stay.
         .replace(/^\s*[-*+]\s+/, '') // list bullets
+        // Obsidian wikilinks before Markdown links: an embed (![[file]]) is dropped, [[Page|Alias]]
+        // reads as its alias and [[Page]] as the page name.
+        .replace(/(!?)\[\[([^[\]|\n]+)(?:\|([^[\]\n]*))?\]\]/g, (_m, embed: string, page: string, alias?: string) =>
+          embed ? '' : (alias?.trim() || page.trim()),
+        )
         .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1') // images → alt text
         .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1') // links → text
         .replace(/`([^`]+)`/g, '$1') // inline code

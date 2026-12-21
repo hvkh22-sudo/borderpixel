@@ -65,6 +65,8 @@ describe('script templates', () => {
     expect(unfilledBlanks('Read [the guide](https://example.com) first.')).toEqual([]);
     expect(unfilledBlanks('Spaced [ the mistake ] is not a blank.')).toEqual([]);
     expect(unfilledBlanks('Real [x-factor] and [topic] next to a footnote [2].')).toEqual(['x-factor', 'topic']);
+    // A wikilink pasted from Obsidian or a wiki: the inner pair is not a blank.
+    expect(unfilledBlanks('See [[Page]] and [[Page|Alias]], then fill [this].')).toEqual(['this']);
   });
 
   it('still counts every bracket of every built-in template as a blank', () => {
