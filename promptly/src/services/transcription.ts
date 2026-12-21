@@ -47,6 +47,11 @@ export type TranscriptionErrorCode =
   | 'no_audio'
   | 'cancelled'
   | 'permission_denied'
+  /**
+   * iOS "service-not-allowed": Siri/Dictation off or restricted (Screen Time), on-device speech assets
+   * missing (kLSRErrorDomain 201/102), or the recognizer unavailable. Retry fails until it is fixed in Settings.
+   */
+  | 'service_not_allowed'
   | 'failed';
 
 export class TranscriptionError extends Error {
@@ -359,7 +364,10 @@ async function recognize(
               ? 'permission_denied'
               : e.error === 'aborted'
                 ? 'cancelled'
-                : 'failed';
+                : // Android sends this code for ERROR_INSUFFICIENT_PERMISSIONS, not the Dictation case.
+                  e.error === 'service-not-allowed' && Platform.OS === 'ios'
+                  ? 'service_not_allowed'
+                  : 'failed';
         finish(() => reject(new TranscriptionError(code, e.message)));
       }),
       ExpoSpeechRecognitionModule.addListener('end', () => {

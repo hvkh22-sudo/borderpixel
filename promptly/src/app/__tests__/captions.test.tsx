@@ -363,6 +363,34 @@ describe('Captions editor', () => {
     }
   });
 
+  // iOS "service-not-allowed" (Siri/Dictation off or restricted by Screen Time, on-device assets
+  // missing): Retry fails the same way until it is fixed in Settings, so none is offered; coming back
+  // to the app offers Generate again.
+  it('says to turn on Dictation instead of a Retry when speech recognition is not allowed (iOS)', async () => {
+    await setupTake();
+    const appState = captureAppState();
+    const { TranscriptionError } = jest.requireActual('../../services/transcription');
+    mockTranscribe.mockRejectedValueOnce(new TranscriptionError('service_not_allowed'));
+    try {
+      const Captions = require('../captions/[id]').default;
+      await renderScreen(<Captions />);
+      await fireEvent.press(await screen.findByLabelText('Generate captions'));
+      expect((await screen.findByTestId('captions-error')).props.children).toBe(
+        'Speech recognition isn’t available on this device. Turn on Dictation in Settings and make sure Screen Time doesn’t restrict it, then try again.',
+      );
+      expect(screen.queryByTestId('captions-generate')).toBeNull();
+      // Back from Settings: the error no longer stands in the way of another try.
+      await appState.background();
+      await appState.active();
+      expect(screen.queryByTestId('captions-error')).toBeNull();
+      mockTranscribe.mockResolvedValue(timedResult);
+      await fireEvent.press(await screen.findByLabelText('Generate captions'));
+      await screen.findByLabelText('Save captions');
+    } finally {
+      appState.restore();
+    }
+  });
+
   // Settings opens over the editor: the take must not keep playing, with sound, underneath it.
   it('pauses the take when another screen opens over the editor', async () => {
     await setupTake();
@@ -883,6 +911,7 @@ function captureAppState() {
     background: () => act(async () => listeners.forEach((l) => l('background'))),
     /** The iOS app switcher: swiping the app away from there kills it with no 'background' event. */
     inactive: () => act(async () => listeners.forEach((l) => l('inactive'))),
+    active: () => act(async () => listeners.forEach((l) => l('active'))),
     restore: () => (AppState.addEventListener = original),
   };
 }

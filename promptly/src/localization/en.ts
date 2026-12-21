@@ -375,6 +375,7 @@ export const en = {
     voiceError: 'Voice Follow stopped for this take. Scroll by hand to keep going.',
     voicePermission: 'Voice Follow needs speech recognition and microphone access. Allow them in Settings, or scroll by hand.',
     voiceLanguage: 'Voice Follow can’t use this speech language on this device. Choose another in {settings} > {speechLanguage}, or scroll by hand.',
+    voiceServiceNotAllowed: 'Voice Follow can’t use speech recognition on this device. Turn on Dictation in Settings and make sure Screen Time doesn’t restrict it, or scroll by hand.',
     voiceAudioStopped: 'Voice Follow stopped, and sound is no longer being recorded. Stop and record again to keep your voice.',
     bluetoothHint: 'Bluetooth headphones are connected. If Voice Follow lags or misses words, disconnect them and use the phone’s mic.',
     voiceRetry: 'Retry Voice Follow',
@@ -472,6 +473,8 @@ export const en = {
       permission_denied: 'To create captions, allow the microphone and speech recognition in Settings.',
       // Android: the combined permission is RECORD_AUDIO only ("Microphone" in Settings).
       permission_denied_android: 'To create captions, allow the microphone in Settings.',
+      // iOS speech recognition not allowed: Siri/Dictation off or restricted (Screen Time), or on-device assets missing.
+      service_not_allowed: 'Speech recognition isn’t available on this device. Turn on Dictation in Settings and make sure Screen Time doesn’t restrict it, then try again.',
       failed: 'Captions couldn’t be created. Please try again.',
     },
     save: 'Save captions',

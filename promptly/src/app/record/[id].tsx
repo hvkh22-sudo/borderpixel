@@ -9,7 +9,7 @@ import { useKeepAwake } from 'expo-keep-awake';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, AppState, BackHandler, Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Alert, AppState, BackHandler, Linking, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Camera,
@@ -437,9 +437,12 @@ export default function RecordScreen() {
             : vf.snapshot.status === 'error' && vf.snapshot.error === 'language-not-supported'
               ? // The recognizer has no model for the speech language (iOS: not an exact supported locale).
                 t('record.voiceLanguage', { settings: t('settings.title'), speechLanguage: t('settings.speechLanguage') })
-              : vf.snapshot.status === 'error'
-                ? t('record.voiceError')
-                : t('record.voiceListening');
+              : vf.snapshot.status === 'error' && vf.snapshot.error === 'service-not-allowed' && Platform.OS === 'ios'
+                ? // Siri/Dictation off or restricted, or on-device assets missing (Android: a permission code instead).
+                  t('record.voiceServiceNotAllowed')
+                : vf.snapshot.status === 'error'
+                  ? t('record.voiceError')
+                  : t('record.voiceListening');
   const noticeMessage =
     notice || state.status === 'recoverableFailure' || state.status === 'unrecoverableFailure'
       ? state.error === 'low_storage'

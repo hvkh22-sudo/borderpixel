@@ -140,7 +140,8 @@ describe('an error after part of a long take was recognized', () => {
 
   it.each([
     ['not-allowed', 'permission_denied'],
-    ['service-not-allowed', 'failed'],
+    // iOS: Siri/Dictation off or restricted, on-device assets missing, or the recognizer unavailable.
+    ['service-not-allowed', 'service_not_allowed'],
     ['language-not-supported', 'language_not_supported'],
     ['aborted', 'cancelled'],
   ])('still rejects %s (recognition cannot run at all) even after final results', async (error, code) => {

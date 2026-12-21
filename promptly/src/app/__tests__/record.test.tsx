@@ -1227,6 +1227,38 @@ describe('Record: Voice Follow in a speech language the recognizer lacks', () =>
   });
 });
 
+describe('Record: Voice Follow when speech recognition is not allowed (iOS)', () => {
+  const VF_SERVICE =
+    'Voice Follow can’t use speech recognition on this device. Turn on Dictation in Settings and make sure Screen Time doesn’t restrict it, or scroll by hand.';
+  const VF_STOPPED = 'Voice Follow stopped for this take. Scroll by hand to keep going.';
+
+  // Siri/Dictation off or restricted by Screen Time, or on-device assets missing (iOS codes 201/102).
+  it('says to turn on Dictation instead of the generic stop', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    await openRecord('voice');
+    await startTake();
+    await waitFor(() => expect(mockSpeech.start).toHaveBeenCalled());
+    await act(async () => mockSpeech.emit('error', { error: 'service-not-allowed', message: 'Siri or Dictation is disabled.' }));
+    expect(await screen.findByText(VF_SERVICE)).toBeTruthy();
+    expect(screen.queryByText(VF_STOPPED)).toBeNull();
+    expect(recorder().stopCalls).toBe(0);
+    await press('record-button');
+    await advance(500);
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
+  });
+
+  // Android sends the same code for ERROR_INSUFFICIENT_PERMISSIONS, where Dictation does not apply.
+  it('keeps the generic stop on Android', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await openRecord('voice');
+    await startTake();
+    await waitFor(() => expect(mockSpeech.start).toHaveBeenCalled());
+    await act(async () => mockSpeech.emit('error', { error: 'service-not-allowed', message: 'Insufficient permissions' }));
+    expect(await screen.findByText(VF_STOPPED)).toBeTruthy();
+    expect(screen.queryByText(VF_SERVICE)).toBeNull();
+  });
+});
+
 describe('Record: Voice Follow (Android)', () => {
   beforeEach(() => {
     jest.replaceProperty(Platform, 'OS', 'android');

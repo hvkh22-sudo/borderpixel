@@ -155,6 +155,13 @@ it('reports a failed part as a gap instead of failing the whole take', async () 
   expect(r.gaps).toEqual([{ startMs: 49_000, endMs: 99_000, reason: 'failed' }]);
 });
 
+// Android maps ERROR_INSUFFICIENT_PERMISSIONS to "service-not-allowed": not the iOS Dictation case,
+// so it stays a generic failed part rather than the iOS-only service_not_allowed code.
+it('keeps service-not-allowed a generic failure on Android', async () => {
+  mockScript = () => ({ error: 'service-not-allowed' });
+  await expect(transcribeRecording('file:///docs/take.mp4', 'en-US')).rejects.toMatchObject({ code: 'failed' });
+});
+
 it('treats a silent part as normal and stops on cancel', async () => {
   mockScript = (uri) => (part(uri) === 1 ? { error: 'no-speech' } : { segments: [{ segment: 'hi', startTimeMillis: 5_000, endTimeMillis: 5_200 }] });
   const r = await transcribeRecording('file:///docs/take.mp4', 'en-US');

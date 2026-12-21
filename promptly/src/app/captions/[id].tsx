@@ -118,6 +118,12 @@ const NO_AUDIO_KEYS: readonly string[] = ['captions.errors.no_audio', 'captions.
  */
 const LANGUAGE_KEY = 'captions.errors.language_not_supported';
 
+/**
+ * iOS: speech recognition is not allowed (Siri/Dictation off or restricted, assets missing). Retry fails
+ * the same way until that is fixed in Settings, so none is offered; coming back to the app clears it.
+ */
+const SERVICE_KEY = 'captions.errors.service_not_allowed';
+
 /** An error key's text; the language error names where the speech language is chosen. */
 const errorText = (key: string) =>
   t(key as Parameters<typeof t>[0], { settings: t('settings.title'), speechLanguage: t('settings.speechLanguage') });
@@ -447,6 +453,17 @@ export default function CaptionsEditor() {
     return () => sub.remove();
   }, []);
 
+  // Back in the app (e.g. from Settings, where Dictation is turned on): offer Generate again.
+  useEffect(() => {
+    if (errorKey !== SERVICE_KEY) return;
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next !== 'active') return;
+      setErrorKey(null);
+      setPhase('idle');
+    });
+    return () => sub.remove();
+  }, [errorKey]);
+
   usePreventRemove(dirty, ({ repeat }) => {
     Alert.alert(t('captions.unsavedTitle'), undefined, [
       { text: t('common.cancel'), style: 'cancel' },
@@ -564,7 +581,7 @@ export default function CaptionsEditor() {
                 // Settings opens at the top, where Speech language is; coming back with another one offers Generate.
                 <Button testID="captions-speech-language" label={t('settings.speechLanguage')} icon="language" variant="secondary" onPress={once(() => (pausePlayer(), router.push('/settings')), 'open_speech_settings')} />
               ) : null}
-              {errorKey && (NO_AUDIO_KEYS.includes(errorKey) || errorKey === LANGUAGE_KEY) ? null : (
+              {errorKey && (NO_AUDIO_KEYS.includes(errorKey) || errorKey === LANGUAGE_KEY || errorKey === SERVICE_KEY) ? null : (
                 <Button testID="captions-generate" label={phase === 'error' ? t('common.retry') : t('captions.generate')} icon="text" onPress={generate} />
               )}
               <Text variant="caption" muted center>
