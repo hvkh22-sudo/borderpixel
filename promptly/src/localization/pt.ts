@@ -472,7 +472,7 @@ export const pt: Strings = {
     gap: 'Parte da tomada não pôde ser transcrita ({from}–{to}). Faltam legendas nesse trecho.',
     errors: {
       unsupported_device: 'Legendas automáticas ainda não estão disponíveis neste aparelho.',
-      language_not_supported: 'Este idioma não é compatível com legendas no aparelho.',
+      language_not_supported: 'Este aparelho não consegue criar legendas neste idioma da fala. Escolha outro em {settings} > {speechLanguage}.',
       no_speech: 'Não ouvimos nenhuma fala nesta tomada.',
       no_audio: 'Esta tomada não tem som para legendar.',
       no_audio_restorable: 'Esta tomada não tem som para legendar. Primeiro restaure o som na tela da tomada.',

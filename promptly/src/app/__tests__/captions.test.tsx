@@ -301,6 +301,36 @@ describe('Captions editor', () => {
     expect(screen.queryByTestId('captions-generate')).toBeNull();
   });
 
+  // The language has no on-device recognizer: Retry with the same language fails the same way, so the
+  // screen names the way out and opens Settings, and Generate works again with another language.
+  it('points to Speech language instead of a Retry when the language has no on-device captions', async () => {
+    await setupTake();
+    const before = useSettings.getState().speechLocale;
+    useSettings.setState({ speechLocale: 'en-US' });
+    const { TranscriptionError } = jest.requireActual('../../services/transcription');
+    mockTranscribe.mockRejectedValueOnce(new TranscriptionError('language_not_supported'));
+    try {
+      const Captions = require('../captions/[id]').default;
+      await renderScreen(<Captions />);
+      await fireEvent.press(await screen.findByLabelText('Generate captions'));
+      expect((await screen.findByTestId('captions-error')).props.children).toBe(
+        'This device can’t create captions in this speech language. Choose another in Settings > Speech language.',
+      );
+      expect(screen.queryByTestId('captions-generate')).toBeNull();
+      await fireEvent.press(screen.getByTestId('captions-speech-language'));
+      expect(mockPush).toHaveBeenCalledWith('/settings');
+      // Back with another speech language: Generate is offered again and uses it.
+      mockTranscribe.mockResolvedValue(timedResult);
+      await act(async () => useSettings.setState({ speechLocale: 'es-ES' }));
+      expect(screen.queryByTestId('captions-error')).toBeNull();
+      await fireEvent.press(await screen.findByLabelText('Generate captions'));
+      await screen.findByLabelText('Save captions');
+      expect(mockTranscribe.mock.calls.at(-1)?.[1]).toBe('es-ES');
+    } finally {
+      useSettings.setState({ speechLocale: before });
+    }
+  });
+
   it('says a take saved without sound has nothing to caption, without starting transcription', async () => {
     const s = await mockRepos.scripts.create({ title: 'T', body: 'Hello' });
     const r = await mockRepos.recordings.add({ scriptId: s.id, fileName: 'take.mp4', durationMs: 4000, width: null, height: null, status: 'ready', audioMissing: true });
@@ -880,6 +910,29 @@ describe('Captions editor: editing tools (B115)', () => {
     expect(screen.getByText('Start 0:00.9')).toBeTruthy();
     await fireEvent.press(undo());
     expect(screen.getByText('Start 0:01.0')).toBeTruthy();
+  });
+
+  // VoiceOver ignores accessibilityLiveRegion: the new shift total and the nudged edge are announced.
+  it('announces the new shift total and the nudged start or end on iOS, not on first render', async () => {
+    const { AccessibilityInfo } = require('react-native');
+    const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    said.mockClear();
+    try {
+      await openSaved(two);
+      const timing = /shift|Start |End /i;
+      expect(said.mock.calls.map((c) => c[0] as string).filter((m) => timing.test(m))).toEqual([]);
+      await fireEvent.press(screen.getByLabelText('Shift all captions 0.1 seconds later'));
+      expect(said).toHaveBeenLastCalledWith('Shifted 0.1 s later');
+      await fireEvent.press(screen.getByLabelText('Shift all captions 0.1 seconds earlier'));
+      expect(said).toHaveBeenLastCalledWith('Not shifted');
+      await fireEvent.press(screen.getAllByLabelText('Adjust timing')[0]!);
+      await fireEvent.press(screen.getByLabelText('End 0.1 seconds later'));
+      expect(said).toHaveBeenLastCalledWith('End 0:01.1');
+      await fireEvent.press(screen.getByLabelText('Start 0.1 seconds later'));
+      expect(said).toHaveBeenLastCalledWith('Start 0:00.1');
+    } finally {
+      said.mockRestore();
+    }
   });
 
   it('finds and replaces in every caption, and undoes it', async () => {

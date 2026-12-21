@@ -474,7 +474,7 @@ export const de: Strings = {
     gap: 'Ein Teil des Takes konnte nicht transkribiert werden ({from}–{to}). Dort fehlen Untertitel.',
     errors: {
       unsupported_device: 'Automatische Untertitel sind auf diesem Gerät noch nicht verfügbar.',
-      language_not_supported: 'Diese Sprache wird für Untertitel auf dem Gerät nicht unterstützt.',
+      language_not_supported: 'Dieses Gerät kann in dieser Sprache keine Untertitel erstellen. Wähle eine andere unter {settings} > {speechLanguage}.',
       no_speech: 'Wir haben in diesem Take keine Sprache erkannt.',
       no_audio: 'Dieser Take hat keinen Ton für Untertitel.',
       no_audio_restorable: 'Dieser Take hat keinen Ton für Untertitel. Stelle zuerst den Ton auf dem Take-Bildschirm wieder her.',

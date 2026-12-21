@@ -111,6 +111,26 @@ const permissionDeniedKey = () =>
 /** No sound to caption: transcribing again cannot help, so no Retry is offered for these. */
 const NO_AUDIO_KEYS: readonly string[] = ['captions.errors.no_audio', 'captions.errors.no_audio_restorable'];
 
+/**
+ * No on-device recognizer for the chosen speech language: Retry with the same language fails the same
+ * way, so the screen opens Settings (Speech language) instead, and offers Generate again once it changes.
+ */
+const LANGUAGE_KEY = 'captions.errors.language_not_supported';
+
+/** An error key's text; the language error names where the speech language is chosen. */
+const errorText = (key: string) =>
+  t(key as Parameters<typeof t>[0], { settings: t('settings.title'), speechLanguage: t('settings.speechLanguage') });
+
+/** A cue's start or end readout, e.g. "Start 0:01.2" (shown and, after a nudge, announced). */
+const edgeLabel = (cue: Cue, edge: CueEdge) =>
+  t(edge === 'start' ? 'captions.cueStart' : 'captions.cueEnd', { time: formatCueTime(edge === 'start' ? cue.startMs : cue.endMs) });
+
+/** A shift-all or nudge tap: announced once the readout it changed has re-rendered. */
+interface TimingTap {
+  cueId?: string;
+  edge?: CueEdge;
+}
+
 export default function CaptionsEditor() {
   useRecheckUntil(captionsSettled);
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -143,6 +163,16 @@ export default function CaptionsEditor() {
   const [replacedCount, setReplacedCount] = useState<number | null>(null);
   const [phase, setPhase] = useState<Phase>('idle');
   const [errorKey, setErrorKey] = useState<string | null>(null);
+  // Back from Settings with another speech language: the language error no longer applies, so the
+  // Generate step returns (adjusted while rendering, as React suggests for state that follows a prop).
+  const [seenLocale, setSeenLocale] = useState(speechLocale);
+  if (seenLocale !== speechLocale) {
+    setSeenLocale(speechLocale);
+    if (errorKey === LANGUAGE_KEY) {
+      setErrorKey(null);
+      setPhase('idle');
+    }
+  }
   const [notes, setNotes] = useState<string[]>([]);
   const [styleId, setStyleId] = useState<CaptionStyleId>('clean');
   const [position, setPosition] = useState<CaptionPosition>(() => useSettings.getState().captionPosition);
@@ -317,11 +347,15 @@ export default function CaptionsEditor() {
   const editCues = (f: (c: Cue[]) => Cue[], key?: string) => {
     setHistory((h) => applyCaptionEdit(h, { cues: f(h.present.cues), shiftMs: h.present.shiftMs }, key));
   };
+  /** VoiceOver ignores the readouts' live regions: the last timing tap is announced (effect below). */
+  const [timingTap, setTimingTap] = useState<TimingTap | null>(null);
+  const announcedTapRef = useRef<TimingTap | null>(null);
   const shiftBy = (deltaMs: number) => {
     setHistory((h) => {
       const applied = clampShift(h.present.cues, deltaMs);
       return applyCaptionEdit(h, { cues: shiftAll(h.present.cues, applied), shiftMs: h.present.shiftMs + applied }, 'shift');
     });
+    setTimingTap({});
   };
   const undo = () => {
     // Restored texts no longer match the cursor positions their fields reported.
@@ -330,7 +364,10 @@ export default function CaptionsEditor() {
   };
   /** The take's length when known: the last caption's end is not nudged past it. */
   const takeMs = rec?.durationMs ? rec.durationMs : player.duration > 0 ? Math.round(player.duration * 1000) : undefined;
-  const nudge = (cueId: string, edge: CueEdge, deltaMs: number) => editCues((c) => nudgeCue(c, cueId, edge, deltaMs, takeMs), `nudge:${cueId}:${edge}`);
+  const nudge = (cueId: string, edge: CueEdge, deltaMs: number) => {
+    editCues((c) => nudgeCue(c, cueId, edge, deltaMs, takeMs), `nudge:${cueId}:${edge}`);
+    setTimingTap({ cueId, edge });
+  };
   const matchCount = useMemo(() => countMatches(cues, findText), [cues, findText]);
   const replaceAll = () => {
     setReplacedCount(matchCount);
@@ -342,6 +379,14 @@ export default function CaptionsEditor() {
   const shiftMs = history.present.shiftMs;
   const shiftLabel =
     shiftMs === 0 ? t('captions.shiftNone') : t(shiftMs > 0 ? 'captions.shiftLater' : 'captions.shiftEarlier', { s: formatSeconds(shiftMs) });
+  // After each tap only (never on first render): the new total, or the nudged edge's readout.
+  useEffect(() => {
+    if (!timingTap || timingTap === announcedTapRef.current) return;
+    announcedTapRef.current = timingTap;
+    if (!timingTap.cueId || !timingTap.edge) return announce(shiftLabel);
+    const cue = cues.find((c) => c.id === timingTap.cueId);
+    if (cue) announce(edgeLabel(cue, timingTap.edge));
+  });
   // Generated captions can take minutes and live only in this screen until saved: if the app goes to
   // the background (where the OS may close it), save them so the work is not lost.
   const backgroundSave = useRef<() => void>(() => {});
@@ -409,7 +454,7 @@ export default function CaptionsEditor() {
         ? `${t('captions.generating')} ${t('captions.part', { n: part.n, total: part.total })}`
         : t('captions.generating')
       : phase === 'error' && errorKey
-        ? t(errorKey as Parameters<typeof t>[0])
+        ? errorText(errorKey)
         : null,
   );
 
@@ -473,7 +518,7 @@ export default function CaptionsEditor() {
             <>
               {errorKey ? (
                 <Text testID="captions-error" center accessibilityLiveRegion="assertive">
-                  {t(errorKey as Parameters<typeof t>[0])}
+                  {errorText(errorKey)}
                 </Text>
               ) : null}
               {scriptBody ? <ListRow testID="captions-use-script" title={t('captions.useScript')} toggle={{ value: useScript, onChange: setUseScript }} /> : null}
@@ -481,7 +526,11 @@ export default function CaptionsEditor() {
                 // Denied for good: asking again does nothing, so offer the system setting.
                 <Button testID="captions-open-settings" label={t('common.openSettings')} variant="secondary" onPress={() => void Linking.openSettings()} />
               ) : null}
-              {errorKey && NO_AUDIO_KEYS.includes(errorKey) ? null : (
+              {errorKey === LANGUAGE_KEY ? (
+                // Settings opens at the top, where Speech language is; coming back with another one offers Generate.
+                <Button testID="captions-speech-language" label={t('settings.speechLanguage')} icon="language" variant="secondary" onPress={() => router.push('/settings')} />
+              ) : null}
+              {errorKey && (NO_AUDIO_KEYS.includes(errorKey) || errorKey === LANGUAGE_KEY) ? null : (
                 <Button testID="captions-generate" label={phase === 'error' ? t('common.retry') : t('captions.generate')} icon="text" onPress={generate} />
               )}
               <Text variant="caption" muted center>
@@ -679,7 +728,7 @@ export default function CaptionsEditor() {
                   {(['start', 'end'] as const).map((edge) => (
                     <View key={edge} style={styles.nudgeGroup}>
                       <Text variant="caption" accessibilityLiveRegion="polite" style={styles.timeText}>
-                        {t(edge === 'start' ? 'captions.cueStart' : 'captions.cueEnd', { time: formatCueTime(edge === 'start' ? item.startMs : item.endMs) })}
+                        {edgeLabel(item, edge)}
                       </Text>
                       <IconButton
                         icon="play-back"

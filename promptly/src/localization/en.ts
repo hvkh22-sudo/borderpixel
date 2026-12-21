@@ -459,7 +459,7 @@ export const en = {
     gap: 'Part of the take couldn’t be transcribed ({from}–{to}). Captions are missing there.',
     errors: {
       unsupported_device: 'Automatic captions aren’t available on this device yet.',
-      language_not_supported: 'This language isn’t supported for on-device captions.',
+      language_not_supported: 'This device can’t create captions in this speech language. Choose another in {settings} > {speechLanguage}.',
       no_speech: 'We didn’t hear any speech in this take.',
       no_audio: 'This take has no sound to caption.',
       no_audio_restorable: 'This take has no sound to caption. Restore its sound on the take screen first.',

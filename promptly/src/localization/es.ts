@@ -474,7 +474,7 @@ export const es: Strings = {
     gap: 'No se pudo transcribir una parte de la toma ({from}–{to}). Ahí faltan subtítulos.',
     errors: {
       unsupported_device: 'Los subtítulos automáticos aún no están disponibles en este dispositivo.',
-      language_not_supported: 'Este idioma no es compatible con los subtítulos en el dispositivo.',
+      language_not_supported: 'Este dispositivo no puede crear subtítulos en este idioma de voz. Elige otro en {settings} > {speechLanguage}.',
       no_speech: 'No escuchamos ninguna voz en esta toma.',
       no_audio: 'Esta toma no tiene sonido para subtitular.',
       no_audio_restorable: 'Esta toma no tiene sonido para subtitular. Primero restaura el sonido en la pantalla de la toma.',

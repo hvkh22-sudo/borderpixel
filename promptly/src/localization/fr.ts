@@ -476,7 +476,7 @@ export const fr: Strings = {
     gap: 'Une partie de la prise n’a pas pu être transcrite ({from}–{to}). Les sous-titres y sont absents.',
     errors: {
       unsupported_device: 'Les sous-titres automatiques ne sont pas encore disponibles sur cet appareil.',
-      language_not_supported: 'Cette langue n’est pas prise en charge pour les sous-titres sur l’appareil.',
+      language_not_supported: 'Cet appareil ne peut pas créer de sous-titres dans cette langue. Choisissez-en une autre dans {settings} > {speechLanguage}.',
       no_speech: 'Nous n’avons entendu aucune parole dans cette prise.',
       no_audio: 'Cette prise n’a pas de son à sous-titrer.',
       no_audio_restorable: 'Cette prise n’a pas de son à sous-titrer. Rétablissez d’abord le son depuis l’écran de la prise.',
