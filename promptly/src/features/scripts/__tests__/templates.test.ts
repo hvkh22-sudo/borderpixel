@@ -58,4 +58,23 @@ describe('script templates', () => {
     expect(unfilledBlanks('No blanks here.')).toEqual([]);
     expect(unfilledBlanks('Brackets [across\nlines] or [] are not blanks.')).toEqual([]);
   });
+
+  it('does not count footnotes, checkboxes or Markdown links in pasted text as blanks', () => {
+    expect(unfilledBlanks('As shown in studies [1] and [12], or [3, 4].')).toEqual([]);
+    expect(unfilledBlanks('- [ ] buy milk\n- [x] call mom\n- [X] done')).toEqual([]);
+    expect(unfilledBlanks('Read [the guide](https://example.com) first.')).toEqual([]);
+    expect(unfilledBlanks('Spaced [ the mistake ] is not a blank.')).toEqual([]);
+    expect(unfilledBlanks('Real [x-factor] and [topic] next to a footnote [2].')).toEqual(['x-factor', 'topic']);
+  });
+
+  it('still counts every bracket of every built-in template as a blank', () => {
+    for (const lang of LANGUAGES) {
+      for (const tpl of templatesFor(lang)) {
+        const where = `${lang}/${tpl.id}`;
+        const all = [...tpl.body.matchAll(/\[([^\]\n]*)\]/g)].map((m) => m[1]);
+        expect(all.length).toBeGreaterThan(0);
+        expect({ where, blanks: unfilledBlanks(tpl.body) }).toEqual({ where, blanks: all });
+      }
+    }
+  });
 });

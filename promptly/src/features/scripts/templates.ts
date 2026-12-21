@@ -289,7 +289,23 @@ export function templateById(language: string, id: string): ScriptTemplate | und
   return templatesFor(language).find((t) => t.id === id);
 }
 
-/** Blanks still to fill in: `[...]` on one line, at most 60 characters inside. */
+/**
+ * `[...]` on one line, at most 60 characters inside, no space just inside either bracket, and not a
+ * Markdown link (`[text](url)`). No lookbehind, so it runs on every Hermes version.
+ */
+const BLANK_RE = /\[([^\s[\]](?:[^[\]\n]{0,58}[^\s[\]])?)\](?!\()/g;
+const LETTER_RE = /\p{L}/u;
+/** Markdown task-list markers (`- [x]`), which are a single x and nothing else. */
+const CHECKBOX_RE = /^[xX]$/;
+
+/**
+ * Blanks still to fill in. Every template blank holds words, so text pasted or imported from
+ * elsewhere does not count: footnotes (`[1]`), checkboxes (`[ ]`, `[x]`) and Markdown links have no
+ * letters, a space inside, a lone x or a `(` right after. A wiki-style `[citation needed]` still
+ * counts: it reads exactly like a template blank (`[the myth]`).
+ */
 export function unfilledBlanks(body: string): string[] {
-  return [...body.matchAll(/\[([^\]\n]{1,60})\]/g)].map((m) => m[1]!);
+  return [...body.matchAll(BLANK_RE)]
+    .map((m) => m[1]!)
+    .filter((inner) => LETTER_RE.test(inner) && !CHECKBOX_RE.test(inner));
 }
