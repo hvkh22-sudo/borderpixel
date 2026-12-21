@@ -319,6 +319,104 @@ describe('Studio results and quota (bug hunt round 3)', () => {
   });
 });
 
+// Bug hunt: run() cleared the result before the request, so a failed Regenerate (timeout, offline,
+// quota -> paywall) lost the only copy of the previous draft. It now stays until a new one arrives.
+describe('Regenerate keeps the previous draft when it fails', () => {
+  afterEach(() => {
+    const { useAccess } = require('../../state/access');
+    const { FREE_ACCESS } = require('../../features/monetization/entitlements');
+    useAccess.getState().setAccess(FREE_ACCESS);
+  });
+
+  async function showImproveDraft() {
+    const s = await mockRepos.scripts.create({ title: 'T', body: 'original' });
+    Object.assign(mockParams, { scriptId: s.id, tool: 'improve' });
+    mockRunStudio.mockResolvedValueOnce({ text: 'FIRST DRAFT', remaining: 0 });
+    const Studio = require('../studio').default;
+    await renderScreen(<Studio />);
+    await waitFor(() => expect(screen.getByLabelText('Generate').props.accessibilityState?.disabled).toBeFalsy());
+    await fireEvent.press(screen.getByLabelText('Generate'));
+    expect(await screen.findByText('FIRST DRAFT')).toBeTruthy();
+    return s;
+  }
+
+  it('a timed-out Regenerate keeps the draft on screen and "Use this draft" still applies it', async () => {
+    const s = await showImproveDraft();
+    const { AiError } = jest.requireActual('../../services/ai');
+    mockRunStudio.mockRejectedValueOnce(new AiError('timeout'));
+    await fireEvent.press(screen.getByLabelText('Regenerate'));
+    expect(await screen.findByText('The AI took too long to respond. Please try again.')).toBeTruthy();
+    expect(screen.getByText('FIRST DRAFT')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Use this draft'));
+    await waitFor(() => expect(router.back).toHaveBeenCalledTimes(1));
+    expect((await mockRepos.scripts.get(s.id))?.body).toBe('FIRST DRAFT');
+  });
+
+  it('a used-up quota on Regenerate opens the paywall and the draft is still there after it', async () => {
+    await showImproveDraft();
+    const { AiError } = jest.requireActual('../../services/ai');
+    mockRunStudio.mockRejectedValueOnce(new AiError('quota_exceeded'));
+    await fireEvent.press(screen.getByLabelText('Regenerate'));
+    expect(await screen.findByText('You’ve used your AI requests for now.')).toBeTruthy();
+    expect(router.push).toHaveBeenCalledWith('/paywall?trigger=general');
+    // Back from the paywall: the screen stayed mounted, so the draft must still be there.
+    expect(screen.getByText('FIRST DRAFT')).toBeTruthy();
+    expect(screen.getByLabelText('Use this draft').props.accessibilityState?.disabled).toBeFalsy();
+  });
+
+  it('while a new draft is on its way the previous one cannot be applied, and the new one replaces it', async () => {
+    await showImproveDraft();
+    let finish: (v: unknown) => void = () => {};
+    mockRunStudio.mockImplementationOnce(() => new Promise((r) => (finish = r)));
+    await fireEvent.press(screen.getByLabelText('Regenerate'));
+    await waitFor(() => expect(screen.getByLabelText('Use this draft').props.accessibilityState?.disabled).toBe(true));
+    expect(screen.getByLabelText('Regenerate').props.accessibilityState?.disabled).toBe(true);
+    await act(async () => finish({ text: 'SECOND DRAFT', remaining: 0 }));
+    expect(await screen.findByText('SECOND DRAFT')).toBeTruthy();
+    expect(screen.queryByText('FIRST DRAFT')).toBeNull();
+    expect(screen.getByLabelText('Use this draft').props.accessibilityState?.disabled).toBeFalsy();
+  });
+
+  it('announces "Draft ready" for each new draft, and not again when a Regenerate fails', async () => {
+    const { AccessibilityInfo } = require('react-native');
+    // The react-native preset already mocks it, so the spy can carry calls from earlier tests.
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    announce.mockClear();
+    const ready = () => announce.mock.calls.filter(([m]) => m === 'Draft ready').length;
+    await showImproveDraft();
+    await waitFor(() => expect(ready()).toBe(1));
+    mockRunStudio.mockResolvedValueOnce({ text: 'SECOND DRAFT', remaining: 0 });
+    await fireEvent.press(screen.getByLabelText('Regenerate'));
+    expect(await screen.findByText('SECOND DRAFT')).toBeTruthy();
+    await waitFor(() => expect(ready()).toBe(2));
+    const { AiError } = jest.requireActual('../../services/ai');
+    mockRunStudio.mockRejectedValueOnce(new AiError('timeout'));
+    await fireEvent.press(screen.getByLabelText('Regenerate'));
+    expect(await screen.findByText('The AI took too long to respond. Please try again.')).toBeTruthy();
+    expect(ready()).toBe(2);
+    announce.mockRestore();
+  });
+
+  it('while a new opening is on its way the previous "Use this opening" is off', async () => {
+    const s = await mockRepos.scripts.create({ title: 'T', body: 'the body' });
+    Object.assign(mockParams, { scriptId: s.id, tool: 'hook' });
+    mockRunStudio.mockResolvedValueOnce({ text: 'Stop scrolling.', alternatives: [], remaining: 3 });
+    const Studio = require('../studio').default;
+    await renderScreen(<Studio />);
+    await waitFor(() => expect(screen.getByLabelText('Generate').props.accessibilityState?.disabled).toBeFalsy());
+    await fireEvent.press(screen.getByLabelText('Generate'));
+    expect(await screen.findByLabelText('Use this opening')).toBeTruthy();
+    const { AiError } = jest.requireActual('../../services/ai');
+    let fail: (e: unknown) => void = () => {};
+    mockRunStudio.mockImplementationOnce(() => new Promise((_r, reject) => (fail = reject)));
+    await fireEvent.press(screen.getByLabelText('Regenerate'));
+    await waitFor(() => expect(screen.getByLabelText('Use this opening').props.accessibilityState?.disabled).toBe(true));
+    await act(async () => fail(new AiError('offline')));
+    await waitFor(() => expect(screen.getByLabelText('Use this opening').props.accessibilityState?.disabled).toBeFalsy());
+    expect(screen.getByText('Stop scrolling.')).toBeTruthy();
+  });
+});
+
 describe('Version history (AI off)', () => {
   beforeEach(() => {
     mockAi.on = false;

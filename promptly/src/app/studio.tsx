@@ -23,7 +23,7 @@ import {
   type StudioTool,
   type Tone,
 } from '../features/ai-script-studio/studio';
-import { useAnnounce } from '../hooks/useAnnounce';
+import { announce, useAnnounce } from '../hooks/useAnnounce';
 import { useSingleFlight } from '../hooks/useSingleFlight';
 import { formatDateTime, t, type TKey } from '../localization/i18n';
 import { AiError, aiAvailable, runStudio } from '../services/ai';
@@ -69,7 +69,8 @@ export default function Studio() {
   const [reported, setReported] = useState(false);
   const [reportMailFailed, setReportMailFailed] = useState(false);
   // AI results: errors are live regions on Android; VoiceOver gets announcements for both outcomes.
-  useAnnounce(result ? t('a11y.draftReady') : null, 'all');
+  // "Draft ready" is announced from run() on success: the previous draft stays on screen through a
+  // run, so a change of `result` is no signal (a failed Regenerate keeps it, a new one replaces it).
   useAnnounce(error);
 
   // A failed read says so with Retry: "No versions" would hide the pre-AI originals, and a draft
@@ -115,14 +116,16 @@ export default function Studio() {
           };
     setBusy(true);
     setError(null);
-    setResult(null);
-    setReported(false);
-    setReportMailFailed(false);
+    // The current draft lives only here: it stays until a new one arrives, so a failed Regenerate
+    // (timeout, offline, quota and the paywall) does not lose it. Its apply buttons are off meanwhile.
     const controller = new AbortController();
     abortRef.current = controller;
     try {
       const res = await runStudio(req, controller.signal);
       setResult(res);
+      announce(t('a11y.draftReady'), 'all');
+      setReported(false);
+      setReportMailFailed(false);
       track({ name: 'ai_request', tool, ok: true });
     } catch (e) {
       const code = e instanceof AiError ? e.code : 'server_error';
@@ -355,7 +358,7 @@ export default function Studio() {
             (result.alternatives?.length ? result.alternatives : [result.text]).map((h) => (
               <Card key={h}>
                 <Text>{h}</Text>
-                <Button label={t('studio.insertHook')} variant="secondary" onPress={() => apply(applyHook(script?.body ?? '', h))} disabled={applying} />
+                <Button label={t('studio.insertHook')} variant="secondary" onPress={() => apply(applyHook(script?.body ?? '', h))} disabled={applying || busy} />
               </Card>
             ))
           ) : (
@@ -376,7 +379,7 @@ export default function Studio() {
           <Text variant="caption" muted>
             {t('studio.draftNote')} · {t('studio.remaining', { n: result.remaining })}
           </Text>
-          {tool !== 'hook' ? <Button label={t('studio.useDraft')} onPress={() => apply(result.text)} loading={applying} disabled={applying} /> : null}
+          {tool !== 'hook' ? <Button label={t('studio.useDraft')} onPress={() => apply(result.text)} loading={applying} disabled={applying || busy} /> : null}
           <Button label={t('studio.regenerate')} variant="ghost" icon="refresh" onPress={run} disabled={busy} />
           {reported ? (
             <Text variant="caption" muted center accessibilityLiveRegion="polite">
