@@ -15,6 +15,9 @@
  *   take with separate audio is then flagged 'audio_partial'.
  * - A file that exists on disk is always registered (as 'recovered' after a
  *   recorder error) or left in the documents directory for orphan recovery.
+ * - A recorder error right after the screen reported an interruption is the
+ *   interruption ending the take (iOS AVError.sessionWasInterrupted, file
+ *   finished properly): a non-empty file is saved as a normal take.
  * - After dispose() (screen unmounted) an in-flight take is still stopped and
  *   finalized, but no UI callback fires.
  */
@@ -106,6 +109,13 @@ export const DEFAULT_TIMEOUTS: SessionTimeouts = {
   finishAfterStopErrorMs: 3_000,
 };
 
+/**
+ * How long after interrupt() a recorder error still counts as the interruption ending the take.
+ * iOS finishes the file when a call, Siri or Home interrupts the capture session but reports
+ * AVError.sessionWasInterrupted (-11818), which VisionCamera passes on as a recording error.
+ */
+export const INTERRUPTION_ERROR_WINDOW_MS = 3_000;
+
 type Phase = 'starting' | 'recording' | 'stopping' | 'settled';
 
 interface Take {
@@ -123,6 +133,8 @@ interface Take {
   notice: TakeNotice | null;
   /** Voice Follow failed during the take (reported once). */
   voiceFollowFailed: boolean;
+  /** When the screen last reported an interruption during this take (call, Siri, app backgrounded). */
+  interruptedAt: number | null;
   watchdog: ReturnType<typeof setTimeout> | null;
 }
 
@@ -229,7 +241,10 @@ export class RecordingSession {
       this.dispatch({ type: 'CANCEL_COUNTDOWN' });
       return;
     }
-    if (this.take) void this.stop('interrupted');
+    const take = this.take;
+    if (!take || take.phase === 'settled') return;
+    take.interruptedAt = this.deps.now();
+    void this.stop('interrupted');
   }
 
   async start(opts: TakeOptions): Promise<void> {
@@ -254,6 +269,7 @@ export class RecordingSession {
       stopRequestedAt: null,
       notice: null,
       voiceFollowFailed: false,
+      interruptedAt: null,
       watchdog: null,
     };
     this.take = take;
@@ -394,7 +410,21 @@ export class RecordingSession {
   private async handleRecorderError(take: Take, error: Error): Promise<void> {
     this.deps.log?.('recorder error', error);
     if (take.phase === 'settled') return;
+    const path = take.recorder?.filePath || take.plannedPath;
+    if (this.endedByInterruption(take) && this.deps.fileSize(path) > 0) {
+      // The interruption finished the file: a normal take, keeping the notice stop() chose for it.
+      if (!this.settle(take)) return;
+      this.deps.log?.('recorder error right after an interruption; saving the take as finished');
+      const finishedAt = this.deps.now();
+      this.dispatch({ type: 'RECORDING_FINISHED', filePath: path, at: finishedAt });
+      await this.complete(take, path, finishedAt, false);
+      return;
+    }
     await this.salvage(take);
+  }
+
+  private endedByInterruption(take: Take): boolean {
+    return take.interruptedAt != null && this.deps.now() - take.interruptedAt <= INTERRUPTION_ERROR_WINDOW_MS;
   }
 
   /** Recorder error or stop watchdog: register whatever reached the disk. */

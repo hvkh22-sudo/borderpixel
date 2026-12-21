@@ -6,6 +6,7 @@ import {
   type RecordingSessionDeps,
   type TakeOptions,
   type VoiceFollowLike,
+  INTERRUPTION_ERROR_WINDOW_MS,
 } from '../recordingSession';
 import { isRecordingActive } from '../orphanRecovery';
 import type { PersistedAudio } from '../../voice-follow/voiceFollowController';
@@ -701,5 +702,84 @@ describe('RecordingSession: storage, notices and durations at the end of a take'
     rec.onError?.(new Error('session interrupted'));
     await flush();
     expect(h.finalize).toHaveBeenCalledWith(expect.objectContaining({ durationMs: 7_000 }));
+  });
+});
+
+describe('RecordingSession: recorder error reported for an interrupted take (iOS -11818)', () => {
+  // iOS finishes the file properly when a call, Siri or Home interrupts the capture session, but
+  // VisionCamera reports AVError.sessionWasInterrupted as a recording error.
+  it('after interrupt(), a recorder error with a non-empty file saves a normal interrupted take', async () => {
+    const h = setup();
+    const rec = await startRecording(h);
+    h.files.set(rec.filePath, 4_000_000);
+    h.tick(6_000);
+    h.session.interrupt();
+    await flush();
+    h.tick(400);
+    rec.onError?.(new Error('Cannot Record (-11818): session was interrupted'));
+    await flush();
+    expect(h.finalize).toHaveBeenCalledTimes(1);
+    expect(h.finalize).toHaveBeenCalledWith(expect.objectContaining({ filePath: rec.filePath, status: 'ready' }));
+    expect(h.deps.onTakeSaved).toHaveBeenCalledWith(expect.objectContaining({ notice: 'interrupted', salvaged: false }));
+    expect(h.deps.onFailure).not.toHaveBeenCalled();
+    expect(h.deps.onTakeCompleted).toHaveBeenCalledTimes(1);
+    expect(h.status()).toBe('previewable');
+  });
+
+  it('an interruption after Stop, then a recorder error, saves a normal take without the interrupted notice', async () => {
+    const h = setup();
+    const rec = await startRecording(h);
+    h.files.set(rec.filePath, 4_000_000);
+    await h.session.stop();
+    h.session.interrupt();
+    rec.onError?.(new Error('session was interrupted'));
+    await flush();
+    expect(h.finalize).toHaveBeenCalledWith(expect.objectContaining({ status: 'ready' }));
+    expect(h.deps.onTakeSaved).toHaveBeenCalledWith(expect.objectContaining({ notice: null, salvaged: false }));
+    expect(h.deps.onFailure).not.toHaveBeenCalled();
+  });
+
+  it('after interrupt(), a recorder error with nothing on disk still fails the take', async () => {
+    const h = setup();
+    const rec = await startRecording(h);
+    h.session.interrupt();
+    await flush();
+    rec.onError?.(new Error('session was interrupted'));
+    await flush();
+    expect(h.finalize).not.toHaveBeenCalled();
+    expect(h.deps.onFailure).toHaveBeenCalledWith('recorder_error');
+    expect(h.session.getState()).toMatchObject({ status: 'recoverableFailure', partialFilePath: null });
+  });
+
+  it('a recorder error long after the interruption is salvaged as recovered', async () => {
+    const h = setup();
+    const rec = await startRecording(h);
+    h.files.set(rec.filePath, 4_000_000);
+    h.session.interrupt();
+    await flush();
+    h.tick(INTERRUPTION_ERROR_WINDOW_MS + 1);
+    rec.onError?.(new Error('boom'));
+    await flush();
+    expect(h.finalize).toHaveBeenCalledWith(expect.objectContaining({ status: 'recovered' }));
+    expect(h.deps.onTakeSaved).toHaveBeenCalledWith(expect.objectContaining({ salvaged: true }));
+    expect(h.deps.onFailure).toHaveBeenCalledWith('recorder_error');
+  });
+
+  it('an interruption reported during an earlier take does not cover the next take', async () => {
+    const h = setup();
+    const first = await startRecording(h);
+    h.session.interrupt();
+    await flush();
+    first.finish();
+    await flush();
+    h.session.dispatch({ type: 'DISCARD' });
+    h.session.prepare();
+    expect(h.status()).toBe('ready');
+    const rec = await startRecording(h);
+    h.files.set(rec.filePath, 4_000_000);
+    rec.onError?.(new Error('boom'));
+    await flush();
+    expect(h.finalize).toHaveBeenLastCalledWith(expect.objectContaining({ filePath: rec.filePath, status: 'recovered' }));
+    expect(h.deps.onFailure).toHaveBeenCalledWith('recorder_error');
   });
 });
