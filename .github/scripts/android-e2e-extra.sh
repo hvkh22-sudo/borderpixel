@@ -86,14 +86,22 @@ result() {
 flow() {
   name=$1 ; file=$2
   if [ -n "$3" ]; then set -- timeout -k 20 "$3"; else set --; fi
+  FLOW_LOG0=$(logcat_lines)
   "$@" maestro test "$file" --test-output-dir "$OUT/out-$name" --debug-output "$OUT/debug-$name"
   FLOW_RC=$?
   [ "$FLOW_RC" -eq 0 ] && return 0
   adb exec-out screencap -p > "$OUT/screenshot-$name-failure.png"
   FAILED_DIRS="$FAILED_DIRS $OUT/debug-$name $OUT/out-$name"
+  # NEW-splash (b54-start on 6abe182, after Hebrew 01 on 9de22aa): the app sat on its splash for the
+  # whole 90 s launch wait with no crash line, and the log had nothing else from that window. Keep this
+  # flow's app-start, JS and ANR lines (logcat -v time format) for the diagnostics at the end.
+  tail -n "+$(( ${FLOW_LOG0:-0} + 1 ))" "$OUT/logcat.txt" 2>/dev/null | grep -E "$FLOW_LOG_RE" | tail -n 120 > "$OUT/logcat-$name.txt"
+  FAILED_LOGS="$FAILED_LOGS $name"
   return 1
 }
 FAILED_DIRS=""
+FAILED_LOGS=""
+FLOW_LOG_RE="ActivityTaskManager.*(START|Displayed)|ActivityManager.*(Start proc|Killing|Process )|ANR in|ReactNativeJS|ReactNative|AndroidRuntime|SplashScreen|Choreographer.*Skipped|app\\.promptly\\.placeholder"
 # Time budget for the report-only steps after the gated ones (B107, B87, VF-E2E, the tours, the cold start):
 # they share a deadline EXTRA_DEADLINE_S seconds (default 2100 = 35 min) after this script started.
 # Each runs under `timeout` with what is left (or its own cap, if smaller) and is skipped, with a
@@ -487,6 +495,10 @@ fi
 # --- Diagnostics (always) ---
 echo "--- crash lines naming $APP during these checks (reported)"
 grep -E "$CRASH" "$OUT/logcat.txt" 2>/dev/null | grep -E "$OURS" | tail -n 60
+for name in $FAILED_LOGS; do
+  echo "--- logcat during failed flow $name (app start, JS, ANR; last 120 matching lines)"
+  cat "$OUT/logcat-$name.txt" 2>/dev/null
+done
 sh ../.github/scripts/print-failure-shots.sh "$OUT"
 # Maestro details for the failed flows only (word splitting intended: a list of dirs without spaces).
 # shellcheck disable=SC2086

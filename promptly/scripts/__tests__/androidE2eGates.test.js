@@ -59,7 +59,12 @@ const FAKE_MAESTRO = `#!/bin/sh
 # VF-E2E: the screenshots voice-follow-take.yaml would take (their names record what was on screen),
 # also when the flow then fails.
 case "$*" in *voice-follow-take.yaml*) for s in $FAKE_VF_SHOTS; do : > "screenshots/$s.png"; done ;; esac
-if [ -n "$FAKE_MAESTRO_FAIL" ]; then case "$*" in *"$FAKE_MAESTRO_FAIL"*) exit 1 ;; esac; fi
+# NEW-splash: a failing flow can leave lines in the job's logcat capture (logcat.txt next to its out dir).
+if [ -n "$FAKE_MAESTRO_FAIL" ]; then case "$*" in *"$FAKE_MAESTRO_FAIL"*)
+  if [ -n "$FAKE_FLOW_LOGCAT" ]; then
+    while [ $# -gt 0 ]; do [ "$1" = --test-output-dir ] && printf '%s\n' "$FAKE_FLOW_LOGCAT" >> "$(dirname "$2")/logcat.txt"; shift; done
+  fi
+  exit 1 ;; esac; fi
 if [ -n "$FAKE_MAESTRO_HANG" ]; then case "$*" in *"$FAKE_MAESTRO_HANG"*) exec /bin/sleep 600 ;; esac; fi
 case "$*" in *skip-onboarding.yaml*) [ -n "$FAKE_HOME_MARK" ] && : > "$FAKE_HOME_MARK" ;; esac
 exit 0
@@ -174,6 +179,24 @@ describe('android-e2e-extra.sh gates B51, B53-B56 (N1)', () => {
     expect(r.out).toContain('  b56-import-md: FAIL (1)');
     expect(r.out).toMatch(/::error::android-e2e-extra: gated check\(s\) failed or did not run: b56-import-md /);
     expect(r.status).toBe(1);
+  }, 60000);
+
+  // NEW-splash (b54-start on 6abe182): the app sat on its splash for the whole launch wait, and the log had
+  // no line from that window. A failed flow now prints its app-start, JS and ANR lines at the end.
+  it("prints a failed flow's app-start, JS and ANR logcat lines", () => {
+    const lines = [
+      '12-21 12:43:43.100 I/ActivityTaskManager(  544): START u0 {cmp=app.promptly.placeholder/.MainActivity}',
+      '12-21 12:43:44.000 I/ReactNativeJS( 9001): Running "main"',
+      '12-21 12:44:30.000 E/ActivityManager(  544): ANR in app.promptly.placeholder',
+      '12-21 12:44:31.000 D/SomethingElse( 1): unrelated noise',
+    ].join('\n');
+    const r = runScript('android-e2e-extra.sh', [], { FAKE_MAESTRO_FAIL: 'kill-recording-start.yaml', FAKE_FLOW_LOGCAT: lines });
+    expect(r.out).toContain('--- logcat during failed flow b54-start (app start, JS, ANR; last 120 matching lines)');
+    expect(r.out).toContain('START u0 {cmp=app.promptly.placeholder/.MainActivity}');
+    expect(r.out).toContain('ReactNativeJS( 9001): Running "main"');
+    expect(r.out).toContain('ANR in app.promptly.placeholder');
+    expect(r.out).not.toContain('unrelated noise');
+    expect(r.gates['b54-killed']).toBe('1');
   }, 60000);
 
   it('exits 1 when B53 is refused by bmgr and when B55 is INCONCLUSIVE (not PASS)', () => {
