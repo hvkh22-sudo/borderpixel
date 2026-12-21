@@ -76,6 +76,8 @@ const mockCam = {
 };
 
 const mockSpeech = {
+  /** Speech recognition permission as the OS reports it (denied + canAskAgain false = blocked). */
+  perm: { granted: true, canAskAgain: true },
   listeners: new Map<string, Set<(e: unknown) => void>>(),
   start: jest.fn(),
   stop: jest.fn(),
@@ -241,8 +243,8 @@ jest.mock('expo-speech-recognition', () => ({
     isRecognitionAvailable: () => true,
     supportsRecording: () => true,
     supportsOnDeviceRecognition: () => true,
-    getPermissionsAsync: () => Promise.resolve({ granted: true, canAskAgain: true }),
-    requestPermissionsAsync: () => Promise.resolve({ granted: true }),
+    getPermissionsAsync: () => Promise.resolve(mockSpeech.perm),
+    requestPermissionsAsync: () => Promise.resolve({ granted: mockSpeech.perm.granted }),
     start: (o: unknown) => mockSpeech.start(o),
     stop: () => mockSpeech.stop(),
     addListener: (name: string, cb: (e: unknown) => void) => {
@@ -317,6 +319,7 @@ beforeEach(async () => {
   mockCam.autoFinish = true;
   mockCam.isActive = [];
   mockSpeech.listeners.clear();
+  mockSpeech.perm = { granted: true, canAskAgain: true };
   mockSpeech.start.mockClear();
   mockSpeech.stop.mockClear();
   mockMedia.keyListeners.clear();
@@ -922,6 +925,42 @@ describe('Record: Voice Follow (iOS)', () => {
     await press('record-button');
     expect(mockRouter.push).toHaveBeenCalledWith('/paywall?trigger=voiceFollow');
     expect(mockCam.recorders).toHaveLength(0);
+  });
+});
+
+describe('Record: Voice Follow without speech permission', () => {
+  const VF_PERMISSION = 'Voice Follow needs speech recognition and microphone access. Allow them in Settings, or scroll by hand.';
+  const VF_STOPPED = 'Voice Follow stopped for this take. Scroll by hand to keep going.';
+
+  it('iOS, denied once (cannot ask again): says the permission is off and offers Settings, not the generic stop', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
+    mockSpeech.perm = { granted: false, canAskAgain: false };
+    await openRecord('voice');
+    await startTake();
+    expect(await screen.findByText(VF_PERMISSION)).toBeTruthy();
+    expect(screen.queryByText(VF_STOPPED)).toBeNull();
+    expect(mockSpeech.start).not.toHaveBeenCalled();
+    // The take goes on with manual scrolling.
+    expect(recorder().stopCalls).toBe(0);
+    await press('record-vf-permission-settings');
+    expect(openSettings).toHaveBeenCalled();
+    await press('record-button');
+    await advance(500);
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
+  });
+
+  it('other recognizer errors keep the generic message and no Settings action', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    await openRecord('voice');
+    await startTake();
+    await waitFor(() => expect(mockSpeech.start).toHaveBeenCalled());
+    await act(async () => mockSpeech.emit('error', { error: 'network', message: 'offline' }));
+    expect(await screen.findByText(VF_STOPPED)).toBeTruthy();
+    expect(screen.queryByTestId('record-vf-permission-settings')).toBeNull();
+    await press('record-button');
+    await advance(500);
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
   });
 });
 

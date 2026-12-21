@@ -349,6 +349,8 @@ export default function RecordScreen() {
   // Screen-reader status. Start is announced on both platforms (the timer is not a live region:
   // it ticks twice a second); the rest uses live regions on Android and announcements on iOS.
   const stoppingTake = state.status === 'stopping' || state.status === 'finalizing';
+  // Speech recognition (or, on Android, the recognizer's microphone) was refused: say which and offer Settings.
+  const vfPermissionDenied = voice && vf.snapshot.status === 'error' && vf.snapshot.error === 'not-allowed';
   const vfMessage =
     !voice || vf.snapshot.status === 'idle'
       ? null
@@ -356,9 +358,11 @@ export default function RecordScreen() {
         ? t('record.voiceSpeaking')
         : vf.snapshot.status === 'lost'
           ? t('record.voiceLost')
-          : vf.snapshot.status === 'error'
-            ? t('record.voiceError')
-            : t('record.voiceListening');
+          : vfPermissionDenied
+            ? t('record.voicePermission')
+            : vf.snapshot.status === 'error'
+              ? t('record.voiceError')
+              : t('record.voiceListening');
   const noticeMessage =
     notice || state.status === 'recoverableFailure' || state.status === 'unrecoverableFailure'
       ? state.error === 'low_storage'
@@ -624,7 +628,7 @@ export default function RecordScreen() {
                   />
                 </View>
               ) : null}
-              {vfMessage ? (
+              {vfMessage && !vfPermissionDenied ? (
                 <View testID="record-vf-status" style={styles.scrim}>
                   <Text variant="caption" center color={vfStatus === 'error' || vfStatus === 'lost' ? palette.amber500 : palette.ink100} accessibilityLiveRegion="polite">
                     {vfMessage}
@@ -679,6 +683,20 @@ export default function RecordScreen() {
                 {t('record.bluetoothHint')}
               </Text>
               <Button testID="record-bluetooth-hint-dismiss" label={t('common.gotIt')} variant="secondary" onPress={() => setBluetoothHintDismissed(true)} />
+            </View>
+          ) : null}
+
+          {vfPermissionDenied ? (
+            <View testID="record-vf-permission" style={styles.notice}>
+              <Text variant="callout" color="#fff" center accessibilityLiveRegion="polite">
+                {vfMessage}
+              </Text>
+              <Button
+                testID="record-vf-permission-settings"
+                label={t('common.openSettings')}
+                variant="secondary"
+                onPress={() => void Linking.openSettings()}
+              />
             </View>
           ) : null}
 

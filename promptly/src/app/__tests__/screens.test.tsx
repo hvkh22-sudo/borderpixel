@@ -3,6 +3,7 @@
  */
 /* Render smoke tests for the main screens with real storage (node:sqlite). */
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { Alert, Linking } from 'react-native';
 
 import { useSettings } from '../../state/settings';
 import { SPEAKING_RATE_KEY, useSpeakingRate } from '../../state/speakingRate';
@@ -214,6 +215,38 @@ describe('Prepare', () => {
     expect(screen.getByText('10 free Voice Follow takes left')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Open camera'));
     expect(mockPush).toHaveBeenCalledWith(`/record/${s.id}?mode=voice`);
+  });
+
+  it('speech recognition blocked: says so before opening the camera and offers Settings or Timed scrolling', async () => {
+    const { ExpoSpeechRecognitionModule } = require('expo-speech-recognition');
+    const perms = jest.spyOn(ExpoSpeechRecognitionModule, 'getPermissionsAsync').mockResolvedValue({ granted: false, canAskAgain: false });
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
+    try {
+      useSettings.getState().setPrompter({ mode: 'voice' });
+      const s = await mockRepos.scripts.create({ title: 'T', body: 'Hello world' });
+      mockParams.id = s.id;
+      const Prepare = require('../prepare/[id]').default;
+      await renderScreen(<Prepare />);
+      await fireEvent.press(await screen.findByLabelText('Open camera'));
+      await waitFor(() => expect(alert).toHaveBeenCalled());
+      expect(mockPush).not.toHaveBeenCalledWith(`/record/${s.id}?mode=voice`);
+      const [title, message, buttons] = alert.mock.calls[0]!;
+      expect(title).toBe('Voice Follow');
+      expect(message).toBe('Voice Follow needs speech recognition and microphone access. Allow them in Settings, or scroll by hand.');
+      const byText = (text: string) => buttons!.find((b) => b.text === text)!;
+      expect(buttons!.map((b) => b.text)).toEqual(['Open Settings', 'Use Timed scrolling', 'Cancel']);
+      await act(async () => byText('Open Settings').onPress!());
+      expect(openSettings).toHaveBeenCalled();
+      expect(mockPush).not.toHaveBeenCalled();
+      await act(async () => byText('Use Timed scrolling').onPress!());
+      expect(mockPush).toHaveBeenCalledWith(`/record/${s.id}?mode=timed`);
+      expect(useSettings.getState().prompter.mode).toBe('timed');
+    } finally {
+      perms.mockRestore();
+      alert.mockRestore();
+      openSettings.mockRestore();
+    }
   });
 
   it('does not downgrade Voice Follow or show the paywall before purchases have loaded', async () => {

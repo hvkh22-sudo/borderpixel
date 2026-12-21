@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { decorative } from '../../components/a11y';
 import { Button } from '../../components/Button';
@@ -161,8 +161,21 @@ export default function Prepare() {
     try {
       await whenMicReleased();
       // Ask for speech recognition here, not over the live take (the record screen asks only if
-      // this was skipped). A denial is handled there: the take goes on with manual scrolling.
-      if (mode === 'voice') await ensureSpeechPermission().catch(() => false);
+      // this was skipped). Refused: Voice Follow cannot work, so say so before opening the camera.
+      if (mode === 'voice' && !(await ensureSpeechPermission().catch(() => false))) {
+        Alert.alert(t('prepare.modeVoice'), t('record.voicePermission'), [
+          { text: t('common.openSettings'), onPress: () => void Linking.openSettings() },
+          {
+            text: t('prepare.useTimed'),
+            onPress: () => {
+              chooseMode('timed');
+              router.push(`/record/${id}?mode=timed`);
+            },
+          },
+          { text: t('common.cancel'), style: 'cancel' },
+        ]);
+        return;
+      }
       router.push(`/record/${id}?mode=${mode}`);
     } finally {
       // Released after the push, so returning to this screen can start again.
