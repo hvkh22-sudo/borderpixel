@@ -262,10 +262,14 @@ export default function CaptionsEditor() {
   /** Saves the captions; on a failed write (e.g. a full disk) says so and keeps the edits. */
   const persist = async (): Promise<boolean> => {
     const snapshot = current;
+    // Cues whose text was cleared are dropped: all of them cleared is stored as [] (no captions).
+    const toStore = capCueLines(normalizeCueTexts(snapshot.cues));
     try {
-      await (await getRepositories()).recordings.saveCaptions(id, capCueLines(normalizeCueTexts(snapshot.cues)), snapshot.styleId, snapshot.position);
+      await (await getRepositories()).recordings.saveCaptions(id, toStore, snapshot.styleId, snapshot.position);
+      // The screen as saved (blank cues included), so it is not dirty until the next edit.
       setSaved(snapshot);
-      onDiskRef.current = snapshot.cues.length > 0;
+      // What is on disk, not on screen: a fully cleared set stored nothing for Generate again to replace.
+      onDiskRef.current = toStore.length > 0;
       return true;
     } catch (e) {
       logDiagnostic('storage', 'captions_save_failed', e);

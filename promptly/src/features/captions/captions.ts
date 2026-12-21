@@ -493,9 +493,20 @@ export function shiftAll(cues: Cue[], deltaMs: number): Cue[] {
   return cues.map((c) => ({ ...c, startMs: c.startMs + d, endMs: c.endMs + d, ...(c.words ? { words: shiftWords(c.words, d) } : {}) }));
 }
 
-/** Trims cue text for saving (editing keeps a trailing space so the next word can be typed). */
+/**
+ * Cue text as saved: trimmed (editing keeps a trailing space so the next word can be typed), and
+ * cues whose text was cleared dropped, so captions emptied by hand are stored as no captions.
+ */
 export function normalizeCueTexts(cues: Cue[]): Cue[] {
-  return cues.map((c) => (c.text === c.text.trim() ? c : { ...c, text: c.text.trim() }));
+  return cues.filter((c) => c.text.trim().length > 0).map((c) => (c.text === c.text.trim() ? c : { ...c, text: c.text.trim() }));
+}
+
+/**
+ * Whether stored captions have anything to show: an empty list (every cue deleted) or only blank
+ * cues (every text cleared, saved before blank cues were dropped) is no captions.
+ */
+export function hasCaptionText(cues: readonly Cue[] | null | undefined): boolean {
+  return !!cues?.some((c) => c.text.trim().length > 0);
 }
 
 function shiftWords(words: CueWord[], deltaMs: number): CueWord[] {

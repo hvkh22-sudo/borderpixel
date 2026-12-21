@@ -875,6 +875,31 @@ describe('Captions editor: editing tools (B115)', () => {
     expect(screen.getByDisplayValue('use promptly daily')).toBeTruthy();
   });
 
+  // Bug hunt: clearing every caption's text (instead of the trash icon) saved cues with text '',
+  // which Export then offered as an empty SRT file, an empty copy and a burn-in with nothing to draw.
+  it('saves captions whose text was cleared as no captions', async () => {
+    const { Alert } = require('react-native');
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const r = await openSaved(two);
+    await fireEvent.changeText(screen.getByDisplayValue('hello there'), '');
+    await fireEvent.changeText(screen.getByDisplayValue('second one'), '  ');
+    await fireEvent.press(screen.getByLabelText('Save captions'));
+    await waitFor(() => expect(require('expo-router').router.back).toHaveBeenCalled());
+    expect((await mockRepos.recordings.get(r.id))?.cues).toEqual([]);
+    // Nothing is stored any more, so Generate again has nothing to replace and does not ask.
+    await fireEvent.press(screen.getByLabelText('Generate again'));
+    expect(alert).not.toHaveBeenCalled();
+    expect(await screen.findByLabelText('Generate captions')).toBeTruthy();
+    alert.mockRestore();
+  });
+
+  it('drops only the cleared captions on save and keeps the rest', async () => {
+    const r = await openSaved(two);
+    await fireEvent.changeText(screen.getByDisplayValue('hello there'), ' ');
+    await fireEvent.press(screen.getByLabelText('Save captions'));
+    await waitFor(async () => expect((await mockRepos.recordings.get(r.id))?.cues?.map((c) => c.text)).toEqual(['second one']));
+  });
+
   it('splits at the cursor, falls back to the middle without one, and undoes the split', async () => {
     await openSaved([{ id: 'c1', startMs: 0, endMs: 3000, text: 'one two three four five' }]);
     await fireEvent.press(screen.getByLabelText('Split'));

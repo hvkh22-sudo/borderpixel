@@ -10,7 +10,7 @@ import { InlineTip } from "../../components/InlineTip";
 import { Screen } from "../../components/Screen";
 import { Text } from "../../components/Text";
 import { CaptionPreview } from "../../features/captions/CaptionPreview";
-import { activeWordIndex, cueAt } from "../../features/captions/captions";
+import { activeWordIndex, cueAt, hasCaptionText } from "../../features/captions/captions";
 import { checkFeature } from "../../features/monetization/entitlements";
 import {
   canRestoreAudio,
@@ -147,7 +147,7 @@ export default function Take() {
   }, [hasRec, firstRunHydrated]);
   const tip =
     firstRunHydrated && rec && exists
-      ? takeTip(firstRunFlags, !!rec.cues?.length, {
+      ? takeTip(firstRunFlags, hasCaptionText(rec.cues), {
           captions: captionsOk,
           burnIn: burnInOk,
         })
@@ -176,9 +176,9 @@ export default function Take() {
     );
   }
 
-  // Captions saved empty (every cue deleted) are no captions, like none saved at all.
-  const hasCaptions = !!rec.cues?.length;
-  const activeCue = rec.cues?.length
+  // Captions saved empty (every cue deleted, or every text cleared) are no captions, like none saved at all.
+  const hasCaptions = hasCaptionText(rec.cues);
+  const activeCue = rec.cues && hasCaptions
     ? cueAt(rec.cues, time.currentTime * 1000)
     : undefined;
 

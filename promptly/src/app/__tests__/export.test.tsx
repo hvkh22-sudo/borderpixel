@@ -204,6 +204,29 @@ describe('Export', () => {
     expect(mockJob.started).toBe(0);
   });
 
+  // Bug hunt: captions stored with every text cleared shared a 0-byte SRT, said "Caption text
+  // copied" with nothing copied and turned burn-in on with nothing to draw.
+  it('treats captions saved with blank text as no captions: no SRT, no copy, no burn-in', async () => {
+    await mockRepos.recordings.saveCaptions(
+      mockParams.id!,
+      [
+        { id: 'c1', startMs: 0, endMs: 1000, text: '' },
+        { id: 'c2', startMs: 1000, endMs: 2000, text: '   ' },
+      ],
+      'clean',
+    );
+    jest.mocked(require('expo-sharing').shareAsync).mockResolvedValue(undefined);
+    const Export = require('../export/[id]').default;
+    await renderScreen(<Export />);
+    expect(await screen.findByText('Add captions first to export an SRT file.')).toBeTruthy();
+    expect(screen.getByTestId('export-share-srt')).toBeDisabled();
+    expect(screen.queryByTestId('export-copy-captions')).toBeNull();
+    expect(screen.queryByTestId('export-burn-in')).toBeNull();
+    await fireEvent.press(screen.getByTestId('export-share-video'));
+    await waitFor(() => expect(require('expo-sharing').shareAsync).toHaveBeenCalledWith('file:///docs/take.mp4', expect.anything()));
+    expect(mockJob.started).toBe(0);
+  });
+
   it('says the take no longer exists for an unknown id (instead of a blank screen)', async () => {
     mockParams.id = 'gone';
     const Export = require('../export/[id]').default;

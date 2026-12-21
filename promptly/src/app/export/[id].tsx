@@ -15,7 +15,7 @@ import { ListRow } from "../../components/ListRow";
 import { Screen } from "../../components/Screen";
 import { Text } from "../../components/Text";
 import { burnInPayload } from "../../features/captions/burnIn";
-import { toSrt } from "../../features/captions/captions";
+import { hasCaptionText, toSrt } from "../../features/captions/captions";
 import { checkFeature } from "../../features/monetization/entitlements";
 import { captionPlainText, srtFileName } from "../../features/takes/takeFiles";
 import {
@@ -98,8 +98,8 @@ export default function ExportScreen() {
       .then(({ x, title }) => {
         setScriptTitle(title);
         setRec(x ?? null);
-        // Captions saved empty (every cue deleted) are no captions: nothing to burn in.
-        if (x?.cues?.length && burnInAvailable) setBurnIn(true);
+        // Captions saved empty (every cue deleted, or every text cleared) are no captions: nothing to burn in.
+        if (hasCaptionText(x?.cues) && burnInAvailable) setBurnIn(true);
       })
       .catch((e: unknown) => {
         logDiagnostic("storage", "export_load_failed", e);
@@ -152,7 +152,7 @@ export default function ExportScreen() {
     );
   }
   const source = recordingFile(rec.fileName);
-  const hasCaptions = !!rec.cues && rec.cues.length > 0;
+  const hasCaptions = hasCaptionText(rec.cues);
 
   /** Returns the file to export: original, or a captioned copy (original untouched). */
   const prepareVideo = async (): Promise<string> => {
@@ -271,7 +271,7 @@ export default function ExportScreen() {
   };
 
   const shareSrt = async () => {
-    if (!rec.cues?.length || runningRef.current) return;
+    if (!rec.cues || !hasCaptions || runningRef.current) return;
     runningRef.current = true;
     setRunning(true);
     setPhotosBlocked(false);
@@ -298,7 +298,7 @@ export default function ExportScreen() {
 
   /** B113: the caption text as one paragraph, for the post description. */
   const copyCaptions = async () => {
-    if (!rec.cues?.length) return;
+    if (!rec.cues || !hasCaptions) return;
     setPhotosBlocked(false);
     try {
       await Clipboard.setStringAsync(captionPlainText(rec.cues));

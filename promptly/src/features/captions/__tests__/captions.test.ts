@@ -25,6 +25,7 @@ import {
   toSrt,
   updateCueText,
   normalizeCueTexts,
+  hasCaptionText,
   VERTICAL_SEGMENTATION,
 } from '../captions';
 import { burnInPayload } from '../burnIn';
@@ -146,6 +147,20 @@ describe('cue editing', () => {
   it('edits text, collapsing whitespace but keeping the trailing space the next word starts with', () => {
     expect(updateCueText(base, 'c2', 'five   SIX ')[1]!.text).toBe('five SIX ');
     expect(normalizeCueTexts(updateCueText(base, 'c2', '  five   SIX '))[1]!.text).toBe('five SIX');
+  });
+
+  it('drops cues whose text was cleared when saving (a fully cleared set is no captions)', () => {
+    expect(normalizeCueTexts(updateCueText(base, 'c1', '  ')).map((c) => c.id)).toEqual(['c2']);
+    expect(normalizeCueTexts(updateCueText(updateCueText(base, 'c1', ''), 'c2', ' '))).toEqual([]);
+  });
+
+  it('counts only cues with text as captions', () => {
+    expect(hasCaptionText(base)).toBe(true);
+    expect(hasCaptionText([{ id: 'c1', startMs: 0, endMs: 1000, text: ' ' }, ...base.slice(1)])).toBe(true);
+    expect(hasCaptionText([{ id: 'c1', startMs: 0, endMs: 1000, text: '' }, { id: 'c2', startMs: 1000, endMs: 2000, text: '  ' }])).toBe(false);
+    expect(hasCaptionText([])).toBe(false);
+    expect(hasCaptionText(null)).toBe(false);
+    expect(hasCaptionText(undefined)).toBe(false);
   });
 
   it('retimes within neighbours and rejects too-short cues', () => {

@@ -309,6 +309,22 @@ describe('Take screen in the launch build', () => {
     expect(screen.queryByTestId('take-captions-preview-only')).toBeNull();
   });
 
+  // Bug hunt: captions stored with every text cleared still counted as captions on the take.
+  it('treats captions saved with blank text as no captions', async () => {
+    mockSupport.captions = true;
+    const take = await addTake();
+    await mockRepos.recordings.saveCaptions(take.id, [{ id: 'c1', startMs: 0, endMs: 1000, text: ' ' }], 'clean');
+    mockParams.id = take.id;
+    const Take = require('../take/[id]').default;
+    await renderScreen(<Take />);
+    expect(await screen.findByTestId('take-captions')).toHaveTextContent(/Add captions/);
+    expect(screen.queryByText('Edit captions')).toBeNull();
+    // Burn-in is off here: real captions would add the preview-only note.
+    expect(screen.queryByTestId('take-captions-preview-only')).toBeNull();
+    // The tip still points at captions, not at Export.
+    expect(await screen.findByText(/Next: tap Add captions/)).toBeTruthy();
+  });
+
   it('hides Add captions and points at Export where captions are unsupported', async () => {
     mockSupport.captions = false;
     const take = await addTake();
