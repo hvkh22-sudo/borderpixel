@@ -230,7 +230,9 @@ export function planMerge(existing: ExistingState, incoming: BackupData, newId: 
       restoredScripts.push({ ...s, folderId: s.folderId ? (folderMap.get(s.folderId) ?? null) : null });
       continue;
     }
-    if (stored && stored.title === s.title && stored.body === s.body && stored.updatedAt === s.updatedAt) {
+    // Same id and same text is the same script, whatever updatedAt says: a future time is clamped on
+    // import (parseScript), so a device that still stores it would otherwise add a copy every time.
+    if (stored && stored.title === s.title && stored.body === s.body) {
       skipped.add(s.id);
       scriptMap.set(s.id, s.id);
       continue;

@@ -51,6 +51,13 @@ describe('nudging a cue with word timing', () => {
     expect(out[1]).toMatchObject({ endMs: 3000 });
   });
 
+  it('splits proportionally when the split word starts closer than MIN_CUE_MS to an edge', () => {
+    // Start nudged to 1050: 'two' starts 50 ms in, which would leave a 50 ms first cue.
+    const out = splitCue(nudgeCue(timed, 'a', 'start', 50), 'a', 1);
+    expect(out[0]!.startMs).toBe(1050);
+    expect(out[0]!.endMs - out[0]!.startMs).toBeGreaterThanOrEqual(100);
+  });
+
   it('still splits exactly at a word that starts inside the cue', () => {
     const out = splitCue(timed, 'a', 2);
     expect(out[0]).toMatchObject({ startMs: 1000, endMs: 2000 });

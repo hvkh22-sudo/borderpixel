@@ -110,6 +110,11 @@ describe('storage estimates', () => {
     expect(estimateBytesPerSecond(8_000, 8_000)).toBe(2_000);
   });
 
+  it('reports unlimited time when free space is unknown, as start() then allows the take', () => {
+    expect(remainingRecordSeconds(Number.POSITIVE_INFINITY)).toBe(Number.POSITIVE_INFINITY);
+    expect(remainingRecordSeconds(Number.NaN, { separateAudio: true })).toBe(Number.POSITIVE_INFINITY);
+  });
+
   it('estimates from the size limit the recorder gets, and 0 when a take would be refused', () => {
     const MiB = 1024 * 1024;
     // Below the reserve start() enforces, no take can start.

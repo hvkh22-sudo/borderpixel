@@ -587,9 +587,10 @@ export function splitCue(cues: Cue[], id: string, atWord: number): Cue[] {
   const right = words.slice(atWord).join(' ');
   const timed = cueHasWordTiming(c);
   // With measured word timing, split exactly where the right-hand word starts, when that is inside the
-  // cue (a nudged edge can leave it outside); otherwise time is divided by characters.
+  // cue (a nudged edge can leave it outside or right at an edge); otherwise time is divided by characters.
   const wordStart = timed ? c.words[atWord]!.startMs : NaN;
-  const splitMs = wordStart > c.startMs && wordStart < c.endMs
+  // Both halves keep at least MIN_CUE_MS, as a nudge does.
+  const splitMs = wordStart >= c.startMs + MIN_CUE_MS && wordStart <= c.endMs - MIN_CUE_MS
     ? wordStart
     : Math.round(c.startMs + ((c.endMs - c.startMs) * left.length) / (left.length + right.length));
   const usedIds = new Set(cues.map((x) => x.id));

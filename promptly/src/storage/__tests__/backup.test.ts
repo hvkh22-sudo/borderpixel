@@ -136,6 +136,10 @@ describe('backup format', () => {
     const target = await setup('t');
     const result = await importBackup(target, text, fresh());
     expect(result).toEqual({ scriptsAdded: 2, foldersAdded: 1, versionsAdded: 1, skippedScripts: 0 });
+    // Importing it again (a later "now" clamps to a different time) adds no copies.
+    await new Promise((r) => setTimeout(r, 5));
+    const again = await importBackup(target, text, fresh());
+    expect(again).toMatchObject({ scriptsAdded: 0, foldersAdded: 0, versionsAdded: 0, skippedScripts: 2 });
   });
 
   it('still rejects times that are not non-negative integers', () => {

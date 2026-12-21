@@ -1097,14 +1097,28 @@ describe('Record: failures and interruptions', () => {
   });
 
   it('low-storage banner: counts minutes from the recorder limit, halved for Android Voice Follow (audio mux)', async () => {
-    mockDisk.free = 320 * 1024 * 1024;
+    // 400 MiB free: 250 MiB limit (about 2 min); with the Android audio mux, half of it (about 1 min).
+    mockDisk.free = 400 * 1024 * 1024;
     await openRecord();
-    expect(screen.getByText('About 1 minute of storage left')).toBeTruthy();
+    expect(screen.getByText('About 2 minutes of storage left')).toBeTruthy();
     screen.unmount();
     jest.replaceProperty(Platform, 'OS', 'android');
     await openRecord('voice');
-    expect(screen.queryByText(/minutes? of storage left/)).toBeNull();
-    expect(screen.getByTestId('record-low-storage-text').props.children).toBe('Your device is almost out of storage. Free up space to record.');
+    expect(screen.getByText('About 1 minute of storage left')).toBeTruthy();
+  });
+
+  it('low-storage banner: a take start() allows never says to free up space first', async () => {
+    // 320 MiB with the Android audio mux: an 85 MiB limit, about 40 s. Recording is allowed.
+    mockDisk.free = 320 * 1024 * 1024;
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await openRecord('voice');
+    expect(screen.getByText('About 1 minute of storage left')).toBeTruthy();
+  });
+
+  it('shows no low-storage banner when free space is unknown (start() allows the take)', async () => {
+    mockDisk.free = Number.POSITIVE_INFINITY;
+    await openRecord();
+    expect(screen.queryByTestId('record-low-storage')).toBeNull();
   });
 
   it('keeps recording through an "inactive" app state (Control Center)', async () => {

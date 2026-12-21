@@ -523,8 +523,10 @@ export default function RecordScreen() {
       );
   const canEditTextSize = script != null && !isBusy(state.status);
   const changeTextSize = (direction: 1 | -1) => useSettings.getState().setPrompter({ fontSize: stepFontSize(prompter.fontSize, direction) });
-  // Same limit and reserve as the take itself; under a minute (or refused) says to free up space instead.
-  const lowStorageMin = Math.floor(remainingRecordSeconds(availableBytes(), { separateAudio }) / 60);
+  // Same limit and reserve as the take itself. A take start() would refuse (0 s) says to free up
+  // space; any take it allows shows at least "about 1 minute". Unknown free space is Infinity: no banner.
+  const lowStorageSec = remainingRecordSeconds(availableBytes(), { separateAudio });
+  const lowStorageMin = lowStorageSec > 0 ? Math.max(1, Math.floor(lowStorageSec / 60)) : 0;
   // The file follows the screen orientation; nudge when it differs from the chosen frame.
   const rotateHint =
     !isBusy(state.status) && cameraSettings.orientation === 'landscape' && !landscape
