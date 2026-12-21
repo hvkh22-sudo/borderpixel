@@ -225,6 +225,14 @@ describe('Home first-video checklist', () => {
       await act(async () => refocus());
       await waitFor(() => expect(said).toHaveBeenCalledWith('Your first take is ready'));
       expect(said.mock.calls.filter(([m]) => m === 'Your first take is ready')).toHaveLength(1);
+
+      // Later visits away and back (the flag stays set until the first export) do not repeat it.
+      mockFocused.value = false;
+      await act(async () => refocus());
+      mockFocused.value = true;
+      await act(async () => refocus());
+      await new Promise((res) => setTimeout(res, 20));
+      expect(said.mock.calls.filter(([m]) => m === 'Your first take is ready')).toHaveLength(1);
     });
 
     it('announces right away when the first take is marked while Home is focused', async () => {

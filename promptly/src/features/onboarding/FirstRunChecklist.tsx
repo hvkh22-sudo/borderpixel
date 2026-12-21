@@ -1,11 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useEffect, useRef } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { decorative } from '../../components/a11y';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { Text } from '../../components/Text';
-import { useAnnounce } from '../../hooks/useAnnounce';
+import { announce } from '../../hooks/useAnnounce';
 import { t, type TKey } from '../../localization/i18n';
 import { useTheme } from '../../theme/ThemeProvider';
 import { spacing } from '../../theme/tokens';
@@ -41,9 +42,19 @@ export function FirstRunChecklist({ view, focused, onAction, onHide }: Props) {
   const { colors } = useTheme();
   const stacked = useWindowDimensions().fontScale > STACK_FONT_SCALE;
   const title = view.celebrate ? t('firstRun.celebrateTitle') : t('firstRun.checklistTitle');
-  // Subtle, one-time celebration: announced when the card switches to it, or when Home regains focus
-  // with it showing (iOS; live region on Android).
-  useAnnounce(view.celebrate && focused ? title : null);
+  // Subtle, one-time celebration (iOS; live region on Android): announced on the first focused render
+  // that shows it, so a switch made while Home was covered waits for Home to come back, and later
+  // returns to Home do not repeat it (the flag stays set until the first export).
+  const announced = useRef(false);
+  useEffect(() => {
+    if (!view.celebrate) {
+      announced.current = false;
+      return;
+    }
+    if (!focused || announced.current) return;
+    announced.current = true;
+    announce(title);
+  }, [view.celebrate, focused, title]);
   return (
     <Card testID="first-run-checklist">
       <View style={styles.header}>
