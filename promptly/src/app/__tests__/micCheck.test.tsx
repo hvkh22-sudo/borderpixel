@@ -13,6 +13,8 @@ const mockParams: Record<string, string> = {};
 const mockCalls: string[] = [];
 const mockAudio = {
   granted: true,
+  /** False once the user denied the mic for good (the OS no longer shows the prompt). */
+  canAskAgain: true,
   metering: [] as number[],
   input: { name: 'iPhone Microphone', type: 'MicrophoneBuiltIn', uid: 'built-in' },
   /** When set, prepareToRecordAsync waits for it. */
@@ -67,7 +69,8 @@ jest.mock('expo-audio', () => {
   return {
     RecordingPresets: { LOW_QUALITY: {} },
     useAudioRecorder: () => recorder,
-    requestRecordingPermissionsAsync: async () => ({ granted: mockAudio.granted, canAskAgain: true }),
+    requestRecordingPermissionsAsync: async () => ({ granted: mockAudio.granted, canAskAgain: mockAudio.canAskAgain }),
+    getRecordingPermissionsAsync: async () => ({ granted: mockAudio.granted, canAskAgain: mockAudio.canAskAgain }),
     setAudioModeAsync: async (m: { allowsRecording?: boolean }) => mockCalls.push(`mode:${m.allowsRecording}`),
     setIsAudioActiveAsync: async (a: boolean) => mockCalls.push(`active:${a}`),
   };
@@ -90,6 +93,7 @@ beforeEach(async () => {
   mockPush.mockClear();
   mockCalls.length = 0;
   mockAudio.granted = true;
+  mockAudio.canAskAgain = true;
   mockAudio.prepareGate = null;
   mockAudio.input = { name: 'iPhone Microphone', type: 'MicrophoneBuiltIn', uid: 'built-in' };
   useSettings.getState().hydrate({ onboardingDone: true });
@@ -198,6 +202,51 @@ describe('Mic check', () => {
     await openMicCheck();
     expect(await screen.findByText('Microphone access is off. Allow it to run a mic check.')).toBeTruthy();
     expect(mockCalls).toEqual([]);
+  });
+
+  describe('returning from Settings while access is off', () => {
+    const { AppState } = require('react-native');
+    let listeners: ((s: string) => void)[] = [];
+    let spy: jest.SpyInstance;
+    beforeEach(() => {
+      listeners = [];
+      spy = jest.spyOn(AppState, 'addEventListener').mockImplementation((...args: unknown[]) => {
+        const cb = args[1] as (s: string) => void;
+        listeners.push(cb);
+        return { remove: () => (listeners = listeners.filter((l) => l !== cb)) };
+      });
+    });
+    afterEach(() => spy.mockRestore());
+    const emit = (s: string) => act(async () => listeners.forEach((l) => l(s)));
+
+    it('re-checks the permission when the app comes back and offers the check again once the mic is allowed', async () => {
+      mockAudio.granted = false;
+      mockAudio.canAskAgain = false;
+      await openMicCheck();
+      expect(await screen.findByText('Microphone access is off. Allow it to run a mic check.')).toBeTruthy();
+      expect(screen.getByLabelText('Open Settings')).toBeTruthy();
+      expect(screen.queryByLabelText('Start mic check')).toBeNull();
+
+      mockAudio.granted = true; // allowed in Settings
+      await emit('active');
+      await waitFor(() => expect(screen.queryByText('Microphone access is off. Allow it to run a mic check.')).toBeNull());
+      expect(screen.getByLabelText('Start mic check')).toBeTruthy();
+      expect(screen.queryByLabelText('Open Settings')).toBeNull();
+      expect(mockCalls).toEqual([]); // nothing records until the user starts the check
+      expect(listeners).toHaveLength(0); // the listener is gone once access is back
+    }, 15000);
+
+    it('stays blocked when the mic is still off after returning', async () => {
+      mockAudio.granted = false;
+      mockAudio.canAskAgain = false;
+      await openMicCheck();
+      expect(await screen.findByText('Microphone access is off. Allow it to run a mic check.')).toBeTruthy();
+      await emit('active');
+      await new Promise((r) => setTimeout(r, 20));
+      expect(screen.getByText('Microphone access is off. Allow it to run a mic check.')).toBeTruthy();
+      expect(screen.getByLabelText('Open Settings')).toBeTruthy();
+      expect(screen.queryByLabelText('Start mic check')).toBeNull();
+    }, 15000);
   });
 
   it('never starts recording when the sheet closes while the recorder is preparing', async () => {

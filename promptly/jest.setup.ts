@@ -52,6 +52,7 @@ jest.mock('expo-audio', () => ({
     getCurrentInput: () => Promise.reject(new Error('no input')),
   }),
   requestRecordingPermissionsAsync: () => Promise.resolve({ granted: false, canAskAgain: true }),
+  getRecordingPermissionsAsync: () => Promise.resolve({ granted: false, canAskAgain: true }),
   setAudioModeAsync: () => Promise.resolve(),
   setIsAudioActiveAsync: () => Promise.resolve(),
 }));

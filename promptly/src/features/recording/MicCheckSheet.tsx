@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { RecordingPresets, useAudioRecorder, type RecordingInput, type RecordingOptions } from 'expo-audio';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { AppState, Linking, StyleSheet, View } from 'react-native';
 
 import { decorative } from '../../components/a11y';
 import { Button } from '../../components/Button';
@@ -9,7 +9,7 @@ import { Sheet } from '../../components/Sheet';
 import { Text } from '../../components/Text';
 import { useAnnounce } from '../../hooks/useAnnounce';
 import { t } from '../../localization/i18n';
-import { beginMicSession, deleteMicCheckFile, ensureMicPermission, releaseMicSession } from '../../services/micCheck';
+import { beginMicSession, deleteMicCheckFile, ensureMicPermission, readMicPermission, releaseMicSession } from '../../services/micCheck';
 import { useTheme } from '../../theme/ThemeProvider';
 import { radius, spacing } from '../../theme/tokens';
 import { classifyMicInput, MIC_CHECK_DURATION_MS, MIC_CHECK_POLL_MS, meterFraction, micVerdict, type MicInputKind, type MicVerdict } from './micCheck';
@@ -108,6 +108,21 @@ function MicCheckPanel({ onClose, onResult }: { onClose: () => void; onResult?: 
       void teardown();
     };
   }, [teardown]);
+
+  // Access off: the user may allow the mic in Settings, so re-read it whenever the app comes back.
+  const accessOff = phase === 'denied' || phase === 'blocked';
+  useEffect(() => {
+    if (!accessOff) return;
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
+      readMicPermission()
+        .then((perm) => {
+          if (perm === 'granted' && mounted.current) setPhase((p) => (p === 'denied' || p === 'blocked' ? 'idle' : p));
+        })
+        .catch(() => undefined);
+    });
+    return () => sub.remove();
+  }, [accessOff]);
 
   const finish = async () => {
     await teardown();

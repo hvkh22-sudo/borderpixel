@@ -14,7 +14,7 @@
  * awaits `whenMicReleased()` before navigating to the camera. Whether the
  * camera then records audio from the right input is device test MIC-01.
  */
-import { requestRecordingPermissionsAsync, setAudioModeAsync, setIsAudioActiveAsync } from 'expo-audio';
+import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync, setAudioModeAsync, setIsAudioActiveAsync } from 'expo-audio';
 import { File } from 'expo-file-system';
 
 let pendingRelease: Promise<void> = Promise.resolve();
@@ -23,6 +23,13 @@ export type MicPermission = 'granted' | 'denied' | 'blocked';
 
 export async function ensureMicPermission(): Promise<MicPermission> {
   const res = await requestRecordingPermissionsAsync();
+  if (res.granted) return 'granted';
+  return res.canAskAgain === false ? 'blocked' : 'denied';
+}
+
+/** Read the current permission without prompting (e.g. after the user returns from Settings). */
+export async function readMicPermission(): Promise<MicPermission> {
+  const res = await getRecordingPermissionsAsync();
   if (res.granted) return 'granted';
   return res.canAskAgain === false ? 'blocked' : 'denied';
 }
