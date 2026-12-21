@@ -80,3 +80,63 @@ describe('paywall_dismissed', () => {
     expect(dismissed()).toEqual([]);
   });
 });
+
+/* router.back() is global: once the user has left the paywall (Close, swipe-down, Android Back), a
+ * purchase or restore that finishes later must not pop the screen that is now on top. */
+describe('a purchase or restore that finishes after the paywall closed', () => {
+  const deferred = <T,>() => {
+    let resolve!: (v: T) => void;
+    const promise = new Promise<T>((r) => (resolve = r));
+    return { promise, resolve };
+  };
+  const { router } = require('expo-router');
+
+  it('purchase: does not go back, but still grants Pro', async () => {
+    const d = deferred<{ status: 'purchased'; info: typeof proInfo }>();
+    mockPurchase.mockReturnValue(d.promise);
+    const view = await renderScreen(<Paywall />);
+    await screen.findByLabelText('Monthly, $4.99/month');
+    await fireEvent.press(screen.getByTestId('paywall-subscribe'));
+    await waitFor(() => expect(mockPurchase).toHaveBeenCalled());
+    await view.unmount();
+    d.resolve({ status: 'purchased', info: proInfo });
+    await waitFor(() => expect(mockTrack).toHaveBeenCalledWith(expect.objectContaining({ name: 'purchase_completed' })));
+    expect(useAccess.getState().access.isPro).toBe(true);
+    expect(router.back).not.toHaveBeenCalled();
+  });
+
+  it('restore: does not go back or announce, but still grants Pro', async () => {
+    const { AccessibilityInfo } = require('react-native');
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    const d = deferred<typeof proInfo>();
+    mockRestore.mockReturnValue(d.promise);
+    const view = await renderScreen(<Paywall />);
+    await screen.findByLabelText('Monthly, $4.99/month');
+    await fireEvent.press(screen.getByTestId('paywall-restore'));
+    await waitFor(() => expect(mockRestore).toHaveBeenCalled());
+    await view.unmount();
+    d.resolve(proInfo);
+    await waitFor(() => expect(mockTrack).toHaveBeenCalledWith({ name: 'purchase_restored', found: true }));
+    expect(useAccess.getState().access.isPro).toBe(true);
+    expect(router.back).not.toHaveBeenCalled();
+    expect(announce).not.toHaveBeenCalledWith('Purchases restored');
+  });
+
+  it('purchase while the paywall is still open goes back exactly once', async () => {
+    mockPurchase.mockResolvedValue({ status: 'purchased', info: proInfo });
+    await renderScreen(<Paywall />);
+    await screen.findByLabelText('Monthly, $4.99/month');
+    await fireEvent.press(screen.getByTestId('paywall-subscribe'));
+    await waitFor(() => expect(router.back).toHaveBeenCalledTimes(1));
+    expect(useAccess.getState().access.isPro).toBe(true);
+  });
+
+  it('restore while the paywall is still open goes back exactly once', async () => {
+    mockRestore.mockResolvedValue(proInfo);
+    await renderScreen(<Paywall />);
+    await screen.findByLabelText('Monthly, $4.99/month');
+    await fireEvent.press(screen.getByTestId('paywall-restore'));
+    await waitFor(() => expect(router.back).toHaveBeenCalledTimes(1));
+    expect(useAccess.getState().access.isPro).toBe(true);
+  });
+});

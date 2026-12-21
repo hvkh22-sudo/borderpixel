@@ -57,12 +57,16 @@ export default function Paywall() {
   const trackedTrigger: PaywallTrigger = isKnownTrigger(trigger) ? trigger : 'general';
   const triggerRef = useRef(trackedTrigger);
   const gotProRef = useRef(false);
-  useEffect(
-    () => () => {
+  // The user can leave (Close, swipe-down, Android Back) while a purchase or restore is running.
+  // router.back() is global, so after that it would pop the screen now on top: skip it then.
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
       if (!gotProRef.current) track({ name: 'paywall_dismissed', trigger: triggerRef.current });
-    },
-    [],
-  );
+    };
+  }, []);
 
   const fetchOffering = () =>
     fetchPackages()
@@ -128,7 +132,7 @@ export default function Paywall() {
       gotProRef.current = true;
       useAccess.getState().setAccess(deriveAccess(res.info));
       track({ name: 'purchase_completed', product: selected });
-      router.back();
+      if (mountedRef.current) router.back();
     } else if (res.status === 'pending') setMessage(t('paywall.pending'));
     else if (res.status === 'error') {
       // Local log only (no crash reporter). A cancelled purchase is the user's choice, not a failure.
@@ -153,8 +157,10 @@ export default function Paywall() {
         gotProRef.current = true;
         // Pro is back: this paywall would only sell what the user owns. Announced here because the
         // screen closes before a message on it could be read (TalkBack has no live region left).
-        announce(t('paywall.restored'), 'all');
-        router.back();
+        if (mountedRef.current) {
+          announce(t('paywall.restored'), 'all');
+          router.back();
+        }
         return;
       }
       setMessage(t('paywall.nothingToRestore'));
