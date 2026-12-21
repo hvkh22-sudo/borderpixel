@@ -241,8 +241,13 @@ export default function Editor() {
           loadedOnce.current = true;
           // A blank script keeps the untitled text of the language it was created in.
           autoTitle.current = isAutoTitle(s.title, s.body);
-          // Only a script that was just made: never saved or reopened since it was created, not
-          // starred, and with no takes. An older script the user emptied earlier is kept.
+          // Only a script that was just made: never saved since it was created (title and body
+          // writes move updated_at), not starred, and with no takes. An older script the user
+          // emptied earlier is kept. A reopen alone does not count: a process kill skips the
+          // discard on leaving, and this load's markOpened already ran then, so requiring a first
+          // visit left an empty "Untitled" row behind forever. Filing into a folder does not move
+          // updated_at, so a reopened script must also have no folder (a first visit may: Library +
+          // inside a folder).
           const takesNow = s.body.trim() === ""
             ? await repos.recordings.countForScript(id).catch(() => 1)
             : 0;
@@ -253,7 +258,7 @@ export default function Editor() {
             takesNow === 0 &&
             !s.favorite &&
             s.updatedAt === s.createdAt &&
-            s.lastOpenedAt === s.createdAt;
+            (s.lastOpenedAt === s.createdAt || s.folderId === null);
           folderAtLoad.current = s.folderId;
           setFolders(allFolders);
           setFolderId(s.folderId);

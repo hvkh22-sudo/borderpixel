@@ -358,11 +358,14 @@ describe('Untouched empty scripts (B100)', () => {
       await expectKept(s.id, remove);
     });
 
-    it('opened before (not its first visit since it was made)', async () => {
+    it('opened before and then filed into a folder from the Library', async () => {
       const remove = jest.spyOn(mockRepos.scripts, 'remove');
+      const folder = await mockRepos.folders.create('Ideas');
       const s = await mockRepos.scripts.create({ title: UNTITLED, body: '' });
       await mockRepos.scripts.create({ title: 'Other', body: 'x' });
       await mockRepos.scripts.markOpened(s.id);
+      // Moving is organization: it leaves updated_at as it was.
+      await mockRepos.scripts.moveToFolder(s.id, folder.id);
       await openAndLeave(s.id);
       await expectKept(s.id, remove);
     });
@@ -401,6 +404,82 @@ describe('Untouched empty scripts (B100)', () => {
       const s = await mockRepos.scripts.create({ title: UNTITLED, body: '', folderId: folder.id });
       await openAndLeave(s.id);
       expect(remove).toHaveBeenCalledWith(s.id);
+    });
+  });
+
+  // Bug hunt 2026-12-21: a kill skips the blur/unmount discard, and the first load had already
+  // stamped last_opened_at, so emptyAtLoad (which required last_opened_at = created_at) kept the
+  // empty "Untitled script" row forever. A never-saved row (updated_at = created_at) still goes.
+  describe('a blank script left behind by a process kill', () => {
+    /** The row as a kill leaves it: made, opened once (last_opened_at stamped later), never saved. */
+    const leftByKill = async (input: { title: string; folderId?: string | null }) => {
+      const s = await mockRepos.scripts.create({ body: '', ...input });
+      await mockRepos.scripts.create({ title: 'Other', body: 'x' }); // the test clock moves on new ids
+      await mockRepos.scripts.markOpened(s.id);
+      const row = await mockRepos.scripts.get(s.id);
+      expect(row?.updatedAt).toBe(row?.createdAt);
+      expect(row?.lastOpenedAt).toBeGreaterThan(row!.createdAt);
+      return s;
+    };
+
+    it('reopened after the kill, then Back: soft-deleted (restorable)', async () => {
+      const remove = jest.spyOn(mockRepos.scripts, 'remove');
+      const s = await leftByKill({ title: UNTITLED });
+      await openAndLeave(s.id);
+      expect(remove).toHaveBeenCalledWith(s.id);
+      expect(await mockRepos.scripts.get(s.id)).toBeNull();
+      await mockRepos.scripts.restore(s.id);
+      expect(await mockRepos.scripts.get(s.id)).toMatchObject({ title: UNTITLED, body: '' });
+    });
+
+    it('with a title of its own: kept', async () => {
+      const remove = jest.spyOn(mockRepos.scripts, 'remove');
+      const s = await leftByKill({ title: 'My idea' });
+      await openAndLeave(s.id);
+      expect(remove).not.toHaveBeenCalled();
+      expect(await mockRepos.scripts.get(s.id)).toMatchObject({ title: 'My idea' });
+    });
+
+    it('in a folder: kept', async () => {
+      const remove = jest.spyOn(mockRepos.scripts, 'remove');
+      const folder = await mockRepos.folders.create('Ideas');
+      const s = await leftByKill({ title: UNTITLED, folderId: folder.id });
+      await openAndLeave(s.id);
+      expect(remove).not.toHaveBeenCalled();
+      expect(await mockRepos.scripts.get(s.id)).not.toBeNull();
+    });
+
+    it('with a take: kept', async () => {
+      const remove = jest.spyOn(mockRepos.scripts, 'remove');
+      const s = await leftByKill({ title: UNTITLED });
+      await mockRepos.recordings.add({ scriptId: s.id, fileName: 'take.mp4', durationMs: 4000, width: null, height: null, status: 'ready' });
+      await openAndLeave(s.id);
+      expect(remove).not.toHaveBeenCalled();
+      expect(await mockRepos.scripts.get(s.id)).not.toBeNull();
+    });
+
+    it('starred: kept', async () => {
+      const remove = jest.spyOn(mockRepos.scripts, 'remove');
+      const s = await leftByKill({ title: UNTITLED });
+      await mockRepos.scripts.update(s.id, { favorite: true });
+      await openAndLeave(s.id);
+      expect(remove).not.toHaveBeenCalled();
+      expect(await mockRepos.scripts.get(s.id)).not.toBeNull();
+    });
+
+    it('emptied by the user (saved after it was made), then reopened: kept', async () => {
+      const remove = jest.spyOn(mockRepos.scripts, 'remove');
+      const s = await mockRepos.scripts.create({ title: UNTITLED, body: 'old text' });
+      await mockRepos.scripts.markOpened(s.id);
+      await mockRepos.scripts.create({ title: 'Other', body: 'x' });
+      await mockRepos.scripts.update(s.id, { body: '' });
+      await mockRepos.scripts.create({ title: 'Other 2', body: 'y' });
+      await mockRepos.scripts.markOpened(s.id);
+      const row = await mockRepos.scripts.get(s.id);
+      expect(row!.updatedAt).toBeGreaterThan(row!.createdAt);
+      await openAndLeave(s.id);
+      expect(remove).not.toHaveBeenCalled();
+      expect(await mockRepos.scripts.get(s.id)).not.toBeNull();
     });
   });
 
