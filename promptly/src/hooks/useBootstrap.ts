@@ -163,21 +163,23 @@ export function useBootstrap(): { ready: boolean; recovered: number } {
       );
 
       // After first paint, so this no longer delays the first screen. Home reloads its recent takes
-      // when setRecoveredTakes publishes the count below (recoveredTakes is in its load deps); the
+      // when setRecoveredTakes publishes the ids below (recoveredTakeIds is in its load deps); the
       // Takes screen does not watch the store: it loads its list fresh each time it gains focus.
       if (repos) {
         const r = repos;
         try {
           // Single-flight + dedupe inside: StrictMode's double effect cannot register a file twice.
-          const recoveredCount = await recoverOrphanRecordings({
+          const recoveredIds = await recoverOrphanRecordings({
             knownFileNames: () => r.recordings.knownFileNames(),
             findOrphans: (known) => findOrphanRecordings(known),
             videoInfo: (uri) => (PromptlyMedia.isAvailable() ? PromptlyMedia.getVideoInfo(uri) : Promise.resolve(null)),
             fileTime: (uri) => fileTimeMs(uri),
             add: (rec) => r.recordings.add(rec),
           });
-          if (alive) setRecovered(recoveredCount);
-          if (recoveredCount > 0) useSession.getState().setRecoveredTakes(recoveredCount);
+          if (alive) setRecovered(recoveredIds.length);
+          // Ids, not a count: Home shows only those still there, so a take deleted later (from any
+          // screen) leaves the card's count.
+          if (recoveredIds.length > 0) useSession.getState().setRecoveredTakes(recoveredIds);
         } catch (e) {
           if (__DEV__) console.warn('orphan recovery failed', e);
           logDiagnostic('storage', 'orphan_recovery_failed', e);

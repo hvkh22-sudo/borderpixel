@@ -49,7 +49,7 @@ export interface OrphanRecoveryDeps {
     audioMissing?: boolean;
     /** Omitted when the file time is unknown: add() dates the take now. */
     createdAt?: number;
-  }): Promise<unknown>;
+  }): Promise<RecoveredRow>;
 }
 
 /**
@@ -84,10 +84,15 @@ export function isRecordingActive(name: string): boolean {
   return belongsTo(name, activeStems.keys());
 }
 
+/** The part of the stored take that add() resolves to which recovery reads. */
+export interface RecoveredRow {
+  id: string;
+  status: RecordingStatusRow;
+  scriptId: string | null;
+}
+
 /** A row add() resolved to that recovery did not write (it writes status 'recovered' with no script). */
-function isOtherTake(saved: unknown): boolean {
-  if (typeof saved !== 'object' || saved === null || !('status' in saved)) return false;
-  const row = saved as { status: unknown; scriptId?: unknown };
+function isOtherTake(row: RecoveredRow): boolean {
   return row.status !== 'recovered' || row.scriptId != null;
 }
 
@@ -106,9 +111,10 @@ function recordedAt(deps: OrphanRecoveryDeps, uri: string): number | undefined {
   return Math.min(t, (deps.now ?? Date.now)());
 }
 
-let inFlight: Promise<number> | null = null;
+let inFlight: Promise<string[]> | null = null;
 
-export function recoverOrphanRecordings(deps: OrphanRecoveryDeps): Promise<number> {
+/** Resolves to the ids of the takes this run registered (Home's card shows those that still exist). */
+export function recoverOrphanRecordings(deps: OrphanRecoveryDeps): Promise<string[]> {
   if (!inFlight) {
     inFlight = run(deps).finally(() => {
       inFlight = null;
@@ -117,14 +123,14 @@ export function recoverOrphanRecordings(deps: OrphanRecoveryDeps): Promise<numbe
   return inFlight;
 }
 
-async function run(deps: OrphanRecoveryDeps): Promise<number> {
+async function run(deps: OrphanRecoveryDeps): Promise<string[]> {
   // Taken before the DB read: a take that is registered and released while the names
   // are being read is still skipped.
   const activeBefore = [...activeStems.keys()];
   const known = new Set(await deps.knownFileNames());
   const orphans = deps.findOrphans(known);
   const names = new Set(orphans.map((o) => o.name));
-  let recovered = 0;
+  const recovered: string[] = [];
   for (const f of orphans) {
     if (known.has(f.name) || belongsTo(f.name, activeBefore) || isRecordingActive(f.name)) continue;
     const muxed = f.name.replace(/\.(mov|mp4)$/i, '_av.mp4');
@@ -151,7 +157,7 @@ async function run(deps: OrphanRecoveryDeps): Promise<number> {
     known.add(f.name);
     // file_name is UNIQUE: if the take's own save still won the race, add() resolved to that take.
     if (isOtherTake(saved)) continue;
-    recovered++;
+    recovered.push(saved.id);
   }
   return recovered;
 }

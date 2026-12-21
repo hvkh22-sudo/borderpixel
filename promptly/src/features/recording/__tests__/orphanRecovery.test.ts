@@ -13,6 +13,7 @@ function fakeDeps(files: string[], known: string[] = [], times: Record<string, n
       uri.includes('broken') ? Promise.reject(new Error('unreadable')) : { durationMs: 1234.4, width: 1080, height: 1920, hasAudio: !uri.includes('silent') },
     add: jest.fn(async (r) => {
       registered.push(r.fileName);
+      return { id: `id_${r.fileName}`, status: r.status, scriptId: r.scriptId };
     }),
   };
   return { deps, registered };
@@ -21,7 +22,7 @@ function fakeDeps(files: string[], known: string[] = [], times: Record<string, n
 describe('recoverOrphanRecordings', () => {
   it('registers unknown files as recovered, including unreadable ones', async () => {
     const { deps, registered } = fakeDeps(['a.mp4', 'broken.mov'], ['known.mp4']);
-    expect(await recoverOrphanRecordings(deps)).toBe(2);
+    expect(await recoverOrphanRecordings(deps)).toEqual(['id_a.mp4', 'id_broken.mov']);
     expect(registered).toEqual(['known.mp4', 'a.mp4', 'broken.mov']);
     expect(deps.add).toHaveBeenCalledWith(expect.objectContaining({ fileName: 'a.mp4', durationMs: 1234, status: 'recovered' }));
     expect(deps.add).toHaveBeenCalledWith(expect.objectContaining({ fileName: 'broken.mov', durationMs: 0, width: null }));
@@ -42,22 +43,22 @@ describe('recoverOrphanRecordings', () => {
       registered.push('late.mp4');
       return info(uri);
     };
-    expect(await recoverOrphanRecordings(deps)).toBe(0);
+    expect(await recoverOrphanRecordings(deps)).toEqual([]);
     expect(registered.filter((n) => n === 'late.mp4')).toHaveLength(1);
   });
 
   it('shares one run between concurrent calls (StrictMode double effect)', async () => {
     const { deps, registered } = fakeDeps(['a.mp4']);
     const [x, y] = await Promise.all([recoverOrphanRecordings(deps), recoverOrphanRecordings(deps)]);
-    expect([x, y]).toEqual([1, 1]);
+    expect([x, y]).toEqual([['id_a.mp4'], ['id_a.mp4']]);
     expect(registered).toEqual(['a.mp4']);
     // A later run finds nothing new.
-    expect(await recoverOrphanRecordings(deps)).toBe(0);
+    expect(await recoverOrphanRecordings(deps)).toEqual([]);
   });
 
   it('prefers the complete muxed take over its raw video-only twin', async () => {
     const { deps, registered } = fakeDeps(['take_1.mp4', 'take_1_av.mp4']);
-    expect(await recoverOrphanRecordings(deps)).toBe(1);
+    expect(await recoverOrphanRecordings(deps)).toEqual(['id_take_1_av.mp4']);
     expect(registered).toEqual(['take_1_av.mp4']);
   });
 
@@ -67,7 +68,7 @@ describe('recoverOrphanRecordings', () => {
     expect(isRecordingActive('take_live_av.mp4')).toBe(true);
     expect(isRecordingActive('take_other.mp4')).toBe(false);
     const { deps, registered } = fakeDeps(['take_live.mp4', 'take_live_av.mp4', 'old.mp4']);
-    expect(await recoverOrphanRecordings(deps)).toBe(1);
+    expect(await recoverOrphanRecordings(deps)).toEqual(['id_old.mp4']);
     expect(registered).toEqual(['old.mp4']);
     release();
     expect(isRecordingActive('take_live.mp4')).toBe(false);
@@ -83,7 +84,7 @@ describe('recoverOrphanRecordings', () => {
       release();
       return k;
     };
-    expect(await recoverOrphanRecordings(deps)).toBe(0);
+    expect(await recoverOrphanRecordings(deps)).toEqual([]);
     expect(registered).toEqual([]);
   });
 
@@ -110,7 +111,7 @@ describe('recoverOrphanRecordings', () => {
         'nan.mp4': Number.NaN,
         'inf.mp4': Number.POSITIVE_INFINITY,
       });
-      expect(await recoverOrphanRecordings(deps)).toBe(5);
+      expect(await recoverOrphanRecordings(deps)).toHaveLength(5);
       for (const name of ['none.mp4', 'zero.mp4', 'neg.mp4', 'nan.mp4', 'inf.mp4']) expect(createdAtOf(deps, name)).toBeUndefined();
     });
 
@@ -119,7 +120,7 @@ describe('recoverOrphanRecordings', () => {
       deps.fileTime = () => {
         throw new Error('EACCES');
       };
-      expect(await recoverOrphanRecordings(deps)).toBe(1);
+      expect(await recoverOrphanRecordings(deps)).toEqual(['id_a.mp4']);
       expect(createdAtOf(deps, 'a.mp4')).toBeUndefined();
     });
   });

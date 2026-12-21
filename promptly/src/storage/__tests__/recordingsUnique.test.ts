@@ -236,7 +236,7 @@ describe('orphan recovery racing a take save on real SQLite', () => {
     const r = repo(db, ['recovered-id']);
     const files: OrphanFile[] = [{ name: 'take_9.mp4', uri: 'file:///docs/recordings/take_9.mp4' }];
     let checks = 0;
-    const count = await recoverOrphanRecordings({
+    const ids = await recoverOrphanRecordings({
       knownFileNames: async () => {
         const known = await r.knownFileNames();
         // The take's own save lands right after recovery's last re-check, before its insert.
@@ -248,7 +248,7 @@ describe('orphan recovery racing a take save on real SQLite', () => {
       fileTime: () => null,
       add: (rec) => r.add(rec),
     });
-    expect(count).toBe(0);
+    expect(ids).toEqual([]);
     expect((await r.list()).map((x) => x.id)).toEqual(['saved-id']);
   });
 });

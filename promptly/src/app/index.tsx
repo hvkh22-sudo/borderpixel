@@ -32,18 +32,28 @@ import { radius, readable, spacing } from '../theme/tokens';
 export default function Home() {
   const { colors } = useTheme();
   const onboardingDone = useSettings((s) => s.onboardingDone);
-  const recoveredTakes = useSession((s) => s.recoveredTakes);
+  const recoveredTakeIds = useSession((s) => s.recoveredTakeIds);
   const paceWpm = useDurationWpm();
   // B100: reloads when the editor's write or discard on leaving lands after this screen's focus load.
   // Also when launch-time orphan recovery reports takes (it finishes after the first focus load), so
   // Recent takes and the checklist match the banner; dismissing it (or Delete all) reloads once more.
+  // The card counts the recovered takes still in storage at the last load, not the launch-time count.
   const scriptsVersion = useSession((s) => s.scriptsVersion);
   const { data, error: loadError, reload } = useFocusData(async () => {
     const repos = await getRepositories();
     // Only the three shown: not every script body and every take's captions on each focus.
-    const [scripts, takes] = await Promise.all([repos.scripts.list({ sort: 'recent', limit: 3 }), repos.recordings.listSummaries({ limit: 3 })]);
-    return { scripts, takes };
-  }, [scriptsVersion, recoveredTakes]);
+    // The recovered takes still there: one deleted from any screen (take screen, Takes) no longer
+    // counts once Home is back in focus. Only looked up while the card has takes to report.
+    const [scripts, takes, recoveredLeft] = await Promise.all([
+      repos.scripts.list({ sort: 'recent', limit: 3 }),
+      repos.recordings.listSummaries({ limit: 3 }),
+      Promise.all(recoveredTakeIds.map((id) => repos.recordings.get(id))).then((rows) => rows.flatMap((r) => (r ? [r.id] : []))),
+    ]);
+    return { scripts, takes, recoveredLeft };
+  }, [scriptsVersion, recoveredTakeIds]);
+  // Ids dismissed since this load (tap, Delete all) hide the card at once; ids published since then
+  // show once the reload their change starts has checked them.
+  const recoveredTakes = recoveredTakeIds.filter((id) => data?.recoveredLeft.includes(id)).length;
   const firstRunHydrated = useFirstRun((s) => s.hydrated);
   const firstRunFlags = useFirstRun((s) => s.flags);
   const checklist = firstRunHydrated ? checklistView(firstRunFlags) : null;

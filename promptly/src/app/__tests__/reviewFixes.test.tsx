@@ -372,10 +372,10 @@ describe('Delete all my data', () => {
   it('clears the Home "takes recovered" banner count', async () => {
     jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     const { useSession } = require('../../state/session');
-    useSession.getState().setRecoveredTakes(1);
+    useSession.getState().setRecoveredTakes(['r1']);
     await confirmDelete();
     expect(await mockRepos.recordings.list()).toEqual([]);
-    expect(useSession.getState().recoveredTakes).toBe(0);
+    expect(useSession.getState().recoveredTakeIds).toEqual([]);
   });
 
   it('reports an error and logs it when some files could not be deleted', async () => {

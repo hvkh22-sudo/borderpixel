@@ -142,7 +142,7 @@ beforeEach(() => {
     loaded: false,
     usage: { voiceFollowSessionsUsed: 0 },
   });
-  useSession.setState({ recoveredTakes: 0 });
+  useSession.setState({ recoveredTakeIds: [] });
 });
 
 // Unmount every hook between tests: a mounted one could still subscribe or write state later.
@@ -268,9 +268,11 @@ describe('useBootstrap', () => {
     mockState.orphans = [{ name: 'take_1.mp4', uri: 'file:///rec/take_1.mp4' }];
     const { result } = await renderHook(() => useBootstrap());
     await waitFor(() => expect(result.current.recovered).toBe(1));
-    expect(useSession.getState().recoveredTakes).toBe(1);
     const repos = await mockState.repos!;
     expect([...(await repos.recordings.knownFileNames())]).toContain('take_1.mp4');
+    // The registered take's id, so Home can drop it from the card once it is deleted.
+    const [take] = await repos.recordings.list();
+    expect(useSession.getState().recoveredTakeIds).toEqual([take!.id]);
   });
 
   it('saves a settings change at once when the app goes to the background', async () => {

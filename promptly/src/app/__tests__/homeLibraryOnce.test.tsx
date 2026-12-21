@@ -29,7 +29,7 @@ beforeEach(async () => {
   useAccess.setState({ loaded: true });
   mockRepos = await createRepos();
   mockPush.mockClear();
-  useSession.setState({ recoveredTakes: 0 });
+  useSession.setState({ recoveredTakeIds: [] });
   useSettings.getState().hydrate({ onboardingDone: true });
 });
 
@@ -95,14 +95,18 @@ describe('Home', () => {
   });
 
   it('a double tap on the recovered-takes card dismisses it and opens the takes list once', async () => {
-    useSession.setState({ recoveredTakes: 2 });
+    const ids = [];
+    for (const fileName of ['take_a.mp4', 'take_b.mp4']) {
+      ids.push((await mockRepos.recordings.add({ scriptId: null, fileName, durationMs: 4000, width: null, height: null, status: 'recovered' })).id);
+    }
+    useSession.setState({ recoveredTakeIds: ids });
     const dismiss = jest.spyOn(useSession.getState(), 'dismissRecovered');
     const Home = require('../index').default;
     await renderScreen(<Home />);
     await doublePress('home-recovered');
     expect(mockPush.mock.calls).toEqual([['/takes']]);
     expect(dismiss).toHaveBeenCalledTimes(1);
-    expect(useSession.getState().recoveredTakes).toBe(0);
+    expect(useSession.getState().recoveredTakeIds).toEqual([]);
     dismiss.mockRestore();
   });
 });

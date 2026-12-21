@@ -2,9 +2,14 @@
 import { create } from 'zustand';
 
 interface SessionStore {
-  /** Takes found on disk at start-up that were never registered (app killed while saving). */
-  recoveredTakes: number;
-  setRecoveredTakes(n: number): void;
+  /**
+   * Ids of the takes found on disk at start-up that were never registered (app killed while saving).
+   * Ids rather than a count: Home shows only those that still exist, so a recovered take deleted from
+   * any screen (take screen, Takes, a future one) leaves the card's count without needing each delete
+   * path to report back here.
+   */
+  recoveredTakeIds: readonly string[];
+  setRecoveredTakes(ids: readonly string[]): void;
   dismissRecovered(): void;
   /**
    * Bumped when the editor has written or discarded a script after its screen was left. Lists loaded
@@ -17,9 +22,9 @@ interface SessionStore {
 }
 
 export const useSession = create<SessionStore>((set) => ({
-  recoveredTakes: 0,
-  setRecoveredTakes: (n) => set({ recoveredTakes: n }),
-  dismissRecovered: () => set({ recoveredTakes: 0 }),
+  recoveredTakeIds: [],
+  setRecoveredTakes: (ids) => set({ recoveredTakeIds: [...ids] }),
+  dismissRecovered: () => set({ recoveredTakeIds: [] }),
   scriptsVersion: 0,
   scriptsChanged: () => set((st) => ({ scriptsVersion: st.scriptsVersion + 1 })),
 }));
