@@ -398,6 +398,7 @@ export const de: Strings = {
     failedRecovered: 'Aufnahme beendet. Dein Take wurde gespeichert und erscheint beim nächsten Öffnen von Promptly unter „Deine Takes“.',
     savedNoAudio: 'Ohne Ton gespeichert: Der Ton konnte diesem Video nicht hinzugefügt werden.',
     interrupted: 'Die Aufnahme wurde unterbrochen. Nimm erneut auf, wenn du bereit bist.',
+    cameraNeedsFullScreen: 'Die Kamera funktioniert nur, wenn Promptly im Vollbild ist. Schließe die andere App, um aufzunehmen.',
     savedInterrupted: 'Die Aufnahme wurde unterbrochen. Alles bis dahin ist gespeichert.',
     savedStorageFull: 'Die Aufnahme wurde beendet, weil dein Speicher fast voll ist. Dein Take wurde gespeichert.',
     discardTitle: 'Beenden und diesen Take speichern?',

@@ -678,8 +678,14 @@ export default function RecordScreen() {
           // During a take: stop and keep the file. Otherwise: camera unavailable.
           session.cameraError();
         }}
-        onInterruptionStarted={() => {
-          setNotice(t('record.interrupted'));
+        onInterruptionStarted={(reason) => {
+          // Read before interrupt(): it cancels the countdown and stops the take.
+          const takeActive = session.hasActiveTake || session.getState().status === 'countdown';
+          // iPad Split View, Slide Over or Stage Manager: the camera stays off until Promptly is the only
+          // app on screen. Say so, with or without a take (the review screen says the take was cut short).
+          if (reason === 'video-device-not-available-with-multiple-foreground-apps') setNotice(t('record.cameraNeedsFullScreen'));
+          else if (takeActive) setNotice(t('record.interrupted'));
+          // Any reason: stop a running take cleanly and keep it, or cancel the countdown.
           session.interrupt();
         }}
         onInterruptionEnded={() => setNotice(null)}

@@ -398,6 +398,7 @@ export const es: Strings = {
     failedRecovered: 'La grabación se detuvo. Tu toma se guardó y aparecerá en Tomas la próxima vez que abras Promptly.',
     savedNoAudio: 'Guardado sin sonido: no se pudo agregar el audio a este video.',
     interrupted: 'La grabación se interrumpió. Vuelve a grabar cuando quieras.',
+    cameraNeedsFullScreen: 'La cámara solo funciona con Promptly en pantalla completa. Cierra la otra app para grabar.',
     savedInterrupted: 'La grabación se interrumpió. Se guardó todo hasta ese momento.',
     savedStorageFull: 'La grabación se detuvo porque tu dispositivo casi no tiene espacio. Tu toma se guardó.',
     discardTitle: '¿Detener y guardar esta toma?',

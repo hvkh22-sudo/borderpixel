@@ -223,7 +223,15 @@ jest.mock('react-native-vision-camera', () => {
     };
   };
   return {
-    Camera: (props: { isActive: boolean; device?: string; outputs?: unknown[]; constraints?: unknown[]; onStarted?: () => void }) => {
+    Camera: (props: {
+      isActive: boolean;
+      device?: string;
+      outputs?: unknown[];
+      constraints?: unknown[];
+      onStarted?: () => void;
+      onInterruptionStarted?: (reason: string) => void;
+      onInterruptionEnded?: () => void;
+    }) => {
       mockCam.isActive.push(props.isActive);
       const onStarted = React.useRef(props.onStarted);
       React.useEffect(() => onStarted.current?.(), []);
@@ -234,6 +242,8 @@ jest.mock('react-native-vision-camera', () => {
         device: props.device,
         outputs: props.outputs,
         constraints: props.constraints,
+        onInterruptionStarted: props.onInterruptionStarted,
+        onInterruptionEnded: props.onInterruptionEnded,
       } as object);
     },
     useCameraPermission: () => usePerm('camera'),
@@ -1476,6 +1486,78 @@ describe('Record: failures and interruptions', () => {
     mockDisk.free = Number.POSITIVE_INFINITY;
     await openRecord();
     expect(screen.queryByTestId('record-low-storage')).toBeNull();
+  });
+
+  // iPad Split View, Slide Over or Stage Manager with another app: AVCaptureSession stops the camera
+  // with this reason until Promptly is the only app on screen again.
+  const FULL_SCREEN = 'The camera works only while Promptly is full screen. Close the other app to record.';
+  const INTERRUPTED = 'Recording was interrupted. Record again when you’re ready.';
+  const interruptionStarted = (reason: string) =>
+    act(async () => screen.getByTestId('camera', { includeHiddenElements: true }).props.onInterruptionStarted(reason));
+  const interruptionEnded = () => act(async () => screen.getByTestId('camera', { includeHiddenElements: true }).props.onInterruptionEnded());
+
+  it('iPad multitasking with no take: says the camera needs full screen, not that a recording was interrupted', async () => {
+    await openRecord();
+    await interruptionStarted('video-device-not-available-with-multiple-foreground-apps');
+    expect(screen.getByTestId('record-notice')).toBeTruthy();
+    expect(screen.getByText(FULL_SCREEN)).toBeTruthy();
+    expect(screen.queryByText(INTERRUPTED)).toBeNull();
+    // Promptly is full screen again: the camera resumes and the notice goes away.
+    await interruptionEnded();
+    expect(screen.queryByTestId('record-notice')).toBeNull();
+  });
+
+  it('iPad multitasking during a take: stops and keeps the take, and says why the camera stopped', async () => {
+    await openRecord();
+    await startTake();
+    await advance(1000);
+    await interruptionStarted('video-device-not-available-with-multiple-foreground-apps');
+    // The cause, with what to do about it; the review screen still says the take was interrupted.
+    expect(screen.getByText(FULL_SCREEN)).toBeTruthy();
+    expect(screen.queryByText(INTERRUPTED)).toBeNull();
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
+    expect(recorder().stopCalls).toBe(1);
+    const rows = await mockRepos.recordings.list();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.status).toBe('ready');
+    expect(mockRouter.replace).toHaveBeenCalledWith(`/take/${rows[0]!.id}?notice=interrupted`);
+  });
+
+  it('another interruption with no take or countdown shows no "Recording was interrupted"', async () => {
+    await openRecord();
+    await interruptionStarted('video-device-in-use-by-another-client');
+    expect(screen.queryByText(INTERRUPTED)).toBeNull();
+    expect(screen.queryByTestId('record-notice')).toBeNull();
+    await interruptionEnded();
+    expect(screen.queryByTestId('record-notice')).toBeNull();
+    expect(recordButton().props.accessibilityState).toMatchObject({ disabled: false });
+  });
+
+  it('another interruption during a take stops and keeps it and says it was interrupted', async () => {
+    await openRecord();
+    await startTake();
+    await advance(1000);
+    await interruptionStarted('audio-device-in-use-by-another-client');
+    expect(screen.getByText(INTERRUPTED)).toBeTruthy();
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
+    expect(recorder().stopCalls).toBe(1);
+    const rows = await mockRepos.recordings.list();
+    expect(rows).toHaveLength(1);
+    expect(mockRouter.replace).toHaveBeenCalledWith(`/take/${rows[0]!.id}?notice=interrupted`);
+  });
+
+  it('an interruption during the countdown cancels it and says the recording was interrupted', async () => {
+    useSettings.getState().setPrompter({ countdownSec: 3 });
+    await openRecord();
+    await press('record-button');
+    expect(screen.getByTestId('record-countdown')).toBeTruthy();
+    await interruptionStarted('unknown');
+    expect(screen.queryByTestId('record-countdown')).toBeNull();
+    expect(screen.getByText(INTERRUPTED)).toBeTruthy();
+    for (let i = 0; i < 4; i++) await advance(1000);
+    expect(mockCam.recorders).toHaveLength(0);
+    await interruptionEnded();
+    expect(screen.queryByTestId('record-notice')).toBeNull();
   });
 
   it('keeps recording through an "inactive" app state (Control Center)', async () => {

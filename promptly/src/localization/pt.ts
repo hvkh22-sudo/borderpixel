@@ -396,6 +396,7 @@ export const pt: Strings = {
     failedRecovered: 'A gravação parou. Sua tomada foi salva e vai aparecer em Tomadas na próxima vez que você abrir o Promptly.',
     savedNoAudio: 'Salvo sem som: não foi possível adicionar o áudio a este vídeo.',
     interrupted: 'A gravação foi interrompida. Grave de novo quando quiser.',
+    cameraNeedsFullScreen: 'A câmera só funciona com o Promptly em tela cheia. Feche o outro app para gravar.',
     savedInterrupted: 'A gravação foi interrompida. Tudo até esse ponto foi salvo.',
     savedStorageFull: 'A gravação parou porque o aparelho está quase sem espaço. Sua tomada foi salva.',
     discardTitle: 'Parar e salvar esta tomada?',

@@ -400,6 +400,7 @@ export const fr: Strings = {
     failedRecovered: 'L’enregistrement s’est arrêté. Votre prise a été enregistrée et apparaîtra dans Prises à la prochaine ouverture de Promptly.',
     savedNoAudio: 'Vidéo enregistrée sans son : l’audio n’a pas pu être ajouté à cette vidéo.',
     interrupted: 'L’enregistrement a été interrompu. Filmez à nouveau quand vous voulez.',
+    cameraNeedsFullScreen: 'La caméra ne fonctionne que si Promptly est en plein écran. Fermez l’autre app pour filmer.',
     savedInterrupted: 'L’enregistrement a été interrompu. Tout ce qui précède a été enregistré.',
     savedStorageFull: 'L’enregistrement s’est arrêté car le stockage de votre appareil est presque plein. Votre prise a été enregistrée.',
     discardTitle: 'Arrêter et enregistrer cette prise ?',

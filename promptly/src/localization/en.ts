@@ -383,6 +383,7 @@ export const en = {
     failedRecovered: 'Recording stopped. Your take was saved and will appear in Takes the next time you open Promptly.',
     savedNoAudio: 'Saved without sound: the audio could not be added to this video.',
     interrupted: 'Recording was interrupted. Record again when you’re ready.',
+    cameraNeedsFullScreen: 'The camera works only while Promptly is full screen. Close the other app to record.',
     savedInterrupted: 'Recording was interrupted. Everything up to that point was saved.',
     savedStorageFull: 'Recording stopped because your device is almost out of storage. Your take was saved.',
     discardTitle: 'Stop and save this take?',
