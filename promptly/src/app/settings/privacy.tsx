@@ -23,6 +23,7 @@ import { INITIAL_FIRST_RUN } from '../../features/onboarding/firstRun';
 import { useFirstRun } from '../../state/firstRun';
 import { useSession } from '../../state/session';
 import { useSettings } from '../../state/settings';
+import { alignSpeechLocale } from '../../state/speechLocaleSync';
 import { BackupError, backupFileName, collectBackup, importBackup, serializeBackup } from '../../storage/backup';
 import { USAGE_KEY_PREFIX } from '../../storage/repositories';
 import { pickBackupText } from '../../services/backupImport';
@@ -155,6 +156,8 @@ export default function Privacy() {
     // Free-tier usage counters survive, otherwise deleting data would reset the free Voice Follow trial.
     await repos.kv.clearAllExcept([USAGE_KEY_PREFIX]);
     useSettings.getState().reset();
+    // reset() takes the device's language tag again; on iOS it may need the supported region.
+    void alignSpeechLocale();
     useSpeakingRate.getState().reset();
     // In-memory copies of the KV rows just deleted: otherwise this session keeps using them
     // and writes them (or only their later changes) back.

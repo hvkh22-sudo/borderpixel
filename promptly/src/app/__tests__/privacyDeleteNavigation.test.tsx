@@ -67,3 +67,25 @@ it('returns to the Home under Settings after deleting everything, leaving nothin
   expect(stackRouteNames(r.getRouterState() as NavState | undefined)).toEqual(['index']);
   expect(router.canGoBack()).toBe(false);
 });
+
+// Round 10: reset() takes the device tag again ("he-US" on a Hebrew iPhone set to the US), which
+// SFSpeechRecognizer rejects; Delete all must switch it to the supported region like start-up does.
+it('switches the reset speech locale to a supported one after deleting everything (iOS)', async () => {
+  const { Platform } = require('react-native') as typeof import('react-native');
+  const { useSettings } = require('../../state/settings') as typeof import('../../state/settings');
+  const speech = (require('expo-speech-recognition') as {
+    ExpoSpeechRecognitionModule: { getSupportedLocales: () => Promise<{ locales: string[]; installedLocales: string[] }> };
+  }).ExpoSpeechRecognitionModule;
+  const localization = require('expo-localization') as { getLocales: () => unknown };
+  jest.replaceProperty(Platform, 'OS', 'ios');
+  jest.spyOn(localization, 'getLocales').mockReturnValue([{ languageCode: 'he', languageTag: 'he-US' }]);
+  jest.spyOn(speech, 'getSupportedLocales').mockResolvedValue({ locales: ['en-US', 'he-IL'], installedLocales: [] });
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await renderRouter(routes, { initialUrl: '/settings/privacy' });
+  await fireEvent.press(screen.getByLabelText('Delete all my data'));
+  const buttons = alert.mock.calls[alert.mock.calls.length - 1]![2] as { style?: string; onPress?: () => Promise<void> }[];
+  await act(async () => buttons.find((b) => b.style === 'destructive')!.onPress!());
+  await act(async () => {});
+  expect(useSettings.getState().speechLocale).toBe('he-IL');
+  jest.restoreAllMocks();
+});
