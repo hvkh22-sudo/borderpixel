@@ -7,7 +7,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { FREE_ACCESS } from '../../features/monetization/entitlements';
 import { useAccess } from '../../state/access';
 import { useSettings } from '../../state/settings';
-import { createRepos, renderScreen } from './testUtils';
+import { createRepos, OK_BUTTON, renderScreen } from './testUtils';
 
 let mockRepos: Awaited<ReturnType<typeof createRepos>>;
 const mockParams: Record<string, string> = {};
@@ -147,7 +147,7 @@ describe('Captions editor', () => {
     const router = require('expo-router').router;
     router.back.mockClear();
     await fireEvent.press(screen.getByLabelText('Save captions'));
-    await waitFor(() => expect(alert).toHaveBeenCalledWith('Your captions couldn’t be saved. Free up some storage and try again.'));
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('Your captions couldn’t be saved. Free up some storage and try again.', undefined, OK_BUTTON));
     expect(router.back).not.toHaveBeenCalled();
     const preventRemove = jest.mocked(require('expo-router/react-navigation').usePreventRemove);
     expect(preventRemove.mock.calls.at(-1)?.[0]).toBe(true);
@@ -194,7 +194,7 @@ describe('Captions editor', () => {
     const router = require('expo-router').router;
     router.back.mockClear();
     await fireEvent.press(screen.getByLabelText('Save captions'));
-    await waitFor(() => expect(alert).toHaveBeenCalledWith('Your captions couldn’t be saved. Free up some storage and try again.'));
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('Your captions couldn’t be saved. Free up some storage and try again.', undefined, OK_BUTTON));
     expect(router.back).not.toHaveBeenCalled();
     // Past the double-tap hold, the next tap saves for real.
     const { SINGLE_FLIGHT_HOLD_MS } = require('../../hooks/useSingleFlight');

@@ -5,7 +5,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 
-import { createRepos, renderScreen } from './testUtils';
+import { createRepos, OK_BUTTON, renderScreen } from './testUtils';
 
 let mockRepos: Awaited<ReturnType<typeof createRepos>>;
 const mockShare = jest.fn();
@@ -34,7 +34,7 @@ it('logs backup_export_failed when the backup cannot be written or shared', asyn
   const Privacy = require('../settings/privacy').default;
   await renderScreen(<Privacy />);
   await fireEvent.press(screen.getByLabelText('Export my scripts'));
-  await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Couldn’t export your scripts. Please try again.'));
+  await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Couldn’t export your scripts. Please try again.', undefined, OK_BUTTON));
   expect(mockLog).toHaveBeenCalledWith('export', 'backup_export_failed', err);
 });
 

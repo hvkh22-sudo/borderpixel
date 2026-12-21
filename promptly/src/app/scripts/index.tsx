@@ -11,6 +11,7 @@ import { folderChoiceActions, FolderChips, type LibraryFilter } from '../../comp
 import { IconButton } from '../../components/IconButton';
 import { LoadError } from '../../components/LoadError';
 import { NameForm } from '../../components/NameForm';
+import { notify } from '../../components/notify';
 import { Segmented } from '../../components/Segmented';
 import { Sheet, SheetActions } from '../../components/Sheet';
 import { Text } from '../../components/Text';
@@ -150,10 +151,10 @@ export default function Library() {
       await fn(await getRepositories());
     } catch (e) {
       // The name form already refuses taken names; this covers a folder list that changed meanwhile.
-      if (e instanceof FolderNameTakenError) Alert.alert(t('folders.nameTaken'));
+      if (e instanceof FolderNameTakenError) notify(t('folders.nameTaken'));
       else {
         logDiagnostic('storage', 'library_action_failed', e);
-        Alert.alert(t('errors.generic'));
+        notify(t('errors.generic'));
       }
     }
     // Reloaded either way, so the list shows what storage really holds.

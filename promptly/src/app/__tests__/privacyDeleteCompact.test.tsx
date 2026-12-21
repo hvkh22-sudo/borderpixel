@@ -9,6 +9,9 @@ import { Alert } from 'react-native';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import Privacy from '../settings/privacy';
 
+/** notify() passes a localized OK button; without it Android shows its English default. */
+const OK_BUTTON = [{ text: 'OK' }];
+
 const mockRepos = {
   recordings: { list: jest.fn(async () => [{ id: 'r1', fileName: 'take.mp4' }]), remove: jest.fn(async () => {}) },
   scripts: { list: jest.fn(async () => [{ id: 's1' }]), remove: jest.fn(async () => {}), purgeDeleted: jest.fn(async () => {}) },
@@ -60,7 +63,7 @@ it('compacts the database once, after every delete', async () => {
     expect(fn).toHaveBeenCalled();
     expect(Math.max(...fn.mock.invocationCallOrder)).toBeLessThan(compactAt);
   }
-  expect(alert).toHaveBeenLastCalledWith('All data deleted');
+  expect(alert).toHaveBeenLastCalledWith('All data deleted', undefined, OK_BUTTON);
 });
 
 it('still completes the deletion when compaction fails, and logs only a code', async () => {
@@ -68,8 +71,8 @@ it('still completes the deletion when compaction fails, and logs only a code', a
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   await deleteEverything(alert);
   expect(mockRepos.compact).toHaveBeenCalledTimes(1);
-  expect(alert).toHaveBeenLastCalledWith('All data deleted');
-  expect(alert).not.toHaveBeenCalledWith('Something went wrong. Please try again.');
+  expect(alert).toHaveBeenLastCalledWith('All data deleted', undefined, OK_BUTTON);
+  expect(alert).not.toHaveBeenCalledWith('Something went wrong. Please try again.', undefined, OK_BUTTON);
   expect(mockLog).toHaveBeenCalledWith('storage', 'db_compact_failed', expect.any(Error));
   expect(mockLog).not.toHaveBeenCalledWith('storage', 'delete_all_failed', expect.anything());
   expect(screen.queryByLabelText('Delete all my data')).toBeNull();

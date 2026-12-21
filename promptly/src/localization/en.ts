@@ -2,6 +2,7 @@
 export const en = {
   common: {
     cancel: 'Cancel',
+    ok: 'OK',
     openSettings: 'Open Settings',
     done: 'Done',
     save: 'Save',

@@ -20,6 +20,7 @@ import type { Strings } from './en';
 export const he: Strings = {
   common: {
     cancel: 'ביטול',
+    ok: 'אישור',
     openSettings: 'פתיחת ההגדרות',
     done: 'סיום',
     save: 'שמירה',

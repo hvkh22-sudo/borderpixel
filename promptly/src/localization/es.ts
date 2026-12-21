@@ -18,6 +18,7 @@ import type { Strings } from './en';
 export const es: Strings = {
   common: {
     cancel: 'Cancelar',
+    ok: 'Aceptar',
     openSettings: 'Abrir Configuración',
     done: 'Listo',
     save: 'Guardar',

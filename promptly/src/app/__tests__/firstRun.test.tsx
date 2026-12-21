@@ -9,7 +9,7 @@ import { setAnalyticsSink, type AnalyticsEvent } from '../../services/analytics'
 import { useFirstRun } from '../../state/firstRun';
 import { useSettings } from '../../state/settings';
 import { useSpeakingRate } from '../../state/speakingRate';
-import { createRepos, renderScreen } from './testUtils';
+import { createRepos, OK_BUTTON, renderScreen } from './testUtils';
 import { useAccess } from '../../state/access';
 
 let mockRepos: Awaited<ReturnType<typeof createRepos>>;
@@ -426,7 +426,7 @@ describe('Take screen states', () => {
     await fireEvent.press(await screen.findByTestId('take-delete'));
     const buttons = alert.mock.calls[0]![2] as { style?: string; onPress?: () => Promise<void> }[];
     await buttons.find((b) => b.style === 'destructive')!.onPress!();
-    expect(alert).toHaveBeenLastCalledWith('Something went wrong. Please try again.');
+    expect(alert).toHaveBeenLastCalledWith('Something went wrong. Please try again.', undefined, OK_BUTTON);
     expect(require('expo-router').router.back).not.toHaveBeenCalled();
   });
 });
@@ -513,7 +513,7 @@ describe('Take screen: Restore sound', () => {
     const Take = require('../take/[id]').default;
     await renderScreen(<Take />);
     await fireEvent.press(await screen.findByTestId('take-restore-sound'));
-    await waitFor(() => expect(alert).toHaveBeenCalledWith('The sound couldn’t be added. Your video and its sound recording are both kept. Try again.'));
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('The sound couldn’t be added. Your video and its sound recording are both kept. Try again.', undefined, OK_BUTTON));
     expect(screen.getByTestId('take-restore-sound')).toBeTruthy();
   });
 

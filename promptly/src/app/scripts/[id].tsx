@@ -7,7 +7,6 @@ import {
 } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Alert,
   AppState,
   StyleSheet,
   TextInput,
@@ -21,6 +20,7 @@ import { Chip, folderChoiceActions } from "../../components/FolderChips";
 import { IconButton } from "../../components/IconButton";
 import { LoadError } from "../../components/LoadError";
 import { NameForm } from "../../components/NameForm";
+import { notify } from "../../components/notify";
 import { Screen } from "../../components/Screen";
 import { Sheet, SheetActions } from "../../components/Sheet";
 import { Text } from "../../components/Text";
@@ -475,11 +475,11 @@ export default function Editor() {
       // The form already refuses taken names; this covers a list that changed meanwhile and storage errors.
       setFolderSheet(null);
       if (e instanceof FolderNameTakenError) {
-        Alert.alert(t("folders.nameTaken"));
+        notify(t("folders.nameTaken"));
         return;
       }
       logDiagnostic("storage", "folder_create_failed", e);
-      Alert.alert(t("errors.generic"));
+      notify(t("errors.generic"));
     }
   };
 
@@ -497,7 +497,7 @@ export default function Editor() {
   };
   const startRecording = async () => {
     if (!body.trim()) {
-      Alert.alert(t("editor.emptyRecord"));
+      notify(t("editor.emptyRecord"));
       return;
     }
     await goForward(`/prepare/${id}`);

@@ -1,6 +1,6 @@
 import { useCallback, useRef } from 'react';
-import { Alert } from 'react-native';
 
+import { notify } from '../components/notify';
 import { t } from '../localization/i18n';
 import { logDiagnostic } from '../services/diagnosticsLog';
 
@@ -25,7 +25,7 @@ export function useSingleFlight(holdMs = SINGLE_FLIGHT_HOLD_MS) {
           .then(() => action(...args))
           .catch((e: unknown) => {
             logDiagnostic('storage', code, e);
-            Alert.alert(t('errors.generic'));
+            notify(t('errors.generic'));
           })
           .finally(() => {
             setTimeout(() => {

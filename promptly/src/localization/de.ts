@@ -18,6 +18,7 @@ import type { Strings } from './en';
 export const de: Strings = {
   common: {
     cancel: 'Abbrechen',
+    ok: 'OK',
     openSettings: 'Einstellungen öffnen',
     done: 'Fertig',
     save: 'Speichern',

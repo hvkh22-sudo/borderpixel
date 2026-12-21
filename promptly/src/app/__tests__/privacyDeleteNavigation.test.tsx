@@ -12,6 +12,9 @@ import { Alert, Pressable, Text } from 'react-native';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import Privacy from '../settings/privacy';
 
+/** notify() passes a localized OK button; without it Android shows its English default. */
+const OK_BUTTON = [{ text: 'OK' }];
+
 const mockRepos = {
   recordings: { list: jest.fn(async () => []), remove: jest.fn(async () => {}) },
   scripts: { list: jest.fn(async () => []), remove: jest.fn(async () => {}), purgeDeleted: jest.fn(async () => {}) },
@@ -61,7 +64,7 @@ it('returns to the Home under Settings after deleting everything, leaving nothin
   const buttons = alert.mock.calls[0]![2] as { style?: string; onPress?: () => Promise<void> }[];
   await act(async () => buttons.find((b) => b.style === 'destructive')!.onPress!());
 
-  expect(alert).toHaveBeenLastCalledWith('All data deleted');
+  expect(alert).toHaveBeenLastCalledWith('All data deleted', undefined, OK_BUTTON);
   expect(mockRepos.folders.clearAll).toHaveBeenCalled();
   expect(screen.getByTestId('home')).toBeTruthy();
   expect(r.getPathname()).toBe('/');

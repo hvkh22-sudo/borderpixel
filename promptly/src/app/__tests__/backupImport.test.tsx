@@ -6,7 +6,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 
 import { BackupError, collectBackup, serializeBackup } from '../../storage/backup';
-import { createRepos, renderScreen } from './testUtils';
+import { createRepos, OK_BUTTON, renderScreen } from './testUtils';
 
 let mockRepos: Awaited<ReturnType<typeof createRepos>>;
 const mockPick = jest.fn();
@@ -33,7 +33,7 @@ it('imports scripts from another device without overwriting', async () => {
   const Privacy = require('../settings/privacy').default;
   await renderScreen(<Privacy />);
   await fireEvent.press(screen.getByLabelText('Import scripts'));
-  await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Import finished. Scripts: 1 · Folders: 0'));
+  await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Import finished. Scripts: 1 · Folders: 0', undefined, OK_BUTTON));
   expect((await mockRepos.scripts.list()).map((s) => s.title).sort()).toEqual(['From phone A', 'Local']);
 });
 
@@ -42,7 +42,7 @@ it('rejects files that are not backups', async () => {
   const Privacy = require('../settings/privacy').default;
   await renderScreen(<Privacy />);
   await fireEvent.press(screen.getByLabelText('Import scripts'));
-  await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('This file isn’t a Promptly scripts backup.'));
+  await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('This file isn’t a Promptly scripts backup.', undefined, OK_BUTTON));
 });
 
 it('says the file is too large instead of "not a backup" when the picker refuses it', async () => {
@@ -50,7 +50,7 @@ it('says the file is too large instead of "not a backup" when the picker refuses
   const Privacy = require('../settings/privacy').default;
   await renderScreen(<Privacy />);
   await fireEvent.press(screen.getByLabelText('Import scripts'));
-  await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('This file is too large to be a Promptly scripts backup.'));
+  await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('This file is too large to be a Promptly scripts backup.', undefined, OK_BUTTON));
 });
 
 it('restores a script that was deleted after the backup was made', async () => {
@@ -61,7 +61,7 @@ it('restores a script that was deleted after the backup was made', async () => {
   const Privacy = require('../settings/privacy').default;
   await renderScreen(<Privacy />);
   await fireEvent.press(screen.getByLabelText('Import scripts'));
-  await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Import finished. Scripts: 1 · Folders: 0'));
+  await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Import finished. Scripts: 1 · Folders: 0', undefined, OK_BUTTON));
   expect((await mockRepos.scripts.get(s.id))?.body).toBe('deleted by mistake');
 });
 
@@ -110,7 +110,7 @@ describe('import result message', () => {
     jest.spyOn(backup, 'importBackup').mockResolvedValue(result({ versionsAdded: 3, skippedScripts: 2 }));
     await runImport();
     await waitFor(() =>
-      expect(Alert.alert).toHaveBeenCalledWith('Import finished. Added 3 saved versions to scripts you already had.'),
+      expect(Alert.alert).toHaveBeenCalledWith('Import finished. Added 3 saved versions to scripts you already had.', undefined, OK_BUTTON),
     );
   });
 
@@ -118,19 +118,19 @@ describe('import result message', () => {
     jest.spyOn(backup, 'importBackup').mockResolvedValue(result({ versionsAdded: 1, skippedScripts: 1 }));
     await runImport();
     await waitFor(() =>
-      expect(Alert.alert).toHaveBeenCalledWith('Import finished. Added 1 saved version to a script you already had.'),
+      expect(Alert.alert).toHaveBeenCalledWith('Import finished. Added 1 saved version to a script you already had.', undefined, OK_BUTTON),
     );
   });
 
   it('says nothing was new only when no scripts, folders or versions were added', async () => {
     jest.spyOn(backup, 'importBackup').mockResolvedValue(result({ skippedScripts: 2 }));
     await runImport();
-    await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Everything in this file is already in Promptly.'));
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Everything in this file is already in Promptly.', undefined, OK_BUTTON));
   });
 
   it('keeps the scripts and folders summary when scripts were added', async () => {
     jest.spyOn(backup, 'importBackup').mockResolvedValue(result({ scriptsAdded: 2, foldersAdded: 1, versionsAdded: 4 }));
     await runImport();
-    await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Import finished. Scripts: 2 · Folders: 1'));
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Import finished. Scripts: 2 · Folders: 1', undefined, OK_BUTTON));
   });
 });

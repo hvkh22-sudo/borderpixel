@@ -7,6 +7,7 @@ import { Alert, StyleSheet, View } from "react-native";
 import { DelayedLoading } from "../../components/DelayedLoading";
 import { Button } from "../../components/Button";
 import { InlineTip } from "../../components/InlineTip";
+import { notify } from "../../components/notify";
 import { Screen } from "../../components/Screen";
 import { Text } from "../../components/Text";
 import { CaptionPreview } from "../../features/captions/CaptionPreview";
@@ -136,7 +137,7 @@ export default function Take() {
     if (!mounted.current) return;
     setRestoring(false);
     if ("error" in r) {
-      Alert.alert(t("preview.restoreSoundFailed"));
+      notify(t("preview.restoreSoundFailed"));
       return;
     }
     setRestored(true);
@@ -226,7 +227,7 @@ export default function Take() {
             await (await getRepositories()).recordings.remove(rec.id);
           } catch (e) {
             logDiagnostic("storage", "take_delete_failed", e);
-            Alert.alert(t("errors.generic"));
+            notify(t("errors.generic"));
             return;
           }
           router.back();

@@ -23,6 +23,7 @@ import { DelayedLoading } from '../../components/DelayedLoading';
 import { IconButton } from '../../components/IconButton';
 import { keyboardAvoidBehavior } from '../../components/keyboardBehavior';
 import { ListRow } from '../../components/ListRow';
+import { notify } from '../../components/notify';
 import { Segmented } from '../../components/Segmented';
 import { Text } from '../../components/Text';
 import { CaptionPreview } from '../../features/captions/CaptionPreview';
@@ -289,7 +290,7 @@ export default function CaptionsEditor() {
       return true;
     } catch (e) {
       logDiagnostic('storage', 'captions_save_failed', e);
-      Alert.alert(t('captions.saveFailed'));
+      notify(t('captions.saveFailed'));
       return false;
     }
   };

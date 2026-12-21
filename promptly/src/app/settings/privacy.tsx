@@ -6,6 +6,7 @@ import { Alert, Linking, StyleSheet } from 'react-native';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { ListRow } from '../../components/ListRow';
+import { notify } from '../../components/notify';
 import { Screen } from '../../components/Screen';
 import { Section } from '../../components/Section';
 import { Text } from '../../components/Text';
@@ -80,15 +81,15 @@ export default function Privacy() {
     try {
       const data = await collectBackup(await getRepositories());
       if (data.scripts.length === 0) {
-        Alert.alert(t('privacy.exportEmpty'));
+        notify(t('privacy.exportEmpty'));
         return;
       }
       const now = new Date();
       const result = await shareScriptsBackup(serializeBackup(data, now.getTime()), backupFileName(now), t('privacy.exportDialogTitle'));
-      if (result === 'unavailable') Alert.alert(t('privacy.shareUnavailable'));
+      if (result === 'unavailable') notify(t('privacy.shareUnavailable'));
     } catch (e) {
       logDiagnostic('export', 'backup_export_failed', e);
-      Alert.alert(t('privacy.exportFailed'));
+      notify(t('privacy.exportFailed'));
     } finally {
       exporting.current = false;
     }
@@ -103,7 +104,7 @@ export default function Privacy() {
       if (text == null) return;
       const r = await importBackup(await getRepositories(), text, randomUUID);
       // Versions can be added to scripts that were skipped as already present: that is not "nothing".
-      Alert.alert(
+      notify(
         r.scriptsAdded + r.foldersAdded > 0
           ? t('privacy.importDone', { scripts: r.scriptsAdded, folders: r.foldersAdded })
           : r.versionsAdded > 0
@@ -112,7 +113,7 @@ export default function Privacy() {
       );
     } catch (e) {
       if (!(e instanceof BackupError)) logDiagnostic('storage', 'backup_import_failed', e);
-      Alert.alert(e instanceof BackupError ? t(e.code === 'too_large' ? 'privacy.importTooLarge' : 'privacy.importInvalid') : t('errors.generic'));
+      notify(e instanceof BackupError ? t(e.code === 'too_large' ? 'privacy.importTooLarge' : 'privacy.importInvalid') : t('errors.generic'));
     } finally {
       importing.current = false;
     }
@@ -129,10 +130,10 @@ export default function Privacy() {
             await deleteAllData();
           } catch (e) {
             logDiagnostic('storage', 'delete_all_failed', e);
-            Alert.alert(t('errors.generic'));
+            notify(t('errors.generic'));
             return;
           }
-          Alert.alert(t('privacy.deleted'));
+          notify(t('privacy.deleted'));
           // Back to the Home under Settings, not a new Home on top: Back would otherwise show
           // Settings and the old Home, which can still list the deleted scripts.
           router.dismissTo('/');

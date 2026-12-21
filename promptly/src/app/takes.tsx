@@ -9,6 +9,7 @@ import { DelayedLoading } from '../components/DelayedLoading';
 import { EmptyState } from '../components/EmptyState';
 import { IconButton } from '../components/IconButton';
 import { LoadError } from '../components/LoadError';
+import { notify } from '../components/notify';
 import { Text } from '../components/Text';
 import { sizeParts, totalBytes } from '../features/takes/takeFiles';
 import { useFocusData } from '../hooks/useAsyncData';
@@ -50,7 +51,7 @@ function confirmDelete(item: RecordingSummary, onDeleted: () => void) {
           await (await getRepositories()).recordings.remove(item.id);
         } catch (e) {
           logDiagnostic('storage', 'take_delete_failed', e);
-          Alert.alert(t('errors.generic'));
+          notify(t('errors.generic'));
         }
         onDeleted();
       },

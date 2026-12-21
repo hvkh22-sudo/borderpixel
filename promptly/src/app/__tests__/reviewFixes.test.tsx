@@ -6,7 +6,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 
 import { useSettings } from '../../state/settings';
-import { createRepos, renderScreen } from './testUtils';
+import { createRepos, OK_BUTTON, renderScreen } from './testUtils';
 // Screens load with the module (babel-jest hoists the jest.mock calls below above these imports), so
 // the cold import of a screen and its dependencies is not charged to the first test's 5 s timeout.
 import Create from '../create';
@@ -306,7 +306,7 @@ describe('Delete all my data', () => {
     mockWipe.mockReturnValueOnce(0);
     await confirmDelete();
     expect(mockWipe).toHaveBeenCalled();
-    expect(alert).toHaveBeenLastCalledWith('All data deleted');
+    expect(alert).toHaveBeenLastCalledWith('All data deleted', undefined, OK_BUTTON);
     // Pops back to the Home under Settings (privacyDeleteNavigation.test.tsx checks the real stack).
     expect(jest.requireMock('expo-router').router.dismissTo).toHaveBeenCalledWith('/');
   });
@@ -325,7 +325,7 @@ describe('Delete all my data', () => {
     mockWipe.mockReturnValueOnce(2);
     const { diagnosticsLog } = require('../../services/diagnosticsLog');
     await confirmDelete();
-    expect(alert).toHaveBeenLastCalledWith('Something went wrong. Please try again.');
+    expect(alert).toHaveBeenLastCalledWith('Something went wrong. Please try again.', undefined, OK_BUTTON);
     expect(diagnosticsLog.entries().map((e: { code: string }) => e.code)).toContain('delete_all_failed');
     // Stays on Privacy so the user can try again.
     expect(jest.requireMock('expo-router').router.dismissTo).not.toHaveBeenCalled();

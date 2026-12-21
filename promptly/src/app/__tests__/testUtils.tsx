@@ -9,6 +9,9 @@ import { FolderRepository, KeyValueStore, RecordingRepository, ScriptRepository 
 import { createTestDb } from '../../storage/__tests__/nodeSqlite';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 
+/** The buttons notify() passes to Alert.alert (English): a localized OK, never Android's default. */
+export const OK_BUTTON = [{ text: 'OK' }];
+
 export async function createRepos() {
   const db = createTestDb();
   await migrate(db);

@@ -1,12 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { decorative } from '../components/a11y';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { LoadError } from '../components/LoadError';
+import { notify } from '../components/notify';
 import { Screen } from '../components/Screen';
 import { Segmented } from '../components/Segmented';
 import { Text } from '../components/Text';
@@ -160,7 +161,7 @@ export default function Studio() {
     } catch {
       applyingRef.current = false;
       setApplying(false);
-      Alert.alert(t('errors.generic'));
+      notify(t('errors.generic'));
     }
   };
 
@@ -177,7 +178,7 @@ export default function Studio() {
     await repos.scripts.addVersion(script.id, script.body, 'before_ai');
     await repos.scripts.update(script.id, { body: text });
     await repos.scripts.addVersion(script.id, text, tool ?? 'improve');
-    Alert.alert(t('studio.applied'));
+    notify(t('studio.applied'));
     router.back();
   };
 

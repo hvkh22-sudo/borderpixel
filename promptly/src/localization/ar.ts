@@ -22,6 +22,7 @@ import type { Strings } from './en';
 export const ar: Strings = {
   common: {
     cancel: 'إلغاء',
+    ok: 'حسنًا',
     openSettings: 'فتح الإعدادات',
     done: 'تم',
     save: 'حفظ',

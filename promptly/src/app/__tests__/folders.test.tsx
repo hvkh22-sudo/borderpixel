@@ -6,7 +6,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-
 import { Alert, type AlertButton } from 'react-native';
 
 import { BACKUP_FORMAT, parseBackup } from '../../storage/backup';
-import { createRepos, renderScreen } from './testUtils';
+import { createRepos, OK_BUTTON, renderScreen } from './testUtils';
 
 let mockRepos: Awaited<ReturnType<typeof createRepos>>;
 const mockPush = jest.fn();
@@ -188,7 +188,7 @@ describe('Library folders', () => {
     await renderScreen(<Library />);
     await fireEvent(await screen.findByLabelText(/^Hook ideas,/), 'longPress');
     await fireEvent.press(await screen.findByLabelText('Favorite'));
-    await waitFor(() => expect(alert).toHaveBeenCalledWith('Something went wrong. Please try again.'));
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('Something went wrong. Please try again.', undefined, OK_BUTTON));
     const last = diagnosticsLog.entries().at(-1);
     expect(last).toMatchObject({ source: 'storage', code: 'library_action_failed', message: 'SQLITE_FULL' });
   });
@@ -203,7 +203,7 @@ describe('Library folders', () => {
     await fireEvent.press(await screen.findByLabelText('Rename'));
     await fireEvent.changeText(await screen.findByDisplayValue('Drafts'), 'Final cuts');
     await fireEvent.press(screen.getByLabelText('Save'));
-    await waitFor(() => expect(alert).toHaveBeenCalledWith('Something went wrong. Please try again.'));
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('Something went wrong. Please try again.', undefined, OK_BUTTON));
     expect(diagnosticsLog.entries().at(-1)).toMatchObject({ source: 'storage', code: 'library_action_failed', message: 'SQLITE_BUSY' });
     // The list is reloaded, so it shows what storage really holds.
     expect(await screen.findByLabelText('Drafts, 0 scripts')).toBeTruthy();
@@ -287,7 +287,7 @@ describe('Export my scripts', () => {
     const Privacy = require('../settings/privacy').default;
     await renderScreen(<Privacy />);
     await fireEvent.press(screen.getByLabelText('Export my scripts'));
-    await waitFor(() => expect(alert).toHaveBeenCalledWith('There are no scripts to export yet.'));
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('There are no scripts to export yet.', undefined, OK_BUTTON));
     expect(mockShare).not.toHaveBeenCalled();
   });
 });

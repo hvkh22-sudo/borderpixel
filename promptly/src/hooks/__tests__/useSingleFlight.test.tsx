@@ -3,6 +3,9 @@ import { Alert } from 'react-native';
 
 import { SINGLE_FLIGHT_HOLD_MS, useSingleFlight } from '../useSingleFlight';
 
+/** notify() passes a localized OK button; without it Android shows its English default. */
+const OK_BUTTON = [{ text: 'OK' }];
+
 const mockLog = jest.fn();
 jest.mock('../../services/diagnosticsLog', () => ({ logDiagnostic: (...a: unknown[]) => mockLog(...a) }));
 
@@ -52,7 +55,7 @@ it('reports a failure instead of failing silently, and frees the screen', async 
     throw new Error('disk full');
   })();
   await flush();
-  expect(alert).toHaveBeenCalledWith('Something went wrong. Please try again.');
+  expect(alert).toHaveBeenCalledWith('Something went wrong. Please try again.', undefined, OK_BUTTON);
   await act(async () => jest.advanceTimersByTime(SINGLE_FLIGHT_HOLD_MS));
   const next = jest.fn();
   result.current(next)();

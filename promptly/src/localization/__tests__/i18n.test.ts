@@ -117,10 +117,12 @@ describe("i18n", () => {
   // so an untranslated copy in another language still fails.
   // B113: the KB / MB / GB unit symbols are the same in these languages (fr, he and ar have their own).
   const SIZE_UNITS = ["takes.sizeKb", "takes.sizeMb", "takes.sizeGb"];
+  // The alert button "OK" is the usual label in pt, fr and de (es, he and ar have their own).
   const SAME_AS_ENGLISH: Partial<Record<string, string[]>> = {
     es: ["diagnostics.no", ...SIZE_UNITS],
-    pt: ["prepare.portrait", ...SIZE_UNITS],
-    de: SIZE_UNITS,
+    pt: ["prepare.portrait", "common.ok", ...SIZE_UNITS],
+    fr: ["common.ok"],
+    de: ["common.ok", ...SIZE_UNITS],
   };
 
   it.each([
