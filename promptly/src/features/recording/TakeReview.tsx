@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type RefObject, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { AppState, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button } from '../../components/Button';
+import { Text } from '../../components/Text';
+import { useAnnounce } from '../../hooks/useAnnounce';
 import { t } from '../../localization/i18n';
 import { contentDirectionStyle } from '../../localization/layoutDirection';
 import { getRepositories } from '../../services/db';
@@ -16,6 +18,17 @@ interface Props {
   note: string | null;
   /** Called after the best mark changed, so the screen reloads the take. */
   onChanged(): void;
+  /** Called when the note stops or starts being stored, so the screen can hold leaving while it is not. */
+  onNoteFailedChange?(failed: boolean): void;
+  /** Lets the screen save the note now (Try again) or drop it (Discard) when leaving is held. */
+  noteGuard?: RefObject<TakeNoteGuard | null>;
+}
+
+export interface TakeNoteGuard {
+  /** Waits for a save still running, then saves the note; true when it is stored. */
+  saveNow(): Promise<boolean>;
+  /** Drops the unsaved note: no more retries, and nothing written when the screen goes away. */
+  discard(): void;
 }
 
 /**
@@ -25,8 +38,10 @@ interface Props {
  */
 /** Same pause as the script editor's autosave. */
 const NOTE_AUTOSAVE_MS = 600;
+/** After a failed save, the next attempt while the screen is open (as the script editor). */
+const NOTE_RETRY_MS = 5000;
 
-export function TakeReview({ id, isBest, note, onChanged }: Props) {
+export function TakeReview({ id, isBest, note, onChanged, onNoteFailedChange, noteGuard }: Props) {
   const { colors } = useTheme();
   const [text, setText] = useState(note ?? '');
   // What the database holds; undefined after a failed write (unknown, so the next save always writes).
@@ -38,18 +53,76 @@ export function TakeReview({ id, isBest, note, onChanged }: Props) {
     idRef.current = id;
   }, [text, id]);
 
-  const saveNote = useCallback(async () => {
+  // The last save did not reach storage (e.g. a full phone): said under the field and retried on a
+  // timer until a save works, so the user never leaves thinking the note was stored.
+  const [failed, setFailed] = useState(false);
+  const failing = useRef(false);
+  const discarded = useRef(false);
+  const mounted = useRef(true);
+  /** The save that is writing now, if any: Try again waits for it before saving again. */
+  const inFlight = useRef<Promise<boolean> | null>(null);
+
+  const saveNote = useCallback((): Promise<boolean> => {
+    if (discarded.current) return Promise.resolve(true);
     const next = normalizeTakeNote(latest.current);
-    if (next === saved.current) return;
+    if (next === saved.current) return inFlight.current ?? Promise.resolve(!failing.current);
     saved.current = next;
-    try {
-      await (await getRepositories()).recordings.setNote(idRef.current, latest.current);
-    } catch (e) {
-      saved.current = undefined; // unknown: retry on the next save, even for an empty note
-      logDiagnostic('storage', 'take_note_failed', e);
-    }
+    const value = latest.current;
+    const run = (async () => {
+      try {
+        await (await getRepositories()).recordings.setNote(idRef.current, value);
+        failing.current = false;
+        if (mounted.current) setFailed(false);
+        return true;
+      } catch (e) {
+        saved.current = undefined; // unknown: retry on the next save, even for an empty note
+        // Logged once per run of failures, not on every retry.
+        if (!failing.current) logDiagnostic('storage', 'take_note_failed', e);
+        failing.current = true;
+        if (mounted.current && !discarded.current) setFailed(true);
+        return false;
+      }
+    })();
+    inFlight.current = run;
+    void run.then(() => {
+      if (inFlight.current === run) inFlight.current = null;
+    });
+    return run;
   }, []);
-  useEffect(() => () => void saveNote(), [saveNote]);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      void saveNote();
+    };
+  }, [saveNote]);
+  useEffect(() => {
+    if (!failed) return;
+    const timer = setInterval(() => void saveNote(), NOTE_RETRY_MS);
+    return () => clearInterval(timer);
+  }, [failed, saveNote]);
+  useAnnounce(failed ? t('editor.notSaved') : null);
+  const onFailedChange = useRef(onNoteFailedChange);
+  useEffect(() => {
+    onFailedChange.current = onNoteFailedChange;
+  }, [onNoteFailedChange]);
+  useEffect(() => onFailedChange.current?.(failed), [failed]);
+  // Gone (the take was deleted or the screen left): nothing here holds leaving any more.
+  useEffect(() => () => onFailedChange.current?.(false), []);
+  useImperativeHandle(
+    noteGuard,
+    () => ({
+      saveNow: async () => {
+        if (inFlight.current) await inFlight.current;
+        return saveNote();
+      },
+      discard: () => {
+        discarded.current = true;
+        setFailed(false);
+      },
+    }),
+    [saveNote],
+  );
   // Also saved shortly after typing stops: a killed app (crash, force stop, low memory) gets no blur
   // or background event, and the note would be lost (found by E2E flow 18).
   useEffect(() => {
@@ -127,6 +200,11 @@ export function TakeReview({ id, isBest, note, onChanged }: Props) {
         multiline
         style={[styles.input, { color: colors.text, backgroundColor: colors.surface, borderColor: colors.inputBorder }, contentDirectionStyle(text)]}
       />
+      {failed ? (
+        <Text testID="take-note-not-saved" variant="caption" muted accessibilityLiveRegion="polite">
+          {t('editor.notSaved')}
+        </Text>
+      ) : null}
     </View>
   );
 }

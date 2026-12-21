@@ -1,5 +1,6 @@
 import { useEvent } from "expo";
 import { router, useLocalSearchParams } from "expo-router";
+import { usePreventRemove } from "expo-router/react-navigation";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, StyleSheet, View } from "react-native";
@@ -20,7 +21,7 @@ import {
   type RestoreAudioResult,
 } from "../../features/recording/finalizeTake";
 import { takeTip } from "../../features/onboarding/firstRun";
-import { TakeReview } from "../../features/recording/TakeReview";
+import { TakeReview, type TakeNoteGuard } from "../../features/recording/TakeReview";
 import { isUnreadableRecovered } from "../../features/recording/unreadableTake";
 import { useFocusData } from "../../hooks/useAsyncData";
 import { useSingleFlight } from "../../hooks/useSingleFlight";
@@ -57,6 +58,43 @@ export default function Take() {
       mounted.current = false;
     };
   }, []);
+  /**
+   * While the take note could not be stored (e.g. a full phone), leaving is held: once the screen is
+   * gone the note is not retried, so it would be lost silently. Same choices as the script editor:
+   * Try again saves and leaves only when it worked, Discard leaves without the note (the take itself
+   * is kept), Cancel stays (the automatic retry keeps going). Not asked once the take was deleted.
+   */
+  const [noteFailed, setNoteFailed] = useState(false);
+  const noteGuard = useRef<TakeNoteGuard | null>(null);
+  const deleted = useRef(false);
+  usePreventRemove(noteFailed, ({ repeat }) => {
+    if (deleted.current) {
+      repeat();
+      return;
+    }
+    Alert.alert(t("editor.unsavedLeaveTitle"), t("editor.unsavedLeaveBody"), [
+      { text: t("common.cancel"), style: "cancel" },
+      {
+        text: t("captions.discard"),
+        style: "destructive",
+        onPress: () => {
+          noteGuard.current?.discard();
+          setNoteFailed(false);
+          repeat();
+        },
+      },
+      {
+        text: t("common.retry"),
+        onPress: () =>
+          void (noteGuard.current?.saveNow() ?? Promise.resolve(true)).then((ok) => {
+            if (ok && mounted.current) {
+              setNoteFailed(false);
+              repeat();
+            }
+          }),
+      },
+    ]);
+  });
   // One captions editor / export screen per tap (two stacked caption editors could save over each other).
   const once = useSingleFlight();
   const { data, error, reload } = useFocusData(async () => {
@@ -250,6 +288,9 @@ export default function Take() {
             notify(t("errors.generic"));
             return;
           }
+          // The take is gone, and its unsaved note with it: leaving is not held for the note.
+          deleted.current = true;
+          noteGuard.current?.discard();
           router.back();
         },
       },
@@ -407,6 +448,8 @@ export default function Take() {
         isBest={rec.isBest}
         note={rec.note}
         onChanged={reload}
+        onNoteFailedChange={setNoteFailed}
+        noteGuard={noteGuard}
       />
       <View style={styles.row}>
         {rec.scriptId && data?.hasScript ? (

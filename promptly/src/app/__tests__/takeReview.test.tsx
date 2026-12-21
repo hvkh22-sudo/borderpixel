@@ -155,3 +155,45 @@ it('retries clearing the note after a failed write', async () => {
   await waitFor(() => expect(setNote).toHaveBeenCalledTimes(2));
   await waitFor(async () => expect((await mockRepos.recordings.get(a.id))?.note ?? null).toBeNull());
 });
+
+// A failed note write (e.g. SQLITE_FULL on a full phone) was only logged: nothing said the note was
+// not stored and nothing tried again, so it was lost when the user left the take.
+it('says the note is not saved and retries on a timer until it is stored', async () => {
+  jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate'] });
+  try {
+    const a = await take('s1', 'a.mp4');
+    const setNote = jest.spyOn(mockRepos.recordings, 'setNote').mockRejectedValue(new Error('SQLITE_FULL'));
+    const onNoteFailedChange = jest.fn();
+    const view = await renderScreen(
+      <TakeReview id={a.id} isBest={false} note={null} onChanged={() => {}} onNoteFailedChange={onNoteFailedChange} />,
+    );
+    const input = screen.getByTestId('take-note');
+    expect(screen.queryByText('Not saved, retrying…')).toBeNull();
+    await fireEvent.changeText(input, 'keeper');
+    await fireEvent(input, 'endEditing');
+    await act(() => jest.advanceTimersByTimeAsync(1000));
+    expect(screen.getByText('Not saved, retrying…')).toBeTruthy();
+    expect(onNoteFailedChange).toHaveBeenLastCalledWith(true);
+
+    // Still failing: tried again on the timer, and still says so.
+    const calls = setNote.mock.calls.length;
+    await act(() => jest.advanceTimersByTimeAsync(5000));
+    expect(setNote.mock.calls.length).toBeGreaterThan(calls);
+    expect(screen.getByText('Not saved, retrying…')).toBeTruthy();
+
+    // Storage has room again: the next retry stores the note and the message goes away.
+    setNote.mockRestore();
+    await act(() => jest.advanceTimersByTimeAsync(5000));
+    expect((await mockRepos.recordings.get(a.id))?.note).toBe('keeper');
+    expect(screen.queryByText('Not saved, retrying…')).toBeNull();
+    expect(onNoteFailedChange).toHaveBeenLastCalledWith(false);
+
+    // No retry timer outlives the screen.
+    const later = jest.spyOn(mockRepos.recordings, 'setNote');
+    view.unmount();
+    await act(() => jest.advanceTimersByTimeAsync(20000));
+    expect(later).not.toHaveBeenCalled();
+  } finally {
+    jest.useRealTimers();
+  }
+});
