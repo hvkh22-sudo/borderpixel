@@ -258,6 +258,51 @@ describe('ScriptAligner', () => {
       expect(ms / far.length).toBeLessThan(40);
     });
   });
+
+  describe('far search on a 20,000-word script that never repeats', () => {
+    // Deterministic pseudo-random script (mulberry32): a few thousand made-up words plus ~30%
+    // common function words, so no 20-word passage occurs twice and the nearest copy cannot help.
+    const rand = (() => {
+      let s = 0x5eed1234;
+      return () => {
+        s = (s + 0x6d2b79f5) | 0;
+        let t = Math.imul(s ^ (s >>> 15), 1 | s);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    })();
+    const FUNCTION_WORDS = 'the a of and to in is it that for on with as was at by this be from or are but not have we you they all can will'.split(' ');
+    const SYLLABLES = 'ba be bi bo bu ka ke ki ko ku la le li lo lu ma me mi mo mu na ne ni no nu ra re ri ro ru sa se si so su ta te ti to tu va ve vi vo vu za ze zi zo zu'.split(' ');
+    const made = new Set<string>();
+    while (made.size < 3000) {
+      const n = 2 + Math.floor(rand() * 3);
+      made.add(Array.from({ length: n }, () => SYLLABLES[Math.floor(rand() * SYLLABLES.length)]).join(''));
+    }
+    const VOCAB = [...made];
+    const words = Array.from({ length: 20000 }, () =>
+      rand() < 0.3 ? FUNCTION_WORDS[Math.floor(rand() * FUNCTION_WORDS.length)]! : VOCAB[Math.floor(rand() * VOCAB.length)]!,
+    );
+    const script = words.join(' ');
+
+    it.each([2000, 8000, 15000])('finds a section skipped to word %i', (start) => {
+      const a = new ScriptAligner(script);
+      expect(a.wordCount).toBe(20000);
+      const { hyp } = speak(a, words.slice(0, 200));
+      expect(a.cursor).toBe(199);
+      speak(a, words.slice(start, start + 20), hyp);
+      expect(a.cursor).toBe(start + 19);
+    });
+
+    it('does not jump far on a short coincidental phrase', () => {
+      const a = new ScriptAligner(script);
+      const { hyp } = speak(a, words.slice(0, 200));
+      // Three script words from far ahead inside off-script talk: fewer than a far jump needs.
+      const madeUp = (w: string) => !FUNCTION_WORDS.includes(w);
+      const at = words.findIndex((w, i) => i > 15000 && madeUp(w) && madeUp(words[i + 1]!) && madeUp(words[i + 2]!));
+      speak(a, ['um', 'basically', ...words.slice(at, at + 3), 'honestly', 'whatever', 'okay'], hyp);
+      expect(a.cursor).toBe(199);
+    });
+  });
 });
 
 describe('tokenize with combining marks', () => {

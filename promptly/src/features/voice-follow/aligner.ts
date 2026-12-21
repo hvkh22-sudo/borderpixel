@@ -190,7 +190,7 @@ export class ScriptAligner {
       // Skipped entirely when too few spoken words occur anywhere in the script
       // to ever reach the far-jump threshold (the common "unrelated speech" case).
       const needed = this.config.jumpMinMatches + 1;
-      const far = to < this.tokens.length && this.matchableWords(sims) >= needed ? this.align(sims, to, this.tokens.length) : null;
+      const far = to < this.tokens.length && this.matchableWords(sims) >= needed ? this.align(sims, to, this.tokens.length, true) : null;
       if (far && far.matches >= needed) best = far;
     }
     if (!best) return this.result('hold', 0);
@@ -331,8 +331,13 @@ export class ScriptAligner {
    * the end of the tail. Candidates whose alignment does not reach the last
    * spoken words are penalized, and among equal scores the one closest to the
    * cursor wins. Uses two rolling rows: O(to - from) memory.
+   *
+   * The far search (`far`) ranks by alignment quality and uses distance only to
+   * break near-ties: its distance penalty stays below 1 (less than one matched
+   * word) however long the script, so a section skipped thousands of words
+   * ahead still beats a coincidental one-word match just past the window.
    */
-  private align(sims: Float32Array[], from: number, to: number): Candidate | null {
+  private align(sims: Float32Array[], from: number, to: number, far = false): Candidate | null {
     const m = sims.length;
     const n = to - from;
     if (m === 0 || n <= 0) return null;
@@ -345,6 +350,7 @@ export class ScriptAligner {
     let matches = new Int32Array(width);
     let fresh = new Int32Array(width);
     const cursor = this.cursorIndex;
+    const distanceWeight = far ? 1 / (this.tokens.length + 1) : 0.01;
     let best: Candidate | null = null;
     let bestAdjusted = -Infinity;
 
@@ -387,7 +393,7 @@ export class ScriptAligner {
         const end = from + j - 1;
         const trailingUnmatched = m - i;
         const distance = Math.abs(end - this.cursorIndex);
-        const adjusted = v - trailingUnmatched * 0.75 - distance * 0.01;
+        const adjusted = v - trailingUnmatched * 0.75 - distance * distanceWeight;
         if (adjusted > bestAdjusted) {
           bestAdjusted = adjusted;
           best = { end, matches: mc, newMatches: nc, score: v, tailLen: m };
