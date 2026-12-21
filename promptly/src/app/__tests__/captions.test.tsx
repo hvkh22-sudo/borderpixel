@@ -521,6 +521,30 @@ describe('Captions editor', () => {
     expect(screen.queryByLabelText('Word highlighting')).toBeNull();
   });
 
+  // Bug hunt: the note pointed to "highlighted" captions, but no caption is ever marked for low confidence.
+  it('asks for a review of hard-to-hear captions without promising highlighted ones', async () => {
+    await setupTake();
+    mockTranscribe.mockResolvedValue({
+      transcript: 'write your script',
+      segments: ['write', 'your', 'script'].map((w, i) => ({ text: w, startMs: i * 400, endMs: i * 400 + 350, confidence: 0.3 })),
+    });
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    await fireEvent.press(await screen.findByLabelText('Generate captions'));
+    expect(await screen.findByText('Some words were hard to hear. Please review the captions before exporting.')).toBeTruthy();
+    expect(screen.queryByText(/highlighted/)).toBeNull();
+  });
+
+  it('shows no hard-to-hear note when the words were heard clearly', async () => {
+    await setupTake();
+    mockTranscribe.mockResolvedValue(timedResult);
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    await fireEvent.press(await screen.findByLabelText('Generate captions'));
+    expect(await screen.findByDisplayValue('Write your script')).toBeTruthy();
+    expect(screen.queryByText(/hard to hear/)).toBeNull();
+  });
+
   // Launch build review 2026-12-13: without burn-in, style and word highlight reach no exported file.
   describe('without burn-in (production build)', () => {
     beforeEach(() => {

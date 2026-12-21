@@ -466,7 +466,7 @@ export const pt: Strings = {
     replaced: '{n} substituída||{n} substituídas',
     splitHint: 'Divide a legenda onde está o cursor, ou no meio.',
     useScript: 'Usar a grafia do meu roteiro',
-    lowConfidence: 'Algumas palavras estavam difíceis de ouvir. Revise as legendas destacadas.',
+    lowConfidence: 'Algumas palavras estavam difíceis de ouvir. Revise as legendas antes de exportar.',
     estimatedTiming: 'O tempo é aproximado neste aparelho. O destaque de palavras não está disponível.',
     estimatedTimingNoHighlight: 'O tempo é aproximado neste aparelho.',
     part: 'Parte {n} de {total}',

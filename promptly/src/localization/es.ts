@@ -468,7 +468,7 @@ export const es: Strings = {
     replaced: '{n} reemplazada||{n} reemplazadas',
     splitHint: 'Divide el subtítulo donde está el cursor, o por la mitad.',
     useScript: 'Usar la ortografía de mi guion',
-    lowConfidence: 'Algunas palabras se oían mal. Revisa los subtítulos resaltados.',
+    lowConfidence: 'Algunas palabras se oían mal. Revisa los subtítulos antes de exportar.',
     estimatedTiming: 'Los tiempos son aproximados en este dispositivo. El resaltado de palabras no está disponible.',
     estimatedTimingNoHighlight: 'Los tiempos son aproximados en este dispositivo.',
     part: 'Parte {n} de {total}',

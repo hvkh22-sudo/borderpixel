@@ -468,7 +468,7 @@ export const de: Strings = {
     replaced: '{n} ersetzt',
     splitHint: 'Teilt den Untertitel an der Cursorposition oder in der Mitte.',
     useScript: 'Schreibweise ans Skript anpassen',
-    lowConfidence: 'Einige Wörter waren schwer zu verstehen. Bitte prüfe die markierten Untertitel.',
+    lowConfidence: 'Einige Wörter waren schwer zu verstehen. Bitte prüfe die Untertitel vor dem Export.',
     estimatedTiming: 'Das Timing ist auf diesem Gerät nur ungefähr. Wort-Hervorhebung ist nicht verfügbar.',
     estimatedTimingNoHighlight: 'Das Timing ist auf diesem Gerät nur ungefähr.',
     part: 'Teil {n} von {total}',

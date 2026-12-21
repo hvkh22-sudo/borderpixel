@@ -470,7 +470,7 @@ export const fr: Strings = {
     replaced: '{n} remplacé||{n} remplacés',
     splitHint: 'Coupe le sous-titre à l’emplacement du curseur, ou au milieu.',
     useScript: 'Aligner l’orthographe sur mon script',
-    lowConfidence: 'Certains mots étaient difficiles à entendre. Vérifiez les sous-titres en surbrillance.',
+    lowConfidence: 'Certains mots étaient difficiles à entendre. Vérifiez les sous-titres avant d’exporter.',
     estimatedTiming: 'Le minutage est approximatif sur cet appareil. La mise en évidence des mots n’est pas disponible.',
     estimatedTimingNoHighlight: 'Le minutage est approximatif sur cet appareil.',
     part: 'Partie {n} sur {total}',

@@ -453,7 +453,7 @@ export const en = {
     replaced: 'Replaced {n}',
     splitHint: 'Splits the caption where the cursor is, or in the middle.',
     useScript: 'Match spelling to my script',
-    lowConfidence: 'Some words were hard to hear. Please review the highlighted captions.',
+    lowConfidence: 'Some words were hard to hear. Please review the captions before exporting.',
     estimatedTiming: 'Timing is approximate on this device. Word highlighting is unavailable.',
     estimatedTimingNoHighlight: 'Timing is approximate on this device.',
     part: 'Part {n} of {total}',
