@@ -1,9 +1,9 @@
 /**
  * @jest-environment node
  */
-/* B98: folder names are unique, ignoring letter case and spacing. */
+/* B98: folder names are unique, ignoring letter case, spacing and invisible format characters. */
 import { BACKUP_FORMAT, importBackup } from '../backup';
-import { FolderNameTakenError, folderNameKey } from '../repositories';
+import { FolderNameTakenError, folderNameKey, normalizeFolderName } from '../repositories';
 import { createRepos } from '../../app/__tests__/testUtils';
 
 let repos: Awaited<ReturnType<typeof createRepos>>;
@@ -81,5 +81,65 @@ describe('folder names', () => {
     const folders = await repos.folders.list();
     expect(folders.map((f) => f.name)).toEqual(['Caf\u00e9', '\u00dcnter']);
     expect((await repos.scripts.get('bs1'))?.folderId).toBe(existing.id);
+  });
+  describe('invisible format characters do not count', () => {
+    // Zero-width space, soft hyphen, word joiner, BOM, LTR/RTL marks and bidi embeddings render as nothing.
+    const invisibles = ['\u200B', '\u00AD', '\u2060', '\uFEFF', '\u200E', '\u200F', '\u202A', '\u202B', '\u202C', '\u202D', '\u202E'];
+
+    it.each(invisibles.map((c) => [c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0'), c]))(
+      'a name with U+%s next to an existing one is a duplicate',
+      async (_hex, c) => {
+        await repos.folders.create('Ideas');
+        await expect(repos.folders.create(`Ideas${c}`)).rejects.toBeInstanceOf(FolderNameTakenError);
+        await expect(repos.folders.create(`${c}Id${c}eas`)).rejects.toBeInstanceOf(FolderNameTakenError);
+        expect(folderNameKey(`Ideas${c}`)).toBe(folderNameKey('Ideas'));
+      },
+    );
+
+    it('a stray joiner at either end of the name is a duplicate too', async () => {
+      await repos.folders.create('Ideas');
+      await expect(repos.folders.create('Ideas\u200D')).rejects.toBeInstanceOf(FolderNameTakenError);
+      await expect(repos.folders.create('\u200CIdeas')).rejects.toBeInstanceOf(FolderNameTakenError);
+    });
+
+    it('a name of only invisible characters is empty and is not created', async () => {
+      expect(normalizeFolderName('\u200B')).toBe('');
+      expect(normalizeFolderName(` ${invisibles.join('')}\u200C\u200D `)).toBe('');
+      await expect(repos.folders.create('\u200B')).rejects.toThrow('Folder name is empty');
+      await expect(repos.folders.create('\u200B \u200D\uFEFF')).rejects.toThrow('Folder name is empty');
+      expect(await repos.folders.list()).toEqual([]);
+    });
+
+    it('stores the name without them, and rename to only invisible characters keeps the old name', async () => {
+      const f = await repos.folders.create('\u200BMy\u00AD \u2060Ideas\uFEFF');
+      expect(f.name).toBe('My Ideas');
+      expect((await repos.folders.list()).map((x) => x.name)).toEqual(['My Ideas']);
+      await repos.folders.rename(f.id, '\u200B\u200E');
+      expect((await repos.folders.get(f.id))?.name).toBe('My Ideas');
+    });
+
+    it('keeps joiners inside a name, where they change what is shown', () => {
+      // Family emoji (ZWJ sequence) and Persian half-space (ZWNJ) render differently without them.
+      const family = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}';
+      const persian = '\u0645\u06CC\u200C\u062E\u0648\u0627\u0645';
+      expect(normalizeFolderName(family)).toBe(family);
+      expect(normalizeFolderName(persian)).toBe(persian);
+    });
+
+    it('a backup folder named with a zero-width space merges into the existing folder', async () => {
+      const existing = await repos.folders.create('Ideas');
+      const file = JSON.stringify({
+        format: BACKUP_FORMAT,
+        version: 1,
+        exportedAt: 1,
+        folders: [{ id: 'bf1', name: 'Ideas\u200B', createdAt: 1, sortOrder: 0 }],
+        scripts: [{ id: 'bs1', title: 't', body: 'b', favorite: false, createdAt: 1, updatedAt: 1, lastOpenedAt: null, folderId: 'bf1' }],
+        versions: [],
+      });
+      const result = await importBackup(repos, file, () => 'new1');
+      expect(result).toMatchObject({ foldersAdded: 0, scriptsAdded: 1 });
+      expect((await repos.folders.list()).map((f) => f.name)).toEqual(['Ideas']);
+      expect((await repos.scripts.get('bs1'))?.folderId).toBe(existing.id);
+    });
   });
 });

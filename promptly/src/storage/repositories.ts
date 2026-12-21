@@ -94,6 +94,18 @@ const SEARCH_DIACRITICS =
   /(?=\p{M})[\u0300-\u036F\u1AB0-\u1AFF\u1DC0-\u1DFF\u20D0-\u20FF\uFE20-\uFE2F\u0591-\u05C7\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF]/gu;
 
 /**
+ * Format characters that never render anything: soft hyphen, zero-width space, word joiner and the BOM.
+ * Search and folder names both drop them (a regex character-class body, shared so the two stay in step).
+ */
+const INVISIBLE_FORMAT_CHARS = '\\u00AD\\u200B\\u2060\\uFEFF';
+
+/**
+ * What search drops besides accents: the invisible format characters, Arabic tatweel, zero-width (non-)joiners and
+ * variation selectors (these only pick a glyph style, emoji vs text heart, so '❤️' still finds '❤').
+ */
+const SEARCH_IGNORED_RE = new RegExp(`[${INVISIBLE_FORMAT_CHARS}\\u0640\\u200C\\u200D\\uFE00-\\uFE0F]|[\\u{E0100}-\\u{E01EF}]`, 'gu');
+
+/**
  * Case-, accent- and niqqud-insensitive form for search; Arabic tatweel and invisible format characters are dropped.
  * Apostrophe and double-quote look-alikes (iOS Smart Punctuation, Hebrew geresh/gershayim) fold to ASCII ' and ".
  * The quote fold runs before NFKD, which would otherwise turn U+00B4 into a space plus a combining accent.
@@ -109,8 +121,7 @@ export function foldForSearch(text: string): string {
     .normalize('NFKD')
     .replace(SEARCH_DIACRITICS, '')
     .normalize('NFC')
-    // Variation selectors only pick a glyph style (emoji vs text heart), so '❤️' still finds '❤'.
-    .replace(/[\u0640\u00AD\u200B-\u200D\u2060\uFEFF\uFE00-\uFE0F]|[\u{E0100}-\u{E01EF}]/gu, '')
+    .replace(SEARCH_IGNORED_RE, '')
     .toLowerCase()
     .replace(/\u0131/g, 'i');
 }
@@ -359,11 +370,25 @@ const toFolder = (r: FolderRow): Folder => ({ id: r.id, name: r.name, createdAt:
 export const FOLDER_NAME_MAX = 40;
 
 /**
+ * Invisible characters dropped from folder names: those search drops, plus the LTR/RTL marks and bidi
+ * embedding, override and isolate controls (JS \s matches none of them).
+ */
+const FOLDER_INVISIBLE_RE = new RegExp(`[${INVISIBLE_FORMAT_CHARS}\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]`, 'g');
+/**
+ * Zero-width (non-)joiners at the start or end of the name or of a word join nothing, so they go too.
+ * Between two characters they are kept: they change emoji sequences and Persian or Indic shaping.
+ */
+const EDGE_JOINERS_RE = /(^|\s)[\u200C\u200D]+|[\u200C\u200D]+(?=\s|$)/g;
+const tidyFolderName = (s: string): string => s.replace(EDGE_JOINERS_RE, '$1').replace(/\s+/g, ' ').trim();
+
+/**
  * Trim, collapse whitespace and cap the length of a user-entered folder name. The name is stored
  * composed (NFC), so 'Café' typed with a combining accent is stored like the precomposed one.
+ * Invisible format characters are removed first, so 'Ideas' + U+200B is the name 'Ideas' and a
+ * name made only of them is empty.
  */
 export function normalizeFolderName(name: string): string {
-  return sliceUnits(name.normalize('NFC').replace(/\s+/g, ' ').trim(), FOLDER_NAME_MAX).trim();
+  return tidyFolderName(sliceUnits(tidyFolderName(name.normalize('NFC').replace(FOLDER_INVISIBLE_RE, '')), FOLDER_NAME_MAX));
 }
 
 /**
@@ -372,7 +397,8 @@ export function normalizeFolderName(name: string): string {
  * Composed and decomposed accents compare equal (normalizeFolderName composes, which also covers
  * names stored before they were normalized). The Turkish I's fold like search does: 'İ' lowercases
  * to 'i' + U+0307 and dotless 'ı' has no other case partner, so both become 'i'.
- * Accents stay significant: 'Cafe' and 'Café' are different names.
+ * Accents stay significant: 'Cafe' and 'Café' are different names. Invisible format characters
+ * do not count (normalizeFolderName removes them).
  */
 export const folderNameKey = (name: string): string =>
   normalizeFolderName(name).toLowerCase().replace(/i\u0307/g, 'i').replace(/\u0131/g, 'i');
