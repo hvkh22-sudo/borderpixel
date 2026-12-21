@@ -7,6 +7,7 @@
  * rules live here, independent of the speech engine.
  */
 
+import { formatDecimal } from '../../localization/i18n';
 import { normalizeWord, tokenize, wordSimilarity } from '../voice-follow/text';
 import { RLM, textNeedsRlm } from '../teleprompter/textDirection';
 import { hasMarks, markSpans } from '../teleprompter/marks';
@@ -1035,11 +1036,17 @@ export function clampShift(cues: Cue[], deltaMs: number): number {
   return Math.max(deltaMs, -Math.min(...cues.map((c) => c.startMs)));
 }
 
-/** A cue time with tenths, e.g. "0:01.2" (Latin digits, like formatClock). */
+/**
+ * A cue time with tenths, e.g. "0:01.2" in English and "0:01,2" in German (Latin digits, like
+ * formatClock). The decimal mark is the UI language's, as in the shift readout (formatDecimal).
+ * Not for SRT/VTT files, whose formats are fixed.
+ */
 export function formatCueTime(ms: number): string {
   const tenths = Math.max(0, Math.floor(ms / 100));
   const s = Math.floor(tenths / 10);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}.${tenths % 10}`;
+  // "0.2" / "0,2" → ".2" / ",2": the language's mark followed by the tenths digit.
+  const fraction = formatDecimal((tenths % 10) / 10, { min: 1, max: 1 }).slice(1);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}${fraction}`;
 }
 
 // ---------- Find and replace ----------

@@ -17,6 +17,7 @@ import {
   type CaptionHistory,
   type Cue,
 } from '../captions';
+import { setLanguage } from '../../../localization/i18n';
 
 const cue = (id: string, startMs: number, endMs: number, text: string, words?: Cue['words']): Cue => ({ id, startMs, endMs, text, ...(words ? { words } : {}) });
 
@@ -97,6 +98,20 @@ describe('formatCueTime', () => {
     expect(formatCueTime(0)).toBe('0:00.0');
     expect(formatCueTime(1250)).toBe('0:01.2');
     expect(formatCueTime(61_900)).toBe('1:01.9');
+  });
+
+  // The same decimal mark as the shift readout (formatDecimal): a comma in German and French.
+  it.each([
+    ['de', '0:03,4', '1:01,9'],
+    ['fr', '0:03,4', '1:01,9'],
+  ])('uses the decimal comma of %s', (lang, short, long) => {
+    setLanguage(lang);
+    try {
+      expect(formatCueTime(3400)).toBe(short);
+      expect(formatCueTime(61_900)).toBe(long);
+    } finally {
+      setLanguage('en');
+    }
   });
 });
 

@@ -1,8 +1,8 @@
 import { useEvent } from 'expo';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { HeaderHeightContext, usePreventRemove } from 'expo-router/react-navigation';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -198,6 +198,19 @@ export default function CaptionsEditor() {
     p.timeUpdateEventInterval = 0.1;
   });
   const time = useEvent(player, 'timeUpdate', { currentTime: 0, currentLiveTimestamp: null, currentOffsetFromLive: null, bufferedPosition: 0 });
+  /**
+   * Stops the take before another screen covers this one (Settings, or any other way away), so it
+   * does not keep playing, with sound, out of sight. On unmount the player may already be released,
+   * and a released player throws: there is nothing left to stop then.
+   */
+  const pausePlayer = useCallback(() => {
+    try {
+      player.pause();
+    } catch {
+      // Released with the screen: already silent.
+    }
+  }, [player]);
+  useFocusEffect(useCallback(() => pausePlayer, [pausePlayer]));
 
   useEffect(() => {
     void (async () => {
@@ -528,7 +541,7 @@ export default function CaptionsEditor() {
               ) : null}
               {errorKey === LANGUAGE_KEY ? (
                 // Settings opens at the top, where Speech language is; coming back with another one offers Generate.
-                <Button testID="captions-speech-language" label={t('settings.speechLanguage')} icon="language" variant="secondary" onPress={() => router.push('/settings')} />
+                <Button testID="captions-speech-language" label={t('settings.speechLanguage')} icon="language" variant="secondary" onPress={once(() => (pausePlayer(), router.push('/settings')), 'open_speech_settings')} />
               ) : null}
               {errorKey && (NO_AUDIO_KEYS.includes(errorKey) || errorKey === LANGUAGE_KEY) ? null : (
                 <Button testID="captions-generate" label={phase === 'error' ? t('common.retry') : t('captions.generate')} icon="text" onPress={generate} />

@@ -44,8 +44,10 @@ jest.mock('../../features/recording/finalizeTake', () => ({
   ...jest.requireActual('../../features/recording/finalizeTake'),
   canRestoreAudio: () => mockCanRestore,
 }));
+// One player per screen, like useVideoPlayer, so a test can see what the screen did to it.
+const mockPlayer = { currentTime: 0, duration: 10, play: jest.fn(), pause: jest.fn() };
 jest.mock('expo-video', () => ({
-  useVideoPlayer: () => ({ currentTime: 0, duration: 10, play: jest.fn(), pause: jest.fn() }),
+  useVideoPlayer: () => mockPlayer,
   VideoView: () => null,
 }));
 jest.mock('expo', () => ({
@@ -55,12 +57,27 @@ jest.mock('expo', () => ({
 jest.mock('expo-router', () => ({
   router: { push: (...a: unknown[]) => mockPush(...a), back: jest.fn(), replace: jest.fn() },
   useLocalSearchParams: () => mockParams,
+  // Focus effects run on mount; their cleanups are kept so a test can blur the screen (open another).
+  useFocusEffect: (cb: () => void | (() => void)) => {
+    const React = require('react');
+    React.useEffect(() => {
+      const cleanup = cb();
+      if (cleanup) mockBlurs.push(cleanup);
+      return cleanup;
+    }, [cb]);
+  },
 }));
+/** The cleanups of the screen's focus effects: calling them is what navigating away does. */
+const mockBlurs: (() => void)[] = [];
 
 beforeEach(async () => {
   mockRepos = await createRepos();
   mockPush.mockClear();
   mockTranscribe.mockReset();
+  mockPlayer.currentTime = 0;
+  mockPlayer.play.mockClear();
+  mockPlayer.pause.mockReset();
+  mockBlurs.length = 0;
   mockBurnInOk = true;
   mockCaptionsOk = true;
   mockCaptionsForceOk = false;
@@ -318,7 +335,7 @@ describe('Captions editor', () => {
       );
       expect(screen.queryByTestId('captions-generate')).toBeNull();
       await fireEvent.press(screen.getByTestId('captions-speech-language'));
-      expect(mockPush).toHaveBeenCalledWith('/settings');
+      await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/settings'));
       // Back with another speech language: Generate is offered again and uses it.
       mockTranscribe.mockResolvedValue(timedResult);
       await act(async () => useSettings.setState({ speechLocale: 'es-ES' }));
@@ -326,6 +343,50 @@ describe('Captions editor', () => {
       await fireEvent.press(await screen.findByLabelText('Generate captions'));
       await screen.findByLabelText('Save captions');
       expect(mockTranscribe.mock.calls.at(-1)?.[1]).toBe('es-ES');
+    } finally {
+      useSettings.setState({ speechLocale: before });
+    }
+  });
+
+  // Settings opens over the editor: the take must not keep playing, with sound, underneath it.
+  it('pauses the take when another screen opens over the editor', async () => {
+    await setupTake();
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    await screen.findByLabelText('Generate captions');
+    expect(mockPlayer.pause).not.toHaveBeenCalled();
+    await act(async () => mockBlurs.forEach((blur) => blur()));
+    expect(mockPlayer.pause).toHaveBeenCalled();
+  });
+
+  it('leaving after the player was released does not throw', async () => {
+    await setupTake();
+    mockPlayer.pause.mockImplementation(() => {
+      throw new Error('Cannot use shared object that was already released');
+    });
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    await screen.findByLabelText('Generate captions');
+    await act(async () => expect(() => mockBlurs.forEach((blur) => blur())).not.toThrow());
+  });
+
+  it('opens Settings once on a double tap of Speech language', async () => {
+    await setupTake();
+    const before = useSettings.getState().speechLocale;
+    const { TranscriptionError } = jest.requireActual('../../services/transcription');
+    mockTranscribe.mockRejectedValueOnce(new TranscriptionError('language_not_supported'));
+    try {
+      const Captions = require('../captions/[id]').default;
+      await renderScreen(<Captions />);
+      await fireEvent.press(await screen.findByLabelText('Generate captions'));
+      const button = await screen.findByTestId('captions-speech-language');
+      await fireEvent.press(button);
+      await fireEvent.press(button);
+      await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/settings'));
+      await act(async () => {});
+      expect(mockPush).toHaveBeenCalledTimes(1);
+      // Paused before Settings covers it, not only once the blur arrives.
+      expect(mockPlayer.pause).toHaveBeenCalled();
     } finally {
       useSettings.setState({ speechLocale: before });
     }
