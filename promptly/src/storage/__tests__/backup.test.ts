@@ -294,6 +294,52 @@ describe('import merge', () => {
     expect(await target.scripts.get(slash.id)).toMatchObject({ title: 'Slash' });
   });
 
+  // Bug hunt 2026-12-21: the copy-dedupe key included updatedAt, which parseScript clamps to the
+  // parse-time now for a future-dated script, so every import of the same file missed the key and
+  // added another identical copy (with its versions).
+  describe('future-dated scripts that get a fresh id are imported once', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const importAt = async (repos: Parameters<typeof importBackup>[0], text: string, at: number) => {
+      const spy = jest.spyOn(Date, 'now').mockReturnValue(at);
+      try {
+        return await importBackup(repos, text, fresh());
+      } finally {
+        spy.mockRestore();
+      }
+    };
+
+    it('when its id collides with a stored script whose text was edited', async () => {
+      const { repos, a } = await seeded();
+      const backup = await collectBackup(repos);
+      const base = Date.now();
+      const text = serializeBackup({ ...backup, scripts: backup.scripts.map((s) => (s.id === a.id ? { ...s, updatedAt: base + 3 * DAY } : s)) }, 1);
+      await repos.scripts.update(a.id, { body: 'edited on this device after the backup' });
+
+      const first = await importAt(repos, text, base);
+      expect(first).toMatchObject({ scriptsAdded: 1, versionsAdded: 1 });
+      const second = await importAt(repos, text, base + DAY);
+      expect(second).toMatchObject({ scriptsAdded: 0, versionsAdded: 0 });
+      expect((await repos.scripts.list()).filter((s) => s.title === 'Hook one')).toHaveLength(2);
+    });
+
+    it('when its id is not route-safe', async () => {
+      const base = Date.now();
+      const future = base + 3 * DAY;
+      const text = JSON.stringify({
+        format: BACKUP_FORMAT,
+        version: 1,
+        exportedAt: future,
+        folders: [],
+        scripts: [{ id: 'a/b', title: 'Slash', body: 'x', favorite: false, createdAt: 1, updatedAt: future, lastOpenedAt: null, folderId: null }],
+        versions: [{ id: 'v 1', scriptId: 'a/b', body: 'older', source: 'manual', createdAt: 1 }],
+      });
+      const target = await setup('t');
+      expect(await importAt(target, text, base)).toMatchObject({ scriptsAdded: 1, versionsAdded: 1 });
+      expect(await importAt(target, text, base + DAY)).toMatchObject({ scriptsAdded: 0, versionsAdded: 0 });
+      expect(await target.scripts.list()).toHaveLength(1);
+    });
+  });
+
   it('keeps the ids of an app-written backup (UUIDs) unchanged', async () => {
     const uuid = (n: number) => `0b7e5a1c-3f2d-4c8e-9a6b-${String(n).padStart(12, '0')}`;
     const source = await setup('');

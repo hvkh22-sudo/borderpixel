@@ -170,7 +170,7 @@ export interface ExistingState {
 export interface MergePlan extends BackupData {
   /** Scripts whose stored copy is soft-deleted: restored in place (same id) with the backup's content. */
   restoredScripts: Script[];
-  /** Scripts already present unchanged (same id, title, body and edit time) — not imported twice. */
+  /** Scripts already present (same id and text, or the same text under another id) — not imported twice. */
   skippedScripts: number;
 }
 
@@ -185,7 +185,8 @@ const ROUTE_SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
 /**
  * Plans an import that only adds rows. Rules:
  * - A folder whose name matches an existing folder (case-insensitive) is merged into it.
- * - A script identical to a stored one (same id, title, body, updatedAt) is skipped.
+ * - A script with the same id and text as a stored one, or the same text (title and body) as any
+ *   stored script, is skipped. Within the file, a repeat with the same text and edit time is skipped.
  * - A script whose stored copy is soft-deleted is restored in place with the backup's content.
  * - Any other id that collides, or is not route-safe (a hand-edited file), gets a fresh id;
  *   references are rewritten.
@@ -224,10 +225,17 @@ export function planMerge(existing: ExistingState, incoming: BackupData, newId: 
   const scripts: Script[] = [];
   const restoredScripts: Script[] = [];
   const restored = new Set<string>();
-  // The same content under another id is a copy a previous import already added: skip it, so
-  // importing one backup twice never duplicates scripts.
-  const contentKey = (s: Pick<Script, 'title' | 'body' | 'updatedAt'>) => `${s.updatedAt}\u0000${s.title}\u0000${s.body}`;
-  const present = new Set([...existing.scripts.values()].filter((s) => !s.deleted).map(contentKey));
+  // The same text under another id in the library is a copy a previous import already added: skip
+  // it, so importing one backup twice never duplicates scripts. Matched on title and body only:
+  // updatedAt cannot be compared with stored rows, because a future time is clamped to the
+  // parse-time now (parseScript), so the copy stored by the first import has a different time than
+  // the same row parsed again.
+  const textKey = (s: Pick<Script, 'title' | 'body'>) => `${s.title}\u0000${s.body}`;
+  const inLibrary = new Set([...existing.scripts.values()].filter((s) => !s.deleted).map(textKey));
+  // Within one file every time was clamped against the same now, so the edit time still tells two
+  // scripts with the same text apart: a library with intentional identical copies restores whole.
+  const contentKey = (s: Pick<Script, 'title' | 'body' | 'updatedAt'>) => `${s.updatedAt}\u0000${textKey(s)}`;
+  const inFile = new Set<string>();
   for (const s of incoming.scripts) {
     const stored = existing.scripts.get(s.id);
     if (stored?.deleted) {
@@ -244,11 +252,11 @@ export function planMerge(existing: ExistingState, incoming: BackupData, newId: 
       scriptMap.set(s.id, s.id);
       continue;
     }
-    if (present.has(contentKey(s))) {
+    if (inLibrary.has(textKey(s)) || inFile.has(contentKey(s))) {
       skipped.add(s.id);
       continue;
     }
-    present.add(contentKey(s));
+    inFile.add(contentKey(s));
     const id = freshId(s.id);
     scriptMap.set(s.id, id);
     scripts.push({ ...s, id, folderId: s.folderId ? (folderMap.get(s.folderId) ?? null) : null });
