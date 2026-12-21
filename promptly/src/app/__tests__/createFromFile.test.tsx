@@ -2,9 +2,11 @@
  * @jest-environment node
  */
 /* New video › Import a text file: the picked file becomes a script; bad files get a message. */
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo, Platform } from 'react-native';
 
 import { importTextFile } from '../../features/scripts/textImport';
+import { SINGLE_FLIGHT_HOLD_MS } from '../../hooks/useSingleFlight';
 import { setAnalyticsSink, type AnalyticsEvent } from '../../services/analytics';
 import { createRepos, renderScreen } from './testUtils';
 
@@ -70,4 +72,47 @@ it('reports a picker failure', async () => {
   await openCreate();
   fireEvent.press(screen.getByTestId('create-file'));
   expect(await screen.findByText('Couldn’t open that file. Try again.')).toBeTruthy();
+});
+
+// VoiceOver ignores the message's live region, and a repeated failure must be heard again.
+describe('announcements', () => {
+  const os = Platform.OS;
+  let said: jest.SpyInstance;
+  beforeEach(() => {
+    said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    said.mockClear();
+    Object.defineProperty(Platform, 'OS', { value: 'ios', configurable: true });
+  });
+  afterEach(() => {
+    Object.defineProperty(Platform, 'OS', { value: os, configurable: true });
+    said.mockRestore();
+  });
+  // Like the native modules, answers on a later turn of the event loop (not in the same microtask).
+  const later = <T,>(f: () => T) => new Promise<T>((resolve, reject) => setImmediate(() => { try { resolve(f()); } catch (e) { reject(e); } }));
+  // Past the double-tap guard, so the second tap runs.
+  const nextTap = () => act(() => new Promise((r) => setTimeout(r, SINGLE_FLIGHT_HOLD_MS + 50)));
+
+  it('announces an empty clipboard, and again on a second try', async () => {
+    (require('expo-clipboard').getStringAsync as jest.Mock).mockImplementation(() => later(() => ''));
+    await openCreate();
+    fireEvent.press(screen.getByTestId('create-paste'));
+    expect(await screen.findByText('Your clipboard is empty.')).toBeTruthy();
+    await waitFor(() => expect(said).toHaveBeenCalledWith('Your clipboard is empty.'));
+    await nextTap();
+    fireEvent.press(screen.getByTestId('create-paste'));
+    await waitFor(() => expect(said).toHaveBeenCalledTimes(2));
+    expect(said).toHaveBeenLastCalledWith('Your clipboard is empty.');
+    expect(await mockRepos.scripts.list()).toHaveLength(0);
+  });
+
+  it('announces a file failure, and again on a second try', async () => {
+    mockPick.mockImplementation(() => later(() => { throw new Error('picker'); }));
+    await openCreate();
+    fireEvent.press(screen.getByTestId('create-file'));
+    await waitFor(() => expect(said).toHaveBeenCalledWith('Couldn’t open that file. Try again.'));
+    await nextTap();
+    fireEvent.press(screen.getByTestId('create-file'));
+    await waitFor(() => expect(said).toHaveBeenCalledTimes(2));
+    expect(said).toHaveBeenLastCalledWith('Couldn’t open that file. Try again.');
+  });
 });

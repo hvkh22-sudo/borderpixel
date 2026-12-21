@@ -3,6 +3,7 @@
  */
 /* Script editor: a failed load says so with Retry; failing autosaves say "Not saved" until one succeeds. */
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo, Platform } from 'react-native';
 
 import { createRepos, renderScreen } from './testUtils';
 
@@ -70,6 +71,35 @@ describe('Editor autosave failure', () => {
     await fireEvent.changeText(input, 'Hello there, creators!');
     await waitFor(() => expect(stats()).toMatch(/· Saved$/));
     expect((await mockRepos.scripts.get(s.id))?.body).toBe('Hello there, creators!');
+  });
+
+  // The stats line is not a live region, so a screen reader would not hear that the text is not saved.
+  it('announces "Not saved" once on every platform while saves keep failing, then "Saved" when one succeeds', async () => {
+    const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    said.mockClear();
+    const os = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
+    try {
+      const s = await mockRepos.scripts.create({ title: 'Draft', body: 'Hello there' });
+      mockParams.id = s.id;
+      await renderScreen(<Editor />);
+      const input = await screen.findByDisplayValue('Hello there');
+      jest.spyOn(mockRepos.scripts, 'update').mockRejectedValueOnce(new Error('SQLITE_FULL')).mockRejectedValueOnce(new Error('SQLITE_FULL'));
+
+      await fireEvent.changeText(input, 'Hello there, creators');
+      await waitFor(() => expect(stats()).toMatch(/Not saved, retrying…/));
+      await fireEvent.changeText(input, 'Hello there, creators.');
+      await waitFor(() => expect(mockRepos.scripts.update).toHaveBeenCalledTimes(2));
+      expect(said.mock.calls.filter(([m]) => m === 'Not saved, retrying…')).toHaveLength(1);
+      expect(said).not.toHaveBeenCalledWith('Saved');
+
+      await fireEvent.changeText(input, 'Hello there, creators!');
+      await waitFor(() => expect(stats()).toMatch(/· Saved$/));
+      expect(said).toHaveBeenLastCalledWith('Saved');
+      expect(said.mock.calls.filter(([m]) => m === 'Not saved, retrying…')).toHaveLength(1);
+    } finally {
+      Object.defineProperty(Platform, 'OS', { value: os, configurable: true });
+    }
   });
 
   it('retries a failed save on its own after a few seconds, with no further edit', async () => {

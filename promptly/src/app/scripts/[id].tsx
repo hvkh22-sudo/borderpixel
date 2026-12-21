@@ -38,7 +38,7 @@ import {
   countWords,
   estimateSpeakingSeconds,
 } from "../../features/voice-follow/text";
-import { announce } from "../../hooks/useAnnounce";
+import { announce, useAnnounce } from "../../hooks/useAnnounce";
 import { useKeyboardVisible } from "../../hooks/useKeyboardVisible";
 import { useSingleFlight } from "../../hooks/useSingleFlight";
 import { allTranslations, formatDuration, t } from "../../localization/i18n";
@@ -92,6 +92,17 @@ export default function Editor() {
     "saved",
   );
   const saveFailing = useRef(false);
+  // The stats line is not a live region (it changes on every keystroke), so a failed save is
+  // announced once per run of failures, and the save that ends it, on every platform.
+  useAnnounce(saveState === "failed" ? t("editor.notSaved") : null, "all");
+  const announcedFailure = useRef(false);
+  useEffect(() => {
+    if (saveState === "failed") announcedFailure.current = true;
+    else if (saveState === "saved" && announcedFailure.current) {
+      announcedFailure.current = false;
+      announce(t("editor.saved"), "all");
+    }
+  }, [saveState]);
   /** The latest flush, for the retry timer that a failed flush sets. */
   const flushRef = useRef<() => Promise<void>>(async () => {});
   const mounted = useRef(true);

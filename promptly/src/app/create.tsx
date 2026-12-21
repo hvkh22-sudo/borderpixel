@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { decorative } from '../components/a11y';
+import { useAnnounce } from '../hooks/useAnnounce';
 import { useSingleFlight } from '../hooks/useSingleFlight';
 import { Screen } from '../components/Screen';
 import { Text } from '../components/Text';
@@ -21,6 +22,8 @@ import { pickScriptFile } from '../services/scriptFileImport';
 export default function Create() {
   const { colors } = useTheme();
   const [message, setMessage] = useState<string | null>(null);
+  // VoiceOver ignores the message's live region.
+  useAnnounce(message);
   // A double tap must not create two scripts.
   const once = useSingleFlight();
 
@@ -34,6 +37,8 @@ export default function Create() {
   };
 
   const paste = async () => {
+    // Cleared first so a repeated failure is announced again.
+    setMessage(null);
     const text = (await Clipboard.getStringAsync()).trim();
     if (!text) {
       setMessage(t('create.clipboardEmpty'));
