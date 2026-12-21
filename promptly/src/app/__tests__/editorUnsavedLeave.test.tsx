@@ -158,4 +158,32 @@ describe('Editor: leaving while the text is not saved', () => {
     expect(update.mock.calls.length).toBe(calls);
     expect((await mockRepos.scripts.get(s.id))?.body).toBe('Hello there');
   });
+  // Review follow-up: Discard pressed while a save was still running. When that save failed, its
+  // catch marked the discarded edit dirty again, and the unmount save then stored it after all.
+  it('does not store the discarded text when a save still running at Discard fails afterwards', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const { s, input } = await openFailing();
+    let failRunning!: (e: Error) => void;
+    const real = mockRepos.scripts.update.bind(mockRepos.scripts);
+    const update = jest
+      .spyOn(mockRepos.scripts, 'update')
+      .mockRejectedValueOnce(new Error('SQLITE_FULL'))
+      .mockImplementationOnce(() => new Promise((_, reject) => (failRunning = reject)))
+      .mockImplementation(real);
+
+    await fireEvent.changeText(input, 'Hello there, creators');
+    await waitFor(() => expect(stats()).toMatch(/Not saved, retrying…/));
+    await fireEvent.changeText(input, 'Hello there, creators!');
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
+
+    const repeat = tryToLeave();
+    pressButton(alert, 'Discard');
+    expect(repeat).toHaveBeenCalledTimes(1);
+    failRunning(new Error('SQLITE_FULL'));
+    await new Promise((r) => setImmediate(r));
+    screen.unmount();
+    await new Promise((r) => setImmediate(r));
+    expect(update).toHaveBeenCalledTimes(2);
+    expect((await mockRepos.scripts.get(s.id))?.body).toBe('Hello there');
+  });
 });

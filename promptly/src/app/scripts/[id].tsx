@@ -406,7 +406,9 @@ export default function Editor() {
         text: t("captions.discard"),
         style: "destructive",
         onPress: () => {
-          latest.current.dirty = false;
+          // A fresh object, so a save still running that fails now leaves it clean (its catch only
+          // re-marks the edit it was writing) and nothing stores the discarded text on unmount.
+          latest.current = { ...latest.current, dirty: false };
           if (saveTimer.current) clearTimeout(saveTimer.current);
           saveTimer.current = null;
           setSaveState("saved");
