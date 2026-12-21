@@ -86,6 +86,9 @@ const SENTENCE_BREAK_RE = /[.!?…]["'”’»)\]]*\s+|[。！？]["'”’」�
 const SPACE_BREAK_RE = /\s+/gu;
 /** A combining mark (niqqud, harakat, accents) or the second half of a surrogate pair. */
 const CONTINUATION_RE = /[\p{M}\uDC00-\uDFFF]/u;
+const LOW_SURROGATE_RE = /[\uDC00-\uDFFF]/;
+/** How far past the limit a chunk may run to end after a run of combining marks. */
+const RENDER_CHUNK_OVERRUN_CHARS = RENDER_CHUNK_MIN_CHARS;
 /** Characters reading marks are made of (`*emphasis*`, `//` pause). */
 const MARK_CHAR_RE = /[*/]/;
 
@@ -93,7 +96,8 @@ const MARK_CHAR_RE = /[*/]/;
  * Splits one hard line into contiguous pieces of at most RENDER_CHUNK_MAX_CHARS. A piece ends
  * after a sentence end (and its spaces) when one is in reach, else after a space, else between
  * two characters. Never inside an `*emphasis*` mark (marks are styled per chunk) and never
- * between a letter and its combining mark or inside a surrogate pair.
+ * between a letter and its combining mark or inside a surrogate pair. A chunk may run up to
+ * RENDER_CHUNK_OVERRUN_CHARS past the limit to end after a long run of combining marks.
  */
 function splitLongLine(line: string, base: number, out: ScriptChunk[]): void {
   if (line.length <= RENDER_CHUNK_MAX_CHARS) {
@@ -136,12 +140,23 @@ function splitLongLine(line: string, base: number, out: ScriptChunk[]): void {
         c = inner[0];
       }
       if (c > lo) cut = c;
-      else while (cut > pos + 1 && CONTINUATION_RE.test(line[cut]!)) cut--;
+      else if (CONTINUATION_RE.test(line[cut]!)) {
+        // A run of combining marks covers the whole back half: walking back further would end the
+        // chunk right after its first letter and leave one-mark chunks after it. End the chunk after
+        // the run instead (up to RENDER_CHUNK_OVERRUN_CHARS over the limit); a longer run (no real
+        // letter has that many marks) is cut inside, keeping surrogate pairs whole.
+        const limit = Math.min(line.length, cut + RENDER_CHUNK_OVERRUN_CHARS);
+        let f = cut + 1;
+        while (f < limit && CONTINUATION_RE.test(line[f]!)) f++;
+        if (f === line.length || !CONTINUATION_RE.test(line[f]!)) cut = f;
+        else while (cut < line.length && LOW_SURROGATE_RE.test(line[cut]!)) cut++;
+      }
     }
     out.push({ start: base + pos, end: base + cut, text: line.slice(pos, cut) });
     pos = cut;
   }
-  out.push({ start: base + pos, end: base + line.length, text: line.slice(pos) });
+  // A chunk that ran past the limit to the end of a mark run can end the line.
+  if (pos < line.length) out.push({ start: base + pos, end: base + line.length, text: line.slice(pos) });
 }
 
 /**

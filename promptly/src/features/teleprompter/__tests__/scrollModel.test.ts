@@ -263,6 +263,52 @@ describe('scrollModel', () => {
       for (const c of contiguous(hebrew).slice(1)) expect(c.text).toMatch(/^ש/u);
     });
 
+    // Bug hunt 2026-12-21: a run of combining marks longer than half a chunk made the fallback walk
+    // back to one character past the chunk start, so every later chunk was a single mark (each its own
+    // <Text> on its own line) and a large paste froze Record/Prepare.
+    describe('long runs of combining marks', () => {
+      const MARK_RE = /^\p{M}/u;
+      const covering = (script: string) => {
+        const chunks = splitRenderChunks(script);
+        expect(chunks.map((c) => c.text).join('')).toBe(script);
+        for (let i = 0; i < chunks.length; i++) {
+          const c = chunks[i]!;
+          expect(script.slice(c.start, c.end)).toBe(c.text);
+          expect(c.text.length).toBeGreaterThan(0);
+          if (i > 0) expect(c.start).toBe(chunks[i - 1]!.end);
+        }
+        return chunks;
+      };
+
+      it('splits one letter with 2,000 marks into a few chunks, not one per mark', () => {
+        const line = 'Z' + '\u0336'.repeat(2000);
+        const chunks = covering(line);
+        expect(chunks.length).toBeLessThanOrEqual(Math.ceil(line.length / MAX) + 1);
+        expect(chunks[0]!.text.length).toBeGreaterThan(1);
+      });
+
+      it('ends a chunk after a mark run rather than starting the next chunk on a mark', () => {
+        const line = 'Z' + '\u0336'.repeat(650) + 'b'.repeat(700);
+        const chunks = covering(line);
+        expect(chunks.length).toBeGreaterThan(1);
+        expect(chunks.filter((c) => MARK_RE.test(c.text))).toEqual([]);
+        expect(chunks[0]!.text).toBe('Z' + '\u0336'.repeat(650));
+      });
+
+      it('splits a 100,000-mark line into few chunks', () => {
+        const line = 'a' + '\u0301'.repeat(100_000);
+        const chunks = covering(line);
+        expect(chunks.length).toBeLessThanOrEqual(Math.ceil(line.length / MAX) + 1);
+      });
+
+      it('never splits a surrogate pair inside a long run of astral combining marks', () => {
+        const line = 'a' + '\u{1D167}'.repeat(1000); // MUSICAL SYMBOL COMBINING TREMOLO-1, two code units
+        const chunks = covering(line);
+        expect(chunks.length).toBeLessThanOrEqual(Math.ceil(line.length / MAX) + 1);
+        expect(chunks.filter((c) => /^[\uDC00-\uDFFF]/.test(c.text))).toEqual([]);
+      });
+    });
+
     it('maps characters to lines across soft chunks like the single-text index', () => {
       const para = sentences(60);
       const chunks = splitRenderChunks(para);
