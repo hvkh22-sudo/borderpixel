@@ -241,7 +241,10 @@ export class ScriptRepository {
       [scriptId],
     );
     if (newest && newest.body === body) return toVersion(newest);
-    const v: ScriptVersionRow = { id: this.deps.newId(), scriptId, body, source, createdAt: this.deps.now() };
+    // Never stamp a version older than the newest one: if the device clock went back, a new row would
+    // sort below old ones, take the pinned "original" slot in the prune below, or be pruned at once.
+    const createdAt = Math.max(this.deps.now(), (newest?.created_at ?? 0) + 1);
+    const v: ScriptVersionRow = { id: this.deps.newId(), scriptId, body, source, createdAt };
     await this.deps.db.runAsync(
       'INSERT INTO script_versions (id, script_id, body, source, created_at) VALUES (?, ?, ?, ?, ?)',
       [v.id, scriptId, body, source, v.createdAt],

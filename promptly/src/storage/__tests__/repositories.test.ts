@@ -183,6 +183,24 @@ describe('ScriptRepository', () => {
     expect(versions[versions.length - 2]!.body).toBe('draft1');
   });
 
+  it('keeps versions in write order when the clock goes back', async () => {
+    const db = createTestDb();
+    await migrate(db);
+    let t = 5_000_000_000_000; // clock far ahead while the history was written
+    let n = 0;
+    const scripts = new ScriptRepository({ db, now: () => (t += 10), newId: () => `id${++n}` });
+    const a = await scripts.create({ title: 't', body: 'original' });
+    for (let i = 0; i < 30; i++) await scripts.addVersion(a.id, i === 0 ? 'original' : `v${i}`, 'improve');
+    // The clock is corrected back to the real time.
+    t = 1_700_000_000_000;
+    await scripts.addVersion(a.id, 'after1', 'improve');
+    await scripts.addVersion(a.id, 'after2', 'improve');
+    const versions = await scripts.listVersions(a.id);
+    expect(versions).toHaveLength(30);
+    expect(versions.slice(0, 2).map((v) => v.body)).toEqual(['after2', 'after1']);
+    expect(versions[versions.length - 1]!.body).toBe('original');
+  });
+
   it('derives titles from the first non-empty line', () => {
     expect(deriveTitle('\n\n  Hello world  \nmore', 'Untitled')).toBe('Hello world');
     expect(deriveTitle('', 'Untitled')).toBe('Untitled');
