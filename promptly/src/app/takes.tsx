@@ -198,7 +198,7 @@ export default function Takes() {
         ) : null}
         <View style={styles.headerRow}>
           {sizes ? (
-            <Text testID="takes-storage-summary" variant="callout" style={styles.flex}>
+            <Text testID="takes-storage-summary" variant="callout" style={styles.summary}>
               {t('takes.storageSummary', { n: list.length, size: formatSize(totalBytes([...sizes.values()])) })}
             </Text>
           ) : (
@@ -209,6 +209,8 @@ export default function Takes() {
             label={t('takes.manage')}
             icon="server-outline"
             variant="ghost"
+            // A long label (es 'Gestionar almacenamiento') wraps instead of squeezing the summary.
+            style={styles.shrink}
             selected={manage}
             onPress={() => setManage((m) => !m)}
           />
@@ -245,6 +247,9 @@ export default function Takes() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  // The count and total stay readable next to the Manage button in long languages.
+  summary: { flex: 1, minWidth: 120 },
+  shrink: { flexShrink: 1 },
   list: { padding: spacing.lg, gap: spacing.md, ...readable },
   header: { gap: spacing.xs },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

@@ -197,6 +197,16 @@ describe('Script titles on take lists align for <Text> in an RTL UI', () => {
 });
 
 describe('Takes storage view', () => {
+  it('keeps room for the summary when the Manage label is long (es/pt): the button shrinks and wraps', async () => {
+    await take(null, 'a.mp4');
+    mockSizes['a.mp4'] = 12.5 * MB;
+    await renderScreen(<Takes />);
+    await waitFor(() => expect(screen.getAllByTestId('takes-item')).toHaveLength(1));
+    await fireEvent.press(screen.getByTestId('takes-manage'));
+    expect(StyleSheet.flatten(screen.getByTestId('takes-storage-summary').props.style)).toMatchObject({ minWidth: 120 });
+    expect(StyleSheet.flatten(screen.getByTestId('takes-manage').props.style)).toMatchObject({ flexShrink: 1 });
+  });
+
   it('shows each take’s size and the total, only after the user opens it', async () => {
     await take(null, 'a.mp4');
     await take(null, 'b.mp4');
