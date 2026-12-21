@@ -1,4 +1,14 @@
-import { AnalyticsBatcher, createAnalyticsSink, installAnalyticsTransport, resolveAdapter, type AnalyticsAdapter, type AnalyticsBatch, type TimedEvent } from '../analyticsTransport';
+import {
+  AnalyticsBatcher,
+  createAnalyticsSink,
+  httpJsonAdapter,
+  installAnalyticsTransport,
+  resolveAdapter,
+  SEND_TIMEOUT_MS,
+  type AnalyticsAdapter,
+  type AnalyticsBatch,
+  type TimedEvent,
+} from '../analyticsTransport';
 
 const ev = (i: number): TimedEvent => ({ name: 'script_created', source: 'blank', t: i });
 const app = { version: '1.0.0', platform: 'ios' };
@@ -74,6 +84,92 @@ describe('AnalyticsBatcher', () => {
     expect(b.pending).toBe(0);
     await b.flush();
     expect(sent).toHaveLength(0);
+  });
+});
+
+describe('AnalyticsBatcher send timeout', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  /** First `hangs` sends never settle (a hung POST); later ones succeed. */
+  function hanging(hangs: number) {
+    const sent: AnalyticsBatch[] = [];
+    let calls = 0;
+    const adapter: AnalyticsAdapter = {
+      name: 'test',
+      send: (batch) => {
+        calls++;
+        if (calls <= hangs) return new Promise<void>(() => {});
+        sent.push(batch);
+        return Promise.resolve();
+      },
+    };
+    return { adapter, sent, calls: () => calls };
+  }
+
+  it('does not let one hung send block every later flush', async () => {
+    const { adapter, sent, calls } = hanging(1);
+    const b = new AnalyticsBatcher({ adapter, session: 's', app, batchSize: 10 });
+    b.add(ev(1));
+    void b.flush();
+    await jest.advanceTimersByTimeAsync(60_000);
+    b.add(ev(2));
+    await b.flush();
+    expect(calls()).toBeGreaterThan(1);
+    expect(sent.flatMap((x) => x.events.map((e) => e.t))).toEqual([1, 2]);
+  });
+
+  it('counts a timeout as a failure: retried once, then dropped', async () => {
+    const { adapter, calls } = hanging(Infinity);
+    const b = new AnalyticsBatcher({ adapter, session: 's', app, batchSize: 10 });
+    b.add(ev(1));
+    const first = b.flush();
+    await jest.advanceTimersByTimeAsync(SEND_TIMEOUT_MS - 1);
+    expect(b.pending).toBe(0); // still in flight
+    await jest.advanceTimersByTimeAsync(1);
+    await first;
+    expect(b.pending).toBe(1); // kept for one retry
+    expect(b.dropped).toBe(0);
+    const second = b.flush();
+    await jest.advanceTimersByTimeAsync(SEND_TIMEOUT_MS);
+    await second;
+    expect(calls()).toBe(2);
+    expect(b.pending).toBe(0);
+    expect(b.dropped).toBe(1);
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it('clears its timer when a send settles quickly', async () => {
+    const { adapter, batches } = recorder();
+    const b = new AnalyticsBatcher({ adapter, session: 's', app, batchSize: 10 });
+    b.add(ev(1));
+    await b.flush();
+    expect(batches).toHaveLength(1);
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it('aborts a hung HTTP request at the same limit and clears the timer on a fast one', async () => {
+    const signals: AbortSignal[] = [];
+    let hang = true;
+    const fetcher = ((_u: string, init: RequestInit) => {
+      signals.push(init.signal!);
+      if (!hang) return Promise.resolve({ ok: true, status: 200 } as Response);
+      return new Promise<Response>((_, reject) => init.signal!.addEventListener('abort', () => reject(new Error('aborted'))));
+    }) as unknown as typeof fetch;
+    const adapter = httpJsonAdapter('https://x.example/e', fetcher);
+    const hung = adapter.send({ session: 's', app, events: [ev(1)] }).then(
+      () => 'sent',
+      () => 'failed',
+    );
+    await jest.advanceTimersByTimeAsync(SEND_TIMEOUT_MS - 1);
+    expect(signals[0]!.aborted).toBe(false);
+    await jest.advanceTimersByTimeAsync(1);
+    expect(signals[0]!.aborted).toBe(true);
+    await expect(hung).resolves.toBe('failed');
+    hang = false;
+    await adapter.send({ session: 's', app, events: [ev(2)] });
+    expect(signals[1]!.aborted).toBe(false);
+    expect(jest.getTimerCount()).toBe(0);
   });
 });
 

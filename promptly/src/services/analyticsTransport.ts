@@ -10,6 +10,8 @@
  *   (no device id, no advertising id, no user id);
  * - the queue is bounded (oldest dropped first) and lives in memory only;
  * - a failed batch is retried once on the next flush, then dropped;
+ * - a send that takes longer than SEND_TIMEOUT_MS counts as failed, so one hung request cannot
+ *   block every later flush;
  * - clear() (opt-out) also discards a batch whose send was in flight and then failed;
  * - nothing throws into the app.
  */
@@ -32,6 +34,8 @@ export interface AnalyticsAdapter {
 export const MAX_QUEUE = 200;
 export const BATCH_SIZE = 20;
 export const FLUSH_MS = 30_000;
+/** Longest a single send may take before it counts as failed (RN's Android fetch has no timeout). */
+export const SEND_TIMEOUT_MS = 15_000;
 
 export interface BatcherOptions {
   adapter: AnalyticsAdapter;
@@ -93,11 +97,19 @@ export class AnalyticsBatcher {
   }
 
   private async trySend(events: TimedEvent[]): Promise<boolean> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      await this.opts.adapter.send({ session: this.opts.session, app: this.opts.app, events });
+      await Promise.race([
+        this.opts.adapter.send({ session: this.opts.session, app: this.opts.app, events }),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('analytics send timed out')), SEND_TIMEOUT_MS);
+        }),
+      ]);
       return true;
     } catch {
       return false;
+    } finally {
+      clearTimeout(timer);
     }
   }
 }
@@ -107,8 +119,20 @@ export function httpJsonAdapter(url: string, fetcher: typeof fetch = fetch): Ana
   return {
     name: 'http-json',
     async send(batch) {
-      const res = await fetcher(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(batch) });
-      if (!res.ok) throw new Error(`analytics ${res.status}`);
+      // Abort at the batcher's limit too, so a hung request releases its socket.
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), SEND_TIMEOUT_MS);
+      try {
+        const res = await fetcher(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(batch),
+          signal: ctrl.signal,
+        });
+        if (!res.ok) throw new Error(`analytics ${res.status}`);
+      } finally {
+        clearTimeout(timer);
+      }
     },
   };
 }
