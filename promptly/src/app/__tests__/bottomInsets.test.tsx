@@ -112,7 +112,8 @@ describe('Library', () => {
     await renderWithInsets(<Library />);
     await screen.findByTestId('library-script-item');
     await emit('keyboardDidShow', keyboardEvent(300));
-    expect(paddingBottom('library-list')).toBeGreaterThanOrEqual(120 + 300);
+    // Android reports the keyboard without the navigation bar under it, so both are added.
+    expect(paddingBottom('library-list')).toBe(120 + 300 + BOTTOM);
   });
 
   it('does not add the keyboard on Android 14 and below, where the window resizes itself', async () => {

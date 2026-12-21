@@ -126,12 +126,15 @@ export default function Library() {
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const paceWpm = useDurationWpm();
   const insets = useSafeAreaInsets();
-  // The keyboard covers the list's bottom on iOS and on edge-to-edge Android (15+), where the window
-  // is not resized for it (see keyboardAvoidBehavior); older Android already shrinks the window.
+  // The keyboard covers the list's bottom wherever the window is not resized for it (see
+  // keyboardAvoidBehavior); elsewhere the OS already shrinks the window.
   const keyboardHeight = useKeyboardHeight();
   const keyboardCover = keyboardAvoidBehavior() === 'padding' ? keyboardHeight : 0;
-  // The keyboard, when up, already covers the navigation bar / home indicator.
-  const listBottom = LIST_BOTTOM_ROOM + Math.max(insets.bottom, keyboardCover);
+  // iOS reports the keyboard's full height, which already covers the home indicator. Android's
+  // ReactRootView reports ime.bottom - systemBars.bottom, so the navigation bar comes on top of it.
+  const listBottom =
+    LIST_BOTTOM_ROOM +
+    (Platform.OS === 'android' && keyboardCover > 0 ? keyboardCover + insets.bottom : Math.max(insets.bottom, keyboardCover));
 
   // B100: reloads when the editor's write or discard on leaving lands after this screen's focus load.
   const scriptsVersion = useSession((s) => s.scriptsVersion);
