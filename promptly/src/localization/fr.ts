@@ -231,6 +231,7 @@ export const fr: Strings = {
       not_configured: 'AI Studio n’est pas encore disponible dans cette version.',
       invalid_request: 'Vérifiez les champs et réessayez.',
       script_too_long: 'Ce script est trop long pour AI Studio. Raccourcissez-le et réessayez.',
+      script_required: 'Ce script est vide. Ajoutez-y d’abord du texte.',
       refused: 'AI Studio ne peut pas traiter cette demande. Essayez un autre sujet ou une autre formulation.',
       quota_exceeded: 'Vous avez utilisé toutes vos requêtes IA pour le moment.',
       quota_exceeded_lifetime: 'Vous avez utilisé les crédits de script IA inclus avec Promptly à vie (non renouvelables).',

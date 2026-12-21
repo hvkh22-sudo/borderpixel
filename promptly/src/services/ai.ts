@@ -13,6 +13,7 @@ export type AiErrorCode =
   | 'not_configured'
   | 'invalid_request'
   | 'script_too_long'
+  | 'script_required'
   | 'refused'
   | 'aborted'
   | 'quota_exceeded'
@@ -67,7 +68,7 @@ export function aiAvailable(): boolean {
 export async function runStudio(req: StudioRequest, signal?: AbortSignal): Promise<StudioResponse> {
   if (!aiAvailable()) throw new AiError('not_configured');
   const invalid = validateStudioRequest(req);
-  if (invalid) throw new AiError(invalid === 'script_too_long' ? 'script_too_long' : 'invalid_request', invalid);
+  if (invalid) throw new AiError(invalid === 'script_too_long' || invalid === 'script_required' ? invalid : 'invalid_request', invalid);
   const userId = await appUserId();
   if (!userId) throw new AiError('not_configured', 'purchases not configured');
 
@@ -101,7 +102,7 @@ export async function runStudio(req: StudioRequest, signal?: AbortSignal): Promi
   const err = (await res.json().catch(() => ({}))) as { error?: string };
   switch (res.status) {
     case 400:
-      throw new AiError(err.error === 'script_too_long' ? 'script_too_long' : 'invalid_request', err.error);
+      throw new AiError(err.error === 'script_too_long' || err.error === 'script_required' ? err.error : 'invalid_request', err.error);
     case 403:
       // Server could not verify this install: re-attest from scratch on the next attempt. Not when
       // the diagnostics override withheld the headers: the stored key is fine and must be kept.

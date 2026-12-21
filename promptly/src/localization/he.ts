@@ -231,6 +231,7 @@ export const he: Strings = {
       not_configured: 'AI Script Studio עדיין לא זמין בגרסה הזו.',
       invalid_request: 'בדקו את השדות ונסו שוב.',
       script_too_long: 'התסריט ארוך מדי עבור AI Studio. קצרו אותו ונסו שוב.',
+      script_required: 'התסריט ריק. קודם הוסיפו לו טקסט.',
       refused: 'AI Studio לא יכול לעזור עם הבקשה הזו. נסו נושא או ניסוח אחר.',
       quota_exceeded: 'ניצלתם את בקשות ה-AI לבינתיים.',
       quota_exceeded_lifetime: 'ניצלתם את הקרדיטים החד-פעמיים ל-AI לתסריטים שכלולים ב-Promptly לכל החיים.',

@@ -117,6 +117,29 @@ describe('Studio', () => {
     expect(mockRunStudio.mock.calls[0][0]).toMatchObject({ tool, ...want });
   });
 
+  // Bug hunt: Create > Blank -> AI Studio enabled Run on an empty script; the local check then said
+  // "Please check the fields" on a screen with no fields. Run stays off and says why; nothing is sent.
+  it.each(['', '   \n  '])('an edit tool on an empty script (%j) keeps Run off, says why, and sends nothing', async (body) => {
+    const s = await mockRepos.scripts.create({ title: 'T', body });
+    Object.assign(mockParams, { scriptId: s.id, tool: 'improve' });
+    const Studio = require('../studio').default;
+    await renderScreen(<Studio />);
+    expect(await screen.findByText('This script is empty. Add some text to it first.')).toBeTruthy();
+    expect(screen.getByLabelText('Generate').props.accessibilityState?.disabled).toBe(true);
+    await fireEvent.press(screen.getByLabelText('Generate'));
+    expect(mockRunStudio).not.toHaveBeenCalled();
+    expect(screen.queryByText('Please check the fields and try again.')).toBeNull();
+  });
+
+  it('an edit tool on a script with text enables Run and shows no empty-script hint', async () => {
+    const s = await mockRepos.scripts.create({ title: 'T', body: 'Some words' });
+    Object.assign(mockParams, { scriptId: s.id, tool: 'shorten' });
+    const Studio = require('../studio').default;
+    await renderScreen(<Studio />);
+    await waitFor(() => expect(screen.getByLabelText('Generate').props.accessibilityState?.disabled).toBeFalsy());
+    expect(screen.queryByText('This script is empty. Add some text to it first.')).toBeNull();
+  });
+
   it('a new script from a generated draft completes the first-run "write" step', async () => {
     const { useFirstRun } = require('../../state/firstRun');
     const { INITIAL_FIRST_RUN } = require('../../features/onboarding/firstRun');

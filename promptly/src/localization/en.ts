@@ -213,6 +213,7 @@ export const en = {
       not_configured: 'AI Studio isn’t available in this build yet.',
       invalid_request: 'Please check the fields and try again.',
       script_too_long: 'This script is too long for AI Studio. Shorten it and try again.',
+      script_required: 'This script is empty. Add some text to it first.',
       refused: 'AI Studio can’t help with this request. Try a different topic or wording.',
       quota_exceeded: 'You’ve used your AI requests for now.',
       quota_exceeded_lifetime: 'You’ve used the one-time AI script credits included with Promptly Lifetime.',

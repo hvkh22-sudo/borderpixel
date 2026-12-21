@@ -229,6 +229,7 @@ export const de: Strings = {
       not_configured: 'AI Studio ist in diesem Build noch nicht verfügbar.',
       invalid_request: 'Bitte prüfe die Felder und versuch es nochmal.',
       script_too_long: 'Dieses Skript ist zu lang für AI Studio. Kürze es und versuch es nochmal.',
+      script_required: 'Dieses Skript ist leer. Füge zuerst etwas Text ein.',
       refused: 'Bei dieser Anfrage kann AI Studio nicht helfen. Probier ein anderes Thema oder eine andere Formulierung.',
       quota_exceeded: 'Deine KI-Anfragen sind fürs Erste aufgebraucht.',
       quota_exceeded_lifetime: 'Du hast die einmaligen KI-Skript-Credits aus Promptly Lifetime aufgebraucht.',

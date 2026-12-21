@@ -227,6 +227,7 @@ export const pt: Strings = {
       not_configured: 'O AI Studio ainda não está disponível nesta versão.',
       invalid_request: 'Confira os campos e tente de novo.',
       script_too_long: 'Este roteiro é longo demais para o AI Studio. Encurte e tente de novo.',
+      script_required: 'Este roteiro está vazio. Primeiro adicione algum texto a ele.',
       refused: 'O AI Studio não pode ajudar com este pedido. Tente outro tema ou outras palavras.',
       quota_exceeded: 'Você usou suas solicitações de IA por enquanto.',
       quota_exceeded_lifetime: 'Você usou os créditos de roteiro com IA incluídos no Promptly Vitalício (uma única vez).',

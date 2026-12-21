@@ -301,7 +301,13 @@ export default function Studio() {
               <Segmented accessibilityLabel={t('studio.duration')} value={duration} onChange={setDuration} options={DURATIONS.map((d) => ({ value: d, label: t('common.seconds', { n: d }) }))} />
             </>
           ) : null}
-          <Button label={busy ? t('studio.running') : t('studio.run')} icon="sparkles" onPress={run} loading={busy} disabled={tool === 'generate' ? !topic.trim() : !script} />
+          <Button label={busy ? t('studio.running') : t('studio.run')} icon="sparkles" onPress={run} loading={busy} disabled={tool === 'generate' ? !topic.trim() : !script?.body.trim()} />
+          {/* An empty script (Create > Blank) can't be edited: say why Run is off instead of a field error. */}
+          {tool !== 'generate' && script && !script.body.trim() ? (
+            <Text variant="caption" muted center>
+              {t('studio.errors.script_required')}
+            </Text>
+          ) : null}
           {busy ? <ActivityIndicator color={colors.primary} {...decorative} /> : null}
           {error ? (
             <Text center color={colors.danger} accessibilityLiveRegion="assertive">

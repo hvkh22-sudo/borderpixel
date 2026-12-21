@@ -229,6 +229,7 @@ export const es: Strings = {
       not_configured: 'AI Studio aún no está disponible en esta versión.',
       invalid_request: 'Revisa los campos e inténtalo de nuevo.',
       script_too_long: 'Este guion es demasiado largo para AI Studio. Acórtalo e inténtalo de nuevo.',
+      script_required: 'Este guion está vacío. Primero agrégale algo de texto.',
       refused: 'AI Studio no puede ayudar con esta solicitud. Prueba con otro tema o redacción.',
       quota_exceeded: 'Ya usaste tus solicitudes de IA por ahora.',
       quota_exceeded_lifetime: 'Ya usaste los créditos de guion con IA incluidos con Promptly de por vida (una sola vez).',

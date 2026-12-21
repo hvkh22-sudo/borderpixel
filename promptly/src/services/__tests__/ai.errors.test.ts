@@ -68,6 +68,13 @@ describe('runStudio HTTP status mapping', () => {
     expect(await code(runStudio(req))).toBe(expected);
   });
 
+  it('an empty script fails locally as script_required, before any request is sent', async () => {
+    expect(await code(runStudio({ tool: 'improve', script: '  \n ' } as StudioRequest))).toBe('script_required');
+    expect(fetchMock).not.toHaveBeenCalled();
+    fetchMock.mockResolvedValue(reply(400, { error: 'script_required' }));
+    expect(await code(runStudio({ tool: 'improve', script: 'text' } as StudioRequest))).toBe('script_required');
+  });
+
   it('keeps the server error name as the message (for the diagnostics log)', async () => {
     fetchMock.mockResolvedValue(reply(503, { error: 'ai_disabled' }));
     await expect(runStudio(req)).rejects.toMatchObject({ code: 'server_error', message: 'ai_disabled' });
