@@ -1,10 +1,10 @@
 {
   "ios": {
     "CFBundleDisplayName": "Promptly",
-    "NSCameraUsageDescription": "Promptly משתמשת במצלמה כדי להקליט את הסרטונים שלכם. ההקלטות נשמרות בטלפון.",
-    "NSMicrophoneUsageDescription": "Promptly מקליטה את הקול שלכם יחד עם הסרטון, ויכולה לעקוב אחרי הדיבור כדי לגלול את התסריט.",
+    "NSCameraUsageDescription": "\u200fPromptly משתמשת במצלמה כדי להקליט את הסרטונים שלכם. ההקלטות נשמרות בטלפון.",
+    "NSMicrophoneUsageDescription": "\u200fPromptly מקליטה את הקול שלכם יחד עם הסרטון, ויכולה לעקוב אחרי הדיבור כדי לגלול את התסריט.",
     "NSSpeechRecognitionUsageDescription": "מעקב קולי וכתוביות אוטומטיות משתמשים בזיהוי דיבור. Promptly מבקשת עיבוד במכשיר כשהדבר אפשרי.",
-    "NSPhotoLibraryAddUsageDescription": "Promptly שומרת את הסרטונים שייצאתם בספריית התמונות שלכם.",
-    "NSPhotoLibraryUsageDescription": "Promptly שומרת את הסרטונים שייצאתם בספריית התמונות שלכם."
+    "NSPhotoLibraryAddUsageDescription": "\u200fPromptly שומרת את הסרטונים שייצאתם בספריית התמונות שלכם.",
+    "NSPhotoLibraryUsageDescription": "\u200fPromptly שומרת את הסרטונים שייצאתם בספריית התמונות שלכם."
   }
 }
