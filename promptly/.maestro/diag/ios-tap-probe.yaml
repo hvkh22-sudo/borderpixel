@@ -6,7 +6,8 @@
 #               create-blank     open the create sheet (one `home-create` tap), tap `create-blank`,
 #                                expect the editor (`editor-body`); each round adds one blank script
 #               onboarding-start relaunch with cleared data, tap `onboarding-start`, expect Home
-#      MODE   = immediate (tap as soon as the source screen is visible, as flow 12 does)
+#      MODE   = immediate (tap as soon as the source screen is visible; for settings, after
+#               skip-onboarding.yaml has also waited for Home's data, as flow 12 does)
 #               delayed   (wait 3 s on the source screen first)
 #               back      (settings only: tap right after returning from Settings, mid-transition)
 #      ROUNDS = number of rounds.

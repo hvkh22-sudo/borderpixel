@@ -1,4 +1,4 @@
-# If the onboarding screen is showing, finish it. Ends on Home.
+# If the onboarding screen is showing, finish it. Ends on Home, with Home's data loaded.
 appId: app.promptly.placeholder
 ---
 - runFlow:
@@ -12,3 +12,15 @@ appId: app.promptly.placeholder
     visible:
       id: home-create
     timeout: 15000
+# B109: let Home settle before a flow's first tap. `home-create` is in Home's first frame; the
+# library load lands later and re-renders the screen. Every lost iOS tap so far was on Home, and the
+# tap probe lost them only when tapping as soon as `home-create` showed (flow 12's `home-settings`
+# on 172fe36: the tap came 1 ms after it, and Settings never opened). Once the load is in, Home
+# always shows one of these: the sample button (empty library), a recent script, a recent take, or
+# the load error's Retry. Optional, so a slow load costs at most 5 s and never fails the flow; it
+# does not retap or hide a lost tap. scripts/__tests__/homeSettle.test.js keeps the ids real.
+- extendedWaitUntil:
+    visible:
+      id: "(home-try-sample|home-script-item|home-take-item|home-load-retry)"
+    timeout: 5000
+    optional: true
