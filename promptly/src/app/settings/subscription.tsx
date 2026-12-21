@@ -7,6 +7,7 @@ import { Screen } from '../../components/Screen';
 import { Text } from '../../components/Text';
 import { deriveAccess, LIMITS } from '../../features/monetization/entitlements';
 import { useAnnounce } from '../../hooks/useAnnounce';
+import { useSingleFlight } from '../../hooks/useSingleFlight';
 import { formatDate, t } from '../../localization/i18n';
 import { aiAvailable } from '../../services/ai';
 import { track } from '../../services/analytics';
@@ -27,6 +28,8 @@ export default function Subscription() {
   const used = useAccess((s) => s.usage.voiceFollowSessionsUsed);
   const loaded = useAccess((s) => s.loaded);
   const [busy, setBusy] = useState(false);
+  // One paywall per tap on Upgrade.
+  const once = useSingleFlight();
   const [message, setMessage] = useState<string | null>(null);
   useAnnounce(message);
   const date = access.expiresAt ? formatDate(Date.parse(access.expiresAt)) : null;
@@ -97,7 +100,7 @@ export default function Subscription() {
       </Card>
       {showManage ? <Button testID="subscription-manage" label={t('subscription.manage')} variant="secondary" onPress={() => void manage()} /> : null}
       {access.source !== 'lifetime' && proUsefulHere ? (
-        <Button testID="subscription-upgrade" label={t('subscription.upgrade')} onPress={() => router.push('/paywall')} />
+        <Button testID="subscription-upgrade" label={t('subscription.upgrade')} onPress={once(() => router.push('/paywall'), 'open_paywall')} />
       ) : null}
       {access.source !== 'lifetime' ? (
         <Button testID="subscription-restore" label={t('paywall.restore')} variant="ghost" onPress={() => void doRestore()} loading={busy} disabled={busy} />

@@ -100,4 +100,19 @@ describe('Voice Follow gate event', () => {
       { name: 'voice_follow_gate_hit', screen: 'prepare' },
     ]);
   });
+
+  it('opens one paywall for a double tap on Voice Follow', async () => {
+    const { act, fireEvent } = require('@testing-library/react-native');
+    useAccess.setState({ usage: { voiceFollowSessionsUsed: LIMITS.freeVoiceFollowSessions } });
+    await openPrepare();
+    const push = require('expo-router').router.push as jest.Mock;
+    push.mockClear();
+    const voice = screen.getByTestId('mode-voice');
+    await act(async () => {
+      fireEvent.press(voice);
+      fireEvent.press(voice);
+    });
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(push.mock.calls.filter(([p]: [string]) => String(p).startsWith('/paywall'))).toHaveLength(1);
+  });
 });

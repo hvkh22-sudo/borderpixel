@@ -47,6 +47,7 @@ import { buildWordIndex, countWordsFrom } from '../../features/voice-follow/text
 import { useVoiceFollow } from '../../features/voice-follow/useVoiceFollow';
 import { useAnnounce } from '../../hooks/useAnnounce';
 import { USAGE_VF_KEY } from '../../hooks/useBootstrap';
+import { useSingleFlight } from '../../hooks/useSingleFlight';
 import { formatClock, t } from '../../localization/i18n';
 import { track } from '../../services/analytics';
 import { config } from '../../services/config';
@@ -386,6 +387,13 @@ export default function RecordScreen() {
   const showBluetoothHint = voice && bluetoothAudio && !bluetoothHintDismissed && state.status === 'ready' && !noticeMessage;
   useAnnounce(showBluetoothHint ? t('record.bluetoothHint') : null);
 
+  // One paywall per tap: a double tap on Record would otherwise push it twice.
+  const once = useSingleFlight();
+  const openPaywall = once(() => {
+    track({ name: 'voice_follow_gate_hit', screen: 'record' });
+    router.push('/paywall?trigger=voiceFollow');
+  }, 'open_paywall');
+
   const onRecordPress = () => {
     if (state.status === 'recording' || state.status === 'starting') return void stopRecording();
     if (state.status === 'countdown') return dispatch({ type: 'CANCEL_COUNTDOWN' });
@@ -394,8 +402,7 @@ export default function RecordScreen() {
     if (script === null) return;
     // Purchases not loaded yet: the answer is unknown, so a paying user is never sent to the paywall.
     if (voice && useAccess.getState().loaded && !checkFeature('voiceFollow', useAccess.getState().access, usage).allowed) {
-      track({ name: 'voice_follow_gate_hit', screen: 'record' });
-      router.push('/paywall?trigger=voiceFollow');
+      openPaywall();
       return;
     }
     if (prompter.countdownSec > 0) {

@@ -304,6 +304,19 @@ describe('Export: upgrade moment after the first export', () => {
     expect(require('expo-router').router.push).toHaveBeenCalledWith('/paywall?trigger=firstExport');
   });
 
+  it('opens one paywall for a double tap on See Pro', async () => {
+    await exportSrt();
+    const push = require('expo-router').router.push as jest.Mock;
+    push.mockClear();
+    const open = await screen.findByTestId('export-upgrade-open');
+    await act(async () => {
+      fireEvent.press(open);
+      fireEvent.press(open);
+    });
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(push.mock.calls.filter(([p]: [string]) => String(p).startsWith('/paywall'))).toHaveLength(1);
+  });
+
   it('is not shown to Pro users or after an earlier export', async () => {
     useAccess.setState({ access: { ...FREE_ACCESS, isPro: true, source: 'subscription' } });
     await exportSrt();

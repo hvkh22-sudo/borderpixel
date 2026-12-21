@@ -57,6 +57,8 @@ export default function Studio() {
   const [busy, setBusy] = useState(false);
   // Restoring a version writes history and leaves: once per tap.
   const once = useSingleFlight();
+  // One paywall even when two runs (a double tap on Generate) both hit the quota.
+  const oncePaywall = useSingleFlight();
   const [result, setResult] = useState<StudioResponse | null>(null);
   const [compare, setCompare] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -130,7 +132,7 @@ export default function Studio() {
         code !== 'quota_exceeded' ? null : source === 'lifetime' ? 'studio.errors.quota_exceeded_lifetime' : source === 'subscription' ? 'studio.errors.quota_exceeded_monthly' : null;
       setError(t(quotaKey ?? (`studio.errors.${code}` as TKey)));
       track({ name: 'ai_request', tool, ok: false });
-      if (code === 'quota_exceeded' && quotaKey === null) router.push('/paywall?trigger=general');
+      if (code === 'quota_exceeded' && quotaKey === null) oncePaywall(() => router.push('/paywall?trigger=general'), 'open_paywall')();
     } finally {
       setBusy(false);
     }

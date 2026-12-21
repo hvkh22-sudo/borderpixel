@@ -23,6 +23,7 @@ import {
   upgradeMomentBody,
 } from "../../features/onboarding/firstRun";
 import { useAnnounce } from "../../hooks/useAnnounce";
+import { useSingleFlight } from "../../hooks/useSingleFlight";
 import { t } from "../../localization/i18n";
 import { track } from "../../services/analytics";
 import { support } from "../../services/deviceSupport";
@@ -66,6 +67,13 @@ export default function ExportScreen() {
   const runningRef = useRef(false);
   const [running, setRunning] = useState(false);
   const [upgradeMoment, setUpgradeMoment] = useState(false);
+  // One paywall per tap: the note hides on the first tap, but a double tap lands before it does.
+  const once = useSingleFlight();
+  const openPaywall = once(() => {
+    setUpgradeMoment(false);
+    track({ name: "first_run_step", step: "upgrade_moment_opened" });
+    router.push("/paywall?trigger=firstExport");
+  }, "open_paywall");
   const burnInSupport = support.burnIn();
   const burnInAvailable = burnInSupport.ok;
   // The upgrade note names only Pro benefits that work here, and is skipped when none does.
@@ -437,14 +445,7 @@ export default function ExportScreen() {
               testID="export-upgrade-open"
               label={t("export.upgradeSee")}
               variant="secondary"
-              onPress={() => {
-                setUpgradeMoment(false);
-                track({
-                  name: "first_run_step",
-                  step: "upgrade_moment_opened",
-                });
-                router.push("/paywall?trigger=firstExport");
-              }}
+              onPress={openPaywall}
               style={styles.flex}
             />
           </View>

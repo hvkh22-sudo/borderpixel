@@ -34,6 +34,18 @@ beforeEach(() => {
 });
 
 describe('Subscription screen', () => {
+  it('opens one paywall for a double tap on Upgrade', async () => {
+    const push = require('expo-router').router.push as jest.Mock;
+    await renderScreen(<Subscription />);
+    const upgrade = screen.getByTestId('subscription-upgrade');
+    await act(async () => {
+      fireEvent.press(upgrade);
+      fireEvent.press(upgrade);
+    });
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(push.mock.calls.filter(([p]: [string]) => String(p).startsWith('/paywall'))).toHaveLength(1);
+  });
+
   it('shows a free user how many free Voice Follow takes are left', async () => {
     await renderScreen(<Subscription />);
     expect(screen.getByTestId('subscription-free-takes')).toHaveTextContent('7 of 10 free Voice Follow takes left');

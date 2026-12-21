@@ -45,6 +45,7 @@ import type { Script } from '../../storage/repositories';
 import { useTheme } from '../../theme/ThemeProvider';
 import { radius, spacing, touchTarget } from '../../theme/tokens';
 import { recognizerSettled, useRecheckUntil } from '../../hooks/useRecheckUntil';
+import { useSingleFlight } from '../../hooks/useSingleFlight';
 
 const MIC_KIND_LABEL: Record<MicInputKind, TKey> = {
   builtIn: 'micCheck.kindBuiltIn',
@@ -136,10 +137,15 @@ export default function Prepare() {
   const voiceGate = accessLoaded ? checkFeature('voiceFollow', access, usage) : { allowed: true as const };
   const voiceSupported = vfSupport.ok;
 
+  // One paywall per tap: a double tap on Voice Follow would otherwise push it twice.
+  const once = useSingleFlight();
+  const openPaywall = once(() => {
+    track({ name: 'voice_follow_gate_hit', screen: 'prepare' });
+    router.push('/paywall?trigger=voiceFollow');
+  }, 'open_paywall');
   const chooseMode = (mode: ScrollMode) => {
     if (mode === 'voice' && !voiceGate.allowed) {
-      track({ name: 'voice_follow_gate_hit', screen: 'prepare' });
-      router.push('/paywall?trigger=voiceFollow');
+      openPaywall();
       return;
     }
     setPrompter({ mode });

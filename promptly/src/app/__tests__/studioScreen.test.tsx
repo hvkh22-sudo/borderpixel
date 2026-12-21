@@ -196,6 +196,22 @@ describe('Studio results and quota (bug hunt round 3)', () => {
     expect(router.push).toHaveBeenCalledWith('/paywall?trigger=general');
   });
 
+  it('a double tap on Generate with a used-up quota opens one paywall', async () => {
+    const { AiError } = jest.requireActual('../../services/ai');
+    mockRunStudio.mockRejectedValue(new AiError('quota_exceeded'));
+    const Studio = require('../studio').default;
+    await renderScreen(<Studio />);
+    await fireEvent.changeText(screen.getByLabelText('What is the video about?'), 'Something');
+    const generate = screen.getByLabelText('Generate');
+    await act(async () => {
+      fireEvent.press(generate);
+      fireEvent.press(generate);
+    });
+    expect(await screen.findByText('You’ve used your AI requests for now.')).toBeTruthy();
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(jest.mocked(router.push).mock.calls.filter(([p]) => String(p).startsWith('/paywall'))).toHaveLength(1);
+  });
+
   it('a subscriber who used this month’s AI requests is told they renew, with no paywall selling Lifetime', async () => {
     const { useAccess } = require('../../state/access');
     useAccess.getState().setAccess({ isPro: true, source: 'subscription', productId: 'promptly_pro_monthly', expiresAt: '2027-01-20T00:00:00Z', willRenew: true, billingIssue: false });

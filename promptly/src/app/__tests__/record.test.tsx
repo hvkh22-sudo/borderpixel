@@ -926,6 +926,18 @@ describe('Record: Voice Follow (iOS)', () => {
     expect(mockRouter.push).toHaveBeenCalledWith('/paywall?trigger=voiceFollow');
     expect(mockCam.recorders).toHaveLength(0);
   });
+
+  it('opens one paywall for a double tap on Record when the free trial is used up', async () => {
+    useAccess.setState({ usage: { voiceFollowSessionsUsed: LIMITS.freeVoiceFollowSessions } });
+    await openRecord('voice');
+    await act(async () => {
+      press('record-button');
+      press('record-button');
+    });
+    await advance(50);
+    expect(mockRouter.push.mock.calls.filter(([p]) => String(p).startsWith('/paywall'))).toHaveLength(1);
+    expect(mockCam.recorders).toHaveLength(0);
+  });
 });
 
 describe('Record: Voice Follow without speech permission', () => {
