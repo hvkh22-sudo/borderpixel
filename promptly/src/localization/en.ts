@@ -634,6 +634,7 @@ export const en = {
     remoteRecordHint: 'The Enter key starts and stops a take. Off by default so a stray press can’t end your take.',
     remoteSupported: 'Works with page-turner remotes and keyboards that send arrow, Page Up/Down, Space or Enter keys. Volume buttons and camera-shutter remotes are not supported.',
     remoteUnavailable: 'Remote control isn’t available on this device.',
+    saveFailed: 'Your settings couldn’t be saved, perhaps because the phone is out of space. Free up some storage. Promptly will keep trying.',
   },
   privacy: {
     title: 'Privacy & data',

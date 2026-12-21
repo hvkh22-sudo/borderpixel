@@ -647,6 +647,7 @@ export const fr: Strings = {
     remoteRecordHint: 'La touche Entrée démarre et arrête une prise. Désactivé par défaut, pour qu’un appui accidentel ne mette pas fin à votre prise.',
     remoteSupported: 'Fonctionne avec les télécommandes tourne-page et les claviers qui envoient les touches fléchées, Page préc./suiv., Espace ou Entrée. Les boutons de volume et les télécommandes de déclencheur photo ne sont pas pris en charge.',
     remoteUnavailable: 'La télécommande n’est pas disponible sur cet appareil.',
+    saveFailed: 'Vos réglages n’ont pas pu être enregistrés, peut-être faute d’espace sur le téléphone. Libérez de l’espace de stockage. Promptly continuera d’essayer.',
   },
   privacy: {
     title: 'Confidentialité et données',

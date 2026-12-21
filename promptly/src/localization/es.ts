@@ -645,6 +645,7 @@ export const es: Strings = {
     remoteRecordHint: 'La tecla Enter inicia y detiene una toma. Desactivado de forma predeterminada para que una pulsación accidental no termine tu toma.',
     remoteSupported: 'Funciona con controles para pasar páginas y teclados que envían flechas, Re Pág/Av Pág, Espacio o Enter. No se admiten los botones de volumen ni los disparadores de cámara.',
     remoteUnavailable: 'El control remoto no está disponible en este dispositivo.',
+    saveFailed: 'No se pudieron guardar tus ajustes, quizá porque el teléfono no tiene espacio. Libera algo de espacio. Promptly seguirá intentándolo.',
   },
   privacy: {
     title: 'Privacidad y datos',

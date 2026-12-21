@@ -2,11 +2,11 @@
  * never shown the free tier, settings survive the app going to the background, and orphaned
  * recordings are registered (never deleted). */
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react-native';
-import { AppState, Platform } from 'react-native';
+import { Alert, AppState, Platform } from 'react-native';
 
 import { FREE_ACCESS, PRODUCT_IDS, type CustomerInfoLike } from '../../features/monetization/entitlements';
 import { isRecordingActive } from '../../features/recording/orphanRecovery';
-import { currentLanguage, setLanguage } from '../../localization/i18n';
+import { currentLanguage, setLanguage, t } from '../../localization/i18n';
 import { useAccess } from '../../state/access';
 import { useSession } from '../../state/session';
 import { useSettings } from '../../state/settings';
@@ -330,6 +330,112 @@ describe('useBootstrap', () => {
     }
     await waitFor(() => expect(mockState.logged).toContainEqual(['storage', 'settings_save_failed', err]));
     expect(mockState.logged.filter((l) => l[1] === 'settings_save_failed')).toHaveLength(1);
+  });
+
+  // A full phone: the change must not be lost for the next launch (onboarding or AI consent
+  // reappearing). Retried by a timer and on background; the user is told once per failure streak.
+  describe('settings save that fails', () => {
+    const settle = () =>
+      act(async () => {
+        for (let i = 0; i < 10; i++) await Promise.resolve();
+      });
+    const background = () =>
+      act(async () => {
+        appStateListeners.forEach((l) => l('background'));
+      });
+    const advance = (ms: number) =>
+      act(async () => {
+        jest.advanceTimersByTime(ms);
+      });
+    let alertSpy: jest.SpyInstance;
+    beforeEach(() => {
+      alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+      alertSpy.mockRestore();
+    });
+
+    async function failingStart() {
+      const repos = await mockState.repos!;
+      const view = await renderHook(() => useBootstrap());
+      await waitFor(() => expect(view.result.current.ready).toBe(true));
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate'] });
+      const realSet = repos.kv.set.bind(repos.kv);
+      const err = new Error('database or disk is full');
+      const setSpy = jest.spyOn(repos.kv, 'set').mockRejectedValue(err);
+      await act(async () => {
+        useSettings.getState().set({ onboardingDone: true });
+      });
+      await advance(400);
+      await settle();
+      expect(setSpy).toHaveBeenCalledTimes(1);
+      return { repos, view, realSet, setSpy, err };
+    }
+    const saveFailedLogs = () => mockState.logged.filter((l) => l[1] === 'settings_save_failed');
+
+    it('retries by timer and on background until stored, telling the user once', async () => {
+      const { repos, realSet, setSpy, err } = await failingStart();
+      expect(alertSpy).toHaveBeenCalledTimes(1);
+      expect(alertSpy.mock.calls[0][0]).toBe(t('settings.saveFailed'));
+      expect(saveFailedLogs()).toEqual([['storage', 'settings_save_failed', err]]);
+
+      // The retry timer writes again.
+      await advance(5000);
+      await settle();
+      expect(setSpy).toHaveBeenCalledTimes(2);
+      // Going to the background writes again although no debounce is pending.
+      await background();
+      await settle();
+      expect(setSpy).toHaveBeenCalledTimes(3);
+      expect(alertSpy).toHaveBeenCalledTimes(1);
+      expect(saveFailedLogs()).toHaveLength(1);
+
+      // Space freed: the next retry stores the settings, and nothing more is written after that.
+      setSpy.mockImplementation(realSet);
+      await advance(60_000);
+      await settle();
+      expect((await repos.kv.get<{ onboardingDone?: boolean }>('settings.v1', {})).onboardingDone).toBe(true);
+      const calls = setSpy.mock.calls.length;
+      await advance(10 * 60_000);
+      await background();
+      await settle();
+      expect(setSpy).toHaveBeenCalledTimes(calls);
+      expect(alertSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('stores the settings when the app goes to the background once writing works again', async () => {
+      const { repos, realSet, setSpy } = await failingStart();
+      setSpy.mockImplementation(realSet);
+      await background();
+      await settle();
+      expect((await repos.kv.get<{ onboardingDone?: boolean }>('settings.v1', {})).onboardingDone).toBe(true);
+    });
+
+    it('starts a new streak after a successful save: logged and told again', async () => {
+      const { realSet, setSpy, err } = await failingStart();
+      setSpy.mockImplementation(realSet);
+      await advance(5000);
+      await settle();
+      setSpy.mockRejectedValue(err);
+      await act(async () => {
+        useSettings.getState().set({ onboardingDone: false });
+      });
+      await advance(400);
+      await settle();
+      expect(alertSpy).toHaveBeenCalledTimes(2);
+      expect(saveFailedLogs()).toHaveLength(2);
+    });
+
+    it('stops retrying after unmount', async () => {
+      const { view, setSpy } = await failingStart();
+      await act(async () => {
+        view.unmount();
+      });
+      await advance(10 * 60_000);
+      await settle();
+      expect(setSpy).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('logs a failed orphan recovery and still cleans exports', async () => {

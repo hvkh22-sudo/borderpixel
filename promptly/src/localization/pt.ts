@@ -643,6 +643,7 @@ export const pt: Strings = {
     remoteRecordHint: 'A tecla Enter inicia e para uma tomada. Fica desativado por padrão para que um toque acidental não encerre sua tomada.',
     remoteSupported: 'Funciona com passadores de slides e teclados que enviam setas, Page Up/Down, Espaço ou Enter. Botões de volume e controles de disparo da câmera não são compatíveis.',
     remoteUnavailable: 'O controle remoto não está disponível neste aparelho.',
+    saveFailed: 'Não foi possível salvar suas configurações, talvez por falta de espaço no telefone. Libere espaço. O Promptly continuará tentando.',
   },
   privacy: {
     title: 'Privacidade e dados',

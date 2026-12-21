@@ -645,6 +645,7 @@ export const de: Strings = {
     remoteRecordHint: 'Die Eingabetaste startet und beendet einen Take. Standardmäßig aus, damit ein versehentlicher Druck deinen Take nicht beendet.',
     remoteSupported: 'Funktioniert mit Blätter-Fernbedienungen und Tastaturen, die Pfeiltasten, Bild auf/ab, Leertaste oder Eingabetaste senden. Lautstärketasten und Kamera-Auslöser werden nicht unterstützt.',
     remoteUnavailable: 'Fernbedienung ist auf diesem Gerät nicht verfügbar.',
+    saveFailed: 'Deine Einstellungen konnten nicht gespeichert werden, vielleicht weil der Speicher des Telefons voll ist. Schaffe etwas Speicherplatz. Promptly versucht es weiter.',
   },
   privacy: {
     title: 'Datenschutz & Daten',

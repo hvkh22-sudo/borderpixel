@@ -12,11 +12,12 @@ import Constants from 'expo-constants';
 import { randomUUID } from 'expo-crypto';
 import { AppState, Platform } from 'react-native';
 
+import { notify } from '../components/notify';
 import { deriveAccess, FREE_ACCESS } from '../features/monetization/entitlements';
 import { loadFirstRun } from '../features/onboarding/firstRun';
 import { canonicalSpeechLocale, deviceSpeechLocale } from '../features/settings/speechLocales';
 import { isRecordingActive, recoverOrphanRecordings } from '../features/recording/orphanRecovery';
-import { preferredUiLanguage, setLanguage } from '../localization/i18n';
+import { preferredUiLanguage, setLanguage, t } from '../localization/i18n';
 import { localeIsRtl, syncLayoutDirectionOnMount } from '../localization/layoutDirection';
 import { setAnalyticsEnabled, setAnalyticsSink, track } from '../services/analytics';
 import { installAnalyticsTransport } from '../services/analyticsTransport';
@@ -36,6 +37,9 @@ import { toUsageCount, USAGE_KEY_PREFIX } from '../storage/repositories';
 
 const SETTINGS_KEY = 'settings.v1';
 export const USAGE_VF_KEY = `${USAGE_KEY_PREFIX}voiceFollowSessions`;
+// Retrying a failed settings save: 5 s, then doubling up to once a minute.
+const SETTINGS_RETRY_FIRST_MS = 5_000;
+const SETTINGS_RETRY_MAX_MS = 60_000;
 
 export function useBootstrap(): { ready: boolean; recovered: number } {
   const [ready, setReady] = useState(false);
@@ -46,6 +50,7 @@ export function useBootstrap(): { ready: boolean; recovered: number } {
     let unsubscribePurchases = () => {};
     let unsubscribeSettings = () => {};
     let flushSettings = () => {};
+    let stopSettingsTimers = () => {};
     // Analytics follow the setting whatever changes it (hydrate, the toggle, Delete all).
     const unsubscribeAnalytics = useSettings.subscribe((s) => setAnalyticsEnabled(s.analyticsEnabled));
     // No provider is configured in any build yet (founder decision): this is a no-op by default.
@@ -103,23 +108,57 @@ export function useBootstrap(): { ready: boolean; recovered: number } {
         useSpeakingRate.getState().hydrate(speakingRate);
         useFirstRun.getState().hydrate(firstRun);
 
-        // Persist settings on change (debounced).
+        // Persist settings on change (debounced). A failed write (phone full) keeps the settings
+        // dirty and is retried by a backed-off timer and on every flush, so a change made now is
+        // not lost at the next launch (onboarding or AI consent reappearing).
         let timer: ReturnType<typeof setTimeout> | null = null;
-        // Logged once: a full disk would otherwise push every other failure out of the log.
-        let saveFailureLogged = false;
-        const save = () => {
+        let retryTimer: ReturnType<typeof setTimeout> | null = null;
+        let retryDelay = SETTINGS_RETRY_FIRST_MS;
+        // Settings changes made vs. stored: dirty while `stored < changes`.
+        let changes = 0;
+        let stored = 0;
+        // Logged and told once per failure streak: a full disk would otherwise push every other
+        // failure out of the log and show the same notice again and again.
+        let failing = false;
+        const clearTimers = () => {
           if (timer) clearTimeout(timer);
+          if (retryTimer) clearTimeout(retryTimer);
           timer = null;
-          void r.kv.set(SETTINGS_KEY, persistableSettings(useSettings.getState())).catch((e: unknown) => {
-            if (saveFailureLogged) return;
-            saveFailureLogged = true;
-            logDiagnostic('storage', 'settings_save_failed', e);
-          });
+          retryTimer = null;
+        };
+        const save = () => {
+          clearTimers();
+          const upTo = changes;
+          r.kv.set(SETTINGS_KEY, persistableSettings(useSettings.getState())).then(
+            () => {
+              stored = Math.max(stored, upTo);
+              if (stored < changes) return;
+              failing = false;
+              retryDelay = SETTINGS_RETRY_FIRST_MS;
+              if (retryTimer) clearTimeout(retryTimer);
+              retryTimer = null;
+            },
+            (e: unknown) => {
+              // A newer save already stored this, or the app is gone: nothing to retry.
+              if (upTo <= stored || !alive) return;
+              if (!failing) {
+                failing = true;
+                logDiagnostic('storage', 'settings_save_failed', e);
+                notify(t('settings.saveFailed'));
+              }
+              // A pending debounce or retry writes the latest settings anyway.
+              if (timer || retryTimer) return;
+              retryTimer = setTimeout(save, retryDelay);
+              retryDelay = Math.min(retryDelay * 2, SETTINGS_RETRY_MAX_MS);
+            },
+          );
         };
         flushSettings = () => {
-          if (timer) save();
+          if (timer || stored < changes) save();
         };
+        stopSettingsTimers = clearTimers;
         unsubscribeSettings = useSettings.subscribe(() => {
+          changes += 1;
           if (timer) clearTimeout(timer);
           timer = setTimeout(save, 400);
         });
@@ -214,6 +253,7 @@ export function useBootstrap(): { ready: boolean; recovered: number } {
       alive = false;
       unsubscribePurchases();
       unsubscribeSettings();
+      stopSettingsTimers();
       unsubscribeAnalytics();
       stopAnalyticsTransport();
       appStateSub.remove();
