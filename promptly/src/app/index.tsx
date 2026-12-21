@@ -13,6 +13,7 @@ import { IconButton } from '../components/IconButton';
 import { Text } from '../components/Text';
 import { checklistView, type ChecklistStep } from '../features/onboarding/firstRun';
 import { FirstRunChecklist } from '../features/onboarding/FirstRunChecklist';
+import { hasUserContent } from '../features/scripts/content';
 import { sampleScriptFor } from '../features/scripts/sample';
 import { estimateSpeakingSeconds } from '../features/voice-follow/text';
 import { useFocusData } from '../hooks/useAsyncData';
@@ -46,7 +47,9 @@ export default function Home() {
   const firstRunHydrated = useFirstRun((s) => s.hydrated);
   const firstRunFlags = useFirstRun((s) => s.flags);
   const checklist = firstRunHydrated ? checklistView(firstRunFlags) : null;
-  const scriptCount = data?.scripts.length ?? 0;
+  // Only scripts with text or a typed title count as "written": a blank one the editor is about to
+  // discard (Create › Blank, then Back) may still be in this load, or left over from an earlier launch.
+  const scriptCount = data?.scripts.filter(hasUserContent).length ?? 0;
   const takeCount = data?.takes.length ?? 0;
   useEffect(() => {
     if (data && firstRunHydrated) useFirstRun.getState().reconcile({ scripts: scriptCount, takes: takeCount });

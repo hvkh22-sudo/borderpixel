@@ -126,6 +126,49 @@ describe('Home first-video checklist', () => {
     expect(firstRunSteps()).toEqual(['exported']);
   });
 
+  describe('reconcile counts only scripts with content (a blank one left untouched is not "written")', () => {
+    // Let the focus load and the reconcile effect run before reading the flags.
+    const settle = async () => {
+      await screen.findByText('Your first video in 3 steps');
+      await new Promise((r) => setTimeout(r, 20));
+    };
+
+    it('an empty untitled script (Create › Blank, then Back to Home) does not tick "Write"', async () => {
+      await mockRepos.scripts.create({ title: 'Untitled script', body: '' });
+      const Home = require('../index').default;
+      await renderScreen(<Home />);
+      await settle();
+      expect(screen.getByLabelText('Step 1 of 3: Write or paste, current step')).toBeTruthy();
+      expect(useFirstRun.getState().flags.firstScriptCreated).toBe(false);
+      expect((await persisted()).firstScriptCreated).toBe(false);
+    });
+
+    it('an empty script left over from an earlier launch (untitled in another language) does not tick "Write"', async () => {
+      const s = await mockRepos.scripts.create({ title: 'תסריט ללא שם', body: '   \n' });
+      await mockRepos.scripts.markOpened(s.id);
+      const Home = require('../index').default;
+      await renderScreen(<Home />);
+      await settle();
+      expect(useFirstRun.getState().flags.firstScriptCreated).toBe(false);
+      expect((await persisted()).firstScriptCreated).toBe(false);
+    });
+
+    it('a script with a body ticks "Write"', async () => {
+      await mockRepos.scripts.create({ title: 'Untitled script', body: '' });
+      await mockRepos.scripts.create({ title: 'Hello there.', body: 'Hello there.' });
+      const Home = require('../index').default;
+      await renderScreen(<Home />);
+      await waitFor(async () => expect((await persisted()).firstScriptCreated).toBe(true));
+    });
+
+    it('an empty script with a title the user typed ticks "Write"', async () => {
+      await mockRepos.scripts.create({ title: 'Launch day', body: '' });
+      const Home = require('../index').default;
+      await renderScreen(<Home />);
+      await waitFor(async () => expect((await persisted()).firstScriptCreated).toBe(true));
+    });
+  });
+
   it('reconcile marks pre-existing scripts and takes silently; only real-time completions are tracked', async () => {
     const s = await mockRepos.scripts.create({ title: 'Launch', body: 'We are live.' });
     await addTake(s.id);

@@ -32,6 +32,7 @@ import {
   undo,
   type VersionHistory,
 } from "../../features/ai-script-studio/studio";
+import { isAutoTitle } from "../../features/scripts/content";
 import { FitMeter } from "../../features/scripts/FitMeter";
 import { unfilledBlanks } from "../../features/scripts/templates";
 import { insertPause } from "../../features/teleprompter/marks";
@@ -42,7 +43,7 @@ import {
 import { announce, useAnnounce } from "../../hooks/useAnnounce";
 import { useKeyboardVisible } from "../../hooks/useKeyboardVisible";
 import { useSingleFlight } from "../../hooks/useSingleFlight";
-import { allTranslations, formatDuration, t } from "../../localization/i18n";
+import { formatDuration, t } from "../../localization/i18n";
 import {
   contentDirectionStyle,
   flipInRtl,
@@ -232,12 +233,8 @@ export default function Editor() {
             : 0;
           if (!alive) return;
           loadedOnce.current = true;
-          const untitled = t("common.untitled");
           // A blank script keeps the untitled text of the language it was created in.
-          autoTitle.current =
-            s.title === "" ||
-            allTranslations("common.untitled").includes(s.title) ||
-            s.title === deriveTitle(s.body, untitled);
+          autoTitle.current = isAutoTitle(s.title, s.body);
           // Only a script that was just made: never saved or reopened since it was created, not
           // starred, and with no takes. An older script the user emptied earlier is kept.
           const takesNow = s.body.trim() === ""
