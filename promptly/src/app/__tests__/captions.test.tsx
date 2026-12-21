@@ -69,6 +69,12 @@ jest.mock('expo-router', () => ({
 }));
 /** The cleanups of the screen's focus effects: calling them is what navigating away does. */
 const mockBlurs: (() => void)[] = [];
+// Generation can run for minutes: the screen stays awake only while it runs.
+jest.mock('expo-keep-awake', () => ({
+  activateKeepAwakeAsync: jest.fn(() => Promise.resolve()),
+  deactivateKeepAwake: jest.fn(() => Promise.resolve()),
+}));
+const keepAwake = () => jest.mocked(require('expo-keep-awake') as typeof import('expo-keep-awake'));
 
 beforeEach(async () => {
   mockRepos = await createRepos();
@@ -78,6 +84,8 @@ beforeEach(async () => {
   mockPlayer.play.mockClear();
   mockPlayer.pause.mockReset();
   mockBlurs.length = 0;
+  keepAwake().activateKeepAwakeAsync.mockClear();
+  keepAwake().deactivateKeepAwake.mockClear();
   mockBurnInOk = true;
   mockCaptionsOk = true;
   mockCaptionsForceOk = false;
@@ -586,6 +594,91 @@ describe('Captions editor', () => {
     await fireEvent.press(await screen.findByLabelText('Generate captions'));
     expect(await screen.findByText('Part of the take couldn’t be transcribed (0:49–1:39). Captions are missing there.')).toBeTruthy();
     expect(screen.getByText(/^Captions stop at 2:00\./)).toBeTruthy();
+  });
+});
+
+describe('Captions editor: keeps the screen awake while generating', () => {
+  /** A transcription that settles only when the test says so (and ignores Cancel unless told). */
+  function deferredTranscription() {
+    let settle!: { resolve: (v: unknown) => void; reject: (e: unknown) => void };
+    mockTranscribe.mockImplementation(() => new Promise((resolve, reject) => (settle = { resolve, reject })));
+    return () => settle;
+  }
+  const activeTag = () => keepAwake().activateKeepAwakeAsync.mock.calls[0]?.[0];
+
+  it('is not kept awake before Generate', async () => {
+    await setupTake();
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    await screen.findByLabelText('Generate captions');
+    expect(keepAwake().activateKeepAwakeAsync).not.toHaveBeenCalled();
+  });
+
+  it('stays awake from Generate until the captions are ready, then lets the screen lock again', async () => {
+    await setupTake();
+    const settle = deferredTranscription();
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    await fireEvent.press(await screen.findByLabelText('Generate captions'));
+    await waitFor(() => expect(mockTranscribe).toHaveBeenCalled());
+    expect(keepAwake().activateKeepAwakeAsync).toHaveBeenCalledTimes(1);
+    const tag = activeTag();
+    // A tag of its own, so the recorder's keep-awake (the default tag) is never released by this screen.
+    expect(typeof tag).toBe('string');
+    expect(tag).not.toBe('ExpoKeepAwakeDefaultTag');
+    expect(keepAwake().deactivateKeepAwake).not.toHaveBeenCalled();
+    await act(async () => settle().resolve(timedResult));
+    await screen.findByLabelText('Save captions');
+    expect(keepAwake().deactivateKeepAwake).toHaveBeenCalledWith(tag);
+  });
+
+  it('lets the screen lock again when generation fails', async () => {
+    await setupTake();
+    const settle = deferredTranscription();
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    await fireEvent.press(await screen.findByLabelText('Generate captions'));
+    await waitFor(() => expect(mockTranscribe).toHaveBeenCalled());
+    await act(async () => settle().reject(new Error('recognizer crashed')));
+    await screen.findByLabelText('Try again');
+    expect(keepAwake().deactivateKeepAwake).toHaveBeenCalledWith(activeTag());
+  });
+
+  it('lets the screen lock again when generation is cancelled', async () => {
+    await setupTake();
+    mockTranscribe.mockImplementation((_uri: string, _locale: string, opts: { signal: AbortSignal }) => {
+      const { TranscriptionError } = jest.requireActual('../../services/transcription');
+      return new Promise((_resolve, reject) => opts.signal.addEventListener('abort', () => reject(new TranscriptionError('cancelled'))));
+    });
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    await fireEvent.press(await screen.findByLabelText('Generate captions'));
+    await waitFor(() => expect(keepAwake().activateKeepAwakeAsync).toHaveBeenCalled());
+    await fireEvent.press(screen.getByLabelText('Cancel'));
+    expect(await screen.findByText('Caption generation was cancelled.')).toBeTruthy();
+    expect(keepAwake().deactivateKeepAwake).toHaveBeenCalledWith(activeTag());
+  });
+
+  it('lets the screen lock again when the editor closes mid-run, even before the run settles', async () => {
+    await setupTake();
+    deferredTranscription(); // never settles, not even on Cancel
+    const Captions = require('../captions/[id]').default;
+    const view = await renderScreen(<Captions />);
+    await fireEvent.press(await screen.findByLabelText('Generate captions'));
+    await waitFor(() => expect(keepAwake().activateKeepAwakeAsync).toHaveBeenCalled());
+    expect(keepAwake().deactivateKeepAwake).not.toHaveBeenCalled();
+    await view.unmount();
+    expect(keepAwake().deactivateKeepAwake).toHaveBeenCalledWith(activeTag());
+  });
+
+  it('keeps generating when the screen cannot be kept awake', async () => {
+    await setupTake();
+    keepAwake().activateKeepAwakeAsync.mockRejectedValueOnce(new Error('no current activity'));
+    mockTranscribe.mockResolvedValue(timedResult);
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    await fireEvent.press(await screen.findByLabelText('Generate captions'));
+    expect(await screen.findByLabelText('Save captions')).toBeTruthy();
   });
 });
 

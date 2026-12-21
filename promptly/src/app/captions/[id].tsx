@@ -1,8 +1,9 @@
 import { useEvent } from 'expo';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { HeaderHeightContext, usePreventRemove } from 'expo-router/react-navigation';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -245,6 +246,24 @@ export default function CaptionsEditor() {
     });
     return () => abortRef.current?.abort();
   }, [id]);
+
+  /**
+   * Generation can run for minutes (a long take is transcribed part by part on Android), and an
+   * auto-lock (30 s in Low Power Mode) would suspend the app and fail the run. The screen stays
+   * awake only while it runs: finishing, failing or cancelling leaves 'working', and closing the
+   * screen runs the cleanup even if the run has not settled yet. A tag of its own, so the
+   * recorder's keep-awake is never released from here.
+   */
+  const keepAwakeTag = `captions-${useId()}`;
+  const working = phase === 'working';
+  useEffect(() => {
+    if (!working) return;
+    // Not being able to keep the screen on must not stop the captions.
+    activateKeepAwakeAsync(keepAwakeTag).catch((e: unknown) => logDiagnostic('transcription', 'keep_awake_failed', e));
+    return () => {
+      deactivateKeepAwake(keepAwakeTag).catch(() => {});
+    };
+  }, [working, keepAwakeTag]);
 
   const generatingRef = useRef(false);
   /** Captions finished while the app was in the background: saved once they are on screen. */
