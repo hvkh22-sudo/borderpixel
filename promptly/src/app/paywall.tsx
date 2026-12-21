@@ -116,6 +116,12 @@ export default function Paywall() {
   }
   if (packages?.lifetime && plan.showLifetime)
     options.push({ key: 'lifetime', pkg: packages.lifetime, label: t('paywall.lifetime'), price: t('paywall.once', { price: packages.lifetime.product.priceString }) });
+  // Packages loaded but none of them is a plan this user can buy (a subscriber whose offering has no
+  // Lifetime package): say purchases are unavailable and offer Retry, as for an empty offering.
+  const nothingToOffer = !!packages && options.length === 0 && (plan.showSubscriptions || plan.showLifetime);
+  const unavailable = loadFailed || nothingToOffer;
+  // The cancel-the-subscription warning is about buying Lifetime: only while Lifetime is offered.
+  const showNotice = !!plan.noticeKey && (plan.noticeKey !== 'paywall.notice.cancelSubAfterLifetime' || options.some((o) => o.key === 'lifetime'));
   // The offering may lack the preferred plan: fall back to the first available one so Subscribe always works.
   const selected: PlanKey = options.some((o) => o.key === preferred) ? preferred : (options[0]?.key ?? preferred);
 
@@ -277,14 +283,14 @@ export default function Paywall() {
           </Text>
         ) : null}
 
-        {plan.noticeKey ? (
+        {showNotice ? (
           <Text variant="callout" color={colors.warning}>
             {t(plan.noticeKey as TKey)}
           </Text>
         ) : null}
 
         {!packages && !loadFailed ? <ActivityIndicator color={colors.primary} accessibilityLabel={t('common.loading')} /> : null}
-        {loadFailed ? (
+        {unavailable ? (
           <>
             <Text testID="paywall-unavailable" muted center>
               {t('paywall.unavailable')}
