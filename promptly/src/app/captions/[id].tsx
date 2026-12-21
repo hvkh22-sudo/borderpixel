@@ -11,7 +11,6 @@ import {
   FlatList,
   KeyboardAvoidingView,
   Linking,
-  Platform,
   Pressable,
   StyleSheet,
   TextInput,
@@ -75,7 +74,7 @@ import { support } from '../../services/deviceSupport';
 import { logDiagnostic } from '../../services/diagnosticsLog';
 import { getRepositories } from '../../services/db';
 import { recordingFile } from '../../services/files';
-import { ensureSpeechPermission } from '../../services/speechEngine';
+import { ensureSpeechPermission, speechPermissionDeniedKey } from '../../services/speechEngine';
 import { TranscriptionError, transcribeRecording } from '../../services/transcription';
 import { useSettings } from '../../state/settings';
 import type { Recording } from '../../storage/repositories';
@@ -102,12 +101,7 @@ function formatSeconds(ms: number): string {
 /** Re-read while the screen is open: the recognizer can report unavailable for a while (useRecheckUntil). */
 const captionsSettled = () => recognizerSettled(support.captions());
 
-/**
- * The speech permission is RECORD_AUDIO alone on Android ("Microphone" in Settings); on iOS it is
- * denied when either the microphone or Speech Recognition is off. The copy names what to allow.
- */
-const permissionDeniedKey = () =>
-  Platform.OS === 'android' ? 'captions.errors.permission_denied_android' : 'captions.errors.permission_denied';
+const permissionDeniedKey = () => speechPermissionDeniedKey('captions');
 
 /** No sound to caption: transcribing again cannot help, so no Retry is offered for these. */
 const NO_AUDIO_KEYS: readonly string[] = ['captions.errors.no_audio', 'captions.errors.no_audio_restorable'];

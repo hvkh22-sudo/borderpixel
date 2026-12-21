@@ -390,6 +390,7 @@ export const es: Strings = {
     voiceLost: 'Se perdió la posición: toca una línea para saltar',
     voiceError: 'El Seguimiento de voz se detuvo en esta toma. Desplaza a mano para continuar.',
     voicePermission: 'El Seguimiento de voz necesita acceso al reconocimiento de voz y al micrófono. Permítelos en Configuración o desplaza a mano.',
+    voicePermissionAndroid: 'El Seguimiento de voz necesita acceso al micrófono. Permítelo en Configuración o desplaza a mano.',
     voiceLanguage: 'El Seguimiento de voz no puede usar este idioma de voz en este dispositivo. Elige otro en {settings} > {speechLanguage} o desplaza a mano.',
     voiceServiceNotAllowed: 'El Seguimiento de voz no puede usar el reconocimiento de voz en este dispositivo. Activa el Dictado en Configuración y comprueba que Tiempo de uso no lo restrinja, o desplaza a mano.',
     voiceAudioStopped: 'El Seguimiento de voz se detuvo y el sonido ya no se está grabando. Detén la toma y vuelve a grabar para conservar tu voz.',

@@ -40,7 +40,7 @@ import { getRepositories } from '../../services/db';
 import { support } from '../../services/deviceSupport';
 import { logDiagnostic } from '../../services/diagnosticsLog';
 import { whenMicReleased } from '../../services/micCheck';
-import { ensureSpeechPermission } from '../../services/speechEngine';
+import { ensureSpeechPermission, speechPermissionDeniedKey } from '../../services/speechEngine';
 import { useAccess } from '../../state/access';
 import { useFirstRun } from '../../state/firstRun';
 import { useSettings, type ScrollMode } from '../../state/settings';
@@ -175,7 +175,7 @@ export default function Prepare() {
       // Ask for speech recognition here, not over the live take (the record screen asks only if
       // this was skipped). Refused: Voice Follow cannot work, so say so before opening the camera.
       if (mode === 'voice' && !(await ensureSpeechPermission().catch(() => false))) {
-        Alert.alert(t('prepare.modeVoice'), t('record.voicePermission'), [
+        Alert.alert(t('prepare.modeVoice'), t(speechPermissionDeniedKey('voiceFollow')), [
           { text: t('common.openSettings'), onPress: () => void Linking.openSettings() },
           {
             text: t('prepare.useTimed'),

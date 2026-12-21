@@ -62,6 +62,7 @@ import { logDiagnostic } from '../../services/diagnosticsLog';
 import { useDiagnosticsOverrides } from '../../services/diagnosticsOverrides';
 import { availableBytes } from '../../services/files';
 import { PromptlyMedia } from '../../services/nativeMedia';
+import { speechPermissionDeniedKey } from '../../services/speechEngine';
 import { useAccess } from '../../state/access';
 import { useSettings, type ScrollMode } from '../../state/settings';
 import { useDurationWpm, useSpeakingRate } from '../../state/speakingRate';
@@ -454,7 +455,7 @@ export default function RecordScreen() {
         : vf.snapshot.status === 'lost'
           ? t('record.voiceLost')
           : vfPermissionDenied
-            ? t('record.voicePermission')
+            ? t(speechPermissionDeniedKey('voiceFollow'))
             : vf.snapshot.status === 'error' && vf.snapshot.error === 'language-not-supported'
               ? // The recognizer has no model for the speech language (iOS: not an exact supported locale).
                 t('record.voiceLanguage', { settings: t('settings.title'), speechLanguage: t('settings.speechLanguage') })

@@ -390,6 +390,7 @@ export const de: Strings = {
     voiceLost: 'Faden verloren? Tippe auf eine Zeile, um dorthin zu springen',
     voiceError: 'Stimm-Tracking ist für diesen Take ausgefallen. Scrolle von Hand weiter.',
     voicePermission: 'Stimm-Tracking braucht Zugriff auf Spracherkennung und Mikrofon. Erlaube beides in den Einstellungen oder scrolle von Hand.',
+    voicePermissionAndroid: 'Stimm-Tracking braucht Zugriff auf das Mikrofon. Erlaube ihn in den Einstellungen oder scrolle von Hand.',
     voiceLanguage: 'Stimm-Tracking kann diese Sprache auf diesem Gerät nicht verwenden. Wähle eine andere unter {settings} > {speechLanguage} oder scrolle von Hand.',
     voiceServiceNotAllowed: 'Stimm-Tracking kann die Spracherkennung auf diesem Gerät nicht nutzen. Aktiviere die Diktierfunktion in den Einstellungen und prüfe, dass Bildschirmzeit sie nicht einschränkt, oder scrolle von Hand.',
     voiceAudioStopped: 'Stimm-Tracking ist ausgefallen, und der Ton wird nicht mehr aufgenommen. Stoppe und nimm neu auf, damit deine Stimme erhalten bleibt.',

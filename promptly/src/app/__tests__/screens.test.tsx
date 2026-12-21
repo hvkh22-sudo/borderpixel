@@ -3,7 +3,7 @@
  */
 /* Render smoke tests for the main screens with real storage (node:sqlite). */
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { Alert, Linking } from 'react-native';
+import { Alert, Linking, Platform } from 'react-native';
 
 import { useSettings } from '../../state/settings';
 import { SPEAKING_RATE_KEY, useSpeakingRate } from '../../state/speakingRate';
@@ -252,7 +252,14 @@ describe('Prepare', () => {
     expect(mockPush).toHaveBeenCalledWith(`/record/${s.id}?mode=voice`);
   });
 
-  it('speech recognition blocked: says so before opening the camera and offers Settings or Timed scrolling', async () => {
+  // Android's speech permission is RECORD_AUDIO alone: there is no speech recognition setting to name.
+  it.each([
+    ['ios', 'Voice Follow needs speech recognition and microphone access. Allow them in Settings, or scroll by hand.'],
+    ['android', 'Voice Follow needs microphone access. Allow it in Settings, or scroll by hand.'],
+  ] as const)('%s, speech recognition blocked: says so before opening the camera and offers Settings or Timed scrolling', async (os, copy) => {
+    const platform = jest.replaceProperty(Platform, 'OS', os);
+    // Supported whatever the platform facts say (Android also needs the native media module).
+    const vfSupport = jest.spyOn(require('../../services/deviceSupport').support, 'voiceFollow').mockReturnValue({ ok: true });
     const { ExpoSpeechRecognitionModule } = require('expo-speech-recognition');
     const perms = jest.spyOn(ExpoSpeechRecognitionModule, 'getPermissionsAsync').mockResolvedValue({ granted: false, canAskAgain: false });
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
@@ -268,7 +275,7 @@ describe('Prepare', () => {
       expect(mockPush).not.toHaveBeenCalledWith(`/record/${s.id}?mode=voice`);
       const [title, message, buttons] = alert.mock.calls[0]!;
       expect(title).toBe('Voice Follow');
-      expect(message).toBe('Voice Follow needs speech recognition and microphone access. Allow them in Settings, or scroll by hand.');
+      expect(message).toBe(copy);
       const byText = (text: string) => buttons!.find((b) => b.text === text)!;
       expect(buttons!.map((b) => b.text)).toEqual(['Open Settings', 'Use Timed scrolling', 'Cancel']);
       await act(async () => byText('Open Settings').onPress!());
@@ -281,6 +288,8 @@ describe('Prepare', () => {
       perms.mockRestore();
       alert.mockRestore();
       openSettings.mockRestore();
+      platform.restore();
+      vfSupport.mockRestore();
     }
   });
 

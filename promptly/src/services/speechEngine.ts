@@ -21,6 +21,7 @@ import { Platform } from 'react-native';
 
 import { type AudioTiming, serializeAudioTiming, withSegment } from '../features/recording/audioTiming';
 import type { PersistedAudio, SpeechEngine, SpeechErrorCode, SpeechStartOptions } from '../features/voice-follow/voiceFollowController';
+import type { TKey } from '../localization/i18n';
 import { track } from './analytics';
 
 /** Writes text to a file URI (replaced in tests). Best effort: a failure only loses the timing file. */
@@ -270,6 +271,21 @@ export async function ensureSpeechPermission(): Promise<boolean> {
   const res = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
   track({ name: 'permission_result', permission: 'speech', granted: res.granted });
   return res.granted;
+}
+
+const PERMISSION_DENIED_KEYS = {
+  voiceFollow: { other: 'record.voicePermission', android: 'record.voicePermissionAndroid' },
+  captions: { other: 'captions.errors.permission_denied', android: 'captions.errors.permission_denied_android' },
+} as const satisfies Record<string, { other: TKey; android: TKey }>;
+
+/**
+ * Copy for a refused speech permission. On Android it is RECORD_AUDIO alone ("Microphone" in
+ * Settings; there is no speech recognition permission); on iOS it is denied when either the
+ * microphone or Speech Recognition is off. The copy names what to allow.
+ */
+export function speechPermissionDeniedKey(feature: keyof typeof PERMISSION_DENIED_KEYS, os: string = Platform.OS): TKey {
+  const keys = PERMISSION_DENIED_KEYS[feature];
+  return os === 'android' ? keys.android : keys.other;
 }
 
 /**

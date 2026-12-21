@@ -1,7 +1,7 @@
 /* Session bookkeeping of ExpoSpeechEngine over a fake recognizer module. */
 import { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
 
-import { ExpoSpeechEngine, persistOptions, wantsOnDeviceRecognition } from '../speechEngine';
+import { ExpoSpeechEngine, persistOptions, speechPermissionDeniedKey, wantsOnDeviceRecognition } from '../speechEngine';
 
 const mockListeners = new Map<string, Set<(e: unknown) => void>>();
 
@@ -274,5 +274,15 @@ describe('ensureSpeechPermission funnel event', () => {
     await ensureSpeechPermission();
     expect(mod.requestPermissionsAsync).not.toHaveBeenCalled();
     expect(results()).toEqual([]);
+  });
+});
+
+describe('speechPermissionDeniedKey', () => {
+  // Android's speech permission is RECORD_AUDIO alone: the copy must not name a speech recognition setting.
+  it('names only the microphone on Android, and both permissions elsewhere', () => {
+    expect(speechPermissionDeniedKey('voiceFollow', 'android')).toBe('record.voicePermissionAndroid');
+    expect(speechPermissionDeniedKey('voiceFollow', 'ios')).toBe('record.voicePermission');
+    expect(speechPermissionDeniedKey('captions', 'android')).toBe('captions.errors.permission_denied_android');
+    expect(speechPermissionDeniedKey('captions', 'ios')).toBe('captions.errors.permission_denied');
   });
 });

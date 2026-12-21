@@ -1237,6 +1237,7 @@ describe('Record: Voice Follow (iOS)', () => {
 
 describe('Record: Voice Follow without speech permission', () => {
   const VF_PERMISSION = 'Voice Follow needs speech recognition and microphone access. Allow them in Settings, or scroll by hand.';
+  const VF_PERMISSION_ANDROID = 'Voice Follow needs microphone access. Allow it in Settings, or scroll by hand.';
   const VF_STOPPED = 'Voice Follow stopped for this take. Scroll by hand to keep going.';
 
   it('iOS, denied once (cannot ask again): says the permission is off and offers Settings, not the generic stop', async () => {
@@ -1249,6 +1250,25 @@ describe('Record: Voice Follow without speech permission', () => {
     expect(screen.queryByText(VF_STOPPED)).toBeNull();
     expect(mockSpeech.start).not.toHaveBeenCalled();
     // The take goes on with manual scrolling.
+    expect(recorder().stopCalls).toBe(0);
+    await press('record-vf-permission-settings');
+    expect(openSettings).toHaveBeenCalled();
+    await press('record-button');
+    await advance(500);
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
+  });
+
+  // Android's speech permission is RECORD_AUDIO alone ("Microphone" in Settings): no speech recognition setting to name.
+  it('Android, denied once (cannot ask again): names only the microphone and offers Settings', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
+    mockSpeech.perm = { granted: false, canAskAgain: false };
+    await openRecord('voice');
+    await startTake();
+    expect(await screen.findByText(VF_PERMISSION_ANDROID)).toBeTruthy();
+    expect(screen.queryByText(VF_PERMISSION)).toBeNull();
+    expect(screen.queryByText(VF_STOPPED)).toBeNull();
+    expect(mockSpeech.start).not.toHaveBeenCalled();
     expect(recorder().stopCalls).toBe(0);
     await press('record-vf-permission-settings');
     expect(openSettings).toHaveBeenCalled();

@@ -375,6 +375,7 @@ export const en = {
     voiceLost: 'Lost your place — tap a line to jump',
     voiceError: 'Voice Follow stopped for this take. Scroll by hand to keep going.',
     voicePermission: 'Voice Follow needs speech recognition and microphone access. Allow them in Settings, or scroll by hand.',
+    voicePermissionAndroid: 'Voice Follow needs microphone access. Allow it in Settings, or scroll by hand.',
     voiceLanguage: 'Voice Follow can’t use this speech language on this device. Choose another in {settings} > {speechLanguage}, or scroll by hand.',
     voiceServiceNotAllowed: 'Voice Follow can’t use speech recognition on this device. Turn on Dictation in Settings and make sure Screen Time doesn’t restrict it, or scroll by hand.',
     voiceAudioStopped: 'Voice Follow stopped, and sound is no longer being recorded. Stop and record again to keep your voice.',

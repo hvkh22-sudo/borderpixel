@@ -392,6 +392,7 @@ export const fr: Strings = {
     voiceLost: 'Position perdue — touchez une ligne pour y aller',
     voiceError: 'Le Suivi vocal s’est arrêté pour cette prise. Faites défiler à la main pour continuer.',
     voicePermission: 'Le Suivi vocal a besoin de la reconnaissance vocale et du micro. Autorisez-les dans les réglages, ou faites défiler à la main.',
+    voicePermissionAndroid: 'Le Suivi vocal a besoin du micro. Autorisez-le dans les réglages, ou faites défiler à la main.',
     voiceLanguage: 'Le Suivi vocal ne peut pas utiliser cette langue sur cet appareil. Choisissez-en une autre dans {settings} > {speechLanguage}, ou faites défiler à la main.',
     voiceServiceNotAllowed: 'Le Suivi vocal ne peut pas utiliser la reconnaissance vocale sur cet appareil. Activez la dictée dans les réglages et vérifiez que Temps d’écran ne la limite pas, ou faites défiler à la main.',
     voiceAudioStopped: 'Le Suivi vocal s’est arrêté et le son n’est plus enregistré. Arrêtez et refaites la prise pour garder votre voix.',

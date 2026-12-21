@@ -388,6 +388,7 @@ export const pt: Strings = {
     voiceLost: 'Perdeu onde estava? Toque em uma linha para pular',
     voiceError: 'A Rolagem por voz parou nesta tomada. Role com o dedo para continuar.',
     voicePermission: 'A Rolagem por voz precisa de acesso ao reconhecimento de fala e ao microfone. Permita nos Ajustes ou role com o dedo.',
+    voicePermissionAndroid: 'A Rolagem por voz precisa de acesso ao microfone. Permita nos Ajustes ou role com o dedo.',
     voiceLanguage: 'A Rolagem por voz não pode usar este idioma da fala neste aparelho. Escolha outro em {settings} > {speechLanguage} ou role com o dedo.',
     voiceServiceNotAllowed: 'A Rolagem por voz não pode usar o reconhecimento de fala neste aparelho. Ative o Ditado nos Ajustes e confira se o Tempo de Uso não o restringe, ou role com o dedo.',
     voiceAudioStopped: 'A Rolagem por voz parou e o som não está mais sendo gravado. Pare e grave de novo para manter sua voz.',
