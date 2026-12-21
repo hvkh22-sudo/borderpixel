@@ -144,6 +144,58 @@ describe('Captions editor', () => {
     alert.mockRestore();
   });
 
+  it('saves once and goes back once for a double tap on Save (not one screen too far)', async () => {
+    await setupTake();
+    mockTranscribe.mockResolvedValue(timedResult);
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    await fireEvent.press(await screen.findByLabelText('Generate captions'));
+    const saveButton = await screen.findByLabelText('Save captions');
+    let finish!: () => void;
+    const real = mockRepos.recordings.saveCaptions.bind(mockRepos.recordings);
+    const saveCaptions = jest
+      .spyOn(mockRepos.recordings, 'saveCaptions')
+      .mockImplementation((...a: Parameters<typeof real>) => new Promise<void>((r) => (finish = r)).then(() => real(...a)));
+    const router = require('expo-router').router;
+    router.back.mockClear();
+    await act(async () => {
+      fireEvent.press(saveButton);
+      fireEvent.press(saveButton);
+    });
+    await waitFor(() => expect(saveCaptions).toHaveBeenCalled());
+    await act(async () => finish());
+    await waitFor(() => expect(router.back).toHaveBeenCalled());
+    expect(saveCaptions).toHaveBeenCalledTimes(1);
+    expect(router.back).toHaveBeenCalledTimes(1);
+    saveCaptions.mockRestore();
+  });
+
+  it('lets Save be tapped again after a failed save, and then goes back', async () => {
+    const { Alert } = require('react-native');
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const r = await setupTake();
+    mockTranscribe.mockResolvedValue(timedResult);
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    await fireEvent.press(await screen.findByLabelText('Generate captions'));
+    await screen.findByLabelText('Save captions');
+    const saveCaptions = jest.spyOn(mockRepos.recordings, 'saveCaptions').mockRejectedValueOnce(new Error('SQLITE_FULL'));
+    const router = require('expo-router').router;
+    router.back.mockClear();
+    await fireEvent.press(screen.getByLabelText('Save captions'));
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('Your captions couldn’t be saved. Free up some storage and try again.'));
+    expect(router.back).not.toHaveBeenCalled();
+    // Past the double-tap hold, the next tap saves for real.
+    const { SINGLE_FLIGHT_HOLD_MS } = require('../../hooks/useSingleFlight');
+    await act(() => new Promise((done) => setTimeout(done, SINGLE_FLIGHT_HOLD_MS + 50)));
+    await fireEvent.press(screen.getByLabelText('Save captions'));
+    await waitFor(() => expect(router.back).toHaveBeenCalledTimes(1));
+    expect(saveCaptions).toHaveBeenCalledTimes(2);
+    expect((await mockRepos.recordings.get(r.id))?.cues?.length).toBeGreaterThan(0);
+    saveCaptions.mockRestore();
+    alert.mockRestore();
+  });
+
   it('offers Open Settings when speech recognition was denied for good', async () => {
     await setupTake();
     const speech = jest.requireMock('expo-speech-recognition').ExpoSpeechRecognitionModule;

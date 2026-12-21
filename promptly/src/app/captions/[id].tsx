@@ -48,6 +48,7 @@ import {
 } from '../../features/captions/captions';
 import { CAPTION_STYLES, type CaptionPosition, type CaptionStyleId } from '../../features/captions/captionStyles';
 import { announce, useAnnounce } from '../../hooks/useAnnounce';
+import { useSingleFlight } from '../../hooks/useSingleFlight';
 import { formatClock, formatDecimal, t } from '../../localization/i18n';
 import { contentDirectionStyle, flipInRtl } from '../../localization/layoutDirection';
 import { track } from '../../services/analytics';
@@ -251,6 +252,8 @@ export default function CaptionsEditor() {
       return false;
     }
   };
+  /** One save per tap: a double tap would otherwise go back twice and also close the Take screen. */
+  const once = useSingleFlight();
   const save = async () => {
     if (!(await persist())) return;
     router.back();
@@ -633,7 +636,7 @@ export default function CaptionsEditor() {
       {phase === 'ready' ? (
         <View style={[styles.footer, styles.footerRow, { borderTopColor: colors.border }]}>
           <IconButton testID="captions-undo" icon="arrow-undo" iconStyle={flipInRtl()} label={t('captions.undo')} disabled={history.past.length === 0} onPress={undo} />
-          <Button testID="captions-save" label={t('captions.save')} onPress={save} style={styles.flex} />
+          <Button testID="captions-save" label={t('captions.save')} onPress={() => once(save, 'save_captions')()} style={styles.flex} />
         </View>
       ) : null}
     </View>
