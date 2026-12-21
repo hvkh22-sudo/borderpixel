@@ -683,16 +683,58 @@ describe('Record: large text and landscape (B86)', () => {
     expect(insideOf(screen.getByTestId('record-footnote') as unknown as Host, box)).toBe(false);
   });
 
-  it('in portrait the controls row fits a 360 pt window', async () => {
-    mockDims = { width: 360, height: 780, scale: 3, fontScale: 2 };
-    await openRecord('timed');
+  /* The fixed 120 + 82 + 120 pt row plus 24 pt padding did not fit 360 / 375 pt phones: the speed
+     group overflowed under the record button (a later sibling), so taps on "+" stopped the take.
+     Jest has no layout, so check the styles that guarantee it: flexible side slots, a record button
+     that never shrinks, and side groups (estimated by the layout helper) that fit the slot left. */
+  it.each([
+    ['timed', 320, 1],
+    ['timed', 360, 1],
+    ['timed', 360, 1.8],
+    ['timed', 375, 1.3],
+    ['timed', 360, 3.12],
+    ['manual', 360, 1.8],
+    ['voice', 320, 1.8],
+  ] as const)('in portrait (%s) the controls row fits a %d pt window at font scale %d without covering the record button', async (mode, width, fontScale) => {
+    const { RECORD_BUTTON_SIZE, WPM_CAPTION_MAX_SCALE, recordControlsLayout, sideGroupWidth } =
+      jest.requireActual('../../features/recording/controlsLayout');
+    mockDims = { width, height: 780, scale: 3, fontScale };
+    await openRecord(mode);
     const box = controlsBox();
     const row = flat(box);
     expect(row.flexDirection).toBe('row');
+    const record = flat(recordButton());
+    expect(record.width).toBe(RECORD_BUTTON_SIZE);
+    expect(record.flexShrink).toBe(0);
     const sides = box.children.filter((c): c is Host => typeof c !== 'string' && c !== (recordButton() as unknown as Host));
     expect(sides).toHaveLength(2);
-    const fixed = sides.reduce((sum, c) => sum + (flat(c).width as number), 0) + (flat(recordButton()).width as number);
-    expect(fixed).toBeLessThanOrEqual(360);
+    for (const side of sides) {
+      const s = flat(side);
+      // Equal flexible slots, no fixed width that could overflow the row.
+      expect(s.width).toBeUndefined();
+      expect(s.flex).toBe(1);
+      expect(s.minWidth).toBe(0);
+    }
+    const pad = (row.paddingHorizontal as number) ?? 0;
+    const gap = (row.gap as number) ?? 0;
+    const slot = (width - 2 * pad - 2 * gap - (record.width as number)) / 2;
+    const layout = recordControlsLayout({ width, fontScale, landscape: false });
+    expect(slot).toBeCloseTo(layout.slotWidth);
+    const right = mode === 'timed' ? 'playback' : 'restart';
+    expect(sideGroupWidth(right, layout)).toBeLessThanOrEqual(slot);
+    if (mode === 'timed') {
+      expect(sideGroupWidth('speed', layout)).toBeLessThanOrEqual(slot);
+      const caption = screen.getByTestId('record-wpm');
+      expect(caption.props.maxFontSizeMultiplier).toBeLessThanOrEqual(WPM_CAPTION_MAX_SCALE);
+      // The render follows the helper: stacked (value above - +) when the row would not fit.
+      expect(flat(screen.getByTestId('record-speed')).flexDirection ?? 'column').toBe(layout.stackWpm ? 'column' : 'row');
+      // Speed buttons keep their names and 48 pt targets.
+      for (const label of ['Scroll slower', 'Scroll faster']) {
+        expect(flat(screen.getByLabelText(label))).toMatchObject({ width: touchTarget, height: touchTarget });
+      }
+    } else {
+      expect(screen.queryByTestId('record-speed')).toBeNull();
+    }
   });
 
   function insideOf(el: Host, ancestor: Host): boolean {

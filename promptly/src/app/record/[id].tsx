@@ -23,6 +23,7 @@ import { IconButton } from '../../components/IconButton';
 import { Text } from '../../components/Text';
 import { checkFeature, LIMITS } from '../../features/monetization/entitlements';
 import { FirstTakeTip } from '../../features/onboarding/FirstTakeTip';
+import { LANDSCAPE_CONTROLS_WIDTH, RECORD_BUTTON_SIZE, recordControlsLayout, STACK_GAP, WPM_CAPTION_MAX_SCALE } from '../../features/recording/controlsLayout';
 import { SafeZoneGuide } from '../../features/recording/SafeZoneGuide';
 import { usesSeparateAudio } from '../../features/platform/audioStrategy';
 import { targetResolution } from '../../features/recording/presets';
@@ -97,8 +98,10 @@ export default function RecordScreen() {
   /** Timed: how far the prompter has scrolled in this take, for the remaining-time readout (B114). */
   const [timedProgress, setTimedProgress] = useState<TimedProgress>(unknownTimedProgress);
   const paceWpm = useDurationWpm();
-  const { width: winW, height: winH } = useWindowDimensions();
+  const { width: winW, height: winH, fontScale } = useWindowDimensions();
   const landscape = winW > winH;
+  // Side groups that fit beside the record button at any text size (taps on "+" used to stop the take).
+  const controlsLayout = recordControlsLayout({ width: winW, fontScale, landscape });
 
   const mode: ScrollMode = modeParam ?? prompter.mode;
   const voice = mode === 'voice';
@@ -590,6 +593,19 @@ export default function RecordScreen() {
       : !isBusy(state.status) && cameraSettings.orientation === 'portrait' && landscape
         ? t('record.rotatePortrait')
         : null;
+  const speedValue = (
+    <Text
+      testID="record-wpm"
+      variant="caption"
+      color="#fff"
+      center
+      maxFontSizeMultiplier={WPM_CAPTION_MAX_SCALE}
+      style={[styles.tabular, { minWidth: controlsLayout.captionWidth }]}
+      accessibilityLabel={t('prepare.wpm', { n: wpm })}
+    >
+      {wpm}
+    </Text>
+  );
   const footnote =
     state.status === 'finalizing' || state.status === 'stopping' ? (
       <View testID="record-footnote" style={styles.scrim}>
@@ -795,16 +811,23 @@ export default function RecordScreen() {
         </View>
 
         {/* Controls: bottom row in portrait, trailing column in landscape. */}
-        <View style={landscape ? styles.controlsLandscape : styles.controls}>
-          <View style={styles.sideControls}>
+        <View
+          style={
+            landscape
+              ? styles.controlsLandscape
+              : [styles.controls, { paddingHorizontal: controlsLayout.paddingHorizontal, gap: controlsLayout.gap }]
+          }
+        >
+          <View style={landscape ? styles.sideControlsLandscape : styles.sideControls}>
             {mode === 'timed' ? (
-              <>
-                <IconButton icon="remove" label={t('record.slower')} color="#fff" background="rgba(0,0,0,0.35)" onPress={() => changeWpm(-10)} />
-                <Text variant="caption" color="#fff" style={styles.tabular} accessibilityLabel={t('prepare.wpm', { n: wpm })}>
-                  {wpm}
-                </Text>
-                <IconButton icon="add" label={t('record.faster')} color="#fff" background="rgba(0,0,0,0.35)" onPress={() => changeWpm(10)} />
-              </>
+              <View testID="record-speed" style={controlsLayout.stackWpm ? styles.speedStacked : styles.speedRow}>
+                {controlsLayout.stackWpm ? speedValue : null}
+                <View style={styles.speedRow}>
+                  <IconButton icon="remove" label={t('record.slower')} color="#fff" background="rgba(0,0,0,0.35)" onPress={() => changeWpm(-10)} />
+                  {controlsLayout.stackWpm ? null : speedValue}
+                  <IconButton icon="add" label={t('record.faster')} color="#fff" background="rgba(0,0,0,0.35)" onPress={() => changeWpm(10)} />
+                </View>
+              </View>
             ) : null}
           </View>
 
@@ -822,7 +845,7 @@ export default function RecordScreen() {
             <View style={[styles.recordInner, recording && styles.recordInnerActive]} />
           </Pressable>
 
-          <View style={styles.sideControls}>
+          <View style={landscape ? styles.sideControlsLandscape : styles.sideControls}>
             {mode === 'timed' ? (
               <IconButton
                 icon={playing ? 'pause' : 'play'}
@@ -883,10 +906,24 @@ const styles = StyleSheet.create({
   // Texts on the live camera: dark enough that ink200 and amber500 keep 4.5:1 over a white scene.
   scrim: { alignSelf: 'center', maxWidth: '100%', backgroundColor: 'rgba(0,0,0,0.75)', paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radius.md, marginHorizontal: spacing.md },
   notice: { marginHorizontal: spacing.lg, padding: spacing.md, gap: spacing.sm, borderRadius: radius.md, backgroundColor: 'rgba(0,0,0,0.7)' },
-  controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.xl, paddingVertical: spacing.sm },
-  controlsLandscape: { width: 150, alignItems: 'center', justifyContent: 'space-between', paddingVertical: spacing.md },
-  sideControls: { width: 120, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
-  recordOuter: { width: 82, height: 82, borderRadius: 41, borderWidth: 5, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  // Portrait: padding and gap come from recordControlsLayout (features/recording/controlsLayout).
+  controls: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.sm },
+  controlsLandscape: { width: LANDSCAPE_CONTROLS_WIDTH, alignItems: 'center', justifyContent: 'space-between', paddingVertical: spacing.md },
+  // Two equal flexible slots keep the record button centred; minWidth 0 lets them shrink to the row.
+  sideControls: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs },
+  sideControlsLandscape: { width: LANDSCAPE_CONTROLS_WIDTH, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs },
+  speedRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  speedStacked: { flexDirection: 'column', alignItems: 'center', gap: STACK_GAP },
+  recordOuter: {
+    width: RECORD_BUTTON_SIZE,
+    height: RECORD_BUTTON_SIZE,
+    flexShrink: 0,
+    borderRadius: RECORD_BUTTON_SIZE / 2,
+    borderWidth: 5,
+    borderColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   recordInner: { width: 62, height: 62, borderRadius: 31, backgroundColor: palette.rec500 },
   recordInnerActive: { width: 30, height: 30, borderRadius: 6 },
   countdown: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)', gap: spacing.md },
