@@ -1,4 +1,4 @@
-import { isRecordingActive, markRecordingActive, recoverOrphanRecordings, type OrphanFile, type OrphanRecoveryDeps } from '../orphanRecovery';
+import { isAnyRecordingActive, isRecordingActive, markRecordingActive, recoverOrphanRecordings, type OrphanFile, type OrphanRecoveryDeps } from '../orphanRecovery';
 
 const NOW = 1_800_000_000_000;
 
@@ -72,6 +72,17 @@ describe('recoverOrphanRecordings', () => {
     expect(registered).toEqual(['old.mp4']);
     release();
     expect(isRecordingActive('take_live.mp4')).toBe(false);
+  });
+
+  it('reports whether any take is being recorded or finalized', () => {
+    expect(isAnyRecordingActive()).toBe(false);
+    const a = markRecordingActive('/docs/recordings/take_a.mp4');
+    const b = markRecordingActive('take_b.mp4');
+    expect(isAnyRecordingActive()).toBe(true);
+    a();
+    expect(isAnyRecordingActive()).toBe(true);
+    b();
+    expect(isAnyRecordingActive()).toBe(false);
   });
 
   it('skips a take that finished (and was registered) while the known names were being read', async () => {

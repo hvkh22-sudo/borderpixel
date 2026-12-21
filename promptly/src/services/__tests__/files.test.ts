@@ -5,6 +5,7 @@ import {
   availableBytes,
   cleanExports,
   cleanImportInbox,
+  cleanRecognizerPcm,
   cleanScratch,
   deleteRecordingFile,
   fileSizeAt,
@@ -412,6 +413,93 @@ test('cleanImportInbox is a no-op on Android', () => {
   expect(cleanImportInbox()).toBe(0);
   expect(wipeLocalFiles()).toBe(0);
   expect([...mockFs.keys()]).toEqual([tmp + 'com.example.promptly-Inbox/a.txt']);
+});
+
+// Android Voice Follow: expo-speech-recognition's recorder streams the mic to <cache>/temp_<uuid>.pcm
+// and deletes it only when the recognizer stops, so a process killed mid-take leaves the user's voice
+// in the cache root. Only those exact names go; recordings and every other cache file stay.
+const cache = 'file:///cache/';
+const PCM = 'temp_3f2a9c1e-7b4d-4e0a-9c55-0123456789ab.pcm';
+const PCM2 = 'temp_00000000-1111-2222-3333-444444444444.PCM';
+
+test('wipeLocalFiles deletes the Android recognizer PCM in the cache root and nothing else there', () => {
+  mockPlatform.OS = 'android';
+  mockFs.set(cache + PCM, 64_000);
+  mockFs.set(cache + PCM2, 64_000);
+  mockFs.set(cache + 'temp_notes.pcm', 10);
+  mockFs.set(cache + 'temp_abc.wav', 10);
+  mockFs.set(cache + 'other.pcm', 10);
+  mockFs.set(cache + 'other/temp_3f2a9c1e.pcm', 10);
+  mockFs.set(dir + 'take_1_audio_0.wav', 100);
+  mockDeleteThrows.add(dir + 'take_1_audio_0.wav'); // counted, but proves the PCM pass never adds to it
+  expect(wipeLocalFiles()).toBe(1);
+  expect([...mockFs.keys()].sort()).toEqual(
+    [cache + 'other.pcm', cache + 'other/temp_3f2a9c1e.pcm', cache + 'temp_abc.wav', cache + 'temp_notes.pcm', dir + 'take_1_audio_0.wav'].sort(),
+  );
+});
+
+test('wipeLocalFiles counts a recognizer PCM it could not delete', () => {
+  mockPlatform.OS = 'android';
+  mockFs.set(cache + PCM, 64_000);
+  mockDeleteThrows.add(cache + PCM);
+  expect(wipeLocalFiles()).toBe(1);
+  expect(mockFs.has(cache + PCM)).toBe(true);
+});
+
+test('launch clean-up deletes an old recognizer PCM but keeps one this session may be writing', () => {
+  mockPlatform.OS = 'android';
+  const sessionStart = NOW - 30_000;
+  mockFs.set(cache + PCM, 64_000);
+  mockMtime.set(cache + PCM, NOW - 60 * MIN); // left by a take killed in an earlier session
+  mockFs.set(cache + PCM2, 64_000);
+  mockMtime.set(cache + PCM2, NOW - 10_000); // a recorder streaming now
+  mockFs.set(cache + 'temp_old.bin', 10);
+  mockMtime.set(cache + 'temp_old.bin', 0);
+  mockFs.set(dir + 'take_1.mp4', 100);
+  mockMtime.set(dir + 'take_1.mp4', 0);
+  cleanRecognizerPcm(10 * MIN, () => false, NOW, sessionStart);
+  expect([...mockFs.keys()].sort()).toEqual([cache + PCM2, cache + 'temp_old.bin', dir + 'take_1.mp4'].sort());
+});
+
+test('launch clean-up keeps recognizer PCM while a take runs, when too recent, or with no readable time', () => {
+  mockPlatform.OS = 'android';
+  mockFs.set(cache + PCM, 64_000);
+  mockMtime.set(cache + PCM, NOW - DAY);
+  cleanRecognizerPcm(10 * MIN, () => true, NOW, NOW);
+  expect(mockFs.has(cache + PCM)).toBe(true);
+  // Before this session but only just (a clock set back could make a new file look older than the launch).
+  mockMtime.set(cache + PCM, NOW - 2 * MIN);
+  cleanRecognizerPcm(10 * MIN, () => false, NOW, NOW - MIN);
+  expect(mockFs.has(cache + PCM)).toBe(true);
+  mockMtime.delete(cache + PCM);
+  cleanRecognizerPcm(10 * MIN, () => false, NOW, NOW);
+  expect(mockFs.has(cache + PCM)).toBe(true);
+  // With the defaults (session start = module load), a file written just now stays.
+  mockMtime.set(cache + PCM, Date.now());
+  cleanRecognizerPcm(0);
+  expect(mockFs.has(cache + PCM)).toBe(true);
+});
+
+test('launch clean-up goes on past a recognizer PCM it cannot read or delete', () => {
+  mockPlatform.OS = 'android';
+  const names3 = ['temp_aa.pcm', 'temp_bb.pcm', 'temp_cc.pcm'];
+  for (const n of names3) {
+    mockFs.set(cache + n, 10);
+    mockMtime.set(cache + n, NOW - DAY);
+  }
+  mockInfoThrows.add(cache + 'temp_aa.pcm');
+  mockDeleteThrows.add(cache + 'temp_bb.pcm');
+  expect(() => cleanRecognizerPcm(10 * MIN, () => false, NOW, NOW)).not.toThrow();
+  expect([...mockFs.keys()].sort()).toEqual([cache + 'temp_aa.pcm', cache + 'temp_bb.pcm']);
+});
+
+test('recognizer PCM clean-up leaves iOS untouched', () => {
+  mockPlatform.OS = 'ios';
+  mockFs.set(cache + PCM, 64_000);
+  mockMtime.set(cache + PCM, NOW - DAY);
+  expect(wipeLocalFiles()).toBe(0);
+  cleanRecognizerPcm(10 * MIN, () => false, NOW, NOW);
+  expect([...mockFs.keys()]).toEqual([cache + PCM]);
 });
 
 test('recordingNameIfInside returns only names directly inside the recordings folder', () => {

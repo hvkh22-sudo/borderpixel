@@ -5,7 +5,7 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react-native
 import { Alert, AppState, Platform } from 'react-native';
 
 import { FREE_ACCESS, PRODUCT_IDS, type CustomerInfoLike } from '../../features/monetization/entitlements';
-import { isRecordingActive } from '../../features/recording/orphanRecovery';
+import { isAnyRecordingActive, isRecordingActive } from '../../features/recording/orphanRecovery';
 import { currentLanguage, setLanguage, t } from '../../localization/i18n';
 import { useAccess } from '../../state/access';
 import { useSession } from '../../state/session';
@@ -30,6 +30,7 @@ const mockState: {
   findOrphans: () => { name: string; uri: string }[];
   cleanExports: jest.Mock;
   cleanScratch: jest.Mock;
+  cleanRecognizerPcm: jest.Mock;
   logged: [string, string, unknown][];
   subscribe: (cb: (info: CustomerInfoLike) => void) => () => void;
   videoInfo: ((uri: string) => Promise<{ durationMs: number; width: number; height: number }>) | null;
@@ -42,6 +43,7 @@ const mockState: {
   findOrphans: () => mockState.orphans,
   cleanExports: jest.fn(),
   cleanScratch: jest.fn(),
+  cleanRecognizerPcm: jest.fn(),
   logged: [],
   subscribe: (cb) => {
     mockState.listener = cb;
@@ -69,6 +71,7 @@ jest.mock('../../services/files', () => ({
   findOrphanRecordings: () => mockState.findOrphans(),
   cleanExports: (...args: unknown[]) => mockState.cleanExports(...args),
   cleanScratch: (...args: unknown[]) => mockState.cleanScratch(...args),
+  cleanRecognizerPcm: (...args: unknown[]) => mockState.cleanRecognizerPcm(...args),
 }));
 jest.mock('../../services/nativeMedia', () => ({
   PromptlyMedia: {
@@ -128,6 +131,7 @@ beforeEach(() => {
   mockState.findOrphans = () => mockState.orphans;
   mockState.cleanExports = jest.fn();
   mockState.cleanScratch = jest.fn();
+  mockState.cleanRecognizerPcm = jest.fn();
   mockState.logged = [];
   mockState.subscribe = (cb) => {
     mockState.listener = cb;
@@ -501,6 +505,22 @@ describe('useBootstrap', () => {
     await renderHook(() => useBootstrap());
     await waitFor(() => expect(mockState.logged).toContainEqual(['storage', 'scratch_cleanup_failed', err]));
     expect(mockState.cleanExports).toHaveBeenCalled();
+  });
+
+  // Android Voice Follow's raw mic stream (cache/temp_<uuid>.pcm) left by a take killed mid-recording.
+  it('cleans stale recognizer audio at launch, never while a take is being recorded', async () => {
+    await renderHook(() => useBootstrap());
+    await waitFor(() => expect(mockState.cleanRecognizerPcm).toHaveBeenCalledWith(10 * 60 * 1000, isAnyRecordingActive));
+  });
+
+  it('logs a recognizer audio clean-up that throws and still cleans scratch', async () => {
+    const err = new Error('EACCES');
+    mockState.cleanRecognizerPcm = jest.fn(() => {
+      throw err;
+    });
+    await renderHook(() => useBootstrap());
+    await waitFor(() => expect(mockState.logged).toContainEqual(['storage', 'recognizer_audio_cleanup_failed', err]));
+    expect(mockState.cleanScratch).toHaveBeenCalled();
   });
 
   it('logs nothing when every start-up step succeeds', async () => {

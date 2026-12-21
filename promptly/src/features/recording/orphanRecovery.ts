@@ -84,6 +84,11 @@ export function isRecordingActive(name: string): boolean {
   return belongsTo(name, activeStems.keys());
 }
 
+/** True while any take is being recorded or finalized. */
+export function isAnyRecordingActive(): boolean {
+  return activeStems.size > 0;
+}
+
 /** The part of the stored take that add() resolves to which recovery reads. */
 export interface RecoveredRow {
   id: string;

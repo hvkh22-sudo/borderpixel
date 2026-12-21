@@ -16,7 +16,7 @@ import { notify } from '../components/notify';
 import { deriveAccess, FREE_ACCESS } from '../features/monetization/entitlements';
 import { loadFirstRun } from '../features/onboarding/firstRun';
 import { canonicalSpeechLocale, deviceSpeechLocale } from '../features/settings/speechLocales';
-import { isRecordingActive, recoverOrphanRecordings } from '../features/recording/orphanRecovery';
+import { isAnyRecordingActive, isRecordingActive, recoverOrphanRecordings } from '../features/recording/orphanRecovery';
 import { preferredUiLanguage, setLanguage, t } from '../localization/i18n';
 import { localeIsRtl, syncLayoutDirectionOnMount } from '../localization/layoutDirection';
 import { setAnalyticsEnabled, setAnalyticsSink, track } from '../services/analytics';
@@ -24,7 +24,7 @@ import { installAnalyticsTransport } from '../services/analyticsTransport';
 import { getRepositories } from '../services/db';
 import { diagnosticsLog, logDiagnostic } from '../services/diagnosticsLog';
 import { OVERRIDES_KEY, useDiagnosticsOverrides } from '../services/diagnosticsOverrides';
-import { cleanExports, cleanScratch, fileTimeMs, findOrphanRecordings } from '../services/files';
+import { cleanExports, cleanRecognizerPcm, cleanScratch, fileTimeMs, findOrphanRecordings } from '../services/files';
 import { PromptlyMedia } from '../services/nativeMedia';
 import { fetchCustomerInfo, subscribeCustomerInfo } from '../services/purchases';
 import { useAccess } from '../state/access';
@@ -241,6 +241,14 @@ export function useBootstrap(): { ready: boolean; recovered: number } {
         } catch (e) {
           if (__DEV__) console.warn('scratch cleanup failed', e);
           logDiagnostic('storage', 'scratch_cleanup_failed', e);
+        }
+        // Android Voice Follow's raw mic stream (cache/temp_<uuid>.pcm) left by an app killed
+        // mid-take. A recorder of this session keeps writing its file, so it is kept.
+        try {
+          cleanRecognizerPcm(10 * 60 * 1000, isAnyRecordingActive);
+        } catch (e) {
+          if (__DEV__) console.warn('recognizer audio cleanup failed', e);
+          logDiagnostic('storage', 'recognizer_audio_cleanup_failed', e);
         }
       }
 

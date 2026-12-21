@@ -244,13 +244,46 @@ export function cleanImportInbox(): number {
   return failed;
 }
 
+/** The raw mic stream of expo-speech-recognition's Android recorder (ExpoAudioRecorder). */
+const RECOGNIZER_PCM = /^temp_[0-9a-f-]+\.pcm$/i;
+
+/**
+ * Android Voice Follow: expo-speech-recognition's recorder streams raw mic audio to
+ * `<cache>/temp_<uuid>.pcm` and deletes it only when the recognizer stops, so an app killed mid-take
+ * leaves the user's voice in the cache root. Only top-level files with exactly that name go; nothing
+ * else in the cache, and never the recordings directory. `keep` spares a file (it may throw).
+ * iOS has no such file: no-op. Best effort per file; returns how many could not be deleted.
+ */
+function deleteRecognizerPcm(keep: (f: File) => boolean): number {
+  if (Platform.OS !== 'android') return 0;
+  let entries: (File | Directory)[];
+  try {
+    const cache = new Directory(Paths.cache);
+    if (!cache.exists) return 0;
+    entries = cache.list();
+  } catch {
+    return 1; // the cache could not be listed: report it, the next launch or wipe retries
+  }
+  let failed = 0;
+  for (const entry of entries) {
+    if (!(entry instanceof File) || !RECOGNIZER_PCM.test(entry.name)) continue;
+    try {
+      if (!keep(entry)) entry.delete();
+    } catch {
+      failed++;
+    }
+  }
+  return failed;
+}
+
 /**
  * "Delete all my data" (user-initiated): every file the app keeps — recordings and their sidecars,
- * export copies, scratch files and imported-backup copies (the picker's cache copy and, on iOS,
- * the system's Inbox copy). Best effort per file; returns how many could not be deleted.
+ * export copies, scratch files, imported-backup copies (the picker's cache copy and, on iOS, the
+ * system's Inbox copy) and, on Android, the recognizer's raw audio left by an interrupted take. No
+ * take runs during Delete all. Best effort per file; returns how many could not be deleted.
  */
 export function wipeLocalFiles(): number {
-  let failed = cleanImportInbox();
+  let failed = cleanImportInbox() + deleteRecognizerPcm(() => false);
   const dirs = [recordingsDir(), exportsDir(), scratchDir(), new Directory(Paths.cache, 'DocumentPicker')];
   for (const dir of dirs) {
     if (!dir.exists) continue;
@@ -325,4 +358,27 @@ export function cleanScratch(
       // Left for the next launch.
     }
   }
+}
+
+/**
+ * Launch clean-up of the Android recognizer's raw audio (`<cache>/temp_<uuid>.pcm`) left by an app
+ * killed mid-take: that stream is only the recognizer's working copy, which the app never reads (a
+ * take's audio is the WAV the recognizer writes into the recordings directory, never touched here).
+ * Same guard as cleanScratch: only files last written before this session started and older than
+ * `olderThanMs` go (a recorder running now keeps writing its file), files with no readable time are
+ * kept, and nothing goes while `isBusy` reports a take being recorded or finalized. iOS: no-op. Best
+ * effort per file.
+ */
+export function cleanRecognizerPcm(
+  olderThanMs: number,
+  isBusy: () => boolean = () => false,
+  now = Date.now(),
+  sessionStart = SESSION_START,
+): void {
+  if (isBusy()) return;
+  deleteRecognizerPcm((f) => {
+    const mod = f.info().modificationTime;
+    if (typeof mod !== 'number' || !(mod > 0)) return true;
+    return !(mod < sessionStart && now - mod > olderThanMs);
+  });
 }
