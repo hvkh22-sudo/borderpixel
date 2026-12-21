@@ -366,10 +366,12 @@ export default function Take() {
           onPress={() => void restoreSound()}
         />
       ) : null}
-      {rec.status === "recovered" && !notice && !unplayable ? (
-        // Registered by recovery after the app closed mid-take: the end of the file may be missing.
+      {rec.status === "recovered" && !unplayable ? (
+        // The end of the file may be missing. Startup recovery after the app closed mid-take registers
+        // the take without a script; a take salvaged in the session (recorder error, or the recorder
+        // never confirmed Stop) keeps its script. Shown also next to a notice: neither says it.
         <Text testID="take-recovered-note" variant="callout" muted center>
-          {t("preview.recoveredNote")}
+          {t(rec.scriptId == null ? "preview.recoveredNote" : "preview.salvagedNote")}
         </Text>
       ) : null}
       {noticeText ? (

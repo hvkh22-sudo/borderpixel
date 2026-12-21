@@ -428,6 +428,7 @@ export const fr: Strings = {
     restoreSoundFailed: 'Le son n’a pas pu être ajouté. Votre vidéo et son enregistrement audio sont tous deux conservés. Réessayez.',
     notFound: 'Cette prise n’existe plus.',
     recoveredNote: 'Prise récupérée après la fermeture de Promptly pendant l’enregistrement. La fin de la vidéo peut manquer.',
+    salvagedNote: 'Cette prise s’est arrêtée de façon inattendue. La fin de la vidéo peut manquer.',
     missingFile: 'Le fichier vidéo de cette prise est introuvable.',
     unplayable: 'Impossible de lire cette vidéo. Elle n’a peut-être pas été enregistrée entièrement.',
   },

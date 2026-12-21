@@ -815,6 +815,49 @@ describe('RecordingSession: storage, notices and durations at the end of a take'
     expect(h.finalize).toHaveBeenCalledWith(expect.objectContaining({ durationMs: 4_000 }));
   });
 
+  it('a take salvaged by the stop watchdog after the user tapped Stop is not labelled interrupted', async () => {
+    const h = setup();
+    const rec = await startRecording(h);
+    h.files.set(rec.filePath, 1_000);
+    await h.session.stop();
+    jest.advanceTimersByTime(15_000);
+    await flush();
+    expect(h.finalize).toHaveBeenCalledWith(expect.objectContaining({ status: 'recovered' }));
+    expect(h.deps.onTakeSaved).toHaveBeenCalledWith(expect.objectContaining({ notice: null, salvaged: true }));
+  });
+
+  it('a take salvaged after Stop when stopRecording threw is not labelled interrupted', async () => {
+    const h = setup();
+    const rec = await startRecording(h);
+    rec.stopImpl = () => Promise.reject(new Error('Not currently recording!'));
+    h.files.set(rec.filePath, 1_000);
+    await h.session.stop();
+    jest.advanceTimersByTime(3_000);
+    await flush();
+    expect(h.deps.onTakeSaved).toHaveBeenCalledWith(expect.objectContaining({ notice: null, salvaged: true }));
+  });
+
+  it('a recorder error after the user tapped Stop is salvaged without the interrupted notice', async () => {
+    const h = setup();
+    const rec = await startRecording(h);
+    h.files.set(rec.filePath, 1_000);
+    await h.session.stop();
+    rec.onError?.(new Error('boom'));
+    await flush();
+    expect(h.deps.onTakeSaved).toHaveBeenCalledWith(expect.objectContaining({ notice: null, salvaged: true }));
+  });
+
+  it('an interruption that stopped the take keeps its notice when the stop watchdog salvages it', async () => {
+    const h = setup();
+    const rec = await startRecording(h);
+    h.files.set(rec.filePath, 1_000);
+    h.session.interrupt();
+    await flush();
+    jest.advanceTimersByTime(15_000);
+    await flush();
+    expect(h.deps.onTakeSaved).toHaveBeenCalledWith(expect.objectContaining({ notice: 'interrupted', salvaged: true }));
+  });
+
   it('a recorder error mid-take (no Stop) still ends the take at the error', async () => {
     const h = setup();
     const rec = await startRecording(h);

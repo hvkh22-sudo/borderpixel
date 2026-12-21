@@ -426,6 +426,7 @@ export const es: Strings = {
     restoreSoundFailed: 'No se pudo agregar el sonido. Se conservan tanto el video como su grabación de sonido. Inténtalo de nuevo.',
     notFound: 'Esta toma ya no existe.',
     recoveredNote: 'Recuperada después de que Promptly se cerró durante la grabación. Puede faltar el final del video.',
+    salvagedNote: 'Esta toma terminó de forma inesperada. Puede faltar el final del video.',
     missingFile: 'Falta el archivo de video de esta toma.',
     unplayable: 'No se puede reproducir este video. Es posible que no se haya guardado por completo.',
   },

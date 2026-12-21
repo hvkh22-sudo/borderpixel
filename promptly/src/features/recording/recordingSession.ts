@@ -468,7 +468,10 @@ export class RecordingSession {
     const path = take.recorder?.filePath || take.plannedPath;
     this.deps.onFailure?.('recorder_error');
     if (this.deps.fileSize(path) > 0) {
-      if (!take.notice) take.notice = 'interrupted';
+      // Mid-take failure: the take was cut off. After the user's own Stop (watchdog, stopRecording
+      // threw, or an error while stopping) it ended where the user chose; an interruption that
+      // stopped it already set its notice.
+      if (!take.notice && take.stopRequestedAt == null) take.notice = 'interrupted';
       this.dispatch({ type: 'RECORDING_FINISHED', filePath: path, at: finishedAt });
       await this.complete(take, path, finishedAt, true);
       return;

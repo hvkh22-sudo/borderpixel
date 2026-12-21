@@ -411,6 +411,7 @@ export const en = {
     restoreSoundFailed: 'The sound couldn’t be added. Your video and its sound recording are both kept. Try again.',
     notFound: 'This take no longer exists.',
     recoveredNote: 'Recovered after Promptly closed during recording. The end of the video may be missing.',
+    salvagedNote: 'This take ended unexpectedly. The end of the video may be missing.',
     missingFile: 'The video file for this take is missing.',
     unplayable: "This video can't be played. It may not have been saved completely.",
   },

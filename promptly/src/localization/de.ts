@@ -426,6 +426,7 @@ export const de: Strings = {
     restoreSoundFailed: 'Der Ton konnte nicht hinzugefügt werden. Dein Video und die Tonaufnahme bleiben beide erhalten. Versuch es nochmal.',
     notFound: 'Diesen Take gibt es nicht mehr.',
     recoveredNote: 'Wiederhergestellt, nachdem Promptly während der Aufnahme geschlossen wurde. Das Ende des Videos fehlt evtl.',
+    salvagedNote: 'Dieser Take wurde unerwartet beendet. Das Ende des Videos fehlt evtl.',
     missingFile: 'Die Videodatei zu diesem Take fehlt.',
     unplayable: 'Dieses Video kann nicht abgespielt werden. Es wurde möglicherweise nicht vollständig gespeichert.',
   },
