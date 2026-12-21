@@ -214,9 +214,10 @@ export default function Library() {
       announce(t('library.deleted'));
     });
   // The copy lands in the list without moving focus or scrolling to it, so a screen reader is told.
+  // No live region shows this confirmation, so TalkBack needs the announcement too.
   const duplicateScript = (s: Script) =>
     act(async (r) => {
-      if (await r.scripts.duplicate(s.id, t('common.copySuffix'))) announce(t('library.duplicated'));
+      if (await r.scripts.duplicate(s.id, t('common.copySuffix'))) announce(t('library.duplicated'), 'all');
     });
 
   /** One screen-reader element per row; the row menu is also offered as custom actions. */

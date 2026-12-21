@@ -165,28 +165,32 @@ describe('Duplicate folder names', () => {
   });
 });
 
+// The copy lands without moving focus and the Library has no live region for it, so the copy is
+// announced on both platforms.
 describe('Duplicate in the Favorites filter', () => {
-  const setupFavorite = async () => {
-    jest.replaceProperty(Platform, 'OS', 'ios');
+  const setupFavorite = async (os: 'ios' | 'android') => {
+    jest.replaceProperty(Platform, 'OS', os);
     const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
     const s = await mockRepos.scripts.create({ title: 'Starred', body: 'Hello there' });
     await mockRepos.scripts.update(s.id, { favorite: true });
     await renderScreen(<Library />);
     await fireEvent.press(await screen.findByTestId('folder-chip-favorites'));
     await screen.findByText('Starred');
+    // The preset's announce mock is shared, so calls from earlier tests would satisfy the check.
+    announce.mockClear();
     return announce;
   };
 
-  it('the row menu copy is listed and announced', async () => {
-    const announce = await setupFavorite();
+  it.each(['ios', 'android'] as const)('%s: the row menu copy is listed and announced', async (os) => {
+    const announce = await setupFavorite(os);
     await fireEvent.press(screen.getByTestId('library-script-more'));
     await fireEvent.press(await screen.findByTestId('script-action-duplicate'));
     expect(await screen.findByText('Starred (copy)')).toBeTruthy();
     expect(announce).toHaveBeenCalledWith('Copy created');
   });
 
-  it('the screen-reader action copy is listed and announced', async () => {
-    const announce = await setupFavorite();
+  it.each(['ios', 'android'] as const)('%s: the screen-reader action copy is listed and announced', async (os) => {
+    const announce = await setupFavorite(os);
     await fireEvent(screen.getByTestId('library-script-item'), 'accessibilityAction', { nativeEvent: { actionName: 'duplicate' } });
     expect(await screen.findByText('Starred (copy)')).toBeTruthy();
     expect(announce).toHaveBeenCalledWith('Copy created');
