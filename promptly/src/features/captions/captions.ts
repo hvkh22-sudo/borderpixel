@@ -8,7 +8,7 @@
  */
 
 import { formatDecimal } from '../../localization/i18n';
-import { normalizeWord, tokenize, wordSimilarity } from '../voice-follow/text';
+import { BRACKET_SPAN_RE, normalizeWord, tokenize, wordSimilarity } from '../voice-follow/text';
 import { NO_SPACE_CHAR, wordSeparator } from '../voice-follow/unspacedScript';
 import { RLM, textNeedsRlm } from '../teleprompter/textDirection';
 import { hasMarks, markSpans } from '../teleprompter/marks';
@@ -224,6 +224,10 @@ export function correctWithScript(words: TimedWord[], script: string, minSimilar
   // Reading marks (`*emphasis*`, `//` pause) are blanked first, keeping every offset, so the
   // punctuation just outside a mark is read as the word's own.
   script = blankReadingMarks(script);
+  // Bracketed spans are unfilled template blanks ('[the reason]') or shot-list notes, never read as
+  // written: blanked with spaces (offsets unchanged) so their words are no alignment targets and
+  // their brackets and marks are never copied onto the words said in their place.
+  script = script.replace(BLANK_SPAN, (m) => ' '.repeat(m.length));
   // One script token per written word: recognized words are matched one to one, so a two-word number
   // ("twenty five") must stay two tokens here (Voice Follow merges it; see tokenize).
   const scriptTokens = tokenize(script, { mergeNumbers: false });
@@ -489,6 +493,11 @@ const SPACED_CLOSER = '(?:[?!:;]|[»›](?![\\p{L}\\p{N}]))';
 /** Blanked reading marks are skipped: '*word*.' ends in '.', 'prêts *?*' in ' ?'. */
 const TRAILING_PUNCT = new RegExp(`(?:${TRAILING_PUNCT_CHAR}|\\u0000|[ \\u00A0\\u202F]+(?=\\u0000*${SPACED_CLOSER}))+`, 'uy');
 const RECOGNIZED_TRAILING_PUNCT = new RegExp(TRAILING_PUNCT_CLASS + '$', 'u');
+/**
+ * A bracketed span (see BRACKET_SPAN_RE) with the closing marks right after it: '[the fact].' or
+ * '[le fait] ?'. A mark left behind could be read as the end of the word before the blank.
+ */
+const BLANK_SPAN = new RegExp(`${BRACKET_SPAN_RE.source}(?:${TRAILING_PUNCT_CHAR}|[ \\u00A0\\u202F]+(?=${SPACED_CLOSER}))*`, 'gu');
 
 /**
  * Keep the script's punctuation around the word (trailing marks drive segmentation); where the script

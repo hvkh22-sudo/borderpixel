@@ -183,14 +183,24 @@ export function tokenize(text: string, { mergeNumbers = true }: TokenizeOptions 
 }
 
 /**
+ * A one-line `[…]` span: an unfilled template blank (`[the reason]`) or a shot-list note. Captions
+ * blank these too (see correctWithScript), so both features agree on what a bracketed note is.
+ */
+const BRACKET_SPAN = String.raw`\[[^[\]\n]{1,118}\]`;
+/** Matches every bracketed span of a text (global: use with replace or matchAll). */
+export const BRACKET_SPAN_RE = new RegExp(BRACKET_SPAN, 'g');
+
+/**
  * Text a speaker usually does not read out: a one-line `(…)` or `[…]` span (a stage direction such
  * as `(smile)`, a shot-list line such as `[SHOT 2: cut to the screen]`, an unfilled template blank),
  * a bare link or an email address. Parentheses in prose are often read ("the app (which is free)
  * works"), so these words are not removed: Voice Follow still matches them when they are said, but
  * stepping over them costs nothing.
  */
-const UNSPOKEN_SPAN_RE =
-  /\([^()\n]{1,118}\)|\[[^[\]\n]{1,118}\]|(?:https?:\/\/|www\.)[^\s()<>[\]]+|(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/giu;
+const UNSPOKEN_SPAN_RE = new RegExp(
+  String.raw`\([^()\n]{1,118}\)|${BRACKET_SPAN}|(?:https?:\/\/|www\.)[^\s()<>[\]]+|(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+`,
+  'giu',
+);
 
 /** For each token of tokenize(text): 1 if it lies in text a speaker usually skips (see UNSPOKEN_SPAN_RE). */
 export function unspokenTokenMask(text: string, tokens: readonly Token[]): Uint8Array {
