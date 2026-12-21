@@ -1,5 +1,6 @@
 /**
- * Reading marks in a script: `//` = pause here, `*words*` = say these with emphasis. Pure.
+ * Reading marks in a script: `//` = pause here, `*words*` = say these with emphasis, `\\*` = a
+ * literal asterisk that never opens or closes a mark. Pure.
  *
  * Marks are display-only. Every character stays in the rendered text (the marks themselves are
  * dimmed), so character offsets, line layout, tap-to-jump and Voice Follow positions are the
@@ -27,10 +28,12 @@ const PAUSE_RE = /(?<![:/])\/\/(?!\/)/g;
  */
 const EMPHASIS_EDGE = `(?:\\*|(?!${UNSPACED_LETTER})[\\p{L}\\p{N}])`;
 /**
- * `*words*` on one line: no space just inside the asterisks, no `**` (left alone). Shared with the
- * render chunker so both agree on where a mark is; use it with matchAll/search only (it is global).
+ * `*words*` on one line: no space just inside the asterisks, no `**` (left alone). An escaped
+ * asterisk (`\\*`, as Markdown import keeps one that would otherwise form a mark) neither opens nor
+ * closes a mark, so it is shown as a literal asterisk. Shared with the render chunker so both agree
+ * on where a mark is; use it with matchAll/search only (it is global).
  */
-export const EMPHASIS_RE = new RegExp(`(?<!${EMPHASIS_EDGE})\\*(?![\\s*])([^*\\n]{1,120}?)(?<![\\s*])\\*(?!${EMPHASIS_EDGE})`, 'gu');
+export const EMPHASIS_RE = new RegExp(`(?<!${EMPHASIS_EDGE}|\\\\)\\*(?![\\s*])([^*\\n]{1,120}?)(?<![\\s*\\\\])\\*(?!${EMPHASIS_EDGE})`, 'gu');
 
 export function hasMarks(text: string): boolean {
   // search() ignores lastIndex, so the shared global regexes keep no state between calls.

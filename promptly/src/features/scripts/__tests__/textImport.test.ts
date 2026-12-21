@@ -1,4 +1,5 @@
 import { decodeText, importTextFile, MAX_IMPORT_BYTES, normalizeScriptText, stripMarkdown, titleFromFileName } from '../textImport';
+import { markSpans } from '../../teleprompter/marks';
 import { unfilledBlanks } from '../templates';
 
 const utf8 = (s: string) => new TextEncoder().encode(s);
@@ -427,5 +428,80 @@ describe('SRT cues without blank lines between them', () => {
   it('keeps a spoken number that is not followed by a timing line', () => {
     const srt = '1\n00:00:00,000 --> 00:00:01,000\nTop\n3\n\n2\n00:00:01,000 --> 00:00:02,000\nreasons.\n';
     expect(importTextFile(utf8(srt), 'a.srt')).toMatchObject({ ok: true, body: 'Top 3 reasons.' });
+  });
+});
+
+// Bug: Markdown import kept backslash escapes (and '\*not bold\*' then showed as emphasis), GFM
+// task checkboxes, HTML comments, <br> tags, tables, ~~strikethrough~~ and reference definitions.
+describe('Markdown escapes, tasks, comments, tables and references', () => {
+  it('unescapes ASCII punctuation, keeping a backslash only where a bare * would become a mark', () => {
+    expect(stripMarkdown('Say \\*not bold\\* here')).toBe('Say \\*not bold\\* here');
+    expect(markSpans(stripMarkdown('Say \\*not bold\\* here')).map((s) => s.kind)).toEqual(['text']);
+    expect(stripMarkdown('2 \\* 3 = 6, \\_x\\_, \\# not a heading')).toBe('2 * 3 = 6, _x_, # not a heading');
+    expect(stripMarkdown('\\- not a bullet')).toBe('- not a bullet');
+    expect(stripMarkdown('\\[[Page]] and \\[link\\](x)')).toBe('[[Page]] and [link](x)');
+    expect(stripMarkdown('a\\\\b and C:\\Users')).toBe('a\\b and C:\\Users');
+    expect(stripMarkdown('\\_\\_not bold\\_\\_ and \\*\\*no\\*\\*')).toBe('__not bold__ and **no**');
+    expect(stripMarkdown('`a\\*b` stays')).toBe('a\\*b stays');
+  });
+
+  it('keeps real emphasis next to an escaped asterisk', () => {
+    const out = stripMarkdown('**Bold** and \\*literal\\* and *mark*');
+    expect(out).toBe('*Bold* and \\*literal\\* and *mark*');
+    expect(markSpans(out).filter((s) => s.kind === 'emphasis').map((s) => out.slice(s.start, s.end))).toEqual(['Bold', 'mark']);
+    expect(stripMarkdown('**a \\* b**')).toBe('a * b');
+  });
+
+  it('drops task checkboxes after a list marker', () => {
+    expect(stripMarkdown('- [ ] Intro\n* [x] Hook\n+ [X] Outro\n1. [ ] First\n- [ ]')).toBe('Intro\nHook\nOutro\n1. First\n');
+    expect(stripMarkdown('[ ] not in a list\n- [y] not a box')).toBe('[ ] not in a list\n[y] not a box');
+  });
+
+  it('drops HTML comments, also across lines, but not an unclosed one', () => {
+    expect(stripMarkdown('Hello <!-- note --> world')).toBe('Hello  world');
+    expect(stripMarkdown('One\n<!--\nhidden\nlines\n-->\nTwo')).toBe('One\nTwo');
+    expect(stripMarkdown('Start <!-- a\nb --> end')).toBe('Start \n end');
+    expect(stripMarkdown('a <!-- x --> b <!-- y --> c')).toBe('a  b  c');
+    expect(stripMarkdown('Keep <!-- this\nand this')).toBe('Keep <!-- this\nand this');
+    expect(stripMarkdown('a\n```\n<!-- code -->\n```\nb')).toBe('a\nb');
+  });
+
+  it('turns <br> tags into line breaks', () => {
+    expect(stripMarkdown('one<br>two<br/>three<BR />four')).toBe('one\ntwo\nthree\nfour');
+    expect(stripMarkdown('a \\<br> b')).toBe('a <br> b');
+  });
+
+  it('reads a table as its cell text, without the delimiter row', () => {
+    const table = ['| Scene | Line |', '|:---|---:|', '| 1 | Hello there |', '| 2 | a \\| b |', '', 'After.'].join('\n');
+    expect(stripMarkdown(table)).toBe(['Scene Line', '1 Hello there', '2 a | b', '', 'After.'].join('\n'));
+    expect(stripMarkdown('A | B\n--- | ---\nx | y')).toBe('A B\nx y');
+    expect(stripMarkdown('| a | | b |\n|---|---|---|')).toBe('a b');
+    // Not a table: no delimiter row, or a rule without pipes.
+    expect(stripMarkdown('this | that')).toBe('this | that');
+    expect(stripMarkdown('a\n---\nb')).toBe('a\n\nb');
+  });
+
+  it('removes ~~strikethrough~~ marks and keeps the words', () => {
+    expect(stripMarkdown('This is ~~old~~ new')).toBe('This is old new');
+    expect(stripMarkdown('a ~ b ~~ c')).toBe('a ~ b ~~ c');
+  });
+
+  it('drops reference link definitions and keeps reference link text', () => {
+    expect(stripMarkdown('See [the docs][1] and [this][].\n\n[1]: https://example.com\n  [this]: <https://x.y> "Title"')).toBe('See the docs and this.\n');
+    expect(stripMarkdown('[^1]: A footnote stays')).toBe('[^1]: A footnote stays');
+    expect(stripMarkdown('[note]: spoken words here')).toBe('[note]: spoken words here');
+    // A speaker label is not a definition, and an undefined [label] stays (it may be a template blank).
+    expect(stripMarkdown('[Host]: Hello.\n[Guest]: Hi!')).toBe('[Host]: Hello.\n[Guest]: Hi!');
+    expect(stripMarkdown('Hi [Name][Company], see [docs].\n\n[docs]: ./docs.md')).toBe('Hi [Name][Company], see docs.\n');
+  });
+
+  it('imports a note with all of these as spoken text', () => {
+    const note = ['# Plan', '<!-- draft -->', '- [ ] Say \\*hi\\*', '- [x] ~~Old~~ line<br>next', '', '| A | B |', '|---|---|', '| c | d |', '', '[1]: https://x.y'].join('\n');
+    expect(importTextFile(utf8(note), 'plan.md')).toEqual({ ok: true, title: 'plan', body: 'Plan\nSay \\*hi\\*\nOld line\nnext\n\nA B\nc d' });
+  });
+
+  it('leaves .txt files unchanged', () => {
+    const text = 'Say \\*x\\*\n- [ ] a <!-- c --> b<br>\n| A | B |\n|---|---|\n~~s~~\n[1]: https://x.y';
+    expect(importTextFile(utf8(text), 'a.txt')).toMatchObject({ ok: true, body: text });
   });
 });

@@ -130,3 +130,23 @@ describe('pause count matches what is shown', () => {
     expect(countPauses('https://x.y')).toBe(0);
   });
 });
+
+// Bug: an escaped asterisk ('\*', as Markdown import keeps it) still opened or closed an emphasis
+// mark, so 'Say \*not bold\* here' was styled as emphasis.
+describe('escaped asterisks', () => {
+  it('never opens or closes an emphasis mark', () => {
+    for (const text of ['Say \\*not bold\\* here', '\\*word*', '*word\\*', 'a \\*b\\* c']) {
+      expect(kinds(text)).toEqual([['text', text]]);
+      expect(hasMarks(text)).toBe(false);
+    }
+  });
+
+  it('leaves real marks next to an escaped one', () => {
+    expect(kinds('\\* and *real*')).toEqual([
+      ['text', '\\* and '],
+      ['markup', '*'],
+      ['emphasis', 'real'],
+      ['markup', '*'],
+    ]);
+  });
+});
