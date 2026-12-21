@@ -31,6 +31,7 @@ import { logDiagnostic } from "../../services/diagnosticsLog";
 import { getRepositories } from "../../services/db";
 import { exportsDir, recordingFile } from "../../services/files";
 import { PromptlyMedia, type Job } from "../../services/nativeMedia";
+import { isCancelledError, isInterruptedError } from "../../services/nativeMediaErrors";
 import { useAccess } from "../../state/access";
 import { noteExportForReview } from "../../services/storeReview";
 import { useFirstRun } from "../../state/firstRun";
@@ -279,7 +280,7 @@ export default function ExportScreen() {
       });
       exported();
     } catch (e) {
-      if (cancelledRef.current || isCancelled(e)) {
+      if (cancelledRef.current || isCancelledError(e)) {
         setStatus({ kind: "idle" });
         return;
       }
@@ -288,7 +289,7 @@ export default function ExportScreen() {
         burnIn && hasCaptions ? `video_burn_in_${action}` : `video_${action}`,
         e,
       );
-      const interrupted = inRender && (isInterrupted(e) || leftDuringRenderRef.current);
+      const interrupted = inRender && (isInterruptedError(e) || leftDuringRenderRef.current);
       setStatus({
         kind: "error",
         message: t(interrupted ? "export.interrupted" : "export.failed"),
@@ -506,18 +507,6 @@ export default function ExportScreen() {
       </Text>
     </Screen>
   );
-}
-
-/** promptly-media rejects a cancelled job with code "Cancelled" (Android) / "ERR_CANCELLED" (iOS). */
-function isCancelled(e: unknown): boolean {
-  const code = (e as { code?: unknown } | null)?.code;
-  return code === "Cancelled" || code === "ERR_CANCELLED";
-}
-
-/** iOS rejects a render that the system stopped when the app left the screen with "Interrupted". */
-function isInterrupted(e: unknown): boolean {
-  const code = (e as { code?: unknown } | null)?.code;
-  return code === "Interrupted" || code === "ERR_INTERRUPTED";
 }
 
 const styles = StyleSheet.create({

@@ -17,6 +17,7 @@ import { getRepositories } from '../../services/db';
 import { logDiagnostic } from '../../services/diagnosticsLog';
 import { adoptRecording, recordingFile, recordingNameIfInside, scratchFile, toFileUri } from '../../services/files';
 import { PromptlyMedia } from '../../services/nativeMedia';
+import { isInterruptedError } from '../../services/nativeMediaErrors';
 import type { RecordingStatusRow } from '../../storage/repositories';
 import type { PersistedAudio } from '../voice-follow/voiceFollowController';
 import {
@@ -320,12 +321,13 @@ export const APP_ACTIVE_WAIT_MS = 10 * 60_000;
 
 /**
  * An iOS merge that failed because the app was not in the foreground: the native module reports
- * AVError.operationInterrupted as 'Interrupted', and any failure while not active (including a
- * re-encode suspended until the mux timeout) is treated the same way.
+ * AVError.operationInterrupted as 'Interrupted' (code 'ERR_INTERRUPTED' once it reaches JS), and
+ * any failure while not active (including a re-encode suspended until the mux timeout) is treated
+ * the same way.
  */
 function isBackgroundInterruption(e: unknown): boolean {
   if (Platform.OS !== 'ios') return false;
-  return AppState.currentState !== 'active' || (e as { code?: unknown } | null)?.code === 'Interrupted';
+  return AppState.currentState !== 'active' || isInterruptedError(e);
 }
 
 /** Resolves true once the app is active (at once if it already is), false after `ms`. */

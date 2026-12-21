@@ -255,7 +255,7 @@ describe('finalizeTake', () => {
 
     it('never waits for the foreground or retries on Android (the merge is not interrupted there)', async () => {
       setAppState('background');
-      mockMux.mockRejectedValue(Object.assign(new Error('Interrupted'), { code: 'Interrupted' }));
+      mockMux.mockRejectedValue(Object.assign(new Error('Interrupted'), { code: 'ERR_INTERRUPTED' }));
       const r = await finalizeTake({ ...base, separateAudio: [wav], expectSeparateAudio: true });
       expect(mockMux).toHaveBeenCalledTimes(1);
       expect(r.audioMergeFailed).toBe(true);
@@ -507,7 +507,8 @@ describe('finalizeTake', () => {
     describe('a mux interrupted because the app went to the background', () => {
       // Home during a take ends it, so the AVAssetExportSession re-encode runs in the background and
       // iOS interrupts it (AVError -11847): the take used to open 'Saved without sound'.
-      const interrupted = () => Object.assign(new Error('Interrupted: export interrupted'), { code: 'Interrupted' });
+      // expo-modules-core turns the Swift `Exception(name: "Interrupted")` into code 'ERR_INTERRUPTED'.
+      const interrupted = () => Object.assign(new Error('Interrupted: export interrupted'), { code: 'ERR_INTERRUPTED' });
       const succeed = async (_v: string, _s: unknown, out: string) => (mockFs.set(out, 150), out);
 
       it('waits for the app to become active and retries the merge once', async () => {
@@ -540,6 +541,15 @@ describe('finalizeTake', () => {
 
       it('retries an Interrupted failure reported after the app is already active again', async () => {
         mockMux.mockRejectedValueOnce(interrupted());
+        mockMux.mockImplementationOnce(succeed);
+        const r = await finalizeTake({ ...base, separateAudio: [iosWav], expectSeparateAudio: true });
+        expect(mockMux).toHaveBeenCalledTimes(2);
+        expect(r.audioMergeFailed).toBe(false);
+        expect(mockRecordings[0]?.fileName).toBe('take_1_av.mp4');
+      });
+
+      it('also retries the bare "Interrupted" code once the app is active again', async () => {
+        mockMux.mockRejectedValueOnce(Object.assign(new Error('Interrupted: export interrupted'), { code: 'Interrupted' }));
         mockMux.mockImplementationOnce(succeed);
         const r = await finalizeTake({ ...base, separateAudio: [iosWav], expectSeparateAudio: true });
         expect(mockMux).toHaveBeenCalledTimes(2);
