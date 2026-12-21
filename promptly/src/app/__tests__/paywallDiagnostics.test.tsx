@@ -47,6 +47,16 @@ describe('Paywall diagnostics', () => {
     expect(mockLog).toHaveBeenCalledWith('purchase', 'purchase_failed', 'The store is not reachable (code 10)');
   });
 
+  it('purchases turned off on the device: says where to allow them instead of "try again", and logs it', async () => {
+    mockPurchase.mockResolvedValue({ status: 'not_allowed' });
+    await buy();
+    expect(await screen.findByTestId('paywall-message')).toHaveTextContent(
+      'Purchases are turned off on this device. Allow in-app purchases in the device settings (Screen Time or device management), then try again.',
+    );
+    expect(screen.queryByText('The purchase couldn’t be completed. Please try again.')).toBeNull();
+    expect(mockLog).toHaveBeenCalledWith('purchase', 'purchase_not_allowed');
+  });
+
   it('does not log a cancelled purchase', async () => {
     mockPurchase.mockResolvedValue({ status: 'cancelled' });
     await buy();

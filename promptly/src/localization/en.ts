@@ -555,6 +555,7 @@ export const en = {
     nothingToRestore: 'No previous purchases found',
     pending: 'Your purchase is pending approval.',
     failed: 'The purchase couldn’t be completed. Please try again.',
+    notAllowed: 'Purchases are turned off on this device. Allow in-app purchases in the device settings (Screen Time or device management), then try again.',
     unavailable: 'Purchases aren’t available right now. Please try again later.',
     noBenefitsHere: 'Pro features aren’t available on this device, so there’s nothing to buy here.',
     restoreUnavailable: 'We couldn’t check your purchases right now. Please try again later.',

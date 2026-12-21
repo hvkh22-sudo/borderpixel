@@ -13,7 +13,7 @@ const mockPurchases = {
   removeCustomerInfoUpdateListener: jest.fn(),
   getAppUserID: jest.fn(() => Promise.resolve('$RCAnonymousID:abc')),
   showManageSubscriptions: jest.fn(() => Promise.resolve()),
-  PURCHASES_ERROR_CODE: { PURCHASE_CANCELLED_ERROR: '1', PAYMENT_PENDING_ERROR: '20' },
+  PURCHASES_ERROR_CODE: { PURCHASE_CANCELLED_ERROR: '1', PURCHASE_NOT_ALLOWED_ERROR: '3', PAYMENT_PENDING_ERROR: '20' },
 };
 const mockConfig = { revenueCatApiKey: 'appl_test' };
 
@@ -114,6 +114,14 @@ describe('purchases', () => {
     const p = load();
     mockPurchases.purchasePackage.mockRejectedValueOnce({ code: '20', message: 'pending' });
     expect(await p.purchase({} as never)).toEqual({ status: 'pending' });
+  });
+
+  // Bug hunt: a device where in-app purchases are turned off (Screen Time, device management, Play
+  // billing not allowed) got "please try again", which can never work.
+  it('treats purchases turned off on the device as not allowed, not a retryable error', async () => {
+    const p = load();
+    mockPurchases.purchasePackage.mockRejectedValueOnce({ code: '3', message: 'The device or user is not allowed to make the purchase.' });
+    expect(await p.purchase({} as never)).toEqual({ status: 'not_allowed' });
   });
 
   it('passes other store errors on with a message', async () => {

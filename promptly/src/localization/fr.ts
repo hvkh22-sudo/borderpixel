@@ -569,6 +569,7 @@ export const fr: Strings = {
     nothingToRestore: 'Aucun achat précédent trouvé',
     pending: 'Votre achat est en attente d’approbation.',
     failed: 'L’achat n’a pas pu aboutir. Réessayez.',
+    notAllowed: 'Les achats sont désactivés sur cet appareil. Autorisez les achats intégrés dans les réglages de l’appareil (Temps d’écran ou gestion des appareils), puis réessayez.',
     unavailable: 'Les achats ne sont pas disponibles pour le moment. Réessayez plus tard.',
     noBenefitsHere: 'Les fonctionnalités Pro ne sont pas disponibles sur cet appareil : il n’y a rien à acheter ici.',
     restoreUnavailable: 'Impossible de vérifier vos achats pour le moment. Réessayez plus tard.',

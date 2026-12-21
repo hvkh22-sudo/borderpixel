@@ -29,7 +29,7 @@ Tests: `src/services/__tests__/analytics.test.ts` fails when a funnel event is n
 | 8 | Export | `export_completed`; `first_run_step` (`exported`) | `kind`: video, srt; `captions`; `destination`: photos, share | export screen |
 | 9 | Paywall seen | `paywall_viewed` | `trigger`: voiceFollow, firstExport, general (old `captionStyle` / `captionWordHighlight` links are tracked as general) | paywall mount |
 | 10 | Paywall closed without buying | `paywall_dismissed` | `trigger` | paywall unmount, unless a purchase, a restore that found Pro, or Pro arriving while it was open closed it |
-| 11 | Purchase | `purchase_started`, `purchase_failed`, `purchase_completed` | `product`: monthly, annual, lifetime; `reason`: cancelled, pending, error | paywall. A `pending` or `error` attempt whose Pro arrives later (Ask to Buy approved, receipt posted late) while the paywall is open also sends `purchase_completed` for that plan, once, so it can follow a `purchase_failed`; Pro that arrives without such an attempt (another device) sends no purchase event |
+| 11 | Purchase | `purchase_started`, `purchase_failed`, `purchase_completed` | `product`: monthly, annual, lifetime; `reason`: cancelled, pending, not_allowed (in-app purchases turned off on the device), error | paywall. A `pending` or `error` attempt whose Pro arrives later (Ask to Buy approved, receipt posted late) while the paywall is open also sends `purchase_completed` for that plan, once, so it can follow a `purchase_failed`; Pro that arrives without such an attempt (another device) sends no purchase event |
 | 12 | Restore | `purchase_restored` | `found` | paywall, Settings › Subscription |
 
 Supporting events outside the funnel table: `first_run_step` dismissals and the upgrade moment

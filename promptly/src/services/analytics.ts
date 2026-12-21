@@ -55,7 +55,7 @@ export type AnalyticsEvent =
   /** The paywall closed without a purchase, a restore that found Pro, or Pro arriving while it was open. */
   | { name: 'paywall_dismissed'; trigger: PaywallTrigger }
   | { name: 'purchase_started'; product: 'monthly' | 'annual' | 'lifetime' }
-  | { name: 'purchase_failed'; product: 'monthly' | 'annual' | 'lifetime'; reason: 'cancelled' | 'pending' | 'error' }
+  | { name: 'purchase_failed'; product: 'monthly' | 'annual' | 'lifetime'; reason: 'cancelled' | 'pending' | 'not_allowed' | 'error' }
   | { name: 'purchase_completed'; product: 'monthly' | 'annual' | 'lifetime' | 'credits' }
   | { name: 'purchase_restored'; found: boolean }
   | { name: 'review_prompt_requested' };

@@ -187,7 +187,11 @@ export default function Paywall() {
       // false: the customer-info listener delivered this Pro first and the effect below handled it.
       if (finishWithPro()) track({ name: 'purchase_completed', product: selected });
     } else if (res.status === 'pending') setMessage(t('paywall.pending'));
-    else if (res.status === 'error') {
+    else if (res.status === 'not_allowed') {
+      // A device setting, not a store failure: "try again" alone could never work.
+      logDiagnostic('purchase', 'purchase_not_allowed');
+      setMessage(t('paywall.notAllowed'));
+    } else if (res.status === 'error') {
       // Local log only (no crash reporter). A cancelled purchase is the user's choice, not a failure.
       logDiagnostic('purchase', 'purchase_failed', res.message);
       setMessage(t('paywall.failed'));

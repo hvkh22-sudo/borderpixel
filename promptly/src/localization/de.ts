@@ -567,6 +567,7 @@ export const de: Strings = {
     nothingToRestore: 'Keine früheren Käufe gefunden',
     pending: 'Dein Kauf wartet auf Bestätigung.',
     failed: 'Der Kauf konnte nicht abgeschlossen werden. Bitte versuch es nochmal.',
+    notAllowed: 'Käufe sind auf diesem Gerät deaktiviert. Erlaube In-App-Käufe in den Geräteeinstellungen (Bildschirmzeit oder Geräteverwaltung) und versuch es dann nochmal.',
     unavailable: 'Käufe sind gerade nicht möglich. Bitte versuch es später nochmal.',
     noBenefitsHere: 'Pro-Funktionen sind auf diesem Gerät nicht verfügbar, daher gibt es hier nichts zu kaufen.',
     restoreUnavailable: 'Deine Käufe konnten gerade nicht geprüft werden. Bitte versuch es später nochmal.',

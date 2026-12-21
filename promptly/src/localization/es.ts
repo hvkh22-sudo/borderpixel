@@ -567,6 +567,7 @@ export const es: Strings = {
     nothingToRestore: 'No se encontraron compras anteriores',
     pending: 'Tu compra está pendiente de aprobación.',
     failed: 'No se pudo completar la compra. Inténtalo de nuevo.',
+    notAllowed: 'Las compras están desactivadas en este dispositivo. Permite las compras dentro de apps en los ajustes del dispositivo (Tiempo de uso o gestión de dispositivos) e inténtalo de nuevo.',
     unavailable: 'Las compras no están disponibles en este momento. Inténtalo más tarde.',
     noBenefitsHere: 'Las funciones Pro no están disponibles en este dispositivo, así que aquí no hay nada que comprar.',
     restoreUnavailable: 'No pudimos comprobar tus compras en este momento. Inténtalo más tarde.',

@@ -79,6 +79,9 @@ export type PurchaseOutcome =
   | { status: 'purchased'; info: CustomerInfoLike }
   | { status: 'cancelled' }
   | { status: 'pending' }
+  /** The device or user may not buy: in-app purchases turned off (Screen Time, device management,
+   *  Play billing not allowed). Retrying cannot help until that setting changes. */
+  | { status: 'not_allowed' }
   | { status: 'error'; message: string };
 
 export async function purchase(pkg: PurchasesPackage): Promise<PurchaseOutcome> {
@@ -91,6 +94,7 @@ export async function purchase(pkg: PurchasesPackage): Promise<PurchaseOutcome> 
       return { status: 'cancelled' };
     }
     if (err.code === Purchases.PURCHASES_ERROR_CODE.PAYMENT_PENDING_ERROR) return { status: 'pending' };
+    if (err.code === Purchases.PURCHASES_ERROR_CODE.PURCHASE_NOT_ALLOWED_ERROR) return { status: 'not_allowed' };
     return { status: 'error', message: err.message ?? 'Purchase failed' };
   }
 }
