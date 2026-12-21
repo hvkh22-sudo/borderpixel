@@ -306,7 +306,10 @@ describe('enforcement policy', () => {
     expect((await handle(post('/v1/studio', BODY), ctx.deps)).status).toBe(200);
     expect((await handle(post('/v1/studio', BODY), ctx.deps)).status).toBe(200);
     expect(lastIntegrityLog(ctx.logs)).toMatchObject({ status: 'missing', decision: 'limit', plan: 'subscription' });
-    expect((await handle(post('/v1/studio', BODY), ctx.deps)).status).toBe(429);
+    const capped = await handle(post('/v1/studio', BODY), ctx.deps);
+    expect(capped.status).toBe(429);
+    // A daily cap, not a short burst limit: the app tells the user it resets tomorrow.
+    expect(await capped.json()).toEqual({ error: 'daily_limit' });
     // A verified request from the same paying user is not subject to the cap.
     const ios = await iosDevice(ctx);
     expect((await handle(post('/v1/studio', BODY, await ios.headers(BODY, await challenge(ctx.deps))), ctx.deps)).status).toBe(200);

@@ -233,6 +233,7 @@ export const pt: Strings = {
       quota_exceeded_lifetime: 'Você usou os créditos de roteiro com IA incluídos no Promptly Vitalício (uma única vez).',
       quota_exceeded_monthly: 'Você usou as solicitações de IA deste mês. Elas se renovam no início do próximo mês.',
       rate_limited: 'Solicitações demais. Aguarde um momento.',
+      daily_limit: 'Limite diário de IA atingido. Ele será renovado amanhã.',
       unauthorized: 'Não foi possível verificar este aparelho. Tente de novo mais tarde.',
       offline: 'Parece que você está sem conexão.',
       timeout: 'A IA demorou demais para responder. Tente de novo.',

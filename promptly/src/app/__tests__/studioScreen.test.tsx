@@ -221,6 +221,28 @@ describe('Studio results and quota (bug hunt round 3)', () => {
     expect(await screen.findByText(/one-time AI script credits included with Promptly Lifetime/)).toBeTruthy();
     expect(router.push).not.toHaveBeenCalled();
   });
+
+  it('a daily AI cap says it resets tomorrow (not "wait a moment"), with no paywall', async () => {
+    const { AiError } = jest.requireActual('../../services/ai');
+    mockRunStudio.mockRejectedValue(new AiError('daily_limit'));
+    const Studio = require('../studio').default;
+    await renderScreen(<Studio />);
+    await fireEvent.changeText(screen.getByLabelText('What is the video about?'), 'Something');
+    await fireEvent.press(screen.getByLabelText('Generate'));
+    expect(await screen.findByText('Daily AI limit reached. It resets tomorrow.')).toBeTruthy();
+    expect(screen.queryByText('Too many requests. Please wait a moment.')).toBeNull();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('a short-lived rate limit still asks to wait a moment', async () => {
+    const { AiError } = jest.requireActual('../../services/ai');
+    mockRunStudio.mockRejectedValue(new AiError('rate_limited'));
+    const Studio = require('../studio').default;
+    await renderScreen(<Studio />);
+    await fireEvent.changeText(screen.getByLabelText('What is the video about?'), 'Something');
+    await fireEvent.press(screen.getByLabelText('Generate'));
+    expect(await screen.findByText('Too many requests. Please wait a moment.')).toBeTruthy();
+  });
 });
 
 describe('Version history (AI off)', () => {

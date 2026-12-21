@@ -236,7 +236,7 @@ describe('handler', () => {
     expect(await overloaded.deps.store.get('global', 'spend:2026-10-20')).toBe(0);
   });
 
-  it('maps upstream rate limits to 429', async () => {
+  it('maps upstream rate limits to 429 rate_limited (short-lived, unlike the daily caps)', async () => {
     const { deps } = setup({
       llm: {
         async complete() {
@@ -244,13 +244,17 @@ describe('handler', () => {
         },
       },
     });
-    expect((await handle(req(IMPROVE), deps)).status).toBe(429);
+    const r = await handle(req(IMPROVE), deps);
+    expect(r.status).toBe(429);
+    expect(await r.json()).toEqual({ error: 'rate_limited' });
   });
 
-  it('enforces the per-IP daily limit', async () => {
+  it('enforces the per-IP daily limit with 429 daily_limit (lasts until the next UTC day)', async () => {
     const { deps } = setup({ ent: { plan: 'subscription', creditPacks: 0 }, config: { ipPerDay: 1, proPerMonth: 100 } });
     expect((await handle(req(IMPROVE), deps)).status).toBe(200);
-    expect((await handle(req(IMPROVE), deps)).status).toBe(429);
+    const r = await handle(req(IMPROVE), deps);
+    expect(r.status).toBe(429);
+    expect(await r.json()).toEqual({ error: 'daily_limit' });
   });
 
   it('stops all traffic when the daily budget is spent', async () => {

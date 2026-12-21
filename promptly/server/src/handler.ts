@@ -221,7 +221,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if ('error' in parsed) return json(400, { error: parsed.error });
 
   const ipCheck = await deps.store.consume(ip, `d:${day}`, deps.config.ipPerDay);
-  if (!ipCheck.allowed) return json(429, { error: 'rate_limited' });
+  // Daily caps answer 'daily_limit' (lasts until the next UTC day); 'rate_limited' is the provider's
+  // short-lived 429. Both are 429, so an older app still treats them as a rate limit.
+  if (!ipCheck.allowed) return json(429, { error: 'daily_limit' });
 
   let ent: Entitlement;
   let entFetchedAt: number;
@@ -247,7 +249,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     if (decision === 'block') return json(403, { error: 'integrity_required' });
     if (decision === 'limit') {
       const cap = await deps.store.consume(scope, `unverified:${day}`, integrity.config.unverifiedPaidPerDay);
-      if (!cap.allowed) return json(429, { error: 'rate_limited' });
+      if (!cap.allowed) return json(429, { error: 'daily_limit' });
     }
   }
 

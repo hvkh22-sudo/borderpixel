@@ -18,6 +18,7 @@ export type AiErrorCode =
   | 'aborted'
   | 'quota_exceeded'
   | 'rate_limited'
+  | 'daily_limit'
   | 'unauthorized'
   | 'offline'
   | 'timeout'
@@ -113,7 +114,8 @@ export async function runStudio(req: StudioRequest, signal?: AbortSignal): Promi
     case 402:
       throw new AiError('quota_exceeded');
     case 429:
-      throw new AiError('rate_limited');
+      // A daily cap (per address, or unverified paid device) lasts until the next UTC day.
+      throw new AiError(err.error === 'daily_limit' ? 'daily_limit' : 'rate_limited');
     case 422:
       // The model declined. The request was still charged, so retrying the same text won't help.
       if (err.error === 'refused') throw new AiError('refused');

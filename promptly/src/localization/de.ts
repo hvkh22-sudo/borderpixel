@@ -235,6 +235,7 @@ export const de: Strings = {
       quota_exceeded_lifetime: 'Du hast die einmaligen KI-Skript-Credits aus Promptly Lifetime aufgebraucht.',
       quota_exceeded_monthly: 'Du hast die KI-Anfragen dieses Monats aufgebraucht. Sie erneuern sich zu Beginn des nächsten Monats.',
       rate_limited: 'Zu viele Anfragen. Bitte warte einen Moment.',
+      daily_limit: 'Tägliches KI-Limit erreicht. Es wird morgen zurückgesetzt.',
       unauthorized: 'Dieses Gerät konnte nicht verifiziert werden. Bitte versuch es später nochmal.',
       offline: 'Du scheinst offline zu sein.',
       timeout: 'Die KI hat zu lange gebraucht. Bitte versuch es nochmal.',

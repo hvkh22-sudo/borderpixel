@@ -14,7 +14,7 @@ rejected before generation (429/overloaded): released. Provider failures refund 
 answer, or a request the client abandoned, keeps its charge. `/v1/balance` and `/v1/integrity/*` are also IP-limited.
 
 Quotas (env, provisional): free 5/month, subscription 150/month, lifetime 300 total, +100 per credit pack.
-Errors: 400 invalid, 401 bad id, 402 quota, 403 integrity required (enforce, free tier), 413 too large, 429 rate limited, 422 refused, 502 upstream,
+Errors: 400 invalid, 401 bad id, 402 quota, 403 integrity required (enforce, free tier), 413 too large, 429 `daily_limit` (`/v1/studio` per-IP daily cap or unverified-paid daily cap; resets at the next UTC day) or `rate_limited` (provider rate limit, and the `/v1/balance` / `/v1/integrity/*` IP limits; short-lived), 422 refused, 502 upstream,
 503 budget exhausted / disabled / entitlement lookup failed.
 
 Prompt-injection hardening: creator text wrapped in `<creator_input>` tags (a tag inside the text is neutralized so it
@@ -80,7 +80,7 @@ Runs after entitlement lookup and **before quota is consumed**; outcome is logge
 |------|-------------------------|-------------------------------------------------------------|
 | `off` | allowed, nothing checked | allowed |
 | `report` | allowed, outcome logged | allowed, outcome logged |
-| `enforce` | **403 `integrity_required`** | allowed, logged, capped at `UNVERIFIED_PAID_PER_DAY` (default 30) → 429 |
+| `enforce` | **403 `integrity_required`** | allowed, logged, capped at `UNVERIFIED_PAID_PER_DAY` (default 30) → 429 `daily_limit` |
 
 Policy: **paying users are never hard-blocked by integrity failures** (Apple/Google outages, rooted but
 paying devices, sideloads after purchase) — they are logged and rate-limited instead. Free tier is only

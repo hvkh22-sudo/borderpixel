@@ -235,6 +235,7 @@ export const es: Strings = {
       quota_exceeded_lifetime: 'Ya usaste los créditos de guion con IA incluidos con Promptly de por vida (una sola vez).',
       quota_exceeded_monthly: 'Ya usaste las solicitudes de IA de este mes. Se renuevan a principios del próximo mes.',
       rate_limited: 'Demasiadas solicitudes. Espera un momento.',
+      daily_limit: 'Se alcanzó el límite diario de IA. Se restablece mañana.',
       unauthorized: 'No se pudo verificar este dispositivo. Inténtalo de nuevo más tarde.',
       offline: 'Parece que no tienes conexión.',
       timeout: 'La IA tardó demasiado en responder. Inténtalo de nuevo.',
