@@ -63,3 +63,36 @@ it('ignores a final result delivered twice (the sentence is not repeated)', asyn
   expect(r.transcript).toBe('hello there hello there');
   expect(r.segments.map((s) => s.startMs)).toEqual([0, 2000]);
 });
+
+it('ignores the iOS 18 repeat that arrives with a leading space, and keeps that space out of the text', async () => {
+  // expo-speech-recognition on iOS 18 prefixes " " to every transcript after its first final
+  // result (ExpoSpeechRecognitionModule.swift, hasSeenFinalResult), so the repeat of the first
+  // utterance reads " hello there"; segment substrings carry no such prefix.
+  mockOnDevice = true;
+  const p = transcribeRecording('file:///docs/take.mp4', 'en-US');
+  await new Promise((r) => setTimeout(r, 0));
+  const seg = (text: string, start: number) => ({ segment: text, startTimeMillis: start, endTimeMillis: start + 800, confidence: 0.9 });
+  emit('result', { isFinal: true, results: [{ transcript: 'hello there', segments: [seg('hello there', 0)] }] });
+  emit('result', { isFinal: true, results: [{ transcript: ' hello there', segments: [seg('hello there', 0)] }] });
+  emit('result', { isFinal: true, results: [{ transcript: ' how are you', segments: [seg('how are you', 2000)] }] });
+  emit('end');
+  const r = await p;
+  expect(r.transcript).toBe('hello there how are you');
+  expect(r.segments.map((s) => [s.text, s.startMs])).toEqual([
+    ['hello there', 0],
+    ['how are you', 2000],
+  ]);
+});
+
+it('keeps the iOS 18 leading space out of a transcript heard without word timing', async () => {
+  mockOnDevice = true;
+  const p = transcribeRecording('file:///docs/take.mp4', 'en-US');
+  await new Promise((r) => setTimeout(r, 0));
+  emit('result', { isFinal: true, results: [{ transcript: 'hello there', segments: [] }] });
+  emit('result', { isFinal: true, results: [{ transcript: ' hello there', segments: [] }] });
+  emit('result', { isFinal: true, results: [{ transcript: ' how are you', segments: [] }] });
+  emit('end');
+  const r = await p;
+  expect(r.transcript).toBe('hello there how are you');
+  expect(r.segments).toEqual([]);
+});

@@ -267,10 +267,14 @@ async function recognize(audioSource: AudioSourceOptions, locale: string, signal
         const segs = best.segments ?? [];
         // Some engines (seen reported for iOS 18) deliver the same final result twice; the copy
         // would repeat the sentence later in the captions. Same text and same first timestamp = repeat.
+        // expo-speech-recognition on iOS 18 prefixes " " to every transcript after its first final
+        // result, so the copy reads " hello there": compare (and keep) the trimmed text, which also
+        // keeps that space out of the transcript and any cue estimated from it.
+        const text = best.transcript.trim();
         const firstStart = segs[0]?.startTimeMillis;
-        if (lastFinal && lastFinal.text === best.transcript && lastFinal.firstStart === firstStart) return;
-        lastFinal = { text: best.transcript, firstStart };
-        transcripts.push(best.transcript);
+        if (lastFinal && lastFinal.text === text && lastFinal.firstStart === firstStart) return;
+        lastFinal = { text, firstStart };
+        if (text) transcripts.push(text);
         const needsOffset = segs.length > 0 && segments.length > 0 && segs[0]!.startTimeMillis < offsetMs;
         const base = needsOffset ? offsetMs : 0;
         for (const s of segs) {
