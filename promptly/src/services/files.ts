@@ -169,6 +169,21 @@ export function findOrphanRecordings(known: ReadonlySet<string>): File[] {
 }
 
 /**
+ * When a file was written, in ms since epoch: its creation time, else its modification time (no
+ * creation time before Android API 26). Null when neither can be read.
+ */
+export function fileTimeMs(uri: string): number | null {
+  try {
+    const { creationTime, modificationTime } = new File(uri).info();
+    // A zero creation time means "not recorded" on some file systems: use the modification time.
+    if (typeof creationTime === 'number' && creationTime > 0) return creationTime;
+    return typeof modificationTime === 'number' && modificationTime > 0 ? modificationTime : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * "Delete all my data" (user-initiated): every file the app keeps — recordings and their sidecars,
  * export copies, scratch files and imported-backup copies. Best effort per file; returns how many
  * could not be deleted.

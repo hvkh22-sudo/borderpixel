@@ -34,6 +34,10 @@ export interface OrphanRecoveryDeps {
   findOrphans(known: ReadonlySet<string>): OrphanFile[];
   /** Best effort; null when the file cannot be read (e.g. cut off mid-write). */
   videoInfo(uri: string): Promise<OrphanVideoInfo | null>;
+  /** When the file was written, in ms since epoch (creation, else modification time); null if unknown. */
+  fileTime(uri: string): number | null;
+  /** Defaults to Date.now. */
+  now?(): number;
   /** Resolves to the take registered for the file: an existing one if the file was already known. */
   add(rec: {
     scriptId: null;
@@ -43,6 +47,8 @@ export interface OrphanRecoveryDeps {
     height: number | null;
     status: RecordingStatusRow;
     audioMissing?: boolean;
+    /** Omitted when the file time is unknown: add() dates the take now. */
+    createdAt?: number;
   }): Promise<unknown>;
 }
 
@@ -85,6 +91,21 @@ function isOtherTake(saved: unknown): boolean {
   return row.status !== 'recovered' || row.scriptId != null;
 }
 
+/**
+ * The take's date: its file's time, never later than now (a changed clock). Undefined when the time is
+ * missing or unusable, so add() dates it now.
+ */
+function recordedAt(deps: OrphanRecoveryDeps, uri: string): number | undefined {
+  let t: number | null;
+  try {
+    t = deps.fileTime(uri);
+  } catch {
+    return undefined;
+  }
+  if (typeof t !== 'number' || !Number.isFinite(t) || t <= 0) return undefined;
+  return Math.min(t, (deps.now ?? Date.now)());
+}
+
 let inFlight: Promise<number> | null = null;
 
 export function recoverOrphanRecordings(deps: OrphanRecoveryDeps): Promise<number> {
@@ -124,6 +145,8 @@ async function run(deps: OrphanRecoveryDeps): Promise<number> {
       // A Voice Follow take killed before its audio was merged is video-only: say so on the take
       // instead of presenting a silent video as a normal recording.
       audioMissing: info?.hasAudio === false ? true : undefined,
+      // Dated when it was recorded, not when the app next started.
+      createdAt: recordedAt(deps, f.uri),
     });
     known.add(f.name);
     // file_name is UNIQUE: if the take's own save still won the race, add() resolved to that take.

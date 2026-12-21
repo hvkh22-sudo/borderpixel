@@ -492,16 +492,21 @@ export class RecordingRepository {
    * Registers a take. If its file is already registered, keeps that take (check the returned id) and
    * fills in what this save knows: its script when the take has none, 'ready' when this save is
    * ready, and this save's audio flag when the take was only recovered (also its length and size
-   * when recovery could not read them). Returns the take as stored.
+   * when recovery could not read them). Returns the take as stored. `createdAt` defaults to now; a
+   * recovered take passes its file's time so it is dated when it was recorded.
    */
   async add(
-    input: Omit<Recording, 'id' | 'createdAt' | 'cues' | 'captionStyle' | 'captionPosition' | 'savedToLibrary' | 'audioMissing' | 'isBest' | 'note'> & { id?: string; audioMissing?: boolean },
+    input: Omit<Recording, 'id' | 'createdAt' | 'cues' | 'captionStyle' | 'captionPosition' | 'savedToLibrary' | 'audioMissing' | 'isBest' | 'note'> & {
+      id?: string;
+      audioMissing?: boolean;
+      createdAt?: number;
+    },
   ): Promise<Recording> {
     const rec: Recording = {
       ...input,
       audioMissing: input.audioMissing ?? false,
       id: input.id ?? this.deps.newId(),
-      createdAt: this.deps.now(),
+      createdAt: input.createdAt ?? this.deps.now(),
       cues: null,
       captionStyle: null,
       captionPosition: 'lower',

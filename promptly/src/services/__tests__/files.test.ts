@@ -6,6 +6,7 @@ import {
   cleanExports,
   deleteRecordingFile,
   fileSizeAt,
+  fileTimeMs,
   findOrphanRecordings,
   isAudioSidecarOf,
   isInsideRecordings,
@@ -19,6 +20,7 @@ import { backupFileName } from '../../storage/backup';
 
 const mockFs = new Map<string, number>(); // uri -> size
 const mockMtime = new Map<string, number>(); // uri -> modificationTime
+const mockCtime = new Map<string, number | null>(); // uri -> creationTime
 const mockInfoThrows = new Set<string>();
 const mockDeleteThrows = new Set<string>();
 const mockCopy: { size: number | null } = { size: null }; // null = copy keeps the source size
@@ -40,7 +42,7 @@ jest.mock('expo-file-system', () => {
     }
     info() {
       if (mockInfoThrows.has(this.uri)) throw new Error('EACCES');
-      return { size: mockFs.get(this.uri), modificationTime: mockMtime.get(this.uri) };
+      return { size: mockFs.get(this.uri), modificationTime: mockMtime.get(this.uri), creationTime: mockCtime.get(this.uri) };
     }
     delete() {
       if (mockDeleteThrows.has(this.uri)) throw new Error('EPERM');
@@ -80,6 +82,7 @@ const names = () => [...mockFs.keys()].map((u) => u.slice(dir.length)).sort();
 beforeEach(() => {
   mockFs.clear();
   mockMtime.clear();
+  mockCtime.clear();
   mockInfoThrows.clear();
   mockDeleteThrows.clear();
   mockCopy.size = null;
@@ -129,6 +132,22 @@ test('orphan recovery never sees sidecar WAVs, before or after a delete', () => 
   deleteRecordingFile('take_2.mp4');
   expect(findOrphanRecordings(new Set())).toEqual([]);
   expect(names()).toEqual(['take_1_audio_0.wav']);
+});
+
+test('fileTimeMs prefers the creation time, falls back to the modification time, and is null when unreadable', () => {
+  mockFs.set(dir + 'a.mp4', 100);
+  mockCtime.set(dir + 'a.mp4', 1_000);
+  mockMtime.set(dir + 'a.mp4', 2_000);
+  expect(fileTimeMs(dir + 'a.mp4')).toBe(1_000);
+  // Android before API 26 has no creation time.
+  mockFs.set(dir + 'b.mp4', 100);
+  mockCtime.set(dir + 'b.mp4', null);
+  mockMtime.set(dir + 'b.mp4', 2_000);
+  expect(fileTimeMs(dir + 'b.mp4')).toBe(2_000);
+  mockFs.set(dir + 'c.mp4', 100);
+  expect(fileTimeMs(dir + 'c.mp4')).toBeNull();
+  mockInfoThrows.add(dir + 'a.mp4');
+  expect(fileTimeMs(dir + 'a.mp4')).toBeNull();
 });
 
 test('deleting a muxed take also removes its leftover original and WAVs, nothing else', () => {

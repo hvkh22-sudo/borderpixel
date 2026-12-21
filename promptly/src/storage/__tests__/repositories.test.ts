@@ -279,6 +279,17 @@ describe('RecordingRepository', () => {
     await recordings.remove(r.id);
     expect(await recordings.list()).toEqual([]);
   });
+
+  it('dates a take at the given time (a recovered take keeps its file time), else now', async () => {
+    const { recordings } = await setup();
+    const old = await recordings.add({ scriptId: null, fileName: 'old.mp4', durationMs: 1, width: null, height: null, status: 'recovered', createdAt: 500 });
+    const fresh = await recordings.add({ scriptId: null, fileName: 'new.mp4', durationMs: 1, width: null, height: null, status: 'ready' });
+    expect(old.createdAt).toBe(500);
+    expect((await recordings.get(old.id))?.createdAt).toBe(500);
+    expect(fresh.createdAt).toBeGreaterThan(1000);
+    // Sorted by when they were recorded, not by when they were registered.
+    expect((await recordings.list()).map((r) => r.fileName)).toEqual(['new.mp4', 'old.mp4']);
+  });
 });
 
 describe('list limits (Home shows the latest three)', () => {

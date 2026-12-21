@@ -22,7 +22,7 @@ import { installAnalyticsTransport } from '../services/analyticsTransport';
 import { getRepositories } from '../services/db';
 import { diagnosticsLog, logDiagnostic } from '../services/diagnosticsLog';
 import { OVERRIDES_KEY, useDiagnosticsOverrides } from '../services/diagnosticsOverrides';
-import { cleanExports, findOrphanRecordings } from '../services/files';
+import { cleanExports, fileTimeMs, findOrphanRecordings } from '../services/files';
 import { PromptlyMedia } from '../services/nativeMedia';
 import { recognizerLocales } from '../services/speechEngine';
 import { fetchCustomerInfo, subscribeCustomerInfo } from '../services/purchases';
@@ -166,6 +166,7 @@ export function useBootstrap(): { ready: boolean; recovered: number } {
             knownFileNames: () => r.recordings.knownFileNames(),
             findOrphans: (known) => findOrphanRecordings(known),
             videoInfo: (uri) => (PromptlyMedia.isAvailable() ? PromptlyMedia.getVideoInfo(uri) : Promise.resolve(null)),
+            fileTime: (uri) => fileTimeMs(uri),
             add: (rec) => r.recordings.add(rec),
           });
           if (alive) setRecovered(recoveredCount);

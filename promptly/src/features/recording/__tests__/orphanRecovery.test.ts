@@ -1,8 +1,12 @@
 import { isRecordingActive, markRecordingActive, recoverOrphanRecordings, type OrphanFile, type OrphanRecoveryDeps } from '../orphanRecovery';
 
-function fakeDeps(files: string[], known: string[] = []) {
+const NOW = 1_800_000_000_000;
+
+function fakeDeps(files: string[], known: string[] = [], times: Record<string, number | null> = {}) {
   const registered: string[] = [...known];
   const deps: OrphanRecoveryDeps = {
+    fileTime: (uri) => times[uri.split('/').pop() ?? ''] ?? null,
+    now: () => NOW,
     knownFileNames: async () => new Set(registered),
     findOrphans: (k) => files.filter((f) => !k.has(f)).map((name): OrphanFile => ({ name, uri: `file:///docs/recordings/${name}` })),
     videoInfo: async (uri) =>
@@ -81,5 +85,42 @@ describe('recoverOrphanRecordings', () => {
     };
     expect(await recoverOrphanRecordings(deps)).toBe(0);
     expect(registered).toEqual([]);
+  });
+
+  describe('date of a recovered take', () => {
+    const createdAtOf = (deps: OrphanRecoveryDeps, fileName: string) =>
+      (deps.add as jest.Mock).mock.calls.map(([r]) => r).find((r) => r.fileName === fileName)?.createdAt;
+
+    it('keeps the time the file was written, not the time of the next launch', async () => {
+      const { deps } = fakeDeps(['a.mp4'], [], { 'a.mp4': NOW - 3 * 24 * 60 * 60 * 1000 });
+      await recoverOrphanRecordings(deps);
+      expect(createdAtOf(deps, 'a.mp4')).toBe(NOW - 3 * 24 * 60 * 60 * 1000);
+    });
+
+    it('clamps a file time in the future (clock changed) to now', async () => {
+      const { deps } = fakeDeps(['a.mp4'], [], { 'a.mp4': NOW + 60_000 });
+      await recoverOrphanRecordings(deps);
+      expect(createdAtOf(deps, 'a.mp4')).toBe(NOW);
+    });
+
+    it('leaves the date to add() (now) when the file time is missing or unusable', async () => {
+      const { deps } = fakeDeps(['none.mp4', 'zero.mp4', 'neg.mp4', 'nan.mp4', 'inf.mp4'], [], {
+        'zero.mp4': 0,
+        'neg.mp4': -5,
+        'nan.mp4': Number.NaN,
+        'inf.mp4': Number.POSITIVE_INFINITY,
+      });
+      expect(await recoverOrphanRecordings(deps)).toBe(5);
+      for (const name of ['none.mp4', 'zero.mp4', 'neg.mp4', 'nan.mp4', 'inf.mp4']) expect(createdAtOf(deps, name)).toBeUndefined();
+    });
+
+    it('still registers the take when reading its file time throws', async () => {
+      const { deps } = fakeDeps(['a.mp4']);
+      deps.fileTime = () => {
+        throw new Error('EACCES');
+      };
+      expect(await recoverOrphanRecordings(deps)).toBe(1);
+      expect(createdAtOf(deps, 'a.mp4')).toBeUndefined();
+    });
   });
 });
