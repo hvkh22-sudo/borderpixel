@@ -10,6 +10,8 @@
  * are kept. A leading YAML front matter block (Obsidian, Jekyll, Hugo) is dropped from Markdown.
  */
 
+import { UNSPACED_LETTER } from '../voice-follow/unspacedScript';
+
 /** Teleprompter scripts are short; a larger file is almost certainly the wrong file. */
 export const MAX_IMPORT_BYTES = 200_000;
 
@@ -73,6 +75,9 @@ function decodeUtf8(bytes: Uint8Array): string | null {
   return out;
 }
 
+/** A character that may not touch an emphasis mark: `*`, or a letter or digit of a spaced script (marks.ts). */
+const BLOCKING_EDGE = new RegExp(`^(?:\\*|(?!${UNSPACED_LETTER})[\\p{L}\\p{N}])$`, 'u');
+
 /**
  * Bold or italic text from Markdown becomes the app's own emphasis mark `*word*` when it can be one
  * (teleprompter/marks.ts: no space or `*` at its edges, at most 120 characters, not inside a word);
@@ -80,7 +85,7 @@ function decodeUtf8(bytes: Uint8Array): string | null {
  */
 function toEmphasis(inner: string, before: string, after: string): string {
   const fits = /^[^\s*][^*\n]{0,118}[^\s*]$|^[^\s*]$/u.test(inner);
-  const edge = (c: string) => c === '' || !/[*\p{L}\p{N}]/u.test(c);
+  const edge = (c: string) => c === '' || !BLOCKING_EDGE.test(c);
   return fits && edge(before) && edge(after) ? `*${inner}*` : inner;
 }
 

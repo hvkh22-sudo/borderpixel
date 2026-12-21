@@ -228,6 +228,14 @@ describe('Markdown import keeps reading marks and spoken text', () => {
     expect(stripMarkdown('_x_y and snake_case')).toBe('_x_y and snake_case');
   });
 
+  it('keeps bold inside Chinese, Japanese or Thai text as an emphasis mark, as marks.ts reads it', () => {
+    expect(stripMarkdown('这是**重要**的')).toBe('这是*重要*的');
+    expect(stripMarkdown('これは**大事**です')).toBe('これは*大事*です');
+    expect(stripMarkdown('นี่คือ**สำคัญ**มาก')).toBe('นี่คือ*สำคัญ*มาก');
+    // Spaced scripts keep the strict rule: a letter at the edge blocks the mark.
+    expect(stripMarkdown('**a**b')).toBe('ab');
+  });
+
   it('leaves arithmetic and numbered lines alone', () => {
     expect(stripMarkdown('2 * 3 * 4')).toBe('2 * 3 * 4');
     expect(stripMarkdown('1. First thing')).toBe('1. First thing');
