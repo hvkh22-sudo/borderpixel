@@ -49,6 +49,7 @@ import { useVoiceFollow } from '../../features/voice-follow/useVoiceFollow';
 import { useAnnounce } from '../../hooks/useAnnounce';
 import { USAGE_VF_KEY } from '../../hooks/useBootstrap';
 import { useSingleFlight } from '../../hooks/useSingleFlight';
+import { useScreenOrientation } from '../../hooks/useScreenOrientation';
 import { formatClock, t } from '../../localization/i18n';
 import { track } from '../../services/analytics';
 import { config } from '../../services/config';
@@ -99,9 +100,13 @@ export default function RecordScreen() {
   const [timedProgress, setTimedProgress] = useState<TimedProgress>(unknownTimedProgress);
   const paceWpm = useDurationWpm();
   const { width: winW, height: winH, fontScale } = useWindowDimensions();
+  // Control layout follows the window shape.
   const landscape = winW > winH;
   // Side groups that fit beside the record button at any text size (taps on "+" used to stop the take).
   const controlsLayout = recordControlsLayout({ width: winW, fontScale, landscape });
+  // The recorded frame follows the device / interface rotation, which in split-screen or split view
+  // can differ from the window shape: the rotate hint and the safe-zone guide go by the screen.
+  const deviceLandscape = useScreenOrientation() === 'landscape';
 
   const mode: ScrollMode = modeParam ?? prompter.mode;
   const voice = mode === 'voice';
@@ -588,9 +593,9 @@ export default function RecordScreen() {
   const lowStorageMin = lowStorageSec > 0 ? Math.max(1, Math.floor(lowStorageSec / 60)) : 0;
   // The file follows the screen orientation; nudge when it differs from the chosen frame.
   const rotateHint =
-    !isBusy(state.status) && cameraSettings.orientation === 'landscape' && !landscape
+    !isBusy(state.status) && cameraSettings.orientation === 'landscape' && !deviceLandscape
       ? t('record.rotateLandscape')
-      : !isBusy(state.status) && cameraSettings.orientation === 'portrait' && landscape
+      : !isBusy(state.status) && cameraSettings.orientation === 'portrait' && deviceLandscape
         ? t('record.rotatePortrait')
         : null;
   const speedValue = (
@@ -646,7 +651,7 @@ export default function RecordScreen() {
         }}
         onInterruptionEnded={() => setNotice(null)}
       />
-      {cameraSettings.safeZoneGuide && cameraSettings.orientation === 'portrait' && !landscape ? <SafeZoneGuide /> : null}
+      {cameraSettings.safeZoneGuide && cameraSettings.orientation === 'portrait' && !deviceLandscape ? <SafeZoneGuide /> : null}
 
       <SafeAreaView
         style={[styles.overlay, landscape && styles.overlayLandscape]}

@@ -1566,6 +1566,57 @@ describe('Record: safe-zone guide', () => {
   });
 });
 
+// The recorded file follows the display / interface rotation (orientationSource 'interface'), not
+// the shape of the app's window. In Android split-screen or iPad split view the window can be wider
+// than tall on an upright device (and the reverse), so the rotate hint and the safe-zone guide go by
+// the SCREEN, while the control layout still goes by the window.
+describe('Record: rotate hint and safe-zone guide follow the screen, not the window (split-screen)', () => {
+  const { Dimensions, StyleSheet } = jest.requireActual('react-native');
+  const hidden = { includeHiddenElements: true };
+  const size = (width: number, height: number) => ({ width, height, scale: 3, fontScale: 1 });
+
+  function setScreen(screenSize: ReturnType<typeof size>, windowSize: ReturnType<typeof size>) {
+    mockDims = windowSize;
+    jest
+      .spyOn(Dimensions, 'get')
+      .mockImplementation(((dim: string) => (dim === 'screen' ? screenSize : windowSize)) as typeof Dimensions.get);
+  }
+
+  it('upright phone in a wide split-screen window, portrait setting: no rotate hint, safe-zone guide shown', async () => {
+    setScreen(size(390, 844), size(844, 300));
+    useSettings.getState().setCamera({ safeZoneGuide: true, orientation: 'portrait' });
+    await openRecord('timed');
+    expect(screen.queryByText('Hold your device upright for vertical video')).toBeNull();
+    expect(screen.getByTestId('record-safe-zone', hidden)).toBeTruthy();
+    // The controls still lay out for the wide window: a trailing column, not the bottom row.
+    const box = (screen.getByTestId('record-button') as unknown as { parent: { props: { style: unknown } } }).parent;
+    expect(StyleSheet.flatten(box.props.style)).toMatchObject({ width: 150 });
+    expect(StyleSheet.flatten(box.props.style).flexDirection ?? 'column').toBe('column');
+  });
+
+  it('sideways phone in a tall split-screen window, portrait setting: rotate hint shown, no safe-zone guide', async () => {
+    setScreen(size(844, 390), size(300, 390));
+    useSettings.getState().setCamera({ safeZoneGuide: true, orientation: 'portrait' });
+    await openRecord('timed');
+    expect(screen.getByText('Hold your device upright for vertical video')).toBeTruthy();
+    expect(screen.queryByTestId('record-safe-zone', hidden)).toBeNull();
+  });
+
+  it('landscape setting: the hint asks to turn sideways only when the screen is upright', async () => {
+    setScreen(size(390, 844), size(844, 300));
+    useSettings.getState().setCamera({ orientation: 'landscape' });
+    await openRecord('timed');
+    expect(screen.getByText('Turn your device sideways for landscape video')).toBeTruthy();
+  });
+
+  it('landscape setting on a sideways screen in a tall window: no rotate hint', async () => {
+    setScreen(size(844, 390), size(300, 390));
+    useSettings.getState().setCamera({ orientation: 'landscape' });
+    await openRecord('timed');
+    expect(screen.queryByText('Turn your device sideways for landscape video')).toBeNull();
+  });
+});
+
 describe('Record: first-take tip', () => {
   afterEach(() => useFirstRun.getState().reset());
 
