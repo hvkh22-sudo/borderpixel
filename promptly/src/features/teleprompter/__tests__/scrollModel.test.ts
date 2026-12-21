@@ -6,6 +6,8 @@ import {
   splitRenderChunks,
   RENDER_CHUNK_MAX_CHARS,
   timedStep,
+  frameDeltaMs,
+  MAX_FRAME_MS,
   clampWpm,
   followAnimationMs,
   lineForChar,
@@ -272,6 +274,46 @@ describe('scrollModel', () => {
     // Long frames are capped (64 ms) and the result clamps to the end.
     expect(timedStep(100, 1000, 500, 1000, false)).toBe(164);
     expect(timedStep(990, 1000, 64, 1000, false)).toBe(1000);
+  });
+});
+
+describe('frameDeltaMs (timed scroll time step from frame timestamps)', () => {
+  it('integrates nothing on the first frame after start, resume or re-registration', () => {
+    // No previous timestamp: not a guessed 16 ms, whatever the display rate.
+    expect(frameDeltaMs(1000, null)).toBe(0);
+  });
+
+  it('uses the real time between frames (120 Hz, 60 Hz, a skipped frame)', () => {
+    expect(frameDeltaMs(1008.3, 1000)).toBeCloseTo(8.3);
+    expect(frameDeltaMs(1016.7, 1000)).toBeCloseTo(16.7);
+    expect(frameDeltaMs(1033.4, 1000)).toBeCloseTo(33.4);
+  });
+
+  it('caps a long gap so a hitch does not jump the script', () => {
+    expect(MAX_FRAME_MS).toBe(64);
+    expect(frameDeltaMs(1500, 1000)).toBe(MAX_FRAME_MS);
+  });
+
+  it('never runs backwards', () => {
+    expect(frameDeltaMs(990, 1000)).toBe(0);
+  });
+
+  it('pause then resume does not integrate the paused gap', () => {
+    // Frames while playing advance by real deltas; a pause clears the previous timestamp, so the
+    // first frame after resume (seconds later) integrates nothing.
+    let last: number | null = null;
+    let total = 0;
+    for (const ts of [0, 16, 32, 48]) {
+      total += frameDeltaMs(ts, last);
+      last = ts;
+    }
+    expect(total).toBe(48);
+    last = null; // paused
+    for (const ts of [5000, 5016]) {
+      total += frameDeltaMs(ts, last);
+      last = ts;
+    }
+    expect(total).toBe(64);
   });
 });
 

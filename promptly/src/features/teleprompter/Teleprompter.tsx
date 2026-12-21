@@ -20,6 +20,7 @@ import { I18nManager, Platform, StyleSheet, View, type LayoutChangeEvent, type T
 import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
+  type FrameInfo,
   useAnimatedStyle,
   useFrameCallback,
   useReducedMotion,
@@ -38,6 +39,7 @@ import {
   type LineIndex,
   buildChunkedLineIndex,
   followAnimationMs,
+  frameDeltaMs,
   lineAtY,
   lineForChar,
   pixelsPerSecond,
@@ -99,6 +101,8 @@ export const Teleprompter = forwardRef<TeleprompterHandle, Props>(function Telep
   /** A restart/jump animation owns `offset`; the timed frame callback must not write it. */
   const animating = useSharedValue(false);
   const animGen = useSharedValue(0);
+  /** Timestamp of the last Timed frame while running; null after a pause, so the gap is not integrated. */
+  const lastFrameTs = useSharedValue<number | null>(null);
 
   const topPad = viewport * settings.readingLine;
   const wordCount = useMemo(() => countWords(script), [script]);
@@ -198,26 +202,45 @@ export const Teleprompter = forwardRef<TeleprompterHandle, Props>(function Telep
 
   useEffect(() => {
     running.value = mode === 'timed' && playing;
+    // Start or resume: the first frame starts the clock instead of integrating the pause.
+    lastFrameTs.value = null;
     if (running.value) endNotified.value = false;
-  }, [mode, playing, running, endNotified]);
+  }, [mode, playing, running, endNotified, lastFrameTs]);
 
-  const notifyEnd = useCallback(() => onEnd?.(), [onEnd]);
+  // Read through a ref so the frame callback keeps one identity when the parent passes a new onEnd.
+  const onEndRef = useRef(onEnd);
+  useLayoutEffect(() => {
+    onEndRef.current = onEnd;
+  }, [onEnd]);
+  const notifyEnd = useCallback(() => onEndRef.current?.(), []);
 
-  useFrameCallback((frame) => {
-    'worklet';
-    if (!running.value) return;
-    const next = timedStep(offset.value, pps.value, frame.timeSincePreviousFrame ?? 16, maxOffset.value, dragging.value || animating.value);
-    if (next === null) return;
-    if (next >= maxOffset.value) {
-      offset.value = maxOffset.value;
-      if (!endNotified.value) {
-        endNotified.value = true;
-        scheduleOnRN(notifyEnd);
+  // Stable identity (reads only shared values and stable functions): Reanimated re-registers a
+  // frame callback whose identity changes, and the record screen re-renders several times a second.
+  // Each frame is timed from frame timestamps, so re-registration cannot re-time the speed either.
+  const onFrame = useCallback(
+    (frame: FrameInfo) => {
+      'worklet';
+      if (!running.value) {
+        lastFrameTs.value = null;
+        return;
       }
-    } else {
-      offset.value = next;
-    }
-  });
+      const dt = frameDeltaMs(frame.timestamp, lastFrameTs.value);
+      lastFrameTs.value = frame.timestamp;
+      const next = timedStep(offset.value, pps.value, dt, maxOffset.value, dragging.value || animating.value);
+      if (next === null) return;
+      if (next >= maxOffset.value) {
+        offset.value = maxOffset.value;
+        if (!endNotified.value) {
+          endNotified.value = true;
+          scheduleOnRN(notifyEnd);
+        }
+      } else {
+        offset.value = next;
+      }
+    },
+    [running, lastFrameTs, offset, pps, maxOffset, dragging, animating, endNotified, notifyEnd],
+  );
+  useFrameCallback(onFrame);
 
   /** Char the last jumpToChar put on the reading line; kept until Voice Follow reports other text. */
   const jumpAnchorRef = useRef<number | null>(null);

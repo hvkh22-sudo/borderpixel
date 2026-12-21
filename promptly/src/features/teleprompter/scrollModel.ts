@@ -235,6 +235,9 @@ export function remapOffset(from: LineIndex, to: LineIndex, y: number): number {
   return clamp(target.y + frac * target.height, 0, to.contentHeight);
 }
 
+/** Longest frame Timed scrolling integrates: a hitch or a stall does not jump the script. */
+export const MAX_FRAME_MS = 64;
+
 /**
  * Timed mode, one frame: the next offset, or null when the frame callback
  * must not write (dragging, or a restart/jump animation owns the offset —
@@ -243,7 +246,20 @@ export function remapOffset(from: LineIndex, to: LineIndex, y: number): number {
 export function timedStep(offset: number, pps: number, dtMs: number, max: number, blocked: boolean): number | null {
   'worklet';
   if (blocked) return null;
-  return Math.min(max, offset + (pps * Math.min(dtMs, 64)) / 1000);
+  return Math.min(max, offset + (pps * Math.min(dtMs, MAX_FRAME_MS)) / 1000);
+}
+
+/**
+ * Timed mode: milliseconds of scrolling one frame stands for, from this frame's timestamp and the
+ * previous one the scroller saw (null on the first frame after play, resume or a pause). Timed
+ * from frame timestamps rather than Reanimated's timeSincePreviousFrame, which is null on the
+ * first frame after the callback is (re-)registered and was then guessed as 16 ms. The first
+ * frame integrates nothing, so a pause is never integrated; capped at MAX_FRAME_MS.
+ */
+export function frameDeltaMs(timestamp: number, lastTimestamp: number | null): number {
+  'worklet';
+  if (lastTimestamp === null) return 0;
+  return Math.min(MAX_FRAME_MS, Math.max(0, timestamp - lastTimestamp));
 }
 
 /**

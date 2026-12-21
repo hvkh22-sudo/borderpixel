@@ -13,8 +13,17 @@ import { DEFAULT_PROMPTER, type PrompterSettings, type ScrollMode } from '../../
 import { Teleprompter, type TeleprompterHandle } from '../Teleprompter';
 
 const mockReducedMotion = { value: false };
-/** The latest frame callback the Teleprompter registered, so a test can run one frame at a chosen moment. */
-const mockFrame: { cb: ((f: { timeSincePreviousFrame: number | null }) => void) | null } = { cb: null };
+type MockFrameInfo = { timestamp: number; timeSincePreviousFrame: number | null; timeSinceFirstFrame: number };
+/**
+ * The latest frame callback the Teleprompter registered, so a test can run one frame at a chosen
+ * moment, and every callback passed per render (a new identity re-registers the callback).
+ */
+const mockFrame: { cb: ((f: MockFrameInfo) => void) | null; all: ((f: MockFrameInfo) => void)[]; manual: boolean } = {
+  cb: null,
+  all: [],
+  /** Only the test drives frames: Reanimated's own frame loop is not started. */
+  manual: false,
+};
 jest.mock('react-native-reanimated', () => {
   const actual = jest.requireActual('react-native-reanimated');
   return {
@@ -22,9 +31,10 @@ jest.mock('react-native-reanimated', () => {
     ...actual,
     default: actual.default,
     useReducedMotion: () => mockReducedMotion.value,
-    useFrameCallback: (cb: (f: { timeSincePreviousFrame: number | null }) => void, autostart?: boolean) => {
+    useFrameCallback: (cb: (f: MockFrameInfo) => void, autostart?: boolean) => {
       mockFrame.cb = cb;
-      return actual.useFrameCallback(cb, autostart);
+      mockFrame.all.push(cb);
+      return actual.useFrameCallback(cb, mockFrame.manual ? false : autostart);
     },
   };
 });
@@ -100,6 +110,10 @@ async function mount(opts: Opts = {}) {
   await reportLayout();
   return { ref, rerender: (o: Opts) => act(async () => r.rerender(ui({ ...opts, ...o }))) };
 }
+
+afterEach(() => {
+  mockFrame.manual = false;
+});
 
 describe('Teleprompter imperative handle', () => {
   it('restart glides back to the top from anywhere', async () => {
@@ -259,6 +273,50 @@ describe('Teleprompter timed mode', () => {
     await settle(200);
     expect(onEnd).toHaveBeenCalledTimes(1);
   });
+
+  it('keeps one frame callback across re-renders, so the scroll speed is not re-timed each render', async () => {
+    // The record screen re-renders several times a second during a take (elapsed timer,
+    // progress). A new callback identity makes Reanimated unregister and re-register it, and
+    // the re-registered callback's first frame has no previous-frame time.
+    const { rerender } = await mount({ mode: 'timed', playing: true, onEnd: () => {}, settings: { wpm: 60 } });
+    const first = mockFrame.cb;
+    mockFrame.all.length = 0;
+    await rerender({ onEnd: () => {} });
+    await rerender({ onEnd: () => {}, onUserScroll: () => {} });
+    await rerender({ playing: false });
+    await rerender({ playing: true });
+    expect(mockFrame.all.length).toBeGreaterThan(0);
+    expect(mockFrame.all.every((cb) => cb === first)).toBe(true);
+  });
+
+  it('times each frame from frame timestamps, not a guessed 16 ms', async () => {
+    mockFrame.manual = true;
+    const { rerender } = await mount({ mode: 'timed', playing: false, settings: { wpm: 60 } });
+    // Paused: frames still arrive but do not move the prompter or start the clock.
+    await act(async () => {
+      mockFrame.cb!({ timestamp: 1e9, timeSincePreviousFrame: null, timeSinceFirstFrame: 0 });
+    });
+    await settle(20);
+    expect(offset()).toBe(0);
+    await rerender({ playing: true });
+    await settle(20);
+    const start = offset();
+    // 160 px of content, 6 words at 60 WPM: 160 px in 6 s.
+    const pps = 160 / 6;
+    await act(async () => {
+      // First frame after play integrates nothing, however long the pause was and even though
+      // Reanimated reports no previous-frame time (null used to mean 16 ms).
+      mockFrame.cb!({ timestamp: 2e9, timeSincePreviousFrame: null, timeSinceFirstFrame: 0 });
+    });
+    await settle(20);
+    expect(offset()).toBeCloseTo(start, 3);
+    await act(async () => {
+      // A 120 Hz frame: 8 ms of scroll. timeSincePreviousFrame disagrees on purpose.
+      mockFrame.cb!({ timestamp: 2e9 + 8, timeSincePreviousFrame: 16, timeSinceFirstFrame: 8 });
+    });
+    await settle(20);
+    expect(offset() - start).toBeCloseTo((pps * 8) / 1000, 3);
+  });
 });
 
 describe('Teleprompter reflow', () => {
@@ -297,7 +355,7 @@ describe('Teleprompter reflow', () => {
         n.props.onTextLayout({ nativeEvent: { lines: l.lines } });
       });
       await new Promise((res) => setTimeout(res, 5));
-      mockFrame.cb!({ timeSincePreviousFrame: 16 });
+      mockFrame.cb!({ timestamp: performance.now(), timeSincePreviousFrame: 16, timeSinceFirstFrame: 0 });
     });
     expect(onEnd).not.toHaveBeenCalled();
     // Still on 'Five six' in the taller layout (centre 280), not thrown back to the old end (160).
