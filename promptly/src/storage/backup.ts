@@ -8,7 +8,7 @@
  * existing row is never updated or deleted.
  */
 import type { Folder, FolderRepository, Script, ScriptRepository, ScriptVersionRow } from './repositories';
-import { normalizeFolderName } from './repositories';
+import { folderNameKey, normalizeFolderName } from './repositories';
 
 export const BACKUP_FORMAT = 'promptly.scripts-backup';
 export const BACKUP_VERSION = 1;
@@ -174,7 +174,8 @@ export interface MergePlan extends BackupData {
   skippedScripts: number;
 }
 
-const folderKey = (name: string) => normalizeFolderName(name).toLocaleLowerCase();
+/** Same rule as creating a folder: case-insensitive and independent of the device locale. */
+const folderKey = folderNameKey;
 /**
  * Ids are put into routes unencoded (`/scripts/${id}`), so an id with '/', '?', '#' or '%' could
  * never be opened. The app writes UUIDs (hex and hyphens), which always pass.

@@ -99,6 +99,8 @@ const SEARCH_DIACRITICS =
  * The quote fold runs before NFKD, which would otherwise turn U+00B4 into a space plus a combining accent.
  * NFKD folds width and compatibility forms and splits accents off; after the diacritics go, NFC recomposes what
  * remains, so パ (ハ + U+309A after NFKD) stays パ and never matches ハ.
+ * Lowercasing ignores the device locale (a Turkish default would turn 'I' into dotless 'ı'), and dotless 'ı'
+ * folds to 'i' so either Turkish spelling matches; 'İ' already becomes 'I' through NFKD.
  */
 export function foldForSearch(text: string): string {
   return text
@@ -109,7 +111,8 @@ export function foldForSearch(text: string): string {
     .normalize('NFC')
     // Variation selectors only pick a glyph style (emoji vs text heart), so '❤️' still finds '❤'.
     .replace(/[\u0640\u00AD\u200B-\u200D\u2060\uFEFF\uFE00-\uFE0F]|[\u{E0100}-\u{E01EF}]/gu, '')
-    .toLocaleLowerCase();
+    .toLowerCase()
+    .replace(/\u0131/g, 'i');
 }
 
 /** Version rows kept per script, including the pinned oldest one. */
@@ -356,8 +359,11 @@ export function normalizeFolderName(name: string): string {
   return sliceUnits(name.replace(/\s+/g, ' ').trim(), FOLDER_NAME_MAX).trim();
 }
 
-/** Comparison key for folder names: letter case is ignored (in every script, not only ASCII). */
-export const folderNameKey = (name: string): string => normalizeFolderName(name).toLocaleLowerCase();
+/**
+ * Comparison key for folder names: letter case is ignored (in every script, not only ASCII).
+ * Locale-independent, so a Turkish device does not treat 'Ideas' and 'ideas' as different names.
+ */
+export const folderNameKey = (name: string): string => normalizeFolderName(name).toLowerCase();
 
 /** Another folder already has this name (ignoring letter case). */
 export class FolderNameTakenError extends Error {
