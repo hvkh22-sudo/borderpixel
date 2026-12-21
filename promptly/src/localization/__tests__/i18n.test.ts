@@ -313,3 +313,42 @@ describe("Arabic copy addresses nobody", () => {
     expect(found).toEqual([]);
   });
 });
+
+// A label takes its paragraph direction from its first strong character, so a Hebrew or Arabic
+// value that opens with a Latin brand ("Promptly", "AI Studio", "SRT", "iOS:") is laid out
+// left-to-right and reads in scrambled order. Such values start with U+200F (RLM), per plural form.
+describe("RTL values that open with a Latin word", () => {
+  const RLM = "\u200F";
+  // Keys whose value must stay free of invisible marks (sent to a server, used in a file name or
+  // compared in code). None today: every he/ar value is display-only.
+  const RLM_EXEMPT = new Set<string>([]);
+
+  /** True when the first letter (placeholders dropped) is Latin and no RLM comes before it. */
+  function opensLatin(form: string): boolean {
+    for (const ch of form.replace(/\{\w+\}/g, "")) {
+      if (ch === RLM) return false;
+      if (/\p{L}/u.test(ch)) return /\p{Script=Latin}/u.test(ch);
+    }
+    return false;
+  }
+
+  it("detects a Latin opening behind placeholders, digits and punctuation", () => {
+    expect(opensLatin("Promptly צריכה גישה")).toBe(true);
+    expect(opensLatin("{n}fps")).toBe(true);
+    expect(opensLatin("  (iOS: הקלטה")).toBe(true);
+    expect(opensLatin(`${RLM}Promptly צריכה גישה`)).toBe(false);
+    expect(opensLatin("ה-AI לא הגיב")).toBe(false);
+    expect(opensLatin("{n} דקות")).toBe(false);
+    expect(opensLatin("12 · ~5")).toBe(false);
+  });
+
+  it.each([
+    ["he", he],
+    ["ar", ar],
+  ] as const)("starts every %s value (each plural form) that opens with Latin with an RLM", (_code, dict) => {
+    const found = leafPaths(dict)
+      .filter((path) => !RLM_EXEMPT.has(path))
+      .filter((path) => String(at(dict, path)).split("||").some(opensLatin));
+    expect(found).toEqual([]);
+  });
+});
