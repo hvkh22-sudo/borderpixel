@@ -145,8 +145,9 @@ export function useBootstrap(): { ready: boolean; recovered: number } {
         },
       );
 
-      // After first paint: the recovery banner and the Takes list read the
-      // session store reactively, so this no longer delays the first screen.
+      // After first paint, so this no longer delays the first screen. Home reloads its recent takes
+      // when setRecoveredTakes publishes the count below (recoveredTakes is in its load deps); the
+      // Takes screen does not watch the store: it loads its list fresh each time it gains focus.
       if (repos) {
         const r = repos;
         try {
