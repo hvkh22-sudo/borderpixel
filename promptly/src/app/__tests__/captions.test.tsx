@@ -446,6 +446,38 @@ describe('Captions editor: small UX fixes (B99)', () => {
     alert.mockRestore();
   });
 
+  it('announces the ready captions once per Generate, not after each edit', async () => {
+    const { AccessibilityInfo, Alert } = require('react-native');
+    const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    said.mockClear();
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const ready = () => said.mock.calls.map((c) => c[0] as string).filter((m) => m.includes('ready to edit'));
+    await setupTake();
+    mockTranscribe.mockResolvedValue({
+      transcript: 'write your script before you hit record',
+      segments: ['write', 'your', 'script', 'before', 'you', 'hit', 'record'].map((w, i) => ({ text: w, startMs: i * 400, endMs: i * 400 + 350, confidence: 0.9 })),
+    });
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    await fireEvent.press(await screen.findByLabelText('Generate captions'));
+    await screen.findByDisplayValue('hit record.');
+    expect(ready()).toEqual(['2 captions ready to edit']);
+    // Editing changes the count: nothing is announced again.
+    await fireEvent.press(screen.getAllByLabelText('Delete caption')[1]!);
+    await fireEvent.press(screen.getByLabelText('Undo'));
+    await fireEvent.press(screen.getAllByLabelText('Delete caption')[1]!);
+    expect(ready()).toEqual(['2 captions ready to edit']);
+    // A second Generate with the same count is announced.
+    await fireEvent.press(screen.getByLabelText('Generate again'));
+    const buttons = alert.mock.calls.at(-1)![2] as { style?: string; onPress?: () => void }[];
+    await act(async () => buttons.find((b) => b.style === 'destructive')!.onPress!());
+    await fireEvent.press(await screen.findByLabelText('Generate captions'));
+    await screen.findByDisplayValue('hit record.');
+    expect(ready()).toEqual(['2 captions ready to edit', '2 captions ready to edit']);
+    said.mockRestore();
+    alert.mockRestore();
+  });
+
   it('goes straight back to Generate when nothing is on screen to lose and nothing is stored', async () => {
     const { Alert } = require('react-native');
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});

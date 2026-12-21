@@ -47,7 +47,7 @@ import {
   type Cue,
 } from '../../features/captions/captions';
 import { CAPTION_STYLES, type CaptionPosition, type CaptionStyleId } from '../../features/captions/captionStyles';
-import { useAnnounce } from '../../hooks/useAnnounce';
+import { announce, useAnnounce } from '../../hooks/useAnnounce';
 import { formatClock, formatDecimal, t } from '../../localization/i18n';
 import { contentDirectionStyle, flipInRtl } from '../../localization/layoutDirection';
 import { track } from '../../services/analytics';
@@ -118,7 +118,6 @@ export default function CaptionsEditor() {
   const [useScript, setUseScript] = useState(true);
   const [frameWidth, setFrameWidth] = useState(200);
   const [part, setPart] = useState<{ n: number; total: number } | null>(null);
-  const [justGenerated, setJustGenerated] = useState(false);
   /** The captions as last loaded or saved; null for generated captions not saved yet. */
   const [saved, setSaved] = useState<SavedCaptions | null>(() => ({ cues: [], styleId: 'clean', position: useSettings.getState().captionPosition }));
   const wordHighlight = useSettings((s) => s.captionWordHighlight);
@@ -206,11 +205,13 @@ export default function CaptionsEditor() {
         );
       }
       setNotes(n);
-      startFrom(segmentWords(words));
+      const generated = segmentWords(words);
+      startFrom(generated);
       forgetCursors();
       setSaved(null);
       setPhase('ready');
-      setJustGenerated(true);
+      // Once per Generate (later edits change the count but are not announced).
+      announce(t('a11y.captionsReady', { n: generated.length }), 'all');
       track({ name: 'captions_generated', words: words.length, durationSec: Math.round((Date.now() - started) / 1000) });
     } catch (e) {
       const code = e instanceof TranscriptionError ? e.code : 'failed';
@@ -350,7 +351,6 @@ export default function CaptionsEditor() {
         ? t(errorKey as Parameters<typeof t>[0])
         : null,
   );
-  useAnnounce(justGenerated ? t('a11y.captionsReady', { n: cues.length }) : null, 'all');
 
   // A gone take comes first: "not supported here" would hide that a stale link points nowhere.
   if (missing) {
