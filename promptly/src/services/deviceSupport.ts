@@ -34,6 +34,7 @@ export function deviceFacts(): DeviceFacts {
     androidApiLevel: Platform.OS === 'android' ? Number(Platform.Version) : 0,
     recognitionAvailable: safe(() => ExpoSpeechRecognitionModule.isRecognitionAvailable(), false),
     recognizerCanPersistAudio: safe(() => ExpoSpeechRecognitionModule.supportsRecording(), false),
+    onDeviceRecognitionAvailable: safe(() => ExpoSpeechRecognitionModule.supportsOnDeviceRecognition(), false),
     mediaModuleAvailable: PromptlyMedia.isAvailable(),
   };
   return cached;

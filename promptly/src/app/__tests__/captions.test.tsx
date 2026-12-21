@@ -391,6 +391,50 @@ describe('Captions editor', () => {
     }
   });
 
+  // Android without an on-device recognizer (or without promptly-media): transcription refuses up
+  // front, and transcribing again fails the same way, so no Retry is offered.
+  it('says captions are not available on this device without a Retry that can never work', async () => {
+    await setupTake();
+    const { TranscriptionError } = jest.requireActual('../../services/transcription');
+    mockTranscribe.mockRejectedValue(new TranscriptionError('unsupported_device'));
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    await fireEvent.press(await screen.findByLabelText('Generate captions'));
+    expect((await screen.findByTestId('captions-error')).props.children).toBe('Automatic captions aren’t available on this device yet.');
+    expect(screen.queryByTestId('captions-generate')).toBeNull();
+    expect(mockTranscribe).toHaveBeenCalledTimes(1);
+  });
+
+  // A file audioSource on Android 13+ works with the on-device recognizer only: where the phone has
+  // none, Captions are not offered at all instead of failing every part with Retry.
+  it('is not offered on Android without an on-device recognizer, and says why', async () => {
+    await setupTake();
+    const { Platform } = require('react-native');
+    const { PromptlyMedia } = require('../../services/nativeMedia');
+    const { deviceFacts } = require('../../services/deviceSupport');
+    const speech = jest.requireMock('expo-speech-recognition').ExpoSpeechRecognitionModule;
+    const os = Platform.OS;
+    jest.spyOn(PromptlyMedia, 'isAvailable').mockReturnValue(true);
+    jest.spyOn(Platform, 'Version', 'get').mockReturnValue(34);
+    speech.supportsOnDeviceRecognition.mockReturnValue(false);
+    try {
+      // Device facts are kept per platform: read them on iOS first so Android's are probed afresh.
+      Platform.OS = 'ios';
+      deviceFacts();
+      Platform.OS = 'android';
+      const Captions = require('../captions/[id]').default;
+      await renderScreen(<Captions />);
+      expect(await screen.findByTestId('captions-unsupported')).toBeTruthy();
+      expect(screen.getByText('Captions need on-device speech recognition, which this device doesn’t offer.')).toBeTruthy();
+      expect(screen.queryByLabelText('Generate captions')).toBeNull();
+    } finally {
+      Platform.OS = os;
+      speech.supportsOnDeviceRecognition.mockReturnValue(true);
+      deviceFacts();
+      jest.restoreAllMocks();
+    }
+  });
+
   // Settings opens over the editor: the take must not keep playing, with sound, underneath it.
   it('pauses the take when another screen opens over the editor', async () => {
     await setupTake();

@@ -715,6 +715,7 @@ export const he: Strings = {
   support: {
     flag_off: 'התכונה לא זמינה כרגע.',
     no_recognizer: 'זיהוי דיבור לא זמין במכשיר הזה או בשפה הזו.',
+    no_on_device_recognizer: 'כתוביות דורשות זיהוי דיבור בתוך המכשיר, והמכשיר הזה לא מציע אותו.',
     os_too_old: 'התכונה הזו דורשת Android 13 ומעלה.',
     native_module_missing: 'התכונה לא זמינה במכשיר הזה.',
   },

@@ -69,6 +69,7 @@ jest.mock('expo-file-system', () => ({
 jest.mock('expo-speech-recognition', () => ({
   AudioEncodingAndroid: { ENCODING_PCM_16BIT: 2 },
   ExpoSpeechRecognitionModule: {
+    supportsOnDeviceRecognition: jest.fn(() => true),
     addListener: (name: string, cb: Listener) => {
       (mockListeners[name] ??= []).push(cb);
       return { remove: () => (mockListeners[name] = mockListeners[name]!.filter((l) => l !== cb)) };
@@ -214,6 +215,19 @@ it('returns at once on Cancel during audio extraction and deletes the late WAV',
   finish({ uri: 'file:///cache/late.wav', sampleRate: 16_000, durationMs: 1000 });
   await Promise.resolve();
   expect(mockFiles.has('file:///cache/late.wav')).toBe(false);
+  expect(mockStarted).toHaveLength(0);
+});
+
+// A file audioSource only works with the on-device recognizer on Android 13+; without one each part
+// failed with "audio-capture" and the screen offered a Retry that could never work.
+it('refuses up front as unsupported_device where there is no on-device recognizer', async () => {
+  const { ExpoSpeechRecognitionModule } = jest.requireMock('expo-speech-recognition');
+  const { PromptlyMedia } = jest.requireMock('../nativeMedia');
+  ExpoSpeechRecognitionModule.supportsOnDeviceRecognition.mockReturnValueOnce(false);
+  PromptlyMedia.extractAudioToWav.mockClear();
+  const code = await transcribeRecording('file:///docs/take.mp4', 'en-US').catch((e: { code: string }) => e.code);
+  expect(code).toBe('unsupported_device');
+  expect(PromptlyMedia.extractAudioToWav).not.toHaveBeenCalled();
   expect(mockStarted).toHaveLength(0);
 });
 

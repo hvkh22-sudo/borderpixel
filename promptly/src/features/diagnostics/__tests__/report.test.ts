@@ -10,6 +10,7 @@ const data = (o: Partial<DiagnosticsData> = {}): DiagnosticsData => ({
     androidApiLevel: 0,
     recognitionAvailable: true,
     recognizerCanPersistAudio: true,
+    onDeviceRecognitionAvailable: false,
     mediaModuleAvailable: true,
     onDeviceRecognition: false,
     remoteKeys: true,

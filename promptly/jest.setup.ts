@@ -13,7 +13,8 @@ jest.mock('expo-speech-recognition', () => ({
   ExpoSpeechRecognitionModule: {
     isRecognitionAvailable: () => true,
     supportsRecording: () => true,
-    supportsOnDeviceRecognition: () => true,
+    // jest.fn so a test can turn the on-device recognizer off (mockReturnValue); true by default.
+    supportsOnDeviceRecognition: jest.fn(() => true),
     getPermissionsAsync: () => Promise.resolve({ granted: true }),
     getSupportedLocales: () => Promise.resolve({ locales: [], installedLocales: [] }),
     addListener: () => ({ remove() {} }),

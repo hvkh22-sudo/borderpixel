@@ -714,6 +714,7 @@ export const de: Strings = {
   support: {
     flag_off: 'Diese Funktion ist gerade nicht verfügbar.',
     no_recognizer: 'Spracherkennung ist für dieses Gerät oder diese Sprache nicht verfügbar.',
+    no_on_device_recognizer: 'Untertitel brauchen Spracherkennung direkt auf dem Gerät, die dieses Gerät nicht bietet.',
     os_too_old: 'Diese Funktion braucht Android 13 oder neuer.',
     native_module_missing: 'Diese Funktion ist auf diesem Gerät nicht verfügbar.',
   },

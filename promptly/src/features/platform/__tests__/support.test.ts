@@ -1,12 +1,20 @@
 import { DeviceFacts, burnInSupport, captionsSupport, voiceFollowSupport } from '../support';
 
 const flags = { voiceFollow: true, captions: true, burnIn: true };
-const ios: DeviceFacts = { os: 'ios', androidApiLevel: 0, recognitionAvailable: true, recognizerCanPersistAudio: true, mediaModuleAvailable: true };
+const ios: DeviceFacts = {
+  os: 'ios',
+  androidApiLevel: 0,
+  recognitionAvailable: true,
+  recognizerCanPersistAudio: true,
+  onDeviceRecognitionAvailable: true,
+  mediaModuleAvailable: true,
+};
 const android = (api: number, extra: Partial<DeviceFacts> = {}): DeviceFacts => ({
   os: 'android',
   androidApiLevel: api,
   recognitionAvailable: true,
   recognizerCanPersistAudio: api >= 33,
+  onDeviceRecognitionAvailable: true,
   mediaModuleAvailable: true,
   ...extra,
 });
@@ -39,5 +47,25 @@ describe('platform support', () => {
     expect(voiceFollowSupport(ios, { ...flags, voiceFollow: false })).toEqual({ ok: false, reason: 'flag_off' });
     expect(burnInSupport(ios, { ...flags, burnIn: false })).toEqual({ ok: false, reason: 'flag_off' });
     expect(captionsSupport({ ...ios, os: 'other' }, flags)).toEqual({ ok: false, reason: 'no_recognizer' });
+  });
+});
+
+// A file audioSource on Android 13+ works with the on-device recognizer only: without one every part
+// failed with "audio-capture" and the Captions screen offered Retry forever.
+describe('Android captions without an on-device recognizer', () => {
+  it('are not offered, with a reason that does not claim speech recognition is missing', () => {
+    expect(captionsSupport(android(34, { onDeviceRecognitionAvailable: false }), flags)).toEqual({ ok: false, reason: 'no_on_device_recognizer' });
+  });
+
+  it('keep "no recognizer" first, so a recognizer that comes back is noticed', () => {
+    expect(captionsSupport(android(34, { onDeviceRecognitionAvailable: false, recognitionAvailable: false }), flags)).toEqual({
+      ok: false,
+      reason: 'no_recognizer',
+    });
+  });
+
+  it('leave Voice Follow (live recognition may use the network) and iOS captions alone', () => {
+    expect(voiceFollowSupport(android(34, { onDeviceRecognitionAvailable: false }), flags)).toEqual({ ok: true });
+    expect(captionsSupport({ ...ios, onDeviceRecognitionAvailable: false }, flags)).toEqual({ ok: true });
   });
 });

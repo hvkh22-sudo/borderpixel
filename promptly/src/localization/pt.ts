@@ -712,6 +712,7 @@ export const pt: Strings = {
   support: {
     flag_off: 'Este recurso não está disponível agora.',
     no_recognizer: 'O reconhecimento de fala não está disponível neste aparelho ou idioma.',
+    no_on_device_recognizer: 'As legendas precisam de reconhecimento de fala no próprio aparelho, e este aparelho não oferece isso.',
     os_too_old: 'Este recurso exige Android 13 ou mais recente.',
     native_module_missing: 'Este recurso não está disponível neste aparelho.',
   },

@@ -7,11 +7,13 @@
  *    recognizer to own the mic and persist audio (EXTRA_AUDIO_SOURCE, API 33+),
  *    because the camera records video only while following.
  *  - Captions need a recognizer that accepts a file. iOS reads the movie;
- *    Android needs API 33+ plus the promptly-media module to decode audio.
+ *    Android needs API 33+ plus the promptly-media module to decode audio, and
+ *    the on-device recognizer: a file audio source works with it only (the
+ *    default service throws, reported as "audio-capture" for every part).
  *  - Burn-in needs the promptly-media module.
  */
 
-export type UnsupportedReason = 'flag_off' | 'no_recognizer' | 'os_too_old' | 'native_module_missing';
+export type UnsupportedReason = 'flag_off' | 'no_recognizer' | 'no_on_device_recognizer' | 'os_too_old' | 'native_module_missing';
 
 export type Support = { ok: true } | { ok: false; reason: UnsupportedReason };
 
@@ -22,6 +24,8 @@ export interface DeviceFacts {
   recognitionAvailable: boolean;
   /** expo-speech-recognition supportsRecording() (Android 13+). */
   recognizerCanPersistAudio: boolean;
+  /** expo-speech-recognition supportsOnDeviceRecognition(); read for Android captions only. */
+  onDeviceRecognitionAvailable: boolean;
   mediaModuleAvailable: boolean;
 }
 
@@ -57,6 +61,8 @@ export function captionsSupport(d: DeviceFacts, f: FeatureFlags): Support {
     if (!d.mediaModuleAvailable) return no('native_module_missing');
   }
   if (!d.recognitionAvailable) return no('no_recognizer');
+  // Checked after "no recognizer", which is re-probed while a screen is open (recognizerSettled).
+  if (d.os === 'android' && !d.onDeviceRecognitionAvailable) return no('no_on_device_recognizer');
   return yes;
 }
 

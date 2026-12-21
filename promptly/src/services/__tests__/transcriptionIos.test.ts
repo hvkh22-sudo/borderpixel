@@ -17,6 +17,8 @@ jest.mock('expo-file-system', () => ({ File: class {}, FileMode: {} }));
 jest.mock('expo-speech-recognition', () => ({
   ExpoSpeechRecognitionModule: {
     start: (...a: unknown[]) => mockStart(...a),
+    // Android's on-device answer; iOS decides per language (supportsOnDeviceSpeech) instead.
+    supportsOnDeviceRecognition: () => false,
     abort: jest.fn(),
     addListener: (name: string, cb: (e: unknown) => void) => {
       (mockListeners[name] ??= []).push(cb);
@@ -43,6 +45,19 @@ it('starts on-device recognition when the language is supported', async () => {
   expect(mockStart).toHaveBeenCalledWith(expect.objectContaining({ lang: 'en-US', requiresOnDeviceRecognition: true }));
   ac.abort();
   await p;
+});
+
+// supportsOnDeviceRecognition() reads the phone's default language on iOS, not the take's: only the
+// per-language check above decides there.
+it('does not apply the Android on-device check on iOS', async () => {
+  mockOnDevice = true;
+  emit('end'); // the previous test's aborted session ends
+  const ac = new AbortController();
+  const p = transcribeRecording('file:///docs/take.mp4', 'en-US', { signal: ac.signal }).catch((e: unknown) => e);
+  await new Promise((r) => setTimeout(r, 0));
+  expect(mockStart).toHaveBeenCalledTimes(1);
+  ac.abort();
+  expect(await p).not.toMatchObject({ code: 'unsupported_device' });
 });
 
 it('ignores a final result delivered twice (the sentence is not repeated)', async () => {

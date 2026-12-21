@@ -87,5 +87,6 @@ describe('recognizerSettled', () => {
     expect(recognizerSettled({ ok: false, reason: 'flag_off' })).toBe(true);
     expect(recognizerSettled({ ok: false, reason: 'os_too_old' })).toBe(true);
     expect(recognizerSettled({ ok: false, reason: 'native_module_missing' })).toBe(true);
+    expect(recognizerSettled({ ok: false, reason: 'no_on_device_recognizer' })).toBe(true);
   });
 });

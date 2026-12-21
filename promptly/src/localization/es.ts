@@ -714,6 +714,7 @@ export const es: Strings = {
   support: {
     flag_off: 'Esta función no está disponible en este momento.',
     no_recognizer: 'El reconocimiento de voz no está disponible en este dispositivo o idioma.',
+    no_on_device_recognizer: 'Los subtítulos necesitan reconocimiento de voz en el dispositivo, y este dispositivo no lo ofrece.',
     os_too_old: 'Esta función requiere Android 13 o posterior.',
     native_module_missing: 'Esta función no está disponible en este dispositivo.',
   },

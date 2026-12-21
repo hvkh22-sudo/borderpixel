@@ -1,5 +1,6 @@
 /* Device facts: a "no recognizer" answer is checked again, a "yes" is kept (bug hunt round 3, HE07-IOS-RETRY). */
 const mockAvailable = jest.fn<boolean, []>();
+const mockOnDevice = jest.fn<boolean, []>(() => true);
 
 jest.mock('../diagnosticsOverrides', () => ({
   effectiveFlags: () => ({ voiceFollow: true, captions: true, burnIn: false, aiStudio: false }),
@@ -9,6 +10,7 @@ jest.mock('expo-speech-recognition', () => ({
   ExpoSpeechRecognitionModule: {
     isRecognitionAvailable: () => mockAvailable(),
     supportsRecording: () => false,
+    supportsOnDeviceRecognition: () => mockOnDevice(),
   },
 }));
 jest.mock('../nativeMedia', () => ({ PromptlyMedia: { isAvailable: () => true } }));
@@ -71,4 +73,25 @@ it('a probe that throws counts as "no" and is retried', () => {
   expect(support.voiceFollow().ok).toBe(true);
   // The diagnostics screen reads deviceFacts(): it shows the updated answer too.
   expect(deviceFacts().recognitionAvailable).toBe(true);
+});
+
+// Android captions recognize a file, which only the on-device recognizer accepts (Android 13+).
+it('does not offer Android captions where there is no on-device recognizer', () => {
+  const { Platform } = require('react-native') as typeof import('react-native');
+  jest.replaceProperty(Platform, 'OS', 'android');
+  jest.spyOn(Platform, 'Version', 'get').mockReturnValue(34);
+  mockAvailable.mockReturnValue(true);
+  mockOnDevice.mockReturnValue(false);
+  const { support, deviceFacts } = load();
+  expect(deviceFacts().onDeviceRecognitionAvailable).toBe(false);
+  expect(support.captions()).toEqual({ ok: false, reason: 'no_on_device_recognizer' });
+});
+
+it('an on-device probe that throws counts as "no"', () => {
+  mockAvailable.mockReturnValue(true);
+  mockOnDevice.mockImplementation(() => {
+    throw new Error('native module missing');
+  });
+  expect(load().deviceFacts().onDeviceRecognitionAvailable).toBe(false);
+  mockOnDevice.mockReset().mockReturnValue(true);
 });

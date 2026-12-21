@@ -113,6 +113,12 @@ const permissionDeniedKey = () =>
 const NO_AUDIO_KEYS: readonly string[] = ['captions.errors.no_audio', 'captions.errors.no_audio_restorable'];
 
 /**
+ * The device cannot caption (Android: no on-device recognizer, or promptly-media missing): Retry fails
+ * the same way every time, so none is offered.
+ */
+const UNSUPPORTED_KEY = 'captions.errors.unsupported_device';
+
+/**
  * No on-device recognizer for the chosen speech language: Retry with the same language fails the same
  * way, so the screen opens Settings (Speech language) instead, and offers Generate again once it changes.
  */
@@ -587,7 +593,7 @@ export default function CaptionsEditor() {
                 // Settings opens at the top, where Speech language is; coming back with another one offers Generate.
                 <Button testID="captions-speech-language" label={t('settings.speechLanguage')} icon="language" variant="secondary" onPress={once(() => (pausePlayer(), router.push('/settings')), 'open_speech_settings')} />
               ) : null}
-              {errorKey && (NO_AUDIO_KEYS.includes(errorKey) || errorKey === LANGUAGE_KEY || errorKey === SERVICE_KEY) ? null : (
+              {errorKey && (NO_AUDIO_KEYS.includes(errorKey) || errorKey === LANGUAGE_KEY || errorKey === SERVICE_KEY || errorKey === UNSUPPORTED_KEY) ? null : (
                 <Button testID="captions-generate" label={phase === 'error' ? t('common.retry') : t('captions.generate')} icon="text" onPress={generate} />
               )}
               <Text variant="caption" muted center>

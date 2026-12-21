@@ -97,6 +97,12 @@ export async function transcribeRecording(videoUri: string, locale: string, opts
     return gap ? { ...result, gaps: [gap] } : result;
   }
   if (!PromptlyMedia.isAvailable()) throw new TranscriptionError('unsupported_device', 'promptly-media module missing');
+  // A file audioSource only works with the on-device recognizer (requiresOnDeviceRecognition below);
+  // without one every part fails as "audio-capture". Captions support checks this too; this is the
+  // backstop for a recognizer removed or disabled while the app runs.
+  if (ExpoSpeechRecognitionModule.supportsOnDeviceRecognition() === false) {
+    throw new TranscriptionError('unsupported_device', 'no on-device speech recognizer');
+  }
   if (signal?.aborted) throw new TranscriptionError('cancelled');
   // Extraction can't be stopped natively; Cancel returns at once and the late WAV is deleted.
   const wav = await untilAborted(PromptlyMedia.extractAudioToWav(videoUri, 16_000), signal, (late) => safeDelete(new File(late.uri))).catch(

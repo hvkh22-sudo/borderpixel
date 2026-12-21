@@ -703,6 +703,7 @@ export const en = {
   support: {
     flag_off: 'This feature isn’t available right now.',
     no_recognizer: 'Speech recognition isn’t available on this device or language.',
+    no_on_device_recognizer: 'Captions need on-device speech recognition, which this device doesn’t offer.',
     os_too_old: 'This feature needs Android 13 or newer.',
     native_module_missing: 'This feature isn’t available on this device.',
   },

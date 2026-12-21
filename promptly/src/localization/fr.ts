@@ -716,6 +716,7 @@ export const fr: Strings = {
   support: {
     flag_off: 'Cette fonctionnalité n’est pas disponible pour le moment.',
     no_recognizer: 'La reconnaissance vocale n’est pas disponible sur cet appareil ou dans cette langue.',
+    no_on_device_recognizer: 'Les sous-titres nécessitent la reconnaissance vocale sur l’appareil, que cet appareil ne propose pas.',
     os_too_old: 'Cette fonctionnalité nécessite Android 13 ou une version ultérieure.',
     native_module_missing: 'Cette fonctionnalité n’est pas disponible sur cet appareil.',
   },
