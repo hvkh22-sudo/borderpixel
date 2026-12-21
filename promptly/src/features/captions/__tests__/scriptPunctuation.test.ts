@@ -1,4 +1,4 @@
-import { correctWithScript, segmentWords, toSrt, type TimedWord } from '../captions';
+import { correctWithScript, segmentWords, toSrt, wrapCueLines, type TimedWord } from '../captions';
 
 function timed(list: string[], wordMs = 300, gapMs = 50): TimedWord[] {
   let t = 0;
@@ -54,5 +54,46 @@ describe('script-aware correction keeps punctuation in every script', () => {
     expect(texts(fixed).join(' ')).toBe('right your script before you hit record. Most creators skip it.');
     expect(texts(correctWithScript(timed(["don't", 'stop', 'well-known']), "Don't stop, well-known"))).toEqual(["Don't", 'stop,', 'well-known']);
     expect(segmentWords(fixed).map((c) => c.text)).toEqual(['right your script before you', 'hit record.', 'Most creators skip it.']);
+  });
+});
+
+describe('script-aware correction keeps French spaced punctuation', () => {
+  const NBSP = '\u00A0';
+  const NNBSP = '\u202F';
+
+  it('attaches ? ! : ; written after a normal space, with no space (the word stays one token)', () => {
+    expect(texts(correctWithScript(timed(['vous', 'êtes', 'prêts', 'allons-y']), 'Vous êtes prêts ? Allons-y !'))).toEqual(['Vous', 'êtes', 'prêts?', 'Allons-y!']);
+    expect(texts(correctWithScript(timed(['une', 'règle', 'parler', 'écouter']), 'Une règle : parler ; écouter.'))).toEqual(['Une', 'règle:', 'parler;', 'écouter.']);
+  });
+
+  it('keeps the script’s no-break spaces (NBSP, NNBSP) before the marks', () => {
+    expect(texts(correctWithScript(timed(['vous', 'êtes', 'prêts', 'allons-y']), `Vous êtes prêts${NNBSP}? Allons-y${NNBSP}!`))).toEqual(['Vous', 'êtes', `prêts${NNBSP}?`, `Allons-y${NNBSP}!`]);
+    expect(texts(correctWithScript(timed(['une', 'règle', 'parler', 'écouter']), `Une règle${NBSP}: parler${NBSP}; écouter.`))).toEqual(['Une', `règle${NBSP}:`, `parler${NBSP};`, 'écouter.']);
+  });
+
+  it('keeps spaced guillemets on both sides of the word', () => {
+    expect(texts(correctWithScript(timed(['bonjour', 'dit-il']), '« Bonjour » dit-il.'))).toEqual(['«Bonjour»', 'dit-il.']);
+    expect(texts(correctWithScript(timed(['bonjour', 'dit-il']), `«${NBSP}Bonjour${NBSP}» dit-il.`))).toEqual([`«${NBSP}Bonjour${NBSP}»`, 'dit-il.']);
+    expect(texts(correctWithScript(timed(['allons-y', 'dit-elle']), `«${NBSP}Allons-y${NNBSP}!${NBSP}» dit-elle.`))).toEqual([`«${NBSP}Allons-y${NNBSP}!${NBSP}»`, 'dit-elle.']);
+  });
+
+  it('does not take the next word’s opening quote as a closing mark', () => {
+    expect(texts(correctWithScript(timed(['er', 'sagte', 'hallo']), 'Er sagte »Hallo«.'))[1]).toBe('sagte');
+    expect(texts(correctWithScript(timed(['he', 'said', 'go', 'now']), 'He said "go" now'))).toEqual(['He', 'said', '"go"', 'now']);
+  });
+
+  it('breaks French cues at the spaced sentence end and keeps word timing', () => {
+    const cues = segmentWords(correctWithScript(timed(['vous', 'êtes', 'prêts', 'allons-y', 'mes', 'amis']), `Vous êtes prêts${NNBSP}? Allons-y, mes amis.`));
+    expect(cues.map((c) => c.text)).toEqual([`Vous êtes prêts${NNBSP}?`, 'Allons-y, mes amis.']);
+    expect(cues[0]!.words!.map((w) => w.text)).toEqual(['Vous', 'êtes', `prêts${NNBSP}?`]);
+    const plain = segmentWords(correctWithScript(timed(['vous', 'êtes', 'prêts', 'allons-y']), 'Vous êtes prêts ? Allons-y !'));
+    expect(plain.map((c) => c.text)).toEqual(['Vous êtes prêts?', 'Allons-y!']);
+    expect(segmentWords(timed([`«${NBSP}Allons-y${NNBSP}!${NBSP}»`, 'dit-elle'])).map((c) => c.text)).toEqual([`«${NBSP}Allons-y${NNBSP}!${NBSP}»`, 'dit-elle']);
+    expect(segmentWords(timed([`règle${NBSP}:`, 'parler', 'écouter'])).map((c) => c.text)).toEqual([`règle${NBSP}: parler écouter`]);
+    expect(segmentWords(timed(['une', `règle${NBSP};`, 'parler'])).map((c) => c.text)).toEqual([`une règle${NBSP};`, 'parler']);
+  });
+
+  it('never wraps a line at a no-break space', () => {
+    expect(wrapCueLines(`Vous êtes prêts${NNBSP}?`, 15)).toEqual(['Vous êtes', `prêts${NNBSP}?`]);
   });
 });

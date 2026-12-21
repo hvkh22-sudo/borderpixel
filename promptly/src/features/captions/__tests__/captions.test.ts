@@ -25,7 +25,9 @@ import {
   toSrt,
   updateCueText,
   normalizeCueTexts,
+  VERTICAL_SEGMENTATION,
 } from '../captions';
+import { burnInPayload } from '../burnIn';
 import { CAPTION_STYLE_ORDER, CAPTION_STYLES, isCaptionStyleId } from '../captionStyles';
 
 function words(text: string, startMs = 0, wordMs = 300, gapMs = 50): TimedWord[] {
@@ -636,5 +638,60 @@ describe('transcript quality and estimated words', () => {
     expect(estimateWordsFromTranscript('a b', 1000, 1000)).toEqual([]);
     expect(estimateWordsFromTranscript('a b', 1000, 500)).toEqual([]);
     expect(estimateWordsFromTranscript('   ', 0, 1000)).toEqual([]);
+  });
+});
+
+describe('scripts written without spaces between words', () => {
+  const timedList = (list: string[], wordMs = 300, gapMs = 50): TimedWord[] => {
+    let t = 0;
+    return list.map((text) => {
+      const w = { text, startMs: t, endMs: t + wordMs, confidence: 0.9 };
+      t += wordMs + gapMs;
+      return w;
+    });
+  };
+
+  it('joins Chinese, Japanese and Thai words without a space', () => {
+    expect(segmentWords(timedList(['我们', '今天', '讲'])).map((c) => c.text)).toEqual(['我们今天讲']);
+    expect(segmentWords(timedList(['今日は', 'いい', '天気です'])).map((c) => c.text)).toEqual(['今日はいい天気です']);
+    expect(segmentWords(timedList(['你好，', '我们'])).map((c) => c.text)).toEqual(['你好，我们']);
+    expect(segmentWords(timedList(['สวัสดี', 'ครับ'])).map((c) => c.text)).toEqual(['สวัสดีครับ']);
+  });
+
+  it('keeps the space between a Latin word and a Han word', () => {
+    expect(segmentWords(timedList(['iPhone', '很好'])).map((c) => c.text)).toEqual(['iPhone 很好']);
+    expect(segmentWords(timedList(['iPhone', '很好', '我们'])).map((c) => c.text)).toEqual(['iPhone 很好我们']);
+    expect(segmentWords(timedList(['很好', 'iPhone'])).map((c) => c.text)).toEqual(['很好 iPhone']);
+  });
+
+  it('counts characters without the omitted spaces', () => {
+    const opts = { ...VERTICAL_SEGMENTATION, maxWords: 50, maxDurationMs: 1_000_000 };
+    const cues = segmentWords(timedList(Array.from({ length: 14 }, () => '我们')), opts);
+    expect(cues.map((c) => c.text)).toEqual(['我们'.repeat(14)]);
+  });
+
+  it('drops word timing for a cue joined without spaces, so nothing is mis-highlighted', () => {
+    const [cue] = segmentWords(timedList(['我们', '今天', '讲']));
+    expect(cue!.words).toBeUndefined();
+    expect(cueHasWordTiming(cue!)).toBe(false);
+    expect(activeWordIndex(cue!, 400)).toBe(-1);
+    expect(burnInPayload([cue!], 'softBox', 'lower', true).cues[0]!.words).toBeUndefined();
+    // A Latin/Han mix still joined with spaces keeps its timing.
+    const [mixed] = segmentWords(timedList(['iPhone', '很好']));
+    expect(mixed!.words).toHaveLength(2);
+    expect(activeWordIndex(mixed!, 400)).toBe(1);
+  });
+
+  it('merges cues without a space between two Han words', () => {
+    const cues = segmentWords(timedList(['我们', '今天', '讲。', '好']));
+    expect(cues.map((c) => c.text)).toEqual(['我们今天讲。', '好']);
+    const merged = mergeWithNext(cues, 'c1');
+    expect(merged[0]!.text).toBe('我们今天讲。好');
+    expect(merged[0]!.words).toBeUndefined();
+  });
+
+  it('round-trips CJK cues through SRT unchanged', () => {
+    const cues = segmentWords(timedList(['我们', '今天', '讲']));
+    expect(toSrt(cues)).toContain('\n我们今天讲\n');
   });
 });

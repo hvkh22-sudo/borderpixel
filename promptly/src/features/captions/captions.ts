@@ -108,15 +108,46 @@ export function hasWordLevelTiming(words: TimedWord[]): boolean {
 }
 
 // Latin, Arabic (؟ ، ؛) and CJK full-width (。！？ 、，；) marks; a closing quote or bracket may follow.
-/** Closing quotes and brackets that may follow the punctuation ('go."', 'hello there,"', 'go.»)'). */
-const SENTENCE_END = /[.!?…؟。！？]["'’”»›)\]」』]*$/;
-const CLAUSE_END = /[,;:—–،؛、，；]["'’”»›)\]」』]*$/;
+/**
+ * Closing quotes and brackets that may follow the punctuation ('go."', 'hello there,"', 'go.»)'), after a
+ * no-break space in French typography ('Allons-y\u202F!\u00A0»').
+ */
+const SENTENCE_END = /[.!?…؟。！？](?:[\u00A0\u202F]*["'’”»›)\]」』])*$/;
+const CLAUSE_END = /[,;:—–،؛、，；](?:[\u00A0\u202F]*["'’”»›)\]」』])*$/;
+
+/**
+ * Scripts written without spaces between words (Chinese, Japanese, Thai, Lao, Khmer, Burmese) and the
+ * CJK punctuation and full-width forms used with them.
+ */
+const NO_SPACE_CHAR =
+  /[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Thai}\p{scx=Lao}\p{scx=Khmer}\p{scx=Myanmar}\u3000-\u303F\uFF01-\uFF65]/u;
+
+/** The separator between two recognized words in a cue: none between two words of a no-space script. */
+function wordSeparator(before: string, after: string): string {
+  const last = Array.from(before.slice(-2)).pop();
+  const first = after.codePointAt(0);
+  return last !== undefined && first !== undefined && NO_SPACE_CHAR.test(last) && NO_SPACE_CHAR.test(String.fromCodePoint(first)) ? '' : ' ';
+}
+
+/** Cue text from recognized words: joined with spaces, except inside a no-space script ('我们今天讲'). */
+function joinWords(texts: string[]): string {
+  let out = '';
+  texts.forEach((t, i) => {
+    out += i === 0 ? t : wordSeparator(out, t) + t;
+  });
+  return out;
+}
+
+/** Whitespace a line may break at: any but the no-break spaces (NBSP, narrow NBSP) of French punctuation. */
+const BREAKING_SPACE = /[^\S\u00A0\u202F]/;
+const BREAKING_SPACES = /[^\S\u00A0\u202F]+/;
 
 export function segmentWords(words: TimedWord[], opts: SegmentationOptions = VERTICAL_SEGMENTATION): Cue[] {
   const cues: Cue[] = [];
   let current: TimedWord[] = [];
   // Word timings are kept only when every word was timed by the engine.
-  const keepWords = hasWordLevelTiming(words) && words.every((w) => !/\s/.test(w.text.trim()) && w.text.trim().length > 0);
+  // A no-break space inside a word ('prêts\u202F?', French punctuation from the script) keeps it one token.
+  const keepWords = hasWordLevelTiming(words) && words.every((w) => !BREAKING_SPACE.test(w.text.trim()) && w.text.trim().length > 0);
 
   const flush = () => {
     if (current.length === 0) return;
@@ -126,9 +157,11 @@ export function segmentWords(words: TimedWord[], opts: SegmentationOptions = VER
       id: `c${cues.length + 1}`,
       startMs: first.startMs,
       endMs: Math.max(last.endMs, first.startMs + opts.minDurationMs),
-      text: current.map((w) => w.text).join(' '),
+      text: joinWords(current.map((w) => w.text)),
     };
-    if (keepWords) cue.words = current.map((w) => ({ text: w.text, startMs: w.startMs, endMs: w.endMs }));
+    // Word timing maps one entry to each space-separated token of the text: a cue joined without spaces
+    // ('我们今天讲') has no such tokens, so it gets no word highlight rather than a wrong one.
+    if (keepWords && cue.text.split(' ').length === current.length) cue.words = current.map((w) => ({ text: w.text, startMs: w.startMs, endMs: w.endMs }));
     cues.push(cue);
     current = [];
   };
@@ -137,8 +170,8 @@ export function segmentWords(words: TimedWord[], opts: SegmentationOptions = VER
     if (current.length > 0) {
       const prev = current[current.length - 1]!;
       const first = current[0]!;
-      const text = current.map((x) => x.text).join(' ');
-      const wouldBeChars = text.length + 1 + w.text.length;
+      const text = joinWords(current.map((x) => x.text));
+      const wouldBeChars = text.length + wordSeparator(text, w.text).length + w.text.length;
       const pause = w.startMs - prev.endMs;
       const breakNow =
         pause >= opts.pauseBreakMs ||
@@ -330,10 +363,20 @@ function alignRange(
 
 /** Opening marks kept before a word: Spanish ¿ ¡, quotes, brackets (only after a space or the start). */
 const OPENING_MARKS = '¿¡«‹"“„‘\'([「『';
+/** French guillemets, which may be followed by a space before the word ('« Bonjour »'). */
+const SPACED_OPENING_MARKS = '«‹';
 const RECOGNIZED_LEADING_PUNCT = /^[¿¡«‹"“„‘'(\[「『]+/u;
 /** Closing marks kept after a word: Latin, Arabic (؟ ، ؛) and CJK full-width punctuation, closing quotes/brackets. */
-const TRAILING_PUNCT_CLASS = '[.,!?;:…؟،؛。！？、，；»›"”’\')\\]」』]+';
-const TRAILING_PUNCT = new RegExp(TRAILING_PUNCT_CLASS, 'uy');
+const TRAILING_PUNCT_CHAR = '[.,!?;:…؟،؛。！？、，；»›"”’\')\\]」』]';
+const TRAILING_PUNCT_CLASS = TRAILING_PUNCT_CHAR + '+';
+/** Spaces French typography puts before ? ! : ; and inside guillemets: normal, no-break, narrow no-break. */
+const FRENCH_SPACE = /[ \u00A0\u202F]/;
+/**
+ * Marks that may follow a space ('prêts ?', 'Bonjour »'). A spaced » or › closes only when no letter
+ * follows it (in German »Hallo« it opens the next word).
+ */
+const SPACED_CLOSER = '(?:[?!:;]|[»›](?![\\p{L}\\p{N}]))';
+const TRAILING_PUNCT = new RegExp(`(?:${TRAILING_PUNCT_CHAR}|[ \\u00A0\\u202F]+(?=${SPACED_CLOSER}))+`, 'uy');
 const RECOGNIZED_TRAILING_PUNCT = new RegExp(TRAILING_PUNCT_CLASS + '$', 'u');
 
 /**
@@ -342,12 +385,26 @@ const RECOGNIZED_TRAILING_PUNCT = new RegExp(TRAILING_PUNCT_CLASS + '$', 'u');
  */
 function preservePunctuation(recognized: string, scriptWord: string, script: string, startOffset: number, endOffset: number): string {
   let from = startOffset;
-  while (from > 0 && OPENING_MARKS.includes(script[from - 1]!)) from--;
+  for (;;) {
+    if (from > 0 && OPENING_MARKS.includes(script[from - 1]!)) {
+      from--;
+      continue;
+    }
+    // A French guillemet may stand a space away from the word ('« Bonjour').
+    let gap = from;
+    while (gap > 0 && FRENCH_SPACE.test(script[gap - 1]!)) gap--;
+    if (gap < from && gap > 0 && SPACED_OPENING_MARKS.includes(script[gap - 1]!)) {
+      from = gap - 1;
+      continue;
+    }
+    break;
+  }
   const scriptLeading = from < startOffset && (from === 0 || /\s/.test(script[from - 1]!)) ? script.slice(from, startOffset) : '';
   const leading = scriptLeading || RECOGNIZED_LEADING_PUNCT.exec(recognized)?.[0] || '';
   TRAILING_PUNCT.lastIndex = endOffset;
   const trailing = TRAILING_PUNCT.exec(script)?.[0] || RECOGNIZED_TRAILING_PUNCT.exec(recognized)?.[0] || '';
-  return leading + scriptWord + trailing;
+  // The word stays one token: a normal space before a mark is dropped, the script's no-break spaces are kept.
+  return (leading + scriptWord + trailing).replace(/ /g, '');
 }
 
 // ---------- Editing operations (immutable) ----------
@@ -468,7 +525,7 @@ function wrapLines(text: string, lineChars: number): WrappedLine[] {
   const lines: WrappedLine[] = [];
   let line = '';
   let glued = false;
-  for (const word of text.split(/\s+/).filter(Boolean)) {
+  for (const word of text.split(BREAKING_SPACES).filter(Boolean)) {
     let rest = word;
     let continues = false;
     // A word longer than a line is broken inside the word.
@@ -540,7 +597,7 @@ export function capCueLines(cues: Cue[], only?: ReadonlySet<string>): Cue[] {
         startsInsideWord: group[0]!.glued,
       });
     }
-    const timed = cueHasWordTiming(cue) && !/[^\S ]| {2}|^ | $/.test(cue.text) && !parts.some((p) => p.startsInsideWord);
+    const timed = cueHasWordTiming(cue) && !/[^\S \u00A0\u202F]| {2}|^ | $/.test(cue.text) && !parts.some((p) => p.startsInsideWord);
     const span = Math.max(0, cue.endMs - cue.startMs);
     const total = parts.reduce((s, p) => s + codePoints(p.text), 0);
     // Boundaries between parts: non-decreasing, inside [startMs, endMs].
@@ -579,7 +636,12 @@ export function capCueLines(cues: Cue[], only?: ReadonlySet<string>): Cue[] {
 export function canMergeWithNext(cues: Cue[], id: string): boolean {
   const i = cues.findIndex((c) => c.id === id);
   if (i < 0 || i >= cues.length - 1) return false;
-  return fitsCue(`${cues[i]!.text} ${cues[i + 1]!.text}`);
+  return fitsCue(joinCueTexts(cues[i]!.text, cues[i + 1]!.text));
+}
+
+/** Two cue texts as one: a space between them, except between two words of a no-space script. */
+function joinCueTexts(a: string, b: string): string {
+  return a + wordSeparator(a, b) + b;
 }
 
 export function mergeWithNext(cues: Cue[], id: string): Cue[] {
@@ -587,8 +649,9 @@ export function mergeWithNext(cues: Cue[], id: string): Cue[] {
   const i = cues.findIndex((c) => c.id === id);
   const a = cues[i]!;
   const b = cues[i + 1]!;
-  const merged: Cue = { id: a.id, startMs: a.startMs, endMs: b.endMs, text: `${a.text} ${b.text}` };
+  const merged: Cue = { id: a.id, startMs: a.startMs, endMs: b.endMs, text: joinCueTexts(a.text, b.text) };
   if (cueHasWordTiming(a) && cueHasWordTiming(b)) merged.words = [...a.words, ...b.words];
+  if (merged.words && !cueHasWordTiming(merged)) delete merged.words;
   return [...cues.slice(0, i), merged, ...cues.slice(i + 2)];
 }
 
