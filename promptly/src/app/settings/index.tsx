@@ -55,7 +55,13 @@ export default function Settings() {
   useEffect(() => {
     let alive = true;
     void recognizerLocales().then((list) => {
-      if (alive && list.length > 0) setSupported(list);
+      if (!alive || list.length === 0) return;
+      setSupported(list);
+      // A tap made before the list arrived (or an older stored value) may hold a locale iOS rejects:
+      // map it now, so the row shown as selected is what the recognizer gets.
+      const current = useSettings.getState().speechLocale;
+      const next = supportedSpeechLocale(current, list);
+      if (next !== current) useSettings.getState().set({ speechLocale: next });
     });
     return () => {
       alive = false;

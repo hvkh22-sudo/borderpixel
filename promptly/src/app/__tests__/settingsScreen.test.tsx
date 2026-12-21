@@ -204,6 +204,13 @@ describe('Settings rows', () => {
       expect(useSettings.getState().speechLocale).toBe('he-IL');
     });
 
+    it('maps a stored unsupported tag once the list arrives, without a tap (a pick made while it loaded)', async () => {
+      jest.spyOn(speech, 'getSupportedLocales').mockResolvedValue({ locales: ['en-US', 'he-IL'], installedLocales: [] });
+      useSettings.getState().hydrate({ speechLocale: 'he-US' });
+      await open();
+      await waitFor(() => expect(useSettings.getState().speechLocale).toBe('he-IL'));
+    });
+
     it('lists the device tag as before when the list is unknown (Android, failed query)', async () => {
       jest.replaceProperty(Platform, 'OS', 'android');
       await open();
