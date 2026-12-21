@@ -21,6 +21,7 @@ import {
 } from "../../features/recording/finalizeTake";
 import { takeTip } from "../../features/onboarding/firstRun";
 import { TakeReview } from "../../features/recording/TakeReview";
+import { isUnreadableRecovered } from "../../features/recording/unreadableTake";
 import { useFocusData } from "../../hooks/useAsyncData";
 import { useSingleFlight } from "../../hooks/useSingleFlight";
 import { announce, useAnnounce } from "../../hooks/useAnnounce";
@@ -93,11 +94,7 @@ export default function Take() {
   });
   // Recovery registers a take even when its file could not be read (no duration, no size): treated as
   // unplayable unless the player loads it after all. The file is kept; the user decides (Delete).
-  const unreadableRecovered =
-    rec?.status === "recovered" &&
-    rec.durationMs <= 0 &&
-    rec.width == null &&
-    rec.height == null;
+  const unreadableRecovered = !!rec && isUnreadableRecovered(rec);
   const unplayable =
     exists &&
     (playerStatus === "error" ||

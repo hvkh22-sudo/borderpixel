@@ -11,6 +11,7 @@ import { IconButton } from '../components/IconButton';
 import { LoadError } from '../components/LoadError';
 import { notify } from '../components/notify';
 import { Text } from '../components/Text';
+import { isUnreadableRecovered } from '../features/recording/unreadableTake';
 import { sizeParts, totalBytes } from '../features/takes/takeFiles';
 import { useFocusData } from '../hooks/useAsyncData';
 import { useSingleFlight } from '../hooks/useSingleFlight';
@@ -81,6 +82,10 @@ const TakeRow = memo(function TakeRow({
   const when = formatDateTime(item.createdAt);
   const scriptTitle = showScript ? item.scriptTitle : null;
   const sizeText = size === undefined ? null : formatSize(size);
+  // A recovered take whose file could not be read has no meaningful length ("0:00"): say it can't be
+  // played instead, as the Take screen does.
+  const unreadable = isUnreadableRecovered(item);
+  const lengthText = unreadable ? t('preview.unplayable') : formatClock(item.durationMs);
   return (
     <View style={styles.rowWrap}>
       <Pressable
@@ -90,7 +95,7 @@ const TakeRow = memo(function TakeRow({
           item.isBest ? t('preview.bestOn') : null,
           scriptTitle,
           when,
-          formatClock(item.durationMs),
+          lengthText,
           item.hasCues ? t('takes.captioned') : null,
           item.savedToLibrary ? t('takes.savedToPhotos') : null,
           item.note,
@@ -102,7 +107,7 @@ const TakeRow = memo(function TakeRow({
         style={({ pressed }) => [styles.row, { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.85 : 1 }]}
       >
         <View {...decorative} style={[styles.thumb, { backgroundColor: colors.surfaceRaised }]}>
-          <Ionicons name="play" size={18} color={colors.text} />
+          <Ionicons name={unreadable ? 'alert-circle-outline' : 'play'} size={18} color={colors.text} />
         </View>
         <View style={styles.flex}>
           {scriptTitle ? (
@@ -114,7 +119,7 @@ const TakeRow = memo(function TakeRow({
             {when}
           </Text>
           <Text variant="caption" muted>
-            {formatClock(item.durationMs)}
+            {lengthText}
             {item.hasCues ? ` · ${t('takes.captioned')}` : ''}
             {item.savedToLibrary ? <Text testID="takes-item-saved" variant="caption" muted>{` · ${t('takes.savedToPhotos')}`}</Text> : null}
           </Text>

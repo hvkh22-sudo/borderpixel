@@ -12,6 +12,7 @@ import { EmptyState } from '../components/EmptyState';
 import { IconButton } from '../components/IconButton';
 import { Text } from '../components/Text';
 import { checklistView, type ChecklistStep } from '../features/onboarding/firstRun';
+import { isUnreadableRecovered } from '../features/recording/unreadableTake';
 import { FirstRunChecklist } from '../features/onboarding/FirstRunChecklist';
 import { hasUserContent } from '../features/scripts/content';
 import { sampleLanguageFor, sampleScriptFor } from '../features/scripts/sample';
@@ -227,29 +228,35 @@ export default function Home() {
               </Text>
               <Button testID="home-see-all-takes" label={t('home.seeAll')} variant="ghost" onPress={once(() => router.push('/takes'), 'open_takes')} />
             </View>
-            {data.takes.map((r) => (
-              <Card key={r.id} testID="home-take-item" onPress={once(() => router.push(`/take/${r.id}`), 'open_take')} accessibilityLabel={[r.scriptTitle, formatDateTime(r.createdAt), formatClock(r.durationMs), r.hasCues ? t('takes.captioned') : null].filter(Boolean).join(', ')}>
-                <View style={styles.takeRow}>
-                  <View style={[styles.thumb, { backgroundColor: colors.surfaceRaised }]}>
-                    <Ionicons name="play" size={18} color={colors.text} />
-                  </View>
-                  <View style={styles.flex}>
-                    {r.scriptTitle ? (
-                      <Text testID="home-take-script" variant="callout" numberOfLines={1} style={contentTextStyle(r.scriptTitle)}>
-                        {r.scriptTitle}
+            {data.takes.map((r) => {
+              // A recovered take whose file could not be read has no meaningful length ("0:00"): say
+              // it can't be played instead, as the Take screen does.
+              const unreadable = isUnreadableRecovered(r);
+              const lengthText = unreadable ? t('preview.unplayable') : formatClock(r.durationMs);
+              return (
+                <Card key={r.id} testID="home-take-item" onPress={once(() => router.push(`/take/${r.id}`), 'open_take')} accessibilityLabel={[r.scriptTitle, formatDateTime(r.createdAt), lengthText, r.hasCues ? t('takes.captioned') : null].filter(Boolean).join(', ')}>
+                  <View style={styles.takeRow}>
+                    <View style={[styles.thumb, { backgroundColor: colors.surfaceRaised }]}>
+                      <Ionicons name={unreadable ? 'alert-circle-outline' : 'play'} size={18} color={colors.text} />
+                    </View>
+                    <View style={styles.flex}>
+                      {r.scriptTitle ? (
+                        <Text testID="home-take-script" variant="callout" numberOfLines={1} style={contentTextStyle(r.scriptTitle)}>
+                          {r.scriptTitle}
+                        </Text>
+                      ) : null}
+                      <Text variant={r.scriptTitle ? 'caption' : 'callout'} muted={!!r.scriptTitle}>
+                        {formatDateTime(r.createdAt)}
                       </Text>
-                    ) : null}
-                    <Text variant={r.scriptTitle ? 'caption' : 'callout'} muted={!!r.scriptTitle}>
-                      {formatDateTime(r.createdAt)}
-                    </Text>
-                    <Text variant="caption" muted>
-                      {formatClock(r.durationMs)}
-                      {r.hasCues ? ` · ${t('takes.captioned')}` : ''}
-                    </Text>
+                      <Text variant="caption" muted>
+                        {lengthText}
+                        {r.hasCues ? ` · ${t('takes.captioned')}` : ''}
+                      </Text>
+                    </View>
                   </View>
-                </View>
-              </Card>
-            ))}
+                </Card>
+              );
+            })}
           </View>
         ) : null}
       </ScrollView>
