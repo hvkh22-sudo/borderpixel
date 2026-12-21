@@ -185,7 +185,7 @@ export const pt: Strings = {
     consentAllow: 'Concordo',
     consentNotNow: 'Agora não',
     report: 'Denunciar este rascunho',
-    reported: 'Agradecemos — vamos analisar esse tipo de resultado.',
+    reported: 'Seu app de e-mail está aberto. Descreva o problema e envie o e-mail.',
     remaining: '1 solicitação de IA restante||{n} solicitações de IA restantes',
     tools: {
       generate: 'Escrever um roteiro',

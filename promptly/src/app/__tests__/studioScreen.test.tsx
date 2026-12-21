@@ -25,6 +25,7 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
   Stack: { Screen: () => null },
 }));
+jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(() => Promise.resolve(true)) }));
 
 beforeEach(async () => {
   mockRepos = await createRepos();
@@ -338,5 +339,49 @@ describe('Version history (AI off)', () => {
     await fireEvent.press(screen.getByTestId('studio-load-retry'));
     expect(await screen.findByText('OLDER TEXT')).toBeTruthy();
     expect(screen.queryByText('Something went wrong. Please try again.')).toBeNull();
+  });
+});
+
+describe('Report this draft (mail app)', () => {
+  const { Linking } = require('react-native');
+  const Clipboard = require('expo-clipboard');
+  const { config } = require('../../services/config');
+  let openURL: jest.SpyInstance;
+
+  beforeEach(() => {
+    openURL = jest.spyOn(Linking, 'openURL');
+    jest.mocked(Clipboard.setStringAsync).mockClear();
+  });
+  afterEach(() => openURL.mockRestore());
+
+  async function showDraft() {
+    mockRunStudio.mockResolvedValue({ text: 'A fresh draft', remaining: 4 });
+    const Studio = require('../studio').default;
+    await renderScreen(<Studio />);
+    await fireEvent.changeText(screen.getByLabelText('What is the video about?'), 'Morning routine');
+    await fireEvent.press(screen.getByLabelText('Generate'));
+    await screen.findByLabelText('Use this draft');
+  }
+
+  it('says the email app is open only once the mail app has opened', async () => {
+    openURL.mockResolvedValue(undefined);
+    await showDraft();
+    await fireEvent.press(screen.getByLabelText('Report this draft'));
+    expect(openURL).toHaveBeenCalledTimes(1);
+    expect(String(openURL.mock.calls[0]![0])).toMatch(/^mailto:/);
+    expect(await screen.findByText('Your email app is open. Describe the problem and send the email.')).toBeTruthy();
+    expect(screen.queryByTestId('studio-contact-fallback')).toBeNull();
+  });
+
+  it('shows the support address with a Copy button, and no reported text, when no mail app can open', async () => {
+    openURL.mockRejectedValue(new Error('No Activity found to handle Intent'));
+    await showDraft();
+    await fireEvent.press(screen.getByLabelText('Report this draft'));
+    expect(await screen.findByTestId('studio-contact-fallback')).toBeTruthy();
+    expect(screen.getByText(config.supportEmail)).toBeTruthy();
+    expect(screen.queryByText('Your email app is open. Describe the problem and send the email.')).toBeNull();
+    await fireEvent.press(screen.getByTestId('studio-copy-address'));
+    await waitFor(() => expect(Clipboard.setStringAsync).toHaveBeenCalledWith(config.supportEmail));
+    expect(await screen.findByText('Address copied.')).toBeTruthy();
   });
 });

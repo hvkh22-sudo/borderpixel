@@ -189,7 +189,7 @@ export const fr: Strings = {
     consentAllow: 'J’accepte',
     consentNotNow: 'Pas maintenant',
     report: 'Signaler ce brouillon',
-    reported: 'Merci — nous examinerons ce type de résultat.',
+    reported: 'Votre app de messagerie est ouverte. Décrivez le problème et envoyez l’e-mail.',
     remaining: '1 requête IA restante||{n} requêtes IA restantes',
     tools: {
       generate: 'Écrire un script',

@@ -171,7 +171,7 @@ export const en = {
     consentAllow: 'I agree',
     consentNotNow: 'Not now',
     report: 'Report this draft',
-    reported: 'Thanks — we’ll review this kind of output.',
+    reported: 'Your email app is open. Describe the problem and send the email.',
     remaining: '1 AI request left||{n} AI requests left',
     tools: {
       generate: 'Write a script',

@@ -10,6 +10,7 @@ import { LoadError } from '../components/LoadError';
 import { notify } from '../components/notify';
 import { Screen } from '../components/Screen';
 import { Segmented } from '../components/Segmented';
+import { SupportAddressFallback } from '../components/SupportAddressFallback';
 import { Text } from '../components/Text';
 import {
   PLATFORMS,
@@ -66,6 +67,7 @@ export default function Studio() {
   const abortRef = useRef<AbortController | null>(null);
   const aiConsent = useSettings((st) => st.aiConsent);
   const [reported, setReported] = useState(false);
+  const [reportMailFailed, setReportMailFailed] = useState(false);
   // AI results: errors are live regions on Android; VoiceOver gets announcements for both outcomes.
   useAnnounce(result ? t('a11y.draftReady') : null, 'all');
   useAnnounce(error);
@@ -115,6 +117,7 @@ export default function Studio() {
     setError(null);
     setResult(null);
     setReported(false);
+    setReportMailFailed(false);
     const controller = new AbortController();
     abortRef.current = controller;
     try {
@@ -240,9 +243,13 @@ export default function Studio() {
   const report = () => {
     if (!tool) return;
     track({ name: 'ai_output_reported', tool });
-    setReported(true);
+    setReportMailFailed(false);
     // Content is never sent automatically; the user chooses what to include in the email.
-    if (config.supportEmail) void Linking.openURL(`mailto:${config.supportEmail}?subject=${encodeURIComponent(`AI draft report (${tool})`)}`);
+    // "Reported" only once the mail app has opened; with no mail app, show the address to copy instead.
+    Linking.openURL(`mailto:${config.supportEmail}?subject=${encodeURIComponent(`AI draft report (${tool})`)}`).then(
+      () => setReported(true),
+      () => setReportMailFailed(true),
+    );
   };
 
   const inputStyle = [styles.input, typography.body, { color: colors.text, backgroundColor: colors.surface, borderColor: colors.inputBorder }];
@@ -370,9 +377,10 @@ export default function Studio() {
             <Text variant="caption" muted center accessibilityLiveRegion="polite">
               {t('studio.reported')}
             </Text>
-          ) : (
+          ) : config.supportEmail ? (
             <Button label={t('studio.report')} variant="ghost" icon="flag-outline" onPress={report} />
-          )}
+          ) : null}
+          {reportMailFailed && !reported ? <SupportAddressFallback address={config.supportEmail} testIDPrefix="studio" /> : null}
         </View>
       ) : null}
     </Screen>

@@ -8,6 +8,7 @@ import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { ListRow } from '../../components/ListRow';
 import { Screen } from '../../components/Screen';
+import { SupportAddressFallback } from '../../components/SupportAddressFallback';
 import { Text } from '../../components/Text';
 import { formatDiagnosticsReport } from '../../features/diagnostics/report';
 import { LIMITS } from '../../features/monetization/entitlements';
@@ -80,21 +81,7 @@ export default function Help() {
       {config.supportEmail ? (
         <>
           <Button testID="help-contact" label={t('help.contact')} icon="mail-outline" onPress={contact} />
-          {mailFailed ? (
-            <Card testID="help-contact-fallback">
-              <Text accessibilityLiveRegion="polite">{t('help.contactFallback')}</Text>
-              <Text variant="headline" selectable>
-                {config.supportEmail}
-              </Text>
-              <Button
-                testID="help-copy-address"
-                label={t('help.copyAddress')}
-                icon="copy-outline"
-                variant="secondary"
-                onPress={() => void copy(() => config.supportEmail, t('help.addressCopied'), t('help.addressCopyFailed'))}
-              />
-            </Card>
-          ) : null}
+          {mailFailed ? <SupportAddressFallback address={config.supportEmail} testIDPrefix="help" /> : null}
         </>
       ) : (
         <Text variant="caption" muted center>

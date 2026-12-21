@@ -187,7 +187,7 @@ export const de: Strings = {
     consentAllow: 'Einverstanden',
     consentNotNow: 'Jetzt nicht',
     report: 'Entwurf melden',
-    reported: 'Danke – wir prüfen diese Art von Ergebnis.',
+    reported: 'Deine Mail-App ist geöffnet. Beschreib das Problem und sende die E-Mail ab.',
     remaining: 'Noch 1 KI-Anfrage||Noch {n} KI-Anfragen',
     tools: {
       generate: 'Skript schreiben',

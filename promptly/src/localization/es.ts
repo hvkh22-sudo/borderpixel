@@ -187,7 +187,7 @@ export const es: Strings = {
     consentAllow: 'Acepto',
     consentNotNow: 'Ahora no',
     report: 'Reportar este borrador',
-    reported: 'Gracias. Revisaremos este tipo de resultado.',
+    reported: 'Tu app de correo está abierta. Describe el problema y envía el correo.',
     remaining: 'Te queda 1 solicitud de IA||Te quedan {n} solicitudes de IA',
     tools: {
       generate: 'Escribir un guion',

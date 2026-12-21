@@ -189,7 +189,7 @@ export const he: Strings = {
     consentAllow: 'מקובל עליי',
     consentNotNow: 'לא עכשיו',
     report: 'דיווח על הטיוטה',
-    reported: 'תודה — נבדוק תוצרים מהסוג הזה.',
+    reported: 'אפליקציית המייל פתוחה. תארו את הבעיה ושלחו את המייל.',
     remaining: 'בקשות AI שנותרו: {n}',
     tools: {
       generate: 'כתיבת תסריט',
