@@ -5,6 +5,7 @@ import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 import { useTheme } from '../theme/ThemeProvider';
 import { readable, spacing } from '../theme/tokens';
+import { keyboardAvoidBehavior } from './keyboardBehavior';
 
 interface Props {
   children: ReactNode;
@@ -43,8 +44,8 @@ export function Screen({ children, scroll = true, edges = ['bottom'], footer, co
   return (
     <SafeAreaView edges={edges} style={[styles.flex, { backgroundColor: colors.background }]}>
       {keyboard ? (
-        // 'padding' on Android too: the app is edge-to-edge, so adjustResize no longer shrinks the window.
-        <KeyboardAvoidingView style={styles.flex} behavior="padding" keyboardVerticalOffset={headerHeight}>
+        // See keyboardAvoidBehavior: on edge-to-edge Android (15+) adjustResize no longer shrinks the window.
+        <KeyboardAvoidingView style={styles.flex} behavior={keyboardAvoidBehavior()} keyboardVerticalOffset={headerHeight}>
           {inner}
         </KeyboardAvoidingView>
       ) : (

@@ -21,6 +21,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../../components/Button';
 import { DelayedLoading } from '../../components/DelayedLoading';
 import { IconButton } from '../../components/IconButton';
+import { keyboardAvoidBehavior } from '../../components/keyboardBehavior';
 import { ListRow } from '../../components/ListRow';
 import { Segmented } from '../../components/Segmented';
 import { Text } from '../../components/Text';
@@ -578,7 +579,7 @@ export default function CaptionsEditor() {
       <KeyboardAvoidingView
         testID="captions-keyboard"
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={keyboardAvoidBehavior()}
         keyboardVerticalOffset={headerHeight}
       >
         <FlatList

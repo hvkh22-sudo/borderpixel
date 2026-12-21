@@ -1,6 +1,7 @@
-/* Sheets and keyboard screens lift their content above the soft keyboard on both platforms.
-   Android apps are edge-to-edge (Expo SDK 58, targetSdk 36), so SOFT_INPUT_ADJUST_RESIZE no longer
-   shrinks the window: without behavior="padding" the inputs and bottom buttons end up under the keyboard. */
+/* Sheets and keyboard screens lift their content above the soft keyboard on iOS and on Android 15+.
+   Android 15+ windows are edge-to-edge (Expo SDK 58, targetSdk 36), so SOFT_INPUT_ADJUST_RESIZE no longer
+   shrinks the window: without behavior="padding" the inputs and bottom buttons end up under the keyboard.
+   Android 14 and below still resize the window, so padding there would lift the content twice. */
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { Keyboard, Platform, StyleSheet, Text } from 'react-native';
 
@@ -12,6 +13,7 @@ type Listener = (e: unknown) => void;
 type Node = { type: unknown; props: Record<string, unknown>; parent: Node | null };
 let listeners: Record<string, Listener[]>;
 const originalOS = Platform.OS;
+const originalVersion = Platform.Version;
 
 beforeEach(() => {
   listeners = {};
@@ -24,10 +26,14 @@ beforeEach(() => {
 
 afterEach(() => {
   Object.defineProperty(Platform, 'OS', { value: originalOS, configurable: true });
+  Object.defineProperty(Platform, 'Version', { value: originalVersion, configurable: true });
   jest.restoreAllMocks();
 });
 
-const setOS = (os: 'ios' | 'android') => Object.defineProperty(Platform, 'OS', { value: os, configurable: true });
+const setOS = (os: 'ios' | 'android', version: number | string = os === 'ios' ? '18.0' : 36) => {
+  Object.defineProperty(Platform, 'OS', { value: os, configurable: true });
+  Object.defineProperty(Platform, 'Version', { value: version, configurable: true });
+};
 
 const ancestors = (n: Node | null): Node[] => (n ? [n, ...ancestors(n.parent)] : []);
 const paddingBottom = (n: Node) => (StyleSheet.flatten(n.props.style as never) as { paddingBottom?: number } | undefined)?.paddingBottom;
@@ -53,8 +59,12 @@ async function showKeyboard(childId: string) {
   return Math.max(0, ...after.map((p, i) => p - (before[i] ?? 0)));
 }
 
-describe.each(['android', 'ios'] as const)('on %s', (os) => {
-  beforeEach(() => setOS(os));
+describe.each([
+  ['android 15', 'android', 35],
+  ['android 16', 'android', 36],
+  ['ios', 'ios', '18.0'],
+] as const)('on %s', (_label, os, version) => {
+  beforeEach(() => setOS(os, version));
 
   it('a sheet pads its content above the keyboard', async () => {
     await renderScreen(
@@ -72,5 +82,27 @@ describe.each(['android', 'ios'] as const)('on %s', (os) => {
       </Screen>,
     );
     expect(await showKeyboard('foot')).toBeGreaterThan(0);
+  });
+});
+
+describe('on android 14 and below', () => {
+  beforeEach(() => setOS('android', 34));
+
+  it('leaves the resize to the OS in sheets and keyboard screens', async () => {
+    await renderScreen(
+      <Sheet visible onClose={() => undefined} title="T">
+        <Text testID="sheet-child">c</Text>
+      </Sheet>,
+    );
+    expect(await showKeyboard('sheet-child')).toBe(0);
+  });
+
+  it('leaves the resize to the OS on a keyboard screen', async () => {
+    await renderScreen(
+      <Screen keyboard footer={<Text testID="foot">f</Text>}>
+        <Text testID="body">b</Text>
+      </Screen>,
+    );
+    expect(await showKeyboard('foot')).toBe(0);
   });
 });

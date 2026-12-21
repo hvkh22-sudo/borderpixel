@@ -8,6 +8,7 @@ import { t } from '../localization/i18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { radius, spacing, touchTarget } from '../theme/tokens';
 import { decorative } from './a11y';
+import { keyboardAvoidBehavior } from './keyboardBehavior';
 import { Text } from './Text';
 
 interface Props {
@@ -34,9 +35,9 @@ export function Sheet({ visible, onClose, title, children }: Props) {
   };
   return (
     <Modal visible={visible} transparent animationType={reducedMotion ? 'fade' : 'slide'} onRequestClose={onClose} onShow={focusTitle} statusBarTranslucent>
-      {/* 'padding' on Android too: the app is edge-to-edge (and so is this Modal's window), so the
-          OS no longer resizes the window for the keyboard (adjustResize has no effect). */}
-      <KeyboardAvoidingView style={styles.flex} behavior="padding">
+      {/* See keyboardAvoidBehavior: 'padding' on iOS and on edge-to-edge Android (15+), where the
+          OS no longer resizes this Modal's window for the keyboard. */}
+      <KeyboardAvoidingView style={styles.flex} behavior={keyboardAvoidBehavior()}>
         {/* Tap-outside-to-close for touch users only: every sheet has its own Cancel/Done control,
             and the escape gesture / Android back close it for screen-reader users. */}
         <Pressable testID="sheet-backdrop" style={[styles.flex, styles.backdrop]} onPress={onClose} accessible={false} {...decorative} />
