@@ -86,6 +86,40 @@ describe('speechLocaleOptions', () => {
       expect(speechLocaleOptions('ar-SA', 'ar', 'ar-EG').slice(0, 2)).toEqual(['ar-SA', 'ar-EG']);
     });
   });
+
+  // iOS reports "he-US" for a Hebrew phone set to the US region; SFSpeechRecognizer only takes he-IL.
+  describe('with the recognizer locale list (iOS)', () => {
+    const IOS = ['en-US', 'en-GB', 'en-AU', 'en-CA', 'en-IN', 'he-IL', 'fr-FR', 'fr-CA', 'es-ES', 'es-MX', 'ar-SA'];
+
+    it('maps the device locale to a supported one and lists it once', () => {
+      const opts = speechLocaleOptions('he-IL', 'he', 'he-US', IOS);
+      expect(opts.filter((l) => l === 'he-IL')).toHaveLength(1);
+      expect(opts).not.toContain('he-US');
+      expect(new Set(opts).size).toBe(opts.length);
+    });
+
+    it('maps an unsupported current choice too, so no unsupported row is offered', () => {
+      const opts = speechLocaleOptions('he-US', 'en', 'he-US', IOS);
+      expect(opts[0]).toBe('he-IL');
+      expect(opts).not.toContain('he-US');
+    });
+
+    it('drops entries of languages the recognizer does not support, but keeps the current choice', () => {
+      expect(speechLocaleOptions('en-US', 'de', 'ru-RU', IOS)).toEqual(['en-US', 'en-GB', 'en-AU', 'en-CA', 'en-IN', 'he-IL']);
+      expect(speechLocaleOptions('xx-YY', 'en', 'en-US', IOS)[0]).toBe('xx-YY');
+    });
+
+    it('keeps every option a supported locale or the current choice', () => {
+      const opts = speechLocaleOptions('en-US', 'fr', 'en-IL', IOS);
+      expect(opts.every((l) => IOS.includes(l))).toBe(true);
+      expect(opts.slice(0, 2)).toEqual(['en-US', 'fr-FR']);
+    });
+
+    it('lists exactly as before when the list is empty (Android, unknown)', () => {
+      expect(speechLocaleOptions('en-US', 'en', 'he-US', [])).toEqual(speechLocaleOptions('en-US', 'en', 'he-US'));
+      expect(speechLocaleOptions('en-US', 'en', 'he-US', []).slice(0, 2)).toEqual(['en-US', 'he-US']);
+    });
+  });
 });
 
 // iOS appends the device region to a language without regional variants ("he-US", "en-IL"), and

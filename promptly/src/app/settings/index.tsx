@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, StyleSheet } from 'react-native';
 
 import { ListRow } from '../../components/ListRow';
@@ -11,9 +11,10 @@ import { Text } from '../../components/Text';
 import { announce } from '../../hooks/useAnnounce';
 import { useSingleFlight } from '../../hooks/useSingleFlight';
 import { createTapUnlock, markDiagnosticsUnlocked } from '../../features/diagnostics/tapUnlock';
-import { canonicalSpeechLocale, speechLocaleName, speechLocaleOptions } from '../../features/settings/speechLocales';
+import { canonicalSpeechLocale, deviceSpeechLocale, speechLocaleName, speechLocaleOptions, supportedSpeechLocale } from '../../features/settings/speechLocales';
 import { currentLanguage, t } from '../../localization/i18n';
 import { PromptlyMedia } from '../../services/nativeMedia';
+import { recognizerLocales } from '../../services/speechEngine';
 import { DEFAULT_PROMPTER, useSettings, type Appearance } from '../../state/settings';
 import { useAccess } from '../../state/access';
 import { spacing } from '../../theme/tokens';
@@ -48,6 +49,19 @@ export default function Settings() {
   // One page at a time: a double tap (or a tap on a second row while the first page slides in) must not stack screens.
   const once = useSingleFlight();
   const openDiagnostics = once(() => router.push('/settings/diagnostics'), 'open_diagnostics');
+  // The recognizer's locales (iOS; [] on Android or when unknown): rows and picks are mapped onto
+  // them, so the list never offers, and a tap never stores, a locale iOS rejects ("he-US").
+  const [supported, setSupported] = useState<string[]>([]);
+  useEffect(() => {
+    let alive = true;
+    void recognizerLocales().then((list) => {
+      if (alive && list.length > 0) setSupported(list);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const selectedSpeech = supportedSpeechLocale(canonicalSpeechLocale(speechLocale), supported);
 
   return (
     <Screen>
@@ -64,8 +78,8 @@ export default function Settings() {
         />
       </Section>
       <Section title={t('settings.speechLanguage')}>
-        {speechLocaleOptions(speechLocale, currentLanguage()).map((l) => (
-          <ListRow key={l} testID={`settings-speech-${l}`} title={speechLocaleName(l)} selected={l === canonicalSpeechLocale(speechLocale)} onPress={() => set({ speechLocale: l })} />
+        {speechLocaleOptions(speechLocale, currentLanguage(), deviceSpeechLocale(), supported).map((l) => (
+          <ListRow key={l} testID={`settings-speech-${l}`} title={speechLocaleName(l)} selected={l === selectedSpeech} onPress={() => set({ speechLocale: supportedSpeechLocale(l, supported) })} />
         ))}
       </Section>
       <Section title={t('settings.remote')}>

@@ -62,12 +62,28 @@ export function deviceSpeechLocale(): string {
   return canonicalSpeechLocale(getLocales()[0]?.languageTag ?? 'en-US');
 }
 
-/** `device` defaults to the device locale; pass a tag to override it (tests). */
-export function speechLocaleOptions(current: string, uiLanguage: string, device: string = deviceSpeechLocale()): string[] {
+/**
+ * `device` defaults to the device locale; pass a tag to override it (tests). `supported` is the
+ * recognizer's locale list (recognizerLocales(): iOS only, [] when unknown). When it is known every
+ * entry goes through supportedSpeechLocale ("he-US" on a Hebrew phone set to the US -> he-IL, listed
+ * once), and entries of a language the recognizer lacks are dropped, so no row stores a locale that
+ * fails with "language-not-supported". The current choice stays listed (mapped) so one row shows as
+ * selected. An empty list keeps the options unchanged (Android).
+ */
+export function speechLocaleOptions(
+  current: string,
+  uiLanguage: string,
+  device: string = deviceSpeechLocale(),
+  supported: readonly string[] = [],
+): string[] {
+  const known = Array.isArray(supported) && supported.length > 0;
+  const list = known ? supported.filter((s) => typeof s === 'string' && s).map(canonicalSpeechLocale) : [];
+  const fit = (tag: string) => (known ? supportedSpeechLocale(tag, list) : tag);
   const preferred = uiLanguage && uiLanguage !== 'en' ? [canonicalSpeechLocale(uiLanguage)] : [];
-  const out: string[] = [];
-  for (const tag of [canonicalSpeechLocale(current), canonicalSpeechLocale(device), ...preferred, ...BASE_LOCALES]) {
-    if (tag && !out.includes(tag)) out.push(tag);
+  const selected = fit(canonicalSpeechLocale(current));
+  const out: string[] = [selected].filter(Boolean);
+  for (const tag of [canonicalSpeechLocale(device), ...preferred, ...BASE_LOCALES].map(fit)) {
+    if (tag && !out.includes(tag) && (!known || list.includes(tag))) out.push(tag);
   }
   return out;
 }

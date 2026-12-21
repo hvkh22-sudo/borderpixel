@@ -3,7 +3,7 @@
  */
 /* Settings screen: remote-control switches, subscription label, navigation rows and the hidden unlock. */
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { AccessibilityInfo, Alert } from 'react-native';
+import { AccessibilityInfo, Alert, Platform } from 'react-native';
 
 import { diagnosticsUnlocked } from '../../features/diagnostics/tapUnlock';
 import { FREE_ACCESS } from '../../features/monetization/entitlements';
@@ -170,6 +170,46 @@ describe('Settings rows', () => {
     expect(useSettings.getState().appearance).toBe('dark');
     await fireEvent.press(screen.getByTestId('settings-speech-he-IL'));
     expect(useSettings.getState().speechLocale).toBe('he-IL');
+  });
+
+  describe('speech language with the iOS recognizer list (Hebrew phone, US region: device tag he-US)', () => {
+    const speech = jest.requireMock<{ ExpoSpeechRecognitionModule: { getSupportedLocales: () => Promise<{ locales: string[]; installedLocales: string[] }> } }>(
+      'expo-speech-recognition',
+    ).ExpoSpeechRecognitionModule;
+    const localization = jest.requireMock<typeof import('expo-localization')>('expo-localization');
+
+    beforeEach(() => {
+      jest.replaceProperty(Platform, 'OS', 'ios');
+      jest.spyOn(localization, 'getLocales').mockReturnValue([{ languageTag: 'he-US' } as ReturnType<typeof localization.getLocales>[number]]);
+    });
+    afterEach(() => jest.restoreAllMocks());
+
+    it('offers no "Hebrew (US)" row and stores he-IL when Hebrew is picked', async () => {
+      jest.spyOn(speech, 'getSupportedLocales').mockResolvedValue({ locales: ['en-US', 'en-GB', 'he-IL'], installedLocales: [] });
+      await open();
+      await waitFor(() => expect(screen.queryByTestId('settings-speech-he-US')).toBeNull());
+      expect(screen.queryByText(`${t('settings.speechLanguageNames.he')} (US)`)).toBeNull();
+      expect(screen.getAllByText(t('settings.speechLocaleNames.he-IL'))).toHaveLength(1);
+      await fireEvent.press(screen.getByTestId('settings-speech-he-IL'));
+      expect(useSettings.getState().speechLocale).toBe('he-IL');
+    });
+
+    it('stores the supported locale when the stored value is still the unsupported device tag', async () => {
+      jest.spyOn(speech, 'getSupportedLocales').mockResolvedValue({ locales: ['en-US', 'he-IL'], installedLocales: [] });
+      useSettings.getState().hydrate({ speechLocale: 'he-US' });
+      await open();
+      await waitFor(() => expect(screen.queryByTestId('settings-speech-he-US')).toBeNull());
+      expect(screen.getByTestId('settings-speech-he-IL').props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
+      await fireEvent.press(screen.getByTestId('settings-speech-he-IL'));
+      expect(useSettings.getState().speechLocale).toBe('he-IL');
+    });
+
+    it('lists the device tag as before when the list is unknown (Android, failed query)', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android');
+      await open();
+      await fireEvent.press(screen.getByTestId('settings-speech-he-US'));
+      expect(useSettings.getState().speechLocale).toBe('he-US');
+    });
   });
 
   it('names a speech region without its own entry by language and region, and an unknown language by its code', async () => {
