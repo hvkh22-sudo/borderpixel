@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Redirect, router, useIsFocused } from 'expo-router';
 import { useEffect, useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { decorative } from '../components/a11y';
 import { useSingleFlight } from '../hooks/useSingleFlight';
@@ -75,6 +75,9 @@ export default function Home() {
 
   // One screen and one script per tap, however fast the taps.
   const once = useSingleFlight();
+  // The SafeAreaView keeps only the top edge; the scroll content clears the bottom inset itself
+  // (navigation bar on edge-to-edge Android, home indicator on iPhone) so it still scrolls behind it.
+  const insets = useSafeAreaInsets();
 
   if (!onboardingDone) return <Redirect href="/onboarding" />;
 
@@ -113,7 +116,7 @@ export default function Home() {
           <IconButton testID="home-settings" icon="settings-outline" label={t('home.settings')} onPress={once(() => router.push('/settings'), 'open_settings')} />
         </View>
       </View>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView testID="home-scroll" contentContainerStyle={[styles.content, { paddingBottom: spacing.lg + insets.bottom }]}>
         <Pressable
           testID="home-create"
           accessibilityRole="button"

@@ -69,3 +69,8 @@ jest.mock('expo-router/react-navigation', () => ({
 
 // The app starts with analytics off until settings load; screen tests assert the events they emit.
 require('./src/services/analytics').setAnalyticsEnabled(true);
+
+// Screens read the bottom inset with useSafeAreaInsets(), which throws outside a SafeAreaProvider (the
+// root layout provides it in the app). The library's mock returns zero insets without a provider; a
+// test sets insets by wrapping the screen in <SafeAreaProvider initialMetrics={...}>.
+jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);

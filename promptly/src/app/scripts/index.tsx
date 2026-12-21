@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Stack } from 'expo-router';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, FlatList, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { decorative } from '../../components/a11y';
 import { Button } from '../../components/Button';
@@ -9,6 +10,7 @@ import { DelayedLoading } from '../../components/DelayedLoading';
 import { EmptyState } from '../../components/EmptyState';
 import { folderChoiceActions, FolderChips, type LibraryFilter } from '../../components/FolderChips';
 import { IconButton } from '../../components/IconButton';
+import { keyboardAvoidBehavior } from '../../components/keyboardBehavior';
 import { LoadError } from '../../components/LoadError';
 import { NameForm } from '../../components/NameForm';
 import { notify } from '../../components/notify';
@@ -20,6 +22,7 @@ import { useSession } from '../../state/session';
 import { useFocusData } from '../../hooks/useAsyncData';
 import { useSingleFlight } from '../../hooks/useSingleFlight';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { useKeyboardHeight } from '../../hooks/useKeyboardHeight';
 import { formatDate, formatDuration, t } from '../../localization/i18n';
 import { bidiIsolate } from '../../localization/layoutDirection';
 import { track } from '../../services/analytics';
@@ -105,6 +108,8 @@ const ScriptRow = memo(function ScriptRow({ item, folderLabel, paceWpm, colors, 
 });
 
 const NO_FOLDERS: FolderWithCount[] = [];
+/** Room below the last result for the Undo snackbar. */
+const LIST_BOTTOM_ROOM = 120;
 
 export default function Library() {
   const { colors } = useTheme();
@@ -120,6 +125,13 @@ export default function Library() {
   const [undoId, setUndoId] = useState<string | null>(null);
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const paceWpm = useDurationWpm();
+  const insets = useSafeAreaInsets();
+  // The keyboard covers the list's bottom on iOS and on edge-to-edge Android (15+), where the window
+  // is not resized for it (see keyboardAvoidBehavior); older Android already shrinks the window.
+  const keyboardHeight = useKeyboardHeight();
+  const keyboardCover = keyboardAvoidBehavior() === 'padding' ? keyboardHeight : 0;
+  // The keyboard, when up, already covers the navigation bar / home indicator.
+  const listBottom = LIST_BOTTOM_ROOM + Math.max(insets.bottom, keyboardCover);
 
   // B100: reloads when the editor's write or discard on leaving lands after this screen's focus load.
   const scriptsVersion = useSession((s) => s.scriptsVersion);
@@ -393,9 +405,14 @@ export default function Library() {
         />
       </View>
       <FlatList
+        testID="library-list"
         data={failed ? [] : (scripts ?? [])}
         keyExtractor={(s) => s.id}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, { paddingBottom: listBottom }]}
+        // With the search field focused, the first tap on a result or its "..." acts instead of only
+        // closing the keyboard; scrolling the results closes it.
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         ListEmptyComponent={failed ? <LoadError testID="library-load-retry" onRetry={reload} /> : scripts ? empty : <DelayedLoading />}
         renderItem={renderItem}
       />
@@ -404,7 +421,7 @@ export default function Library() {
         <View
           key={undoId}
           testID="library-undo-snackbar"
-          style={[styles.snackbar, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }]}
+          style={[styles.snackbar, { bottom: spacing.xxl + insets.bottom, backgroundColor: colors.surfaceRaised, borderColor: colors.border }]}
           accessibilityLiveRegion="polite"
         >
           <Text variant="callout" style={styles.flex}>
@@ -436,8 +453,8 @@ const styles = StyleSheet.create({
   controls: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.md },
   search: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: radius.pill, paddingHorizontal: spacing.lg, borderWidth: 1, minHeight: 48 },
   searchInput: { flex: 1, fontSize: 16, paddingVertical: spacing.sm },
-  list: { paddingHorizontal: spacing.lg, paddingBottom: 120, gap: spacing.md, ...readable },
+  list: { paddingHorizontal: spacing.lg, gap: spacing.md, ...readable },
   item: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.lg, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  snackbar: { position: 'absolute', left: spacing.lg, right: spacing.lg, bottom: spacing.xxl, flexDirection: 'row', alignItems: 'center', paddingStart: spacing.lg, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },
+  snackbar: { position: 'absolute', left: spacing.lg, right: spacing.lg, flexDirection: 'row', alignItems: 'center', paddingStart: spacing.lg, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },
 });

@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { memo, useCallback, useMemo, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { decorative } from '../components/a11y';
 import { Button } from '../components/Button';
@@ -155,6 +156,7 @@ const keyOf = (r: RecordingSummary) => r.id;
 
 export default function Takes() {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   // From the editor: only that script's takes (B113).
   const { scriptId } = useLocalSearchParams<{ scriptId?: string }>();
   const filter = typeof scriptId === 'string' && scriptId ? scriptId : undefined;
@@ -220,8 +222,10 @@ export default function Takes() {
     ) : null;
   return (
     <FlatList
+      testID="takes-list"
       style={{ backgroundColor: colors.background }}
-      contentContainerStyle={styles.list}
+      // The list runs to the screen's bottom edge: the last rows clear the navigation bar / home indicator.
+      contentContainerStyle={[styles.list, { paddingBottom: spacing.lg + insets.bottom }]}
       data={list}
       keyExtractor={keyOf}
       ListHeaderComponent={header ?? undefined}
