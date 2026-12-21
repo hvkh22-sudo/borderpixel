@@ -113,6 +113,70 @@ describe('capCueLines', () => {
   });
 });
 
+/** Whether `b` right after `a` starts in the middle of a user-perceived character (a grapheme). */
+function cutsGrapheme(a: string, b: string): boolean {
+  if (/^[\p{M}\u200D\uFE0F\u0E33\u0EB3\u{1F3FB}-\u{1F3FF}]/u.test(b) || a.endsWith('\u200D')) return true;
+  const riBefore = (/[\u{1F1E6}-\u{1F1FF}]+$/u.exec(a)?.[0] ?? '').length / 2;
+  return riBefore % 2 === 1 && /^[\u{1F1E6}-\u{1F1FF}]/u.test(b);
+}
+const noCuts = (parts: string[]) => parts.every((p, i) => i === 0 || !cutsGrapheme(parts[i - 1]!, p));
+
+describe('line breaks never cut a grapheme', () => {
+  const kana = (n: number) => 'あ'.repeat(n);
+
+  it('keeps emoji modifiers, ZWJ sequences, flags, variation selectors and Thai SARA AM with their character', () => {
+    expect(wrapCueLines(kana(27) + '👏🏽')).toEqual([kana(27), '👏🏽']);
+    expect(wrapCueLines(kana(27) + '🇯🇵')).toEqual([kana(27), '🇯🇵']);
+    expect(wrapCueLines(kana(27) + '🇯🇵🇺🇸')).toEqual([kana(27), '🇯🇵🇺🇸']);
+    // Between two flags is a boundary.
+    expect(wrapCueLines(kana(26) + '🇯🇵🇺🇸')).toEqual([kana(26) + '🇯🇵', '🇺🇸']);
+    expect(wrapCueLines('a'.repeat(26) + '👩\u200D💻')).toEqual(['a'.repeat(26), '👩\u200D💻']);
+    expect(wrapCueLines('a'.repeat(27) + '❤\uFE0F')).toEqual(['a'.repeat(27), '❤\uFE0F']);
+    expect(wrapCueLines('ก'.repeat(27) + 'ทำ')).toEqual(['ก'.repeat(27), 'ทำ']);
+  });
+
+  it('capping keeps graphemes intact (the save, the editor overlay, SRT and burn-in all cap)', () => {
+    for (const tail of ['👏🏽', '🇯🇵']) {
+      const text = `OK ${kana(27)}${tail}`;
+      const out = capCueLines([{ id: 'c1', startMs: 0, endMs: 2000, text }]);
+      expect(squash(out.map((c) => c.text).join(''))).toBe(squash(text));
+      expect(noCuts(out.map((c) => c.text))).toBe(true);
+      expect(out.some((c) => c.text.includes(tail))).toBe(true);
+      const long = kana(55) + tail;
+      const capped = capCueLines([{ id: 'c1', startMs: 0, endMs: 2000, text: long }]);
+      expect(capped.map((c) => c.text).join('')).toBe(long);
+      expect(noCuts(capped.map((c) => c.text))).toBe(true);
+      for (const c of capped) expect(noCuts(wrapCueLines(c.text))).toBe(true);
+    }
+  });
+});
+
+describe('capping leaves no tiny tail cue', () => {
+  it('a 57-character spaceless cue (the field allows 57) is split evenly, not into 56 + one glyph', () => {
+    const han = '我们今天讲一个故事真'.repeat(6).slice(0, 57);
+    expect(chars(han)).toBe(MAX_CUE_CHARS);
+    const out = capCueLines([{ id: 'c1', startMs: 0, endMs: 2800, text: han }]);
+    expect(out.map((c) => c.text).join('')).toBe(han);
+    expect(out).toHaveLength(2);
+    for (const c of out) {
+      expect(chars(c.text)).toBeGreaterThanOrEqual(20);
+      expect(c.endMs - c.startMs).toBeGreaterThanOrEqual(900);
+      expect(wrapCueLines(c.text).length).toBeLessThanOrEqual(MAX_CUE_LINES);
+    }
+  });
+
+  it('a run in a no-space script starts on the current line, so a short word before it does not push one glyph to a third line', () => {
+    const text = `OK ${'あ'.repeat(29)}`;
+    expect(wrapCueLines(text)).toEqual([`OK ${'あ'.repeat(25)}`, 'あ'.repeat(4)]);
+    const cues: Cue[] = [{ id: 'c1', startMs: 0, endMs: 2000, text }];
+    expect(capCueLines(cues)).toBe(cues);
+  });
+
+  it('a long Latin token (a URL) still starts on a new line', () => {
+    expect(wrapCueLines(`see ${'x'.repeat(40)}`)).toEqual(['see', 'x'.repeat(CUE_LINE_CHARS), 'x'.repeat(12)]);
+  });
+});
+
 describe('the cap where captions leave the editor', () => {
   const long: Cue = { id: 'c1', startMs: 0, endMs: 6000, text: 'a long caption '.repeat(8).trim() };
 

@@ -657,6 +657,42 @@ interface WrappedLine {
 
 const codePoints = (s: string) => Array.from(s).length;
 
+/**
+ * Code points that never start a user-perceived character (grapheme): marks (Hebrew points, Arabic
+ * vowels, Thai vowels and tones, variation selectors, the keycap mark), ZWJ, emoji skin-tone modifiers
+ * (U+1F3FB to U+1F3FF), emoji tag characters (subdivision flags) and the Thai and Lao SARA AM (U+0E33,
+ * U+0EB3), which are letters by category but spacing marks for grapheme breaking.
+ */
+const GRAPHEME_EXTEND = /[\p{M}\u200D\uFE00-\uFE0F\u0E33\u0EB3\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}]/u;
+const ZWJ = '\u200D';
+const isRegionalIndicator = (cp: string | undefined) => cp !== undefined && /^[\u{1F1E6}-\u{1F1FF}]$/u.test(cp);
+
+/**
+ * Whether text may be cut before code point `at` of `cps` without splitting a grapheme: a simplified
+ * set of the Unicode grapheme rules (UAX #29) for what captions contain. Nothing is cut before an
+ * extending code point (GRAPHEME_EXTEND), on either side of a ZWJ (emoji sequences such as 👩‍💻), or
+ * between the two regional indicators of a flag (they pair up from the start of a run: 🇯🇵|🇺🇸).
+ * A pure helper rather than Intl.Segmenter, which Hermes does not reliably provide, so line wrapping
+ * and the editor's split at the cursor follow the same rules on every platform.
+ */
+function isGraphemeBoundary(cps: readonly string[], at: number): boolean {
+  if (at <= 0 || at >= cps.length) return true;
+  if (GRAPHEME_EXTEND.test(cps[at]!) || cps[at - 1] === ZWJ) return false;
+  if (isRegionalIndicator(cps[at])) {
+    let before = 0;
+    while (isRegionalIndicator(cps[at - 1 - before])) before++;
+    if (before % 2 === 1) return false;
+  }
+  return true;
+}
+
+/** The last grapheme boundary of `cps` at or before `at`, above 0; 0 when there is none. */
+function boundaryAtOrBefore(cps: readonly string[], at: number): number {
+  let i = Math.min(at, cps.length);
+  while (i > 0 && !isGraphemeBoundary(cps, i)) i--;
+  return i;
+}
+
 function wrapLines(text: string, lineChars: number): WrappedLine[] {
   const lines: WrappedLine[] = [];
   let line = '';
@@ -664,15 +700,25 @@ function wrapLines(text: string, lineChars: number): WrappedLine[] {
   for (const word of text.split(BREAKING_SPACES).filter(Boolean)) {
     let rest = word;
     let continues = false;
-    // A word longer than a line is broken inside the word.
+    // A word longer than a line is broken inside the word, never inside a grapheme.
     while (codePoints(rest) > lineChars) {
-      if (line) lines.push({ text: line, glued });
       const all = Array.from(rest);
-      let at = lineChars;
-      // Keep a combining mark (Hebrew points, Arabic vowel marks) with its letter.
-      while (at > 1 && /\p{M}/u.test(all[at]!)) at--;
-      lines.push({ text: all.slice(0, at).join(''), glued: continues });
-      rest = all.slice(at).join('');
+      // A run in a no-space script (Chinese, Japanese, Thai) may break between any two characters, so it
+      // starts in the room left on the current line rather than leaving that line short and pushing its
+      // last glyphs to an extra line. A long token in a spaced script (a URL) starts a new line.
+      const room = line && NO_SPACE_CHAR.test(all[0]!) ? lineChars - codePoints(line) - 1 : 0;
+      const fill = room > 0 ? boundaryAtOrBefore(all, room) : 0;
+      let cut: number;
+      if (fill > 0) {
+        cut = fill;
+        lines.push({ text: `${line} ${all.slice(0, cut).join('')}`, glued });
+      } else {
+        if (line) lines.push({ text: line, glued });
+        // A single grapheme longer than a whole line (stacked marks) is the only thing ever cut.
+        cut = boundaryAtOrBefore(all, lineChars) || lineChars;
+        lines.push({ text: all.slice(0, cut).join(''), glued: continues });
+      }
+      rest = all.slice(cut).join('');
       line = '';
       glued = false;
       continues = true;
@@ -701,11 +747,55 @@ function fitsCue(text: string): boolean {
   return wrapLines(text, CUE_LINE_CHARS).length <= MAX_CUE_LINES;
 }
 
+interface CuePart {
+  text: string;
+  /** This part continues a word broken at the end of the previous part. */
+  startsInsideWord: boolean;
+}
+
+/** Wrapped lines grouped MAX_CUE_LINES to a part. */
+function groupLines(lines: WrappedLine[]): CuePart[] {
+  const parts: CuePart[] = [];
+  for (let i = 0; i < lines.length; i += MAX_CUE_LINES) {
+    const group = lines.slice(i, i + MAX_CUE_LINES);
+    parts.push({
+      text: group.map((l, k) => (k > 0 && !l.glued ? ` ${l.text}` : l.text)).join(''),
+      startsInsideWord: group[0]!.glued,
+    });
+  }
+  return parts;
+}
+
 /**
- * Splits every cue that would need more than MAX_CUE_LINES lines into consecutive cues that fit
- * (cues saved by older builds, a recognizer token without spaces). Timing is kept: the parts share the
- * cue's span exactly, split where the next part's first word starts when word timing is valid, or by
- * characters otherwise. Returns the same array when every cue already fits.
+ * The parts an overlong cue is split into: the fewest the greedy wrap needs, as even as possible.
+ * Grouping the greedy lines two by two would leave whatever spills past the last full pair as the
+ * final part, which can be one glyph (57 spaceless characters wrap to 28 + 28 + 1, and the cue field
+ * accepts 57) shown for a few tens of milliseconds, a one-frame flash. So the text is wrapped at the
+ * narrowest line length that still needs no more parts, which spreads it evenly over them (57 → 30 +
+ * 27). The parts are re-wrapped at CUE_LINE_CHARS when shown, so a narrower split line costs nothing.
+ * The width never drops below a word that fits a line, so no word the greedy wrap keeps whole is
+ * broken (word timing survives), and a split whose parts would not each fit two lines is not used.
+ */
+function balancedParts(text: string): CuePart[] {
+  const greedy = wrapLines(text, CUE_LINE_CHARS);
+  const maxLines = Math.ceil(greedy.length / MAX_CUE_LINES) * MAX_CUE_LINES;
+  const minWidth = Math.max(1, ...text.split(BREAKING_SPACES).map(codePoints).filter((n) => n <= CUE_LINE_CHARS));
+  let best = groupLines(greedy);
+  for (let width = CUE_LINE_CHARS - 1; width >= minWidth; width--) {
+    const lines = wrapLines(text, width);
+    if (lines.length > maxLines) break;
+    const parts = groupLines(lines);
+    if (!parts.every((p) => fitsCue(p.text))) break;
+    best = parts;
+  }
+  return best;
+}
+
+/**
+ * Splits every cue that would need more than MAX_CUE_LINES lines into consecutive cues that fit,
+ * as evenly as possible (see balancedParts): cues saved by older builds, a recognizer token without
+ * spaces. Timing is kept: the parts share the cue's span exactly, split where the next part's first
+ * word starts when word timing is valid, or by characters otherwise. Returns the same array when every cue already fits.
  */
 export function capCueLines(cues: Cue[], only?: ReadonlySet<string>): Cue[] {
   // `only`: cap just these cues (an edit's own results); the others are left as they are.
@@ -720,19 +810,11 @@ export function capCueLines(cues: Cue[], only?: ReadonlySet<string>): Cue[] {
   };
   const out: Cue[] = [];
   for (const cue of cues) {
-    const lines = wrapLines(cue.text, CUE_LINE_CHARS);
-    if (lines.length <= MAX_CUE_LINES || (only !== undefined && !only.has(cue.id))) {
+    if ((only !== undefined && !only.has(cue.id)) || fitsCue(cue.text)) {
       out.push(cue);
       continue;
     }
-    const parts: { text: string; startsInsideWord: boolean }[] = [];
-    for (let i = 0; i < lines.length; i += MAX_CUE_LINES) {
-      const group = lines.slice(i, i + MAX_CUE_LINES);
-      parts.push({
-        text: group.map((l, k) => (k > 0 && !l.glued ? ` ${l.text}` : l.text)).join(''),
-        startsInsideWord: group[0]!.glued,
-      });
-    }
+    const parts = balancedParts(cue.text);
     const timed = cueHasWordTiming(cue) && !/[^\S \u00A0\u202F]| {2}|^ | $/.test(cue.text) && !parts.some((p) => p.startsInsideWord);
     const span = Math.max(0, cue.endMs - cue.startMs);
     const total = parts.reduce((s, p) => s + codePoints(p.text), 0);
@@ -828,18 +910,13 @@ function freshCueId(cues: Cue[]): string {
   return `c${n}`;
 }
 
-const isLowSurrogate = (code: number) => code >= 0xdc00 && code <= 0xdfff;
-/** Emoji skin-tone modifiers (U+1F3FB to U+1F3FF): they belong to the emoji before them. */
-const isSkinTone = (code: number | undefined) => code !== undefined && code >= 0x1f3fb && code <= 0x1f3ff;
-const ZWJ = '‍';
-
 /**
  * Split a cue where the cursor is (`offset` is a UTF-16 index into the text, as a text field's
  * selection reports it; logical order, so right-to-left text needs nothing special). Between words,
  * measured word timing is kept (see splitCue); inside a word, time is divided by characters and word
- * timing is dropped. A cursor between a letter and its marks (Hebrew points, Arabic vowels) or inside
- * an emoji (including before its skin-tone modifier) moves past them, so nothing is cut apart. Returns the same array when either side would be
- * empty. Both parts stay within the two-line cap.
+ * timing is dropped. A cursor inside a grapheme (between a letter and its marks, before an emoji's
+ * skin-tone modifier, inside a ZWJ sequence or a flag; see isGraphemeBoundary) moves past it, so
+ * nothing is cut apart. Returns the same array when either side would be empty. Both parts stay within the two-line cap.
  */
 export function splitCueAt(cues: Cue[], id: string, offset: number): Cue[] {
   const i = cues.findIndex((c) => c.id === id);
@@ -847,16 +924,14 @@ export function splitCueAt(cues: Cue[], id: string, offset: number): Cue[] {
   const c = cues[i]!;
   const text = c.text;
   let at = Math.max(0, Math.min(text.length, Math.round(offset)));
-  while (
-    at > 0 &&
-    at < text.length &&
-    (isLowSurrogate(text.charCodeAt(at)) ||
-      isSkinTone(text.codePointAt(at)) ||
-      /\p{M}/u.test(text[at]!) ||
-      text[at] === ZWJ ||
-      text[at - 1] === ZWJ)
-  ) {
-    at++;
+  if (at > 0 && at < text.length) {
+    // A cursor inside a grapheme (or a surrogate pair) moves past it, as line wrapping never cuts one.
+    const cps = Array.from(text);
+    let i = 0;
+    let units = 0;
+    while (units < at) units += cps[i++]!.length;
+    while (!isGraphemeBoundary(cps, i)) units += cps[i++]!.length;
+    at = units;
   }
   const left = text.slice(0, at).trim();
   const right = text.slice(at).trim();

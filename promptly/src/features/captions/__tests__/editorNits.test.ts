@@ -46,6 +46,14 @@ describe('splitCueAt with emoji skin tones', () => {
       expect(out[1]!.text).toBe('cd');
     }
   });
+
+  it('never cuts a flag pair or Thai SARA AM from its character (the same rules as line wrapping)', () => {
+    // Offset 4: between the two regional indicators of 🇯🇵.
+    expect(splitCueAt([cue('a', 0, 1000, 'ab🇯🇵🇺🇸cd')], 'a', 4).map((c) => c.text)).toEqual(['ab🇯🇵', '🇺🇸cd']);
+    // Offset 6: between the flags is a boundary.
+    expect(splitCueAt([cue('a', 0, 1000, 'ab🇯🇵🇺🇸cd')], 'a', 6).map((c) => c.text)).toEqual(['ab🇯🇵', '🇺🇸cd']);
+    expect(splitCueAt([cue('a', 0, 1000, 'กทำก')], 'a', 2).map((c) => c.text)).toEqual(['กทำ', 'ก']);
+  });
 });
 
 describe('nudgeCue with the take length', () => {
