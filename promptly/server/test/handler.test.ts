@@ -160,6 +160,52 @@ describe('handler', () => {
     expect(calls).toBe(2);
   });
 
+  it('re-checks a cached free entitlement after a minute, so a new subscriber gets the paid quota right away', async () => {
+    let ent: Entitlement = { plan: 'free', creditPacks: 0 };
+    let calls = 0;
+    let now = Date.UTC(2026, 9, 20, 12);
+    const s = setup({ config: { freePerMonth: 5, proPerMonth: 100 } });
+    s.deps.entitlement = async () => (calls++, ent);
+    s.deps.now = () => now;
+    const r1 = await handle(req(IMPROVE), s.deps);
+    expect(await r1.json()).toMatchObject({ remaining: 4 });
+    expect(calls).toBe(1);
+    // Still within the free TTL: the cached answer is used.
+    now += 30_000;
+    expect(await (await handle(req(IMPROVE), s.deps)).json()).toMatchObject({ remaining: 3 });
+    expect(calls).toBe(1);
+    // The user subscribes; 61 s after the free entitlement was fetched, RevenueCat reports the subscription.
+    ent = { plan: 'subscription', creditPacks: 0 };
+    now += 31_000;
+    const r3 = await handle(req(IMPROVE), s.deps);
+    expect(r3.status).toBe(200);
+    // Charged against and reported from the Pro allowance (3 of 100 used this month), not the free one.
+    expect(await r3.json()).toMatchObject({ remaining: 97 });
+    expect(calls).toBe(2);
+    const balance = await handle(new Request('https://ai.example/v1/balance', { headers: { 'x-app-user-id': USER, 'cf-connecting-ip': '1.2.3.4' } }), s.deps);
+    expect(await balance.json()).toMatchObject({ remaining: 97, plan: 'subscription' });
+    expect(calls).toBe(2);
+  });
+
+  it('keeps a paid entitlement cached for ten minutes', async () => {
+    let calls = 0;
+    let now = Date.UTC(2026, 9, 20, 12);
+    const s = setup({ config: { proPerMonth: 100 } });
+    s.deps.entitlement = async () => (calls++, { plan: 'subscription', creditPacks: 0 });
+    s.deps.now = () => now;
+    expect((await handle(req(IMPROVE), s.deps)).status).toBe(200);
+    expect(calls).toBe(1);
+    now += 61_000;
+    expect((await handle(req(IMPROVE), s.deps)).status).toBe(200);
+    now += 9 * 60_000 - 61_000 + 59_000;
+    expect((await handle(req(IMPROVE), s.deps)).status).toBe(200);
+    expect(calls).toBe(1);
+    // Past ten minutes the entitlement is looked up again.
+    now += 2_000;
+    expect((await handle(req(IMPROVE), s.deps)).status).toBe(200);
+    expect(calls).toBe(2);
+  });
+
   it('refunds quota when the model fails', async () => {
     const { deps } = setup({
       llm: {

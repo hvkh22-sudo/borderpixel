@@ -57,7 +57,13 @@ const INTEGRITY_OFF: IntegrityDeps = {
 export const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
+/** Paid entitlements rarely change, so they are cached long. */
 const ENTITLEMENT_TTL_MS = 10 * 60 * 1000;
+/**
+ * Free entitlements are cached briefly: a user who just bought Pro must not keep being charged
+ * against (and shown the remaining of) the free allowance until a long TTL runs out.
+ */
+const FREE_ENTITLEMENT_TTL_MS = 60 * 1000;
 const MICRO = 1_000_000;
 /** Three one- or two-sentence openings fit comfortably. */
 /** Upper bound for the structured-output schema and tool definitions in the request. */
@@ -87,7 +93,8 @@ async function resolveEntitlement(deps: Deps, userId: string, opts: { bypassCach
     }
   }
   const e = await deps.entitlement(userId);
-  await deps.store.cachePut<CachedEntitlement>(`user:${userId}`, 'entitlement', { ...e, fetchedAt: now }, now + ENTITLEMENT_TTL_MS);
+  const ttl = e.plan === 'free' ? FREE_ENTITLEMENT_TTL_MS : ENTITLEMENT_TTL_MS;
+  await deps.store.cachePut<CachedEntitlement>(`user:${userId}`, 'entitlement', { ...e, fetchedAt: now }, now + ttl);
   return { e, fetchedAt: now };
 }
 
