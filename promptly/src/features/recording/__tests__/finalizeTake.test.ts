@@ -1,7 +1,7 @@
 /* finalizeTake file-safety paths over an in-memory file system. */
-import { Platform } from 'react-native';
+import { AppState, type AppStateStatus, Platform } from 'react-native';
 
-import { canRestoreAudio, finalizeTake, muxTimeoutMs, pendingRestore, restoreTakeAudio, type FinalizeInput } from '../finalizeTake';
+import { APP_ACTIVE_WAIT_MS, canRestoreAudio, finalizeTake, muxTimeoutMs, pendingRestore, restoreTakeAudio, type FinalizeInput } from '../finalizeTake';
 
 
 const mockFs = new Map<string, number>(); // uri -> size in bytes
@@ -15,6 +15,12 @@ const mockMux = jest.fn<Promise<string>, [string, { uri: string; offsetMs: numbe
 const mockMuxAvailable = { value: true };
 const mockLog = jest.fn();
 const mockCancel = jest.fn();
+/** AppState as finalizeTake sees it: the current state and the 'change' listeners it registered. */
+const appState: { current: AppStateStatus; listeners: Set<(s: AppStateStatus) => void> } = { current: 'active', listeners: new Set() };
+const setAppState = (s: AppStateStatus) => {
+  appState.current = s;
+  for (const l of [...appState.listeners]) l(s);
+};
 
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'uuid1' }));
 jest.mock('expo-file-system', () => {
@@ -139,6 +145,14 @@ beforeEach(() => {
   mockMuxAvailable.value = true;
   mockMux.mockReset();
   mockLog.mockReset();
+  appState.current = 'active';
+  appState.listeners.clear();
+  Object.defineProperty(AppState, 'currentState', { configurable: true, get: () => appState.current });
+  jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
+    const l = listener as (s: AppStateStatus) => void;
+    appState.listeners.add(l);
+    return { remove: () => appState.listeners.delete(l) } as ReturnType<typeof AppState.addEventListener>;
+  });
 });
 
 afterEach(() => jest.restoreAllMocks());
@@ -237,6 +251,16 @@ describe('finalizeTake', () => {
       expect(mockFs.get(`${REC}/take_1_audio_0.wav`)).toBe(50);
       // Stored on the row, so the take still says "no sound" when reopened from the library.
       expect(mockRecordings[0]?.audioMissing).toBe(true);
+    });
+
+    it('never waits for the foreground or retries on Android (the merge is not interrupted there)', async () => {
+      setAppState('background');
+      mockMux.mockRejectedValue(Object.assign(new Error('Interrupted'), { code: 'Interrupted' }));
+      const r = await finalizeTake({ ...base, separateAudio: [wav], expectSeparateAudio: true });
+      expect(mockMux).toHaveBeenCalledTimes(1);
+      expect(r.audioMergeFailed).toBe(true);
+      expect(mockFs.get(`${REC}/take_1_audio_0.wav`)).toBe(50);
+      expect(appState.listeners.size).toBe(0);
     });
 
     it('gives up on a mux that never settles: cancels it and keeps the video and the audio', async () => {
@@ -478,6 +502,93 @@ describe('finalizeTake', () => {
       expect(r.audioMergeFailed).toBe(true);
       expect(mockMux).not.toHaveBeenCalled();
       expect(mockLog).toHaveBeenCalledWith('mux', 'no_audio_segments');
+    });
+
+    describe('a mux interrupted because the app went to the background', () => {
+      // Home during a take ends it, so the AVAssetExportSession re-encode runs in the background and
+      // iOS interrupts it (AVError -11847): the take used to open 'Saved without sound'.
+      const interrupted = () => Object.assign(new Error('Interrupted: export interrupted'), { code: 'Interrupted' });
+      const succeed = async (_v: string, _s: unknown, out: string) => (mockFs.set(out, 150), out);
+
+      it('waits for the app to become active and retries the merge once', async () => {
+        setAppState('background');
+        mockMux.mockImplementationOnce(async () => {
+          // A partial output from the interrupted export must not survive into the retry.
+          mockFs.set('file:///cache/scratch/take_1_av.mp4', 7);
+          throw interrupted();
+        });
+        mockMux.mockImplementationOnce(async (v, s, out) => {
+          expect(mockFs.has(out)).toBe(false);
+          return succeed(v, s, out);
+        });
+        const pending = finalizeTake({ ...base, separateAudio: [iosWav], expectSeparateAudio: true });
+        await new Promise((r) => setTimeout(r, 0));
+        // Still waiting: no retry while the app is in the background, and nothing deleted yet.
+        expect(mockMux).toHaveBeenCalledTimes(1);
+        expect(mockFs.has(`${REC}/take_1.mp4`)).toBe(true);
+        expect(mockFs.has(iosWav.uri)).toBe(true);
+        setAppState('active');
+        const r = await pending;
+        expect(mockMux).toHaveBeenCalledTimes(2);
+        expect(r.audioMergeFailed).toBe(false);
+        expect(mockRecordings[0]).toEqual(expect.objectContaining({ fileName: 'take_1_av.mp4', audioMissing: false }));
+        expect(mockFs.has(`${REC}/take_1_av.mp4`)).toBe(true);
+        expect(mockFs.has(`${REC}/take_1.mp4`)).toBe(false);
+        expect(mockFs.has(iosWav.uri)).toBe(false);
+        expect(appState.listeners.size).toBe(0);
+      });
+
+      it('retries an Interrupted failure reported after the app is already active again', async () => {
+        mockMux.mockRejectedValueOnce(interrupted());
+        mockMux.mockImplementationOnce(succeed);
+        const r = await finalizeTake({ ...base, separateAudio: [iosWav], expectSeparateAudio: true });
+        expect(mockMux).toHaveBeenCalledTimes(2);
+        expect(r.audioMergeFailed).toBe(false);
+        expect(mockRecordings[0]?.fileName).toBe('take_1_av.mp4');
+      });
+
+      it('retries only once: a second failure keeps the video and the WAV for Restore sound', async () => {
+        setAppState('background');
+        mockMux.mockRejectedValue(interrupted());
+        const pending = finalizeTake({ ...base, separateAudio: [iosWav], expectSeparateAudio: true });
+        await new Promise((r) => setTimeout(r, 0));
+        setAppState('active');
+        const r = await pending;
+        expect(mockMux).toHaveBeenCalledTimes(2);
+        expect(r.audioMergeFailed).toBe(true);
+        expect(mockRecordings[0]?.fileName).toBe('take_1.mp4');
+        expect(mockFs.get(`${REC}/take_1_audio_0.wav`)).toBe(50);
+      });
+
+      it('does not retry an ordinary failure while the app is active', async () => {
+        mockMux.mockRejectedValue(Object.assign(new Error('ExportFailed: bad audio'), { code: 'ExportFailed' }));
+        const r = await finalizeTake({ ...base, separateAudio: [iosWav], expectSeparateAudio: true });
+        expect(mockMux).toHaveBeenCalledTimes(1);
+        expect(r.audioMergeFailed).toBe(true);
+        expect(mockRecordings[0]?.fileName).toBe('take_1.mp4');
+        expect(mockFs.get(`${REC}/take_1_audio_0.wav`)).toBe(50);
+      });
+
+      it('gives up when the app does not come back in time: video and WAV kept, finalize not left stuck', async () => {
+        jest.useFakeTimers();
+        try {
+          setAppState('background');
+          mockMux.mockRejectedValueOnce(interrupted());
+          mockMux.mockImplementationOnce(succeed);
+          const pending = finalizeTake({ ...base, separateAudio: [iosWav], expectSeparateAudio: true });
+          await jest.advanceTimersByTimeAsync(APP_ACTIVE_WAIT_MS + 1);
+          const r = await pending;
+          expect(mockMux).toHaveBeenCalledTimes(1);
+          expect(r.audioMergeFailed).toBe(true);
+          expect(mockRecordings[0]).toEqual(expect.objectContaining({ fileName: 'take_1.mp4', audioMissing: true }));
+          expect(mockFs.has(`${REC}/take_1.mp4`)).toBe(true);
+          expect(mockFs.get(`${REC}/take_1_audio_0.wav`)).toBe(50);
+          expect(mockFs.has('file:///cache/scratch/take_1_av.mp4')).toBe(false);
+          expect(appState.listeners.size).toBe(0);
+        } finally {
+          jest.useRealTimers();
+        }
+      });
     });
 
     it('shared strategy (camera audio): nothing to mux', async () => {

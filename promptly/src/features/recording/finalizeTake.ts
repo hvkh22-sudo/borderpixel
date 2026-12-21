@@ -5,11 +5,13 @@
  * separate audio: Android, or iOS with the 'separate' strategy) muxed with the separately captured audio into a scratch file that
  * is moved into place only when complete; the video-only original is kept
  * until the muxed file is in place. No failure path deletes the only copy of
- * the video or the speaker's audio.
+ * the video or the speaker's audio. On iOS a merge interrupted because the app
+ * went to the background (Home ends the take, so the re-encode starts there) is
+ * retried once when the app is active again, within APP_ACTIVE_WAIT_MS.
  */
 import { randomUUID } from 'expo-crypto';
 import { File } from 'expo-file-system';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { getRepositories } from '../../services/db';
 import { logDiagnostic } from '../../services/diagnosticsLog';
@@ -85,7 +87,7 @@ async function finalizeNamed(input: FinalizeInput, id: string, inPlace: string |
       audioMergeFailed = true;
     } else if (PromptlyMedia.isAvailable()) {
       const muxedName = `${base}_av.mp4`;
-      try {
+      const muxOnce = async () => {
         // Muxed into scratch first: a half-written output must never sit in the recordings
         // directory, where orphan recovery would register it next to the raw take.
         const tmp = scratchFile(muxedName);
@@ -99,6 +101,21 @@ async function finalizeNamed(input: FinalizeInput, id: string, inPlace: string |
         // limit the job is cancelled and handled like any merge failure (video and WAVs kept).
         await withTimeout(job.promise, muxTimeoutMs(input.durationMs), () => job.cancel());
         if (!exists(tmp)) throw new Error('mux produced no output');
+        return tmp;
+      };
+      try {
+        let tmp: File;
+        try {
+          tmp = await muxOnce();
+        } catch (e) {
+          // iOS: Home during a take ends it, so the export starts in the background and iOS interrupts
+          // it (AVError -11847, 'Interrupted'). Retried once when the app is active again; on Android,
+          // after any other failure while active, or if the app does not come back in time, the take
+          // is saved without sound as before (video and WAVs kept for Restore sound).
+          if (!isBackgroundInterruption(e) || !(await waitUntilActive(APP_ACTIVE_WAIT_MS))) throw e;
+          logDiagnostic('mux', 'mux_retry_after_background', e);
+          tmp = await muxOnce();
+        }
         const dest = recordingFile(muxedName);
         await tmp.move(dest);
         if (!exists(dest)) throw new Error('muxed file missing after move');
@@ -296,6 +313,37 @@ async function restoreTakeAudioOnce(rec: { id: string; fileName: string; duratio
   for (const s of segments) deleteQuietly(recordingFile(s.file));
   deleteQuietly(timingFile);
   return { fileName: mergedName };
+}
+
+/** How long finalize waits for the app to return before an interrupted iOS merge is given up on. */
+export const APP_ACTIVE_WAIT_MS = 10 * 60_000;
+
+/**
+ * An iOS merge that failed because the app was not in the foreground: the native module reports
+ * AVError.operationInterrupted as 'Interrupted', and any failure while not active (including a
+ * re-encode suspended until the mux timeout) is treated the same way.
+ */
+function isBackgroundInterruption(e: unknown): boolean {
+  if (Platform.OS !== 'ios') return false;
+  return AppState.currentState !== 'active' || (e as { code?: unknown } | null)?.code === 'Interrupted';
+}
+
+/** Resolves true once the app is active (at once if it already is), false after `ms`. */
+async function waitUntilActive(ms: number): Promise<boolean> {
+  if (AppState.currentState === 'active') return true;
+  let sub: { remove: () => void } | undefined;
+  const active = new Promise<true>((resolve) => {
+    sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') resolve(true);
+    });
+  });
+  try {
+    return await withTimeout(active, ms, () => {});
+  } catch {
+    return false;
+  } finally {
+    sub?.remove();
+  }
 }
 
 /** Generous: iOS re-encodes the video when adding audio. */
