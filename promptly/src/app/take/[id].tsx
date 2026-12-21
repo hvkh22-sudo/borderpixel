@@ -218,7 +218,9 @@ export default function Take() {
     ]);
 
   return (
+    // keyboard: the take note sits below the tall video, so it must move up out of the keyboard's way.
     <Screen
+      keyboard
       footer={
         <View style={styles.footer}>
           {captionsOk ? (
