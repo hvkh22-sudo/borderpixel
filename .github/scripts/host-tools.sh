@@ -14,7 +14,7 @@
 #                                             how it ended, and the apt log tail when it failed or is
 #                                             still running. Never fails: a tool that is still missing
 #                                             fails the check that needs it, visibly, as before.
-# State lives in $HOST_TOOLS_DIR (default /tmp/promptly-host-tools): done = "<apt exit> <seconds>".
+# State lives in $HOST_TOOLS_DIR (default /tmp/promptly-host-tools): done = "<install exit> <seconds> [<update exit>]".
 DIR=${HOST_TOOLS_DIR:-/tmp/promptly-host-tools}
 case "$1" in
   start)
@@ -35,12 +35,18 @@ case "$1" in
     fi
     echo "host tools: installing$NEED in the background (log: $DIR/apt.log)"
     # Every descriptor is redirected, so the step does not wait on the background job's output.
+    # A failed `apt-get update` does not stop the install: it exits 100 when any one source fails, e.g.
+    # packages.microsoft.com answering 403 for Ubuntu 26.04 on the runner image (run 50706380796), while
+    # the Ubuntu lists it did fetch still install ffmpeg. The install's own exit decides; a tool that is
+    # still missing fails the check that needs it, as before.
     (
       T0=$(date +%s)
-      sudo apt-get update -qq -o Acquire::Retries=3 \
-        && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq -o Acquire::Retries=3 -o DPkg::Lock::Timeout=300 $NEED
+      sudo apt-get update -qq -o Acquire::Retries=3
+      URC=$?
+      [ "$URC" = 0 ] || echo "apt-get update exited $URC (a source could not be fetched); installing from the lists it did fetch"
+      sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq -o Acquire::Retries=3 -o DPkg::Lock::Timeout=300 $NEED
       RC=$?
-      echo "$RC $(( $(date +%s) - T0 ))" > "$DIR/done.tmp" && mv "$DIR/done.tmp" "$DIR/done"
+      echo "$RC $(( $(date +%s) - T0 )) $URC" > "$DIR/done.tmp" && mv "$DIR/done.tmp" "$DIR/done"
     ) < /dev/null > "$DIR/apt.log" 2>&1 &
     exit 0
     ;;
@@ -59,10 +65,14 @@ case "$1" in
       fi
       sleep 5
     done
-    read -r RC SECS < "$DIR/done"
+    read -r RC SECS URC < "$DIR/done"
     WAITED=$(( $(date +%s) - T0 ))
     if [ "$RC" = 0 ]; then
       echo "host tools: ready (install took ${SECS}s; waited ${WAITED}s here)"
+      if [ -n "$URC" ] && [ "$URC" != 0 ]; then
+        echo "::warning::host tools: apt-get update exited $URC (a package source failed); the install still succeeded. apt log tail:"
+        tail -n 20 "$DIR/apt.log" 2>/dev/null
+      fi
     else
       echo "::warning::host tools: apt exited $RC after ${SECS}s (a check that needs them may fail). apt log tail:"
       tail -n 20 "$DIR/apt.log" 2>/dev/null

@@ -464,7 +464,10 @@ jobs:
       # has the production flag set (burn-in off), so its welcome copy is the store build's.
       - name: Frame the Play captures (EN + HE, play-phone)
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-dejavu-core fonts-freefont-ttf >/dev/null
+          # One failing package source (e.g. a 403 from packages.microsoft.com) makes `apt-get update` exit 100;
+          # the Ubuntu lists it fetched still install these, and a failed install still fails the step.
+          sudo apt-get update -qq || echo "::warning::apt-get update exited $? (a package source failed); installing from the lists it fetched"
+          sudo apt-get install -y -qq fonts-dejavu-core fonts-freefont-ttf >/dev/null
           python3 -m pip install --quiet Pillow==12.0.0
           for lang in en he; do
             mkdir -p "play-raw-$lang" "play-input-$lang"

@@ -30,7 +30,11 @@ beforeEach(() => {
   }
   // Like sudo: leading VAR=value words set the environment of the command.
   fake('sudo', 'exec env "$@"');
-  fake('apt-get', 'echo "apt-get $*" >> "$FAKE_LOG"; echo "fetching from the mirror"; sleep "${FAKE_APT_SLEEP:-0}"; exit "${FAKE_APT_RC:-0}"');
+  fake(
+    'apt-get',
+    'echo "apt-get $*" >> "$FAKE_LOG"; echo "fetching from the mirror"; sleep "${FAKE_APT_SLEEP:-0}"; ' +
+      '[ "$1" = update ] && exit "${FAKE_APT_UPDATE_RC:-${FAKE_APT_RC:-0}}"; exit "${FAKE_APT_RC:-0}"',
+  );
 });
 afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
@@ -90,6 +94,16 @@ describe('host-tools.sh', () => {
     expect(wait.status).toBe(0);
     expect(wait.stdout).toMatch(/^::warning::host tools: apt exited 100 after \d+s/m);
     expect(wait.stdout).toContain('fetching from the mirror');
+  });
+
+  it('still installs when apt-get update fails for one source (a 403 from a third-party repo)', () => {
+    run(['start', 'ffmpeg'], { FAKE_APT_UPDATE_RC: '100' });
+    const wait = run(['wait', '20']);
+    expect(wait.status).toBe(0);
+    expect(aptCalls()).toMatch(/^apt-get install .* ffmpeg$/m);
+    expect(wait.stdout).toMatch(/^host tools: ready \(install took \d+s; waited \d+s here\)$/m);
+    expect(wait.stdout).toMatch(/^::warning::host tools: apt-get update exited 100 \(a package source failed\); the install still succeeded/m);
+    expect(wait.stdout).toContain('installing from the lists it did fetch');
   });
 
   it('stops waiting at the limit with a warning and the apt log so far, and exits 0', () => {
