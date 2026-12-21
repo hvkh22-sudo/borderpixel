@@ -253,6 +253,9 @@ export function useBootstrap(): { ready: boolean; recovered: number } {
       alive = false;
       unsubscribePurchases();
       unsubscribeSettings();
+      // A change still inside the debounce is written now rather than dropped; a failure after
+      // this point is not retried (the app is going away).
+      flushSettings();
       stopSettingsTimers();
       unsubscribeAnalytics();
       stopAnalyticsTransport();

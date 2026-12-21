@@ -427,14 +427,35 @@ describe('useBootstrap', () => {
       expect(saveFailedLogs()).toHaveLength(2);
     });
 
+    it('writes a change made less than the debounce before unmount', async () => {
+      const repos = await mockState.repos!;
+      const view = await renderHook(() => useBootstrap());
+      await waitFor(() => expect(view.result.current.ready).toBe(true));
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate'] });
+      const setSpy = jest.spyOn(repos.kv, 'set');
+      await act(async () => {
+        useSettings.getState().set({ onboardingDone: true });
+      });
+      await advance(100);
+      await act(async () => {
+        view.unmount();
+      });
+      await advance(1000);
+      await settle();
+      expect(setSpy).toHaveBeenCalledTimes(1);
+    });
+
     it('stops retrying after unmount', async () => {
       const { view, setSpy } = await failingStart();
       await act(async () => {
         view.unmount();
       });
+      await settle();
+      // Unmount makes one last attempt at the unsaved change, then nothing retries.
+      expect(setSpy).toHaveBeenCalledTimes(2);
       await advance(10 * 60_000);
       await settle();
-      expect(setSpy).toHaveBeenCalledTimes(1);
+      expect(setSpy).toHaveBeenCalledTimes(2);
     });
   });
 
