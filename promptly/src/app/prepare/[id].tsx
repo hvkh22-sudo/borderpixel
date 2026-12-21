@@ -27,6 +27,7 @@ import {
   type MicMemory,
 } from '../../features/recording/micCheckMemory';
 import { activePreset, applyPreset, getPreset, RECORDING_PRESETS, type PresetId } from '../../features/recording/presets';
+import { sampleLanguageOf } from '../../features/scripts/sample';
 import { suggestedTimedWpm } from '../../features/teleprompter/speakingRate';
 import { MAX_WPM, MIN_WPM, WPM_STEP } from '../../features/teleprompter/scrollModel';
 import { Teleprompter } from '../../features/teleprompter/Teleprompter';
@@ -63,7 +64,7 @@ const voiceFollowSettled = () => recognizerSettled(support.voiceFollow());
 export default function Prepare() {
   useRecheckUntil(voiceFollowSettled);
   // `sampleLang`: set by Home's Try a sample when the sample's language differs from the speech language.
-  const { id, sampleLang } = useLocalSearchParams<{ id: string; sampleLang?: string }>();
+  const { id, sampleLang: sampleLangParam } = useLocalSearchParams<{ id: string; sampleLang?: string }>();
   const speechLocale = useSettings((s) => s.speechLocale);
   const [script, setScript] = useState<Script | null>(null);
   const prompter = useSettings((s) => s.prompter);
@@ -195,6 +196,9 @@ export default function Prepare() {
     }
   };
 
+  // The unedited sample is recognized by its text: Retake returns with dismissTo, which drops
+  // ?sampleLang. The param only covers the first render, before the script has loaded.
+  const sampleLang = script ? (sampleLanguageOf(script.body) ?? undefined) : sampleLangParam;
   // Compared with the live speech language: the note goes once the user changes it in Settings.
   const sampleMismatch = !!sampleLang && UI_LANGUAGES.includes(sampleLang) && sampleLang !== baseLanguage(speechLocale);
 

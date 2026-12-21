@@ -51,5 +51,15 @@ export function sampleLanguageFor(language: string): string {
   return SAMPLES[language] ? language : 'en';
 }
 
+/**
+ * The language of the sample `body` is, unedited, or null for any other text. Lets Prepare tell the
+ * sample from the script itself: a route param does not survive Retake (dismissTo drops it).
+ */
+export function sampleLanguageOf(body: string): string | null {
+  const text = body.trim();
+  for (const [language, sample] of Object.entries(SAMPLES)) if (sample.body.trim() === text) return language;
+  return null;
+}
+
 /** English sample (kept for callers and tests that expect it). */
 export const SAMPLE_SCRIPT = EN;

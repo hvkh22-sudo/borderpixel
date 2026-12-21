@@ -6,7 +6,7 @@ import { fr } from '../../../localization/fr';
 import { he } from '../../../localization/he';
 import { UI_LANGUAGES } from '../../../localization/i18n';
 import { pt } from '../../../localization/pt';
-import { SAMPLE_SCRIPT, sampleLanguageFor, sampleScriptFor } from '../sample';
+import { SAMPLE_SCRIPT, sampleLanguageFor, sampleLanguageOf, sampleScriptFor } from '../sample';
 
 const DICTIONARIES: Record<string, Strings> = { en, he, es, pt, fr, de, ar };
 
@@ -56,5 +56,15 @@ describe('sampleLanguageFor', () => {
     for (const lang of UI_LANGUAGES) expect(sampleLanguageFor(lang)).toBe(lang);
     expect(sampleLanguageFor('it')).toBe('en');
     expect(sampleLanguageFor('xx')).toBe('en');
+  });
+});
+
+describe('sampleLanguageOf', () => {
+  it('recognizes each unedited sample by its text, and nothing else', () => {
+    for (const lang of UI_LANGUAGES) expect(sampleLanguageOf(sampleScriptFor(lang).body)).toBe(lang);
+    expect(sampleLanguageOf(`\n${SAMPLE_SCRIPT.body}  \n`)).toBe('en');
+    expect(sampleLanguageOf(`${SAMPLE_SCRIPT.body} Edited.`)).toBeNull();
+    expect(sampleLanguageOf('Ciao a tutti.')).toBeNull();
+    expect(sampleLanguageOf('')).toBeNull();
   });
 });
