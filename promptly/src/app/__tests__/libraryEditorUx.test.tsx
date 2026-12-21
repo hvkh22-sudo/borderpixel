@@ -107,7 +107,7 @@ describe('Library empty state', () => {
     await renderScreen(<Library />);
     await screen.findByText('Morning');
     await fireEvent.changeText(screen.getByLabelText('Search scripts'), 'zzz');
-    expect(await screen.findByText('No scripts match “zzz”')).toBeTruthy();
+    expect(await screen.findByText('No scripts match “\u2068zzz\u2069”')).toBeTruthy();
     expect(screen.queryByTestId('library-empty-new')).toBeNull();
   });
 });

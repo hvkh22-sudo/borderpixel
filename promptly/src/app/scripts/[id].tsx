@@ -45,6 +45,7 @@ import { useKeyboardVisible } from "../../hooks/useKeyboardVisible";
 import { useSingleFlight } from "../../hooks/useSingleFlight";
 import { formatDuration, t } from "../../localization/i18n";
 import {
+  bidiIsolate,
   contentDirectionStyle,
   flipInRtl,
 } from "../../localization/layoutDirection";
@@ -720,7 +721,11 @@ export default function Editor() {
         title={
           folderSheet === "new"
             ? t("folders.newFolder")
-            : t("folders.moveTitle", { title: title || deriveTitle(body, t("common.untitled")) })
+            : t("folders.moveTitle", {
+                title: bidiIsolate(
+                  title || deriveTitle(body, t("common.untitled")),
+                ),
+              })
         }
       >
         {folderSheet === "new" ? (

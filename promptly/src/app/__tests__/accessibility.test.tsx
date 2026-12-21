@@ -114,7 +114,7 @@ describe('Library rows', () => {
     const Library = require('../scripts/index').default;
     await renderScreen(<Library />);
     await fireEvent(await screen.findByRole('button', { name: /^Hook ideas,/ }), 'accessibilityAction', action('move'));
-    expect(await screen.findByRole('header', { name: 'Move “Hook ideas” to' })).toBeTruthy();
+    expect(await screen.findByRole('header', { name: 'Move “\u2068Hook ideas\u2069” to' })).toBeTruthy();
     // The dimmed backdrop is touch-only; screen readers use Cancel / escape instead.
     expect(screen.queryByLabelText('Close')).toBeNull();
     expect(screen.getByRole('button', { name: 'No folder' }).props.accessibilityState).toMatchObject({ selected: true });

@@ -20,6 +20,7 @@ import { useFocusData } from '../../hooks/useAsyncData';
 import { useSingleFlight } from '../../hooks/useSingleFlight';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { formatDate, formatDuration, t } from '../../localization/i18n';
+import { bidiIsolate } from '../../localization/layoutDirection';
 import { track } from '../../services/analytics';
 import { getRepositories } from '../../services/db';
 import { logDiagnostic } from '../../services/diagnosticsLog';
@@ -39,7 +40,7 @@ type SheetState =
 function sheetTitle(sheet: SheetState | null): string | undefined {
   if (!sheet) return undefined;
   if (sheet.kind === 'script') return sheet.script.title;
-  if (sheet.kind === 'move') return t('folders.moveTitle', { title: sheet.script.title });
+  if (sheet.kind === 'move') return t('folders.moveTitle', { title: bidiIsolate(sheet.script.title) });
   if (sheet.kind === 'newFolder') return t('folders.newFolder');
   if (sheet.kind === 'folder') return sheet.folder.name;
   return t('folders.renameTitle');
@@ -168,7 +169,7 @@ export default function Library() {
 
   const confirmDeleteFolder = (f: FolderWithCount) => {
     setSheet(null);
-    Alert.alert(t('folders.delete'), t('folders.deleteConfirm', { name: f.name }), [
+    Alert.alert(t('folders.delete'), t('folders.deleteConfirm', { name: bidiIsolate(f.name) }), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('common.delete'),
@@ -310,7 +311,7 @@ export default function Library() {
   );
 
   const empty = searchQuery ? (
-    <EmptyState icon="search-outline" title={t('library.emptySearch', { q: searchQuery })} />
+    <EmptyState icon="search-outline" title={t('library.emptySearch', { q: bidiIsolate(searchQuery) })} />
   ) : activeFilter.kind === 'favorites' ? (
     <EmptyState icon="star-outline" title={t('library.emptyFavorites')} body={t('library.emptyFavoritesHint')} />
   ) : activeFilter.kind === 'folder' ? (

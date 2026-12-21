@@ -89,7 +89,8 @@ describe('Library folders', () => {
     await renderScreen(<Library />);
     await fireEvent(await screen.findByLabelText(/^Hook ideas,/), 'longPress');
     await fireEvent.press(await screen.findByLabelText('Move to folder'));
-    expect(screen.getByText('Move “Hook ideas” to')).toBeTruthy();
+    // The title is user text: isolated (FSI ... PDI) so its direction cannot reorder the sentence.
+    expect(screen.getByText('Move “\u2068Hook ideas\u2069” to')).toBeTruthy();
     expect(screen.getByLabelText('No folder').props.accessibilityState.selected).toBe(true);
     await fireEvent.press(sheetButton('Hooks'));
 
@@ -164,7 +165,7 @@ describe('Library folders', () => {
 
     await fireEvent(screen.getByLabelText('Old campaign, 2 scripts'), 'longPress');
     await fireEvent.press(await screen.findByLabelText('Delete folder'));
-    expect(alert).toHaveBeenCalledWith('Delete folder', 'Delete “Old campaign”? Its scripts aren’t deleted. They move to No folder.', expect.any(Array));
+    expect(alert).toHaveBeenCalledWith('Delete folder', 'Delete “\u2068Old campaign\u2069”? Its scripts aren’t deleted. They move to No folder.', expect.any(Array));
     const buttons = alert.mock.calls[0]![2] as AlertButton[];
     await act(async () => {
       await buttons.find((x) => x.style === 'destructive')!.onPress!();
@@ -226,7 +227,7 @@ describe('Editor folder chip', () => {
     const Editor = require('../scripts/[id]').default;
     await renderScreen(<Editor />);
     await fireEvent.press(await screen.findByLabelText('Folder: No folder'));
-    const sheet = within(screen.getByText('Move “Draft” to').parent!.parent!);
+    const sheet = within(screen.getByText('Move “\u2068Draft\u2069” to').parent!.parent!);
     await fireEvent.press(sheet.getByLabelText('Hooks'));
     expect(await screen.findByLabelText('Folder: Hooks')).toBeTruthy();
     expect((await mockRepos.scripts.get(s.id))?.folderId).toBe(f.id);
