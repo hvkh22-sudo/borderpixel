@@ -325,12 +325,13 @@ export default function Take() {
           {t("preview.captionsPreviewOnly")}
         </Text>
       ) : null}
-      {(audioIssue && !restored) || rec.audioMissing ? (
+      {/* An unreadable video: the unplayable message says enough, and merging its sound back can only fail. */}
+      {((audioIssue && !restored) || rec.audioMissing) && !unplayable ? (
         <Text variant="callout" muted center accessibilityLiveRegion="polite">
           {t("record.savedNoAudio")}
         </Text>
       ) : null}
-      {restorable ? (
+      {restorable && !unplayable ? (
         <Button
           testID="take-restore-sound"
           label={

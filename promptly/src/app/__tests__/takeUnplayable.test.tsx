@@ -16,6 +16,8 @@ const mockParams: Record<string, string> = {};
 let mockStatus: string | undefined;
 const mockPlay = jest.fn();
 const mockDeleteFile = jest.fn();
+/** Whether the take's kept audio could be merged back (Restore sound offered for a take saved without it). */
+let mockCanRestore = false;
 
 jest.mock('../../services/db', () => ({ getRepositories: () => Promise.resolve(mockRepos) }));
 jest.mock('../../services/deviceSupport', () => {
@@ -26,6 +28,11 @@ jest.mock('../../services/files', () => ({
   ...jest.requireActual('../../services/files'),
   recordingFile: (name: string) => ({ uri: `file:///docs/${name}`, exists: true }),
   deleteRecordingFile: (...a: unknown[]) => mockDeleteFile(...a),
+}));
+jest.mock('../../features/recording/finalizeTake', () => ({
+  ...jest.requireActual('../../features/recording/finalizeTake'),
+  canRestoreAudio: () => mockCanRestore,
+  pendingRestore: () => null,
 }));
 jest.mock('expo-video', () => ({
   useVideoPlayer: () => ({ currentTime: 0, duration: 10, status: 'idle', play: mockPlay, pause: jest.fn() }),
@@ -53,12 +60,19 @@ beforeEach(async () => {
   useSettings.getState().hydrate({ onboardingDone: true });
   mockRepos = await createRepos();
   mockStatus = undefined;
+  mockCanRestore = false;
   mockPlay.mockClear();
   mockDeleteFile.mockClear();
   for (const k of Object.keys(mockParams)) delete mockParams[k];
 });
 
-async function openTake(rec: { durationMs: number; width: number | null; height: number | null; status: 'ready' | 'recovered' }) {
+async function openTake(rec: {
+  durationMs: number;
+  width: number | null;
+  height: number | null;
+  status: 'ready' | 'recovered';
+  audioMissing?: boolean;
+}) {
   const script = await mockRepos.scripts.create({ title: 'S', body: 'Hello there' });
   const r = await mockRepos.recordings.add({ scriptId: script.id, fileName: 'take.mp4', ...rec });
   mockParams.id = r.id;
@@ -105,4 +119,25 @@ it('plays a readable recovered take and keeps its recovered note', async () => {
   expect(screen.queryByTestId('take-unplayable')).toBeNull();
   expect(screen.getByTestId('take-recovered-note')).toBeTruthy();
   expect(screen.getByTestId('take-export')).not.toBeDisabled();
+});
+
+const SAVED_NO_AUDIO = 'Saved without sound: the audio could not be added to this video.';
+
+it('does not offer Restore sound, or say it was saved without sound, once the video cannot be played', async () => {
+  // Merging the kept audio into an unreadable video can only fail; the unplayable message says enough.
+  mockStatus = 'error';
+  mockCanRestore = true;
+  mockParams.audioIssue = '1';
+  await openTake({ durationMs: 4000, width: 1080, height: 1920, status: 'ready', audioMissing: true });
+  expectUnplayable();
+  expect(screen.queryByTestId('take-restore-sound')).toBeNull();
+  expect(screen.queryByText(SAVED_NO_AUDIO)).toBeNull();
+});
+
+it('still offers Restore sound for a playable take saved without sound', async () => {
+  mockCanRestore = true;
+  await openTake({ durationMs: 4000, width: 1080, height: 1920, status: 'ready', audioMissing: true });
+  expect(screen.queryByTestId('take-unplayable')).toBeNull();
+  expect(screen.getByTestId('take-restore-sound')).toBeTruthy();
+  expect(screen.getByText(SAVED_NO_AUDIO)).toBeTruthy();
 });
