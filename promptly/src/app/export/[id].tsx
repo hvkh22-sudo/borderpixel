@@ -274,6 +274,8 @@ export default function ExportScreen() {
     runningRef.current = true;
     setRunning(true);
     setPhotosBlocked(false);
+    // An earlier error (e.g. Photos access denied) must not outlive a successful SRT share.
+    setStatus({ kind: "idle" });
     try {
       const f = new File(exportsDir(), srtFileName(scriptTitle, rec.createdAt));
       await f.write(toSrt(rec.cues));

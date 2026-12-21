@@ -174,6 +174,21 @@ describe('Export', () => {
     expect(openSettings).toHaveBeenCalled();
   });
 
+  it('clears an earlier error once the SRT is shared', async () => {
+    const ml = require('expo-media-library');
+    // No burn-in, so the Photos permission is asked right away while the captions stay for the SRT.
+    mockBurnInOk = false;
+    ml.requestPermissionsAsync.mockResolvedValue({ granted: false, canAskAgain: true });
+    jest.mocked(require('expo-sharing').shareAsync).mockResolvedValue(undefined);
+    const Export = require('../export/[id]').default;
+    await renderScreen(<Export />);
+    await fireEvent.press(await screen.findByTestId('export-save-photos'));
+    await waitFor(() => expect(screen.getByTestId('export-status')).toHaveTextContent('Photos', { exact: false }));
+    await fireEvent.press(screen.getByTestId('export-share-srt'));
+    await waitFor(() => expect(require('expo-sharing').shareAsync).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByTestId('export-status')).toBeNull());
+  });
+
   it('says the take no longer exists for an unknown id (instead of a blank screen)', async () => {
     mockParams.id = 'gone';
     const Export = require('../export/[id]').default;
