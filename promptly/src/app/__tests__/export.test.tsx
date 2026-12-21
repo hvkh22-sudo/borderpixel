@@ -195,6 +195,22 @@ describe('Export', () => {
     expect(mockDeleted).toEqual([]);
   });
 
+  // On iOS, expo-sharing (SharingModule.swift, prepareShareUrl/declaredContentType) lets a declared
+  // UTI win over the file name: when the UTI's preferred extension differs from the file's, it
+  // shares a hard link named `<name>.<ext>`. public.plain-text prefers `txt`, so the SRT reached
+  // the receiving app as `<name>.srt.txt`, which editors and posting apps do not take as captions.
+  it('shares the SRT under its own .srt name (no public.plain-text UTI)', async () => {
+    const Export = require('../export/[id]').default;
+    await renderScreen(<Export />);
+    await fireEvent.press(await screen.findByTestId('export-share-srt'));
+    await waitFor(() => expect(require('expo-sharing').shareAsync).toHaveBeenCalledTimes(1));
+    // The file name itself (`srtFileName`, ending in .srt) is covered in takeFiles tests.
+    const [, opts] = jest.mocked(require('expo-sharing').shareAsync).mock.calls[0] as [string, { mimeType?: string; UTI?: string }];
+    expect(opts.mimeType).toBe('application/x-subrip');
+    expect(opts.UTI).not.toBe('public.plain-text');
+    expect(opts.UTI).toBeUndefined();
+  });
+
   it('a progress event after Cancel does not bring the progress bar back', async () => {
     const Export = require('../export/[id]').default;
     await renderScreen(<Export />);

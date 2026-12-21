@@ -277,10 +277,11 @@ export default function ExportScreen() {
     try {
       const f = new File(exportsDir(), srtFileName(scriptTitle, rec.createdAt));
       await f.write(toSrt(rec.cues));
-      await Sharing.shareAsync(f.uri, {
-        mimeType: "application/x-subrip",
-        UTI: "public.plain-text",
-      });
+      // No UTI: on iOS expo-sharing renames the shared file to the declared type's preferred
+      // extension, and public.plain-text prefers "txt" (the app received "<name>.srt.txt").
+      // With only the MIME type, iOS either knows no extension for it or knows "srt", and both
+      // keep the original .srt file. Android uses the MIME type as the intent type.
+      await Sharing.shareAsync(f.uri, { mimeType: "application/x-subrip" });
       track({ name: "export_completed", captions: true, kind: "srt", destination: "share" });
       exported();
     } catch (e) {
