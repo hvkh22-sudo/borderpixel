@@ -35,6 +35,7 @@ import {
   type VersionHistory,
 } from "../../features/ai-script-studio/studio";
 import { isAutoTitle } from "../../features/scripts/content";
+import { shouldUseCompactEditor } from "../../features/scripts/editorLayout";
 import { FitMeter } from "../../features/scripts/FitMeter";
 import { unfilledBlanks } from "../../features/scripts/templates";
 import { countPauses, insertPause } from "../../features/teleprompter/marks";
@@ -43,7 +44,7 @@ import {
   speakingSecondsFromWords,
 } from "../../features/voice-follow/text";
 import { announce, useAnnounce } from "../../hooks/useAnnounce";
-import { useKeyboardVisible } from "../../hooks/useKeyboardVisible";
+import { useKeyboard } from "../../hooks/useKeyboardVisible";
 import { useSingleFlight } from "../../hooks/useSingleFlight";
 import { formatDuration, t } from "../../localization/i18n";
 import {
@@ -66,23 +67,21 @@ const AUTOSAVE_MS = 600;
 const UNDO_SNAPSHOT_MS = 1200;
 /** After a failed save, the next attempt (unless an edit, backgrounding or leaving saves first). */
 const SAVE_RETRY_MS = 5000;
-/**
- * Above this text size the editor makes room for the script while the keyboard is up (audit
- * check 7): at AX5 on the iOS Simulator the header, title, chips, stats, fit meter and the Record
- * footer left about one line of the body (CI job 151937015233). The chips, the fit meter and the
- * footer step aside until the keyboard goes down; the stats line stays, it carries the save state.
- * Same threshold as the tall "New video" sheet (components/sheetDetents.ts).
- */
-export const COMPACT_EDITOR_FONT_SCALE = 1.3;
 
 export default function Editor() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors } = useTheme();
   // Personal pace when learned, else the default (not the Timed scroll speed).
   const wpm = useDurationWpm();
-  const { fontScale } = useWindowDimensions();
-  const keyboardUp = useKeyboardVisible();
-  const compact = keyboardUp && fontScale > COMPACT_EDITOR_FONT_SCALE;
+  const { fontScale, height: windowHeight } = useWindowDimensions();
+  const keyboard = useKeyboard();
+  // Large text or a short screen (e.g. 360x640, landscape) with the keyboard up: see editorLayout.ts.
+  const compact = shouldUseCompactEditor({
+    keyboardUp: keyboard.visible,
+    fontScale,
+    windowHeight,
+    keyboardHeight: keyboard.height,
+  });
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [loaded, setLoaded] = useState(false);

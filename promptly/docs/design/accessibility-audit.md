@@ -195,7 +195,7 @@ the android-e2e-extra job, after that job's gated checks (B51, B53-B56 gate it s
    stats and fit meter left the body about one visible line above the pinned Record button, so at AX5
    a creator saw almost nothing of what they typed. Fixed in code (2026-12-14): above font scale 1.3,
    while the keyboard is up, the chips, the fit meter and the Record footer step aside and come back
-   when it goes down (`COMPACT_EDITOR_FONT_SCALE` in `src/app/scripts/[id].tsx`, render test
+   when it goes down (`COMPACT_EDITOR_FONT_SCALE` in `src/features/scripts/editorLayout.ts`, render test
    `editorLargeText.test.tsx`, hook test `useKeyboardVisible.test.tsx`). The title and the stats line
    (save state) stay. Seen on the iOS Simulator AX5 tour (acc191c, ios-e2e job 152115840579,
    screenshot-08-bigfont-5-editor): with the keyboard up, the title, stats line and body show, the
