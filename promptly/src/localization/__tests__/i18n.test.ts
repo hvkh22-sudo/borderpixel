@@ -248,3 +248,58 @@ describe("plural forms (singular||plural)", () => {
     }
   });
 });
+
+// ar.ts addresses nobody: no second-person pronouns, -ك/-كم possessives or imperatives (see its header).
+describe("Arabic copy addresses nobody", () => {
+  // Strip diacritics (harakat, shadda, sukun, superscript alef) and tatweel before matching.
+  const bare = (w: string) => w.replace(/[\u064B-\u065F\u0670\u0640]/g, "");
+  // Pronoun and preposition forms that only exist in the second person.
+  const SECOND_PERSON = new Set([
+    "أنت", "أنتم", "أنتما", "أنتن",
+    "لك", "بك", "منك", "عنك", "إليك", "عليك", "معك", "لديك", "عندك", "يمكنك", "نشكرك",
+    "لكم", "بكم", "منكم", "عنكم", "إليكم", "عليكم", "معكم", "لديكم", "عندكم", "يمكنكم",
+  ]);
+  // Common UI imperatives; buttons use verbal nouns instead ("فتح", "اختيار").
+  const IMPERATIVES = new Set([
+    "اضغط", "انقر", "افتح", "اختر", "اسحب", "حاول", "جرب", "أدخل", "استخدم", "اكتب", "امنح",
+    "اسمح", "ألغ", "ألغه", "انتقل", "توجه", "اذهب", "احفظ", "ابدأ", "أضف", "احذف", "انتظر",
+  ]);
+  // Words that end in ك naturally (not a possessive), after stripping و/ف, ب/ل/ك and ال.
+  // A new word that trips the check belongs here only if its final ك is part of the root.
+  const NATURAL_KAF = new Set([
+    "ذلك", "تلك", "هناك", "هنالك", "أولئك", "اشتراك", "مشترك", "تحريك", "تحرك", "يتحرك",
+    "إمساك", "توشك", "إدراك", "شريك", "ملك", "مالك", "شبك",
+  ]);
+  const stripPrefixes = (w: string) => w.replace(/^[وف]?(?:[بلك]|ال|لل)?(?:ال)?/, "");
+
+  function offences(text: string): string[] {
+    return (text.match(/[\u0600-\u06FF]+/g) ?? []).map(bare).filter((w) => {
+      const noConj = w.replace(/^[وف]/, "");
+      if (SECOND_PERSON.has(w) || SECOND_PERSON.has(noConj)) return true;
+      if (IMPERATIVES.has(w) || IMPERATIVES.has(noConj)) return true;
+      // A -ك / -كم possessive on a noun ("اشتراكك", "مشترياتك", "اشتراكاتكم").
+      const stem = stripPrefixes(w);
+      if (stem.length < 3 || !/ك$|كم$/.test(stem)) return false;
+      if (/كم$/.test(stem) && !/(ات|ت|ا|ي|ه)كم$/.test(stem)) return false; // التحكم, حكم…
+      return !NATURAL_KAF.has(stem) && !NATURAL_KAF.has(stem.replace(/^ال/, ""));
+    });
+  }
+
+  it("flags second-person forms and leaves natural words alone", () => {
+    expect(offences("لديك خطة، لكن اشتراكك ما زال يتجدد. ألغِه حتى لا يُحصَّل منك شيء.")).toEqual([
+      "لديك", "اشتراكك", "ألغه", "منك",
+    ]);
+    expect(offences("يمكنك فتح مشترياتك واشتراكاتكم")).toEqual(["يمكنك", "مشترياتك", "واشتراكاتكم"]);
+    expect(
+      offences("لذلك هناك اشتراك مشترك في تلك الإعدادات؛ وذلك لتحريك النص. التحكم ممكن كما أن ك.ب صغير."),
+    ).toEqual([]);
+  });
+
+  it("uses no second-person words in any Arabic string", () => {
+    const found = leafPaths(ar).flatMap((path) => {
+      const words = offences(String(at(ar, path)));
+      return words.length ? [`${path}: ${words.join(", ")}`] : [];
+    });
+    expect(found).toEqual([]);
+  });
+});
