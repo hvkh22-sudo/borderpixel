@@ -355,18 +355,24 @@ function codePointText(value: number): string | null {
 }
 
 /** Decodes the character references caption files use. &amp; goes last, so '&amp;#39;' stays '&#39;'. */
+const NAMED_CAPTION_ENTITIES: Record<string, string> = {
+  quot: '"',
+  apos: "'",
+  lt: '<',
+  gt: '>',
+  nbsp: ' ',
+  lrm: '\u200e',
+  rlm: '\u200f',
+  amp: '&',
+};
+
+/** One pass, so a decoded '&' never starts another reference ('&#38;lt;' stays '&lt;'). */
 function decodeCaptionEntities(text: string): string {
-  return text
-    .replace(/&#(\d+);/g, (ref, dec: string) => codePointText(parseInt(dec, 10)) ?? ref)
-    .replace(/&#[xX]([0-9a-fA-F]+);/g, (ref, hex: string) => codePointText(parseInt(hex, 16)) ?? ref)
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&lrm;/g, '\u200e')
-    .replace(/&rlm;/g, '\u200f')
-    .replace(/&amp;/g, '&');
+  return text.replace(/&(?:#(\d+)|#[xX]([0-9a-fA-F]+)|([a-z]+));/g, (ref, dec?: string, hex?: string, name?: string) => {
+    if (dec !== undefined) return codePointText(parseInt(dec, 10)) ?? ref;
+    if (hex !== undefined) return codePointText(parseInt(hex, 16)) ?? ref;
+    return NAMED_CAPTION_ENTITIES[name!] ?? ref;
+  });
 }
 
 /** True for a caption file: by name, a WEBVTT opening, or an SRT cue (optional index, timing line) first. */

@@ -543,6 +543,11 @@ describe('caption import: no-space scripts and character references', () => {
     expect(importTextFile(utf8(srt), 'a.srt')).toMatchObject({ ok: true, body: 'Write &#39; and &quot;' });
   });
 
+  it('decodes in one pass, so an "&" from a reference never starts another one', () => {
+    const srt = '1\n00:00:00,000 --> 00:00:01,000\nWrite &#38;lt; and &#x26;amp; here\n';
+    expect(importTextFile(utf8(srt), 'a.srt')).toMatchObject({ ok: true, body: 'Write &lt; and &amp; here' });
+  });
+
   it('leaves references to invalid code points as written', () => {
     const srt = '1\n00:00:00,000 --> 00:00:01,000\nA &#0; B &#xD800; C &#x110000; D\n';
     expect(importTextFile(utf8(srt), 'a.srt')).toMatchObject({ ok: true, body: 'A &#0; B &#xD800; C &#x110000; D' });
