@@ -489,6 +489,56 @@ describe('RecordingSession', () => {
     expect(h.deps.onFailure).toHaveBeenCalledWith('camera_unavailable');
   });
 
+  // Same as an interruption while creating the recorder: nothing was recorded, so no failure screen.
+  it('an interruption while startRecording is pending, then a rejected start, aborts quietly to ready', async () => {
+    const h = setup();
+    const p = h.session.start(manual);
+    await flush();
+    const path = h.rec(0).filePath;
+    h.session.interrupt(); // app backgrounded, call, Siri
+    h.rec(0).started.reject(new Error('session interrupted'));
+    await p;
+    await flush();
+    expect(h.status()).toBe('ready');
+    expect(h.session.getState().error).toBeNull();
+    expect(h.deps.onFailure).not.toHaveBeenCalled();
+    expect(h.finalize).not.toHaveBeenCalled();
+    expect(h.session.hasActiveTake).toBe(false);
+    expect(isRecordingActive(path)).toBe(false);
+    // The screen can record again.
+    await startRecording(h);
+    expect(h.status()).toBe('recording');
+  });
+
+  it('a Stop while startRecording is pending, then a rejected start, aborts quietly to ready', async () => {
+    const h = setup();
+    const p = h.session.start(manual);
+    await flush();
+    await h.session.stop();
+    h.rec(0).started.reject(new Error('boom'));
+    await p;
+    await flush();
+    expect(h.status()).toBe('ready');
+    expect(h.deps.onFailure).not.toHaveBeenCalled();
+    expect(h.finalize).not.toHaveBeenCalled();
+    expect(h.session.hasActiveTake).toBe(false);
+  });
+
+  it('an interruption while starting, then a rejected start that left a non-empty file, saves the file', async () => {
+    const h = setup();
+    const p = h.session.start(manual);
+    await flush();
+    h.session.interrupt();
+    h.files.set(h.rec(0).filePath, 300_000);
+    h.rec(0).started.reject(new Error('session interrupted'));
+    await p;
+    await flush();
+    expect(h.finalize).toHaveBeenCalledTimes(1);
+    expect(h.finalize.mock.calls[0]?.[0]).toMatchObject({ filePath: h.rec(0).filePath, status: 'recovered' });
+    expect(h.deps.onTakeSaved).toHaveBeenCalledWith(expect.objectContaining({ notice: 'interrupted', salvaged: true }));
+    expect(h.status()).toBe('previewable');
+  });
+
   it('a camera error mid-take with nothing written ends in camera_unavailable, and Try again recovers', async () => {
     const h = setup();
     const rec = await startRecording(h);

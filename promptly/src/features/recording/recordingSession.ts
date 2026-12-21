@@ -7,6 +7,8 @@
  * Invariants:
  * - At most one take in flight; a second start is ignored until it settles.
  * - Stop while the recorder is still starting is queued, never lost.
+ *   If the start then fails, nothing was recorded: the take ends quietly in 'ready' (unless the
+ *   camera failed), exactly as when stopped while creating the recorder.
  * - The first terminal recorder callback (finished / error / stop watchdog)
  *   wins; later ones are ignored, so a take is finalized at most once.
  * - Voice Follow failures never stop or fail the recording, and a hanging
@@ -324,6 +326,19 @@ export class RecordingSession {
     } catch (e) {
       this.deps.log?.('startRecording failed', e);
       if (take.phase === 'settled') return;
+      // Stopped while starting (user Stop, interruption, unmount): the rejection is that stop, not a
+      // failure. As when stopped while creating the recorder, nothing was recorded: back to 'ready'
+      // without a notice (no take is saved). Anything that did reach the disk is registered, never
+      // lost. A camera error keeps failing the take (camera_unavailable needs a camera remount).
+      if (take.stopRequested && !this.cameraFailed) {
+        if (this.deps.fileSize(take.recorder?.filePath || take.plannedPath) > 0) {
+          await this.salvage(take);
+          return;
+        }
+        this.endTake(take);
+        this.dispatch({ type: 'START_ABORTED' });
+        return;
+      }
       take.phase = 'settled';
       this.endTake(take);
       this.failUnsavedTake();
