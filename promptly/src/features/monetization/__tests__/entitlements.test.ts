@@ -135,6 +135,17 @@ describe('paywallPlan', () => {
     expect(paywallPlan(life)).toMatchObject({ showSubscriptions: false, showLifetime: false });
   });
 
+  it('warns about the still-renewing subscription only when it renews', () => {
+    const renewing = deriveAccess(info({ pro: { willRenew: true } }));
+    expect(paywallPlan(renewing)).toEqual({ showSubscriptions: false, showLifetime: true, noticeKey: 'paywall.notice.cancelSubAfterLifetime' });
+    // Auto-renew already off: nothing will charge again, so no cancel warning (Settings says "Ends").
+    const ending = deriveAccess(info({ pro: { willRenew: false } }));
+    expect(paywallPlan(ending)).toEqual({ showSubscriptions: false, showLifetime: true, noticeKey: null });
+    // Renewal state unknown: keep warning, a missed warning could cost money.
+    const unknown = { ...renewing, willRenew: undefined as unknown as boolean };
+    expect(paywallPlan(unknown).noticeKey).toBe('paywall.notice.cancelSubAfterLifetime');
+  });
+
   it('AI allowance per plan', () => {
     expect(monthlyAiAllowance(FREE_ACCESS)).toBe(LIMITS.freeAiRequestsPerMonth);
     expect(monthlyAiAllowance(deriveAccess(info({ pro: {} })))).toBe(LIMITS.proAiRequestsPerMonth);

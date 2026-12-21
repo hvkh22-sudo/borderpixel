@@ -164,8 +164,15 @@ export function paywallPlan(access: AccessState): PaywallPlan {
   }
   if (access.source === 'subscription') {
     // Upgrading to lifetime is allowed, but the store will not cancel the
-    // subscription automatically — tell the user before they buy.
-    return { showSubscriptions: false, showLifetime: true, noticeKey: 'paywall.notice.cancelSubAfterLifetime' };
+    // subscription automatically — tell the user before they buy. With auto-renew already off
+    // nothing will charge again, so say nothing. An unknown renewal state still warns: a missed
+    // warning could cost the user money.
+    const stillRenews = access.willRenew !== false;
+    return {
+      showSubscriptions: false,
+      showLifetime: true,
+      noticeKey: stillRenews ? 'paywall.notice.cancelSubAfterLifetime' : null,
+    };
   }
   return { showSubscriptions: true, showLifetime: true, noticeKey: null };
 }
