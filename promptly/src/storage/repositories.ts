@@ -354,16 +354,24 @@ const toFolder = (r: FolderRow): Folder => ({ id: r.id, name: r.name, createdAt:
 
 export const FOLDER_NAME_MAX = 40;
 
-/** Trim, collapse whitespace and cap the length of a user-entered folder name. */
+/**
+ * Trim, collapse whitespace and cap the length of a user-entered folder name. The name is stored
+ * composed (NFC), so 'Café' typed with a combining accent is stored like the precomposed one.
+ */
 export function normalizeFolderName(name: string): string {
-  return sliceUnits(name.replace(/\s+/g, ' ').trim(), FOLDER_NAME_MAX).trim();
+  return sliceUnits(name.normalize('NFC').replace(/\s+/g, ' ').trim(), FOLDER_NAME_MAX).trim();
 }
 
 /**
  * Comparison key for folder names: letter case is ignored (in every script, not only ASCII).
  * Locale-independent, so a Turkish device does not treat 'Ideas' and 'ideas' as different names.
+ * Composed and decomposed accents compare equal (normalizeFolderName composes, which also covers
+ * names stored before they were normalized). The Turkish I's fold like search does: 'İ' lowercases
+ * to 'i' + U+0307 and dotless 'ı' has no other case partner, so both become 'i'.
+ * Accents stay significant: 'Cafe' and 'Café' are different names.
  */
-export const folderNameKey = (name: string): string => normalizeFolderName(name).toLowerCase();
+export const folderNameKey = (name: string): string =>
+  normalizeFolderName(name).toLowerCase().replace(/i\u0307/g, 'i').replace(/\u0131/g, 'i');
 
 /** Another folder already has this name (ignoring letter case). */
 export class FolderNameTakenError extends Error {
