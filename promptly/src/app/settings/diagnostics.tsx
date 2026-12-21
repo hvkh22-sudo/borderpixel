@@ -406,16 +406,16 @@ function DiagnosticsScreen() {
                 <Text variant="caption" muted testID="diagnostics-locales">
                   {t("diagnostics.localeSupported", {
                     n: data.speechLocales.supported.length,
+                    list: data.speechLocales.supported.join(", "),
                   })}
-                  : {data.speechLocales.supported.join(", ")}
                 </Text>
                 <Text variant="caption" muted>
-                  {t("diagnostics.localeInstalled", {
-                    n: data.speechLocales.installed.length,
-                  })}
                   {data.speechLocales.installed.length
-                    ? `: ${data.speechLocales.installed.join(", ")}`
-                    : ""}
+                    ? t("diagnostics.localeInstalled", {
+                        n: data.speechLocales.installed.length,
+                        list: data.speechLocales.installed.join(", "),
+                      })
+                    : t("diagnostics.localeInstalledNone")}
                 </Text>
               </>
             )}

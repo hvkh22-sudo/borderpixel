@@ -184,6 +184,33 @@ describe('Diagnostics screen', () => {
   });
 });
 
+describe('Diagnostics speech-language lines in other UI languages', () => {
+  const { setLanguage } = require('../../localization/i18n');
+  afterEach(() => setLanguage('en'));
+
+  const locales = () => screen.getByTestId('diagnostics-locales');
+  const textOf = (node: ReturnType<typeof screen.getByTestId>): string =>
+    ([] as unknown[]).concat(node.props.children).join('');
+
+  it('shows one colon in Arabic, where the count already reads "label: n"', async () => {
+    setLanguage('ar');
+    await open();
+    const line = textOf(locales());
+    expect(line).toContain('he-IL');
+    expect(line.split(':')).toHaveLength(2);
+    const installed = screen.getByText(/en-US$/);
+    expect(textOf(installed).split(':')).toHaveLength(2);
+    expect(textOf(installed)).toContain('واحدة');
+  }, 15000);
+
+  it('uses the singular and a space before the colon in French for one installed language', async () => {
+    setLanguage('fr');
+    await open();
+    expect(textOf(locales())).toBe('2 langues prises en charge\u00a0: en-US, he-IL');
+    expect(screen.getByText('1 langue installée pour l’usage hors ligne\u00a0: en-US')).toBeTruthy();
+  }, 15000);
+});
+
 describe('Settings hidden entry', () => {
   it('opens diagnostics after 5 taps on the version', async () => {
     const Settings = require('../settings/index').default;
