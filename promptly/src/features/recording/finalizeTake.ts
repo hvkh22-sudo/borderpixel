@@ -17,7 +17,15 @@ import { adoptRecording, recordingFile, recordingNameIfInside, scratchFile, toFi
 import { PromptlyMedia } from '../../services/nativeMedia';
 import type { RecordingStatusRow } from '../../storage/repositories';
 import type { PersistedAudio } from '../voice-follow/voiceFollowController';
-import { type AudioTimingSegment, audioTimingFileName, muxSegments, parseAudioTiming, serializeAudioTiming } from './audioTiming';
+import {
+  type AudioTiming,
+  type AudioTimingSegment,
+  audioTimingFileName,
+  muxSegments,
+  parseAudioTiming,
+  serializeAudioTiming,
+  withSegment,
+} from './audioTiming';
 import { markRecordingActive } from './orphanRecovery';
 
 export interface FinalizeInput {
@@ -69,7 +77,13 @@ async function finalizeNamed(input: FinalizeInput, id: string, inPlace: string |
   if (input.expectSeparateAudio && input.separateAudio.length === 0) logDiagnostic('mux', 'no_audio_segments');
   // Android Voice Follow, and iOS with the 'separate' audio strategy (DECISIONS D4).
   if (input.separateAudio.length > 0) {
-    if (PromptlyMedia.isAvailable()) {
+    if (hasUncollectedSegment(readTiming(base), input.separateAudio)) {
+      // The recognizer started a file whose audioend came after Voice Follow stopped waiting: it may
+      // still be being written, so it must not be muxed, and a merge without it would end the sound
+      // early and delete the only record of its timing. Keep everything for Restore sound instead.
+      logDiagnostic('mux', 'late_audio_segment');
+      audioMergeFailed = true;
+    } else if (PromptlyMedia.isAvailable()) {
       const muxedName = `${base}_av.mp4`;
       try {
         // Muxed into scratch first: a half-written output must never sit in the recordings
@@ -143,10 +157,15 @@ async function finalizeNamed(input: FinalizeInput, id: string, inPlace: string |
     const segments = kept.filter((k): k is AudioTimingSegment => k !== null);
     if (segments.length > 0) {
       try {
+        // Merged into what the recognizer wrote: it may list a late segment that was not collected.
+        const existing = readTiming(base);
+        const merged = existing
+          ? segments.reduce(withSegment, { ...existing, recordingStartedAt: input.recordingStartedAt })
+          : { version: 1 as const, recordingStartedAt: input.recordingStartedAt, segments };
         const timing = recordingFile(audioTimingFileName(`${base}.mp4`));
         if (timing.exists) timing.delete();
         timing.create();
-        timing.writeSync(serializeAudioTiming({ version: 1, recordingStartedAt: input.recordingStartedAt, segments }));
+        timing.writeSync(serializeAudioTiming(merged));
       } catch (e) {
         logDiagnostic('mux', 'timing_write_failed', e);
       }
@@ -170,6 +189,23 @@ async function finalizeNamed(input: FinalizeInput, id: string, inPlace: string |
     audioMissing: audioMergeFailed,
   });
   return { recordingId: saved.id, audioMergeFailed };
+}
+
+/** The recognizer's timing file next to the take (`<base>_audio.json`), or null when absent or unreadable. */
+function readTiming(base: string): AudioTiming | null {
+  try {
+    const f = recordingFile(audioTimingFileName(`${base}.mp4`));
+    return exists(f) ? parseAudioTiming(f.textSync()) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether the timing file lists a segment that is not among the collected audio. */
+function hasUncollectedSegment(timing: AudioTiming | null, collected: PersistedAudio[]): boolean {
+  if (!timing) return false;
+  const names = new Set(collected.map((a) => a.uri.slice(a.uri.lastIndexOf('/') + 1)));
+  return timing.segments.some((s) => !names.has(s.file));
 }
 
 export type RestoreAudioError = 'unavailable' | 'no_audio' | 'failed' | 'busy';

@@ -313,6 +313,106 @@ describe('finalizeTake', () => {
       expect(JSON.parse(mockTexts.get(`${REC}/take_1_audio.json`)!).segments).toEqual([{ file: 'take_1_audio_1.wav', startedAt: 1_200 }]);
     });
 
+    describe('a last segment whose audioend came after Voice Follow stopped waiting', () => {
+      const timingUri = `${REC}/take_1_audio.json`;
+      const seg0 = { uri: `${REC}/take_1_audio_0.wav`, startedAt: 1_200 };
+      const setTiming = (segments: { file: string; startedAt: number }[]) => {
+        mockTexts.set(timingUri, JSON.stringify({ version: 1, recordingStartedAt: 1_000, segments }));
+        mockFs.set(timingUri, 10);
+      };
+      beforeEach(() => {
+        mockFs.set(seg0.uri, 50);
+        // The recognizer's last file: started (listed in the timing file) but not collected; it may still be written.
+        mockFs.set(`${REC}/take_1_audio_1.wav`, 30);
+        setTiming([
+          { file: 'take_1_audio_0.wav', startedAt: 1_200 },
+          { file: 'take_1_audio_1.wav', startedAt: 3_000 },
+        ]);
+      });
+
+      it('does not mux a partial list: keeps the video, every WAV and the timing, and offers Restore sound', async () => {
+        mockMux.mockImplementation(async (_v, _s, out) => (mockFs.set(out, 150), out));
+        const r = await finalizeTake({ ...base, separateAudio: [seg0], expectSeparateAudio: true });
+        expect(mockMux).not.toHaveBeenCalled();
+        // The take screen tells the user (saved without sound) and the row stays flagged.
+        expect(r.audioMergeFailed).toBe(true);
+        expect(mockRecordings[0]).toMatchObject({ fileName: 'take_1.mp4', audioMissing: true });
+        for (const kept of ['take_1.mp4', 'take_1_audio_0.wav', 'take_1_audio_1.wav', 'take_1_audio.json']) expect(mockFs.has(`${REC}/${kept}`)).toBe(true);
+        expect(mockFs.has(`${REC}/take_1_av.mp4`)).toBe(false);
+        expect(JSON.parse(mockTexts.get(timingUri)!).segments).toEqual([
+          { file: 'take_1_audio_0.wav', startedAt: 1_200 },
+          { file: 'take_1_audio_1.wav', startedAt: 3_000 },
+        ]);
+        expect(mockLog).toHaveBeenCalledWith('mux', 'late_audio_segment');
+        expect(canRestoreAudio('take_1.mp4')).toBe(true);
+      });
+
+      it('Restore sound later merges every segment from the timing file, the late one included', async () => {
+        await finalizeTake({ ...base, separateAudio: [seg0], expectSeparateAudio: true });
+        mockMux.mockImplementation(async (_v, segs, out) => {
+          expect(segs).toEqual([
+            { uri: `${REC}/take_1_audio_0.wav`, offsetMs: 200 },
+            { uri: `${REC}/take_1_audio_1.wav`, offsetMs: 2_000 },
+          ]);
+          mockFs.set(out, 150);
+          return out;
+        });
+        expect(await restoreTakeAudio({ id: 'uuid1', fileName: 'take_1.mp4', durationMs: 5000 })).toEqual({ fileName: 'take_1_av.mp4' });
+      });
+
+      it('on mux failure merges the collected segments into the timing file instead of overwriting it', async () => {
+        // Both segments collected, but the timing file also lists a third, late one.
+        setTiming([
+          { file: 'take_1_audio_0.wav', startedAt: 1_200 },
+          { file: 'take_1_audio_1.wav', startedAt: 3_000 },
+          { file: 'take_1_audio_2.wav', startedAt: 4_000 },
+        ]);
+        mockMux.mockRejectedValue(new Error('mux'));
+        mockMuxAvailable.value = false; // the merge cannot run at all: the failure branch writes the timing
+        const r = await finalizeTake({ ...base, separateAudio: [seg0, { uri: `${REC}/take_1_audio_1.wav`, startedAt: 3_000 }], expectSeparateAudio: true });
+        expect(r.audioMergeFailed).toBe(true);
+        expect(JSON.parse(mockTexts.get(timingUri)!).segments).toEqual([
+          { file: 'take_1_audio_0.wav', startedAt: 1_200 },
+          { file: 'take_1_audio_1.wav', startedAt: 3_000 },
+          { file: 'take_1_audio_2.wav', startedAt: 4_000 },
+        ]);
+      });
+
+      it('on a real mux failure keeps a segment the timing file lists beyond the collected ones', async () => {
+        // Collected list matches the timing file, so the mux runs; the recognizer then adds a late
+        // segment to the timing file while it runs, and the mux fails.
+        setTiming([{ file: 'take_1_audio_0.wav', startedAt: 1_200 }]);
+        mockMux.mockImplementation(async () => {
+          setTiming([
+            { file: 'take_1_audio_0.wav', startedAt: 1_200 },
+            { file: 'take_1_audio_1.wav', startedAt: 3_000 },
+          ]);
+          throw new Error('mux');
+        });
+        await finalizeTake({ ...base, separateAudio: [seg0], expectSeparateAudio: true });
+        expect(JSON.parse(mockTexts.get(timingUri)!).segments).toEqual([
+          { file: 'take_1_audio_0.wav', startedAt: 1_200 },
+          { file: 'take_1_audio_1.wav', startedAt: 3_000 },
+        ]);
+        expect(mockFs.has(`${REC}/take_1_audio_1.wav`)).toBe(true);
+      });
+
+      it('muxes and cleans up as before when the timing file lists exactly the collected segments', async () => {
+        mockFs.delete(`${REC}/take_1_audio_1.wav`);
+        setTiming([{ file: 'take_1_audio_0.wav', startedAt: 1_200 }]);
+        mockMux.mockImplementation(async (_v, segs, out) => {
+          expect(segs).toEqual([{ uri: seg0.uri, offsetMs: 200 }]);
+          mockFs.set(out, 150);
+          return out;
+        });
+        const r = await finalizeTake({ ...base, separateAudio: [seg0], expectSeparateAudio: true });
+        expect(r.audioMergeFailed).toBe(false);
+        expect(mockRecordings[0]).toMatchObject({ fileName: 'take_1_av.mp4', audioMissing: false });
+        for (const gone of ['take_1.mp4', 'take_1_audio_0.wav', 'take_1_audio.json']) expect(mockFs.has(`${REC}/${gone}`)).toBe(false);
+        expect(mockLog).not.toHaveBeenCalled();
+      });
+    });
+
     it('treats an empty mux output or a failed move as a merge failure without losing anything', async () => {
       mockMux.mockImplementation(async (_v, _s, out) => {
         mockFs.set(out, 150);
