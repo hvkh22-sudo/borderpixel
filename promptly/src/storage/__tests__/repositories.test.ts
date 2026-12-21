@@ -149,6 +149,24 @@ describe('ScriptRepository', () => {
     expect(versions[0]!.body).toBe('v34');
   });
 
+  it('does not store a version identical to the newest one, so repeats never push out older versions', async () => {
+    const { scripts } = await setup();
+    const a = await scripts.create({ title: 't', body: 'same' });
+    const first = await scripts.addVersion(a.id, 'same', 'improve');
+    const again = await scripts.addVersion(a.id, 'same', 'before_restore');
+    // Callers still get the stored row back.
+    expect(again).toEqual(first);
+    expect((await scripts.listVersions(a.id)).map((v) => [v.body, v.source])).toEqual([['same', 'improve']]);
+    // Only the newest row is compared: going back to earlier text is still history.
+    await scripts.addVersion(a.id, 'other', 'improve');
+    await scripts.addVersion(a.id, 'same', 'before_ai');
+    expect((await scripts.listVersions(a.id)).map((v) => v.body)).toEqual(['same', 'other', 'same']);
+    // Versions of another script are not compared.
+    const b = await scripts.create({ title: 'u', body: 'same' });
+    await scripts.addVersion(b.id, 'same', 'before_ai');
+    expect(await scripts.listVersions(b.id)).toHaveLength(1);
+  });
+
   it('keeps the oldest version restorable when the history cap prunes', async () => {
     const { scripts } = await setup();
     const a = await scripts.create({ title: 't', body: 'original' });

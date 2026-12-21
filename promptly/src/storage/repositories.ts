@@ -218,6 +218,13 @@ export class ScriptRepository {
   // ----- Versions (AI rewrites are always recoverable) -----
 
   async addVersion(scriptId: string, body: string, source: string): Promise<ScriptVersionRow> {
+    // A copy of the newest version adds nothing restorable, and every extra row pushes an older,
+    // distinct version out of the capped history: return the stored row instead.
+    const newest = await this.deps.db.getFirstAsync<VersionDbRow>(
+      'SELECT * FROM script_versions WHERE script_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1',
+      [scriptId],
+    );
+    if (newest && newest.body === body) return toVersion(newest);
     const v: ScriptVersionRow = { id: this.deps.newId(), scriptId, body, source, createdAt: this.deps.now() };
     await this.deps.db.runAsync(
       'INSERT INTO script_versions (id, script_id, body, source, created_at) VALUES (?, ?, ?, ?, ?)',

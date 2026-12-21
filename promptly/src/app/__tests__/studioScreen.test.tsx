@@ -59,10 +59,11 @@ describe('Studio', () => {
 
   it('lists every stored version, so the pre-AI original stays restorable after many applies', async () => {
     const s = await mockRepos.scripts.create({ title: 'T', body: 'ORIGINAL TEXT' });
-    // Six applies store two rows each (before_ai + draft): the original is the 12th, oldest row.
+    // Six applies, with an edit before each later one, store two rows each (before_ai + draft): the
+    // original is the 12th, oldest row. (Without the edits a before_ai row would repeat the draft above it.)
     let prev = 'ORIGINAL TEXT';
     for (let i = 1; i <= 6; i++) {
-      await mockRepos.scripts.addVersion(s.id, prev, 'before_ai');
+      await mockRepos.scripts.addVersion(s.id, i === 1 ? prev : `${prev} edited`, 'before_ai');
       prev = `draft ${i}`;
       await mockRepos.scripts.addVersion(s.id, prev, 'improve');
     }
@@ -339,6 +340,24 @@ describe('Version history (AI off)', () => {
     await fireEvent.press(screen.getByTestId('studio-load-retry'));
     expect(await screen.findByText('OLDER TEXT')).toBeTruthy();
     expect(screen.queryByText('Something went wrong. Please try again.')).toBeNull();
+  });
+
+  it('restoring a version with the current text closes without writing a version or moving "Last edited"', async () => {
+    const s = await mockRepos.scripts.create({ title: 'T', body: 'CURRENT TEXT' });
+    await mockRepos.scripts.addVersion(s.id, 'CURRENT TEXT', 'improve');
+    await mockRepos.scripts.addVersion(s.id, 'NEWER TEXT', 'manual');
+    const before = await mockRepos.scripts.get(s.id);
+    const update = jest.spyOn(mockRepos.scripts, 'update');
+    Object.assign(mockParams, { scriptId: s.id });
+    const Studio = require('../studio').default;
+    await renderScreen(<Studio />);
+    expect(await screen.findByText('CURRENT TEXT')).toBeTruthy();
+    // Newest first: the second row holds the current text.
+    await fireEvent.press(screen.getAllByLabelText('Restore')[1]!);
+    await waitFor(() => expect(router.back).toHaveBeenCalledTimes(1));
+    expect(update).not.toHaveBeenCalled();
+    expect(await mockRepos.scripts.get(s.id)).toEqual(before);
+    expect((await mockRepos.scripts.listVersions(s.id)).map((v) => v.body)).toEqual(['NEWER TEXT', 'CURRENT TEXT']);
   });
 });
 

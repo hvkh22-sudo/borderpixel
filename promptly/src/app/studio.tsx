@@ -187,6 +187,11 @@ export default function Studio() {
 
   const restoreVersion = async (v: ScriptVersionRow) => {
     if (!script) return;
+    // Same text: nothing to restore. Writing would add a history row and move "Last edited".
+    if (v.body === script.body) {
+      router.back();
+      return;
+    }
     const repos = await getRepositories();
     await repos.scripts.addVersion(script.id, script.body, 'before_restore');
     await repos.scripts.update(script.id, { body: v.body });
