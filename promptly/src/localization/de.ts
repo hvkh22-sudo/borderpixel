@@ -421,6 +421,7 @@ export const de: Strings = {
     notFound: 'Diesen Take gibt es nicht mehr.',
     recoveredNote: 'Wiederhergestellt, nachdem Promptly während der Aufnahme geschlossen wurde. Das Ende des Videos fehlt evtl.',
     missingFile: 'Die Videodatei zu diesem Take fehlt.',
+    unplayable: 'Dieses Video kann nicht abgespielt werden. Es wurde möglicherweise nicht vollständig gespeichert.',
   },
   captions: {
     title: 'Untertitel',

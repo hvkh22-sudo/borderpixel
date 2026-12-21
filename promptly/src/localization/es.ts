@@ -421,6 +421,7 @@ export const es: Strings = {
     notFound: 'Esta toma ya no existe.',
     recoveredNote: 'Recuperada después de que Promptly se cerró durante la grabación. Puede faltar el final del video.',
     missingFile: 'Falta el archivo de video de esta toma.',
+    unplayable: 'No se puede reproducir este video. Es posible que no se haya guardado por completo.',
   },
   captions: {
     title: 'Subtítulos',

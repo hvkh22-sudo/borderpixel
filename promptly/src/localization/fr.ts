@@ -423,6 +423,7 @@ export const fr: Strings = {
     notFound: 'Cette prise n’existe plus.',
     recoveredNote: 'Prise récupérée après la fermeture de Promptly pendant l’enregistrement. La fin de la vidéo peut manquer.',
     missingFile: 'Le fichier vidéo de cette prise est introuvable.',
+    unplayable: 'Impossible de lire cette vidéo. Elle n’a peut-être pas été enregistrée entièrement.',
   },
   captions: {
     title: 'Sous-titres',

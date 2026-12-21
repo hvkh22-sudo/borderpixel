@@ -406,6 +406,7 @@ export const en = {
     notFound: 'This take no longer exists.',
     recoveredNote: 'Recovered after Promptly closed during recording. The end of the video may be missing.',
     missingFile: 'The video file for this take is missing.',
+    unplayable: "This video can't be played. It may not have been saved completely.",
   },
   captions: {
     title: 'Captions',

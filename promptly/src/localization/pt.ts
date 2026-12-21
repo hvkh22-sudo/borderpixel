@@ -419,6 +419,7 @@ export const pt: Strings = {
     notFound: 'Esta tomada não existe mais.',
     recoveredNote: 'Recuperada depois que o Promptly fechou durante a gravação. O final do vídeo pode estar faltando.',
     missingFile: 'O arquivo de vídeo desta tomada está faltando.',
+    unplayable: 'Não é possível reproduzir este vídeo. Ele pode não ter sido salvo por completo.',
   },
   captions: {
     title: 'Legendas',

@@ -422,6 +422,7 @@ export const he: Strings = {
     notFound: 'הטייק הזה כבר לא קיים.',
     recoveredNote: 'שוחזר אחרי ש-Promptly נסגרה באמצע הקלטה. ייתכן שסוף הסרטון חסר.',
     missingFile: 'קובץ הווידאו של הטייק הזה חסר.',
+    unplayable: 'אי אפשר להפעיל את הסרטון הזה. ייתכן שהוא לא נשמר במלואו.',
   },
   captions: {
     title: 'כתוביות',

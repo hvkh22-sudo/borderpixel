@@ -85,6 +85,23 @@ export default function Take() {
     currentOffsetFromLive: null,
     bufferedPosition: 0,
   });
+  // A file that cannot be read (cut off mid-write, corrupt) puts the player in 'error': without this
+  // the screen showed a black player and still offered Captions and Export.
+  const { status: playerStatus } = useEvent(player, "statusChange", {
+    status: player.status,
+  });
+  // Recovery registers a take even when its file could not be read (no duration, no size): treated as
+  // unplayable unless the player loads it after all. The file is kept; the user decides (Delete).
+  const unreadableRecovered =
+    rec?.status === "recovered" &&
+    rec.durationMs <= 0 &&
+    rec.width == null &&
+    rec.height == null;
+  const unplayable =
+    exists &&
+    (playerStatus === "error" ||
+      (unreadableRecovered && playerStatus !== "readyToPlay"));
+  const playable = exists && !unplayable;
   const [frameWidth, setFrameWidth] = useState(300);
   const wordHighlight = useSettings((s) => s.captionWordHighlight);
   const access = useAccess((s) => s.access);
@@ -99,8 +116,8 @@ export default function Take() {
     checkFeature("captionWordHighlight", access, usage).allowed;
 
   useEffect(() => {
-    if (exists && !restoring) player.play();
-  }, [exists, player, restoring]);
+    if (playable && !restoring) player.play();
+  }, [playable, player, restoring]);
 
   // Reports a restore's (merge of the kept audio) result; always clears the busy state, which
   // disables Captions, Export and Delete.
@@ -146,7 +163,7 @@ export default function Take() {
       useFirstRun.getState().complete("firstTakeRecorded");
   }, [hasRec, firstRunHydrated]);
   const tip =
-    firstRunHydrated && rec && exists
+    firstRunHydrated && rec && playable
       ? takeTip(firstRunFlags, hasCaptionText(rec.cues), {
           captions: captionsOk,
           burnIn: burnInOk,
@@ -236,7 +253,7 @@ export default function Take() {
                 'open_captions',
               )}
               style={styles.flex}
-              disabled={!exists || restoring}
+              disabled={!playable || restoring}
             />
           ) : null}
           <Button
@@ -248,7 +265,7 @@ export default function Take() {
               'open_export',
             )}
             style={styles.flex}
-            disabled={!exists || restoring}
+            disabled={!playable || restoring}
           />
         </View>
       }
@@ -258,7 +275,17 @@ export default function Take() {
         style={styles.video}
         onLayout={(e) => setFrameWidth(e.nativeEvent.layout.width)}
       >
-        {exists ? (
+        {unplayable ? (
+          <Text
+            testID="take-unplayable"
+            center
+            color="#fff"
+            accessibilityLiveRegion="polite"
+            style={styles.message}
+          >
+            {t("preview.unplayable")}
+          </Text>
+        ) : exists ? (
           <>
             <VideoView
               player={player}
@@ -287,7 +314,7 @@ export default function Take() {
           </Text>
         )}
       </View>
-      {exists && hasCaptions && rec.captionStyle && !burnInOk ? (
+      {playable && hasCaptions && rec.captionStyle && !burnInOk ? (
         <Text
           testID="take-captions-preview-only"
           variant="caption"
@@ -315,7 +342,7 @@ export default function Take() {
           onPress={() => void restoreSound()}
         />
       ) : null}
-      {rec.status === "recovered" && !notice ? (
+      {rec.status === "recovered" && !notice && !unplayable ? (
         // Registered by recovery after the app closed mid-take: the end of the file may be missing.
         <Text testID="take-recovered-note" variant="callout" muted center>
           {t("preview.recoveredNote")}
@@ -353,8 +380,10 @@ export default function Take() {
         />
       ) : null}
       <Text muted center>
-        {t("preview.duration", { d: formatClock(rec.durationMs) })} ·{" "}
-        {formatDateTime(rec.createdAt)}
+        {/* An unplayable take has no meaningful length (often 0:00): only its date is shown. */}
+        {unplayable
+          ? formatDateTime(rec.createdAt)
+          : `${t("preview.duration", { d: formatClock(rec.durationMs) })} · ${formatDateTime(rec.createdAt)}`}
       </Text>
       <TakeReview
         key={rec.id}
@@ -388,6 +417,7 @@ export default function Take() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  message: { padding: spacing.lg },
   video: {
     aspectRatio: 9 / 16,
     maxHeight: 520,
