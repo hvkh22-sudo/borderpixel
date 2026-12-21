@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { useTheme } from '../theme/ThemeProvider';
 import { spacing } from '../theme/tokens';
@@ -16,6 +16,13 @@ interface Props {
   hint?: string;
 }
 
+/**
+ * TalkBack only offers its adjust gestures (scroll forward/backward) when 'increment'/'decrement' are listed;
+ * the 'adjustable' role alone does not add them. VoiceOver's swipe up/down needs only onAccessibilityAction,
+ * and every listed action would also show in its Actions rotor under the raw English name, so iOS lists none.
+ */
+const adjustActions = () => (Platform.OS === 'android' ? [{ name: 'increment' }, { name: 'decrement' }] : undefined);
+
 /** Accessible +/- control (works with VoiceOver/TalkBack adjustable actions). */
 export function Stepper({ label, value, display, min, max, step, onChange, hint }: Props) {
   const { colors } = useTheme();
@@ -30,7 +37,7 @@ export function Stepper({ label, value, display, min, max, step, onChange, hint 
       accessibilityLabel={label}
       accessibilityHint={hint}
       accessibilityValue={{ text: display }}
-      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      accessibilityActions={adjustActions()}
       onAccessibilityAction={(e) => (e.nativeEvent.actionName === 'increment' ? inc() : dec())}
     >
       <View style={styles.text}>
