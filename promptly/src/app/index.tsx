@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Redirect, router } from 'expo-router';
+import { Redirect, router, useIsFocused } from 'expo-router';
 import { useEffect } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -47,6 +47,7 @@ export default function Home() {
   const firstRunHydrated = useFirstRun((s) => s.hydrated);
   const firstRunFlags = useFirstRun((s) => s.flags);
   const checklist = firstRunHydrated ? checklistView(firstRunFlags) : null;
+  const focused = useIsFocused();
   // Only scripts with text or a typed title count as "written": a blank one the editor is about to
   // discard (Create › Blank, then Back) may still be in this load, or left over from an earlier launch.
   const scriptCount = data?.scripts.filter(hasUserContent).length ?? 0;
@@ -117,6 +118,7 @@ export default function Home() {
         {checklist ? (
           <FirstRunChecklist
             view={checklist}
+            focused={focused}
             onAction={once(checklistAction, 'checklist_action')}
             onHide={() => useFirstRun.getState().dismiss('checklistHidden', 'checklist_hidden')}
           />

@@ -27,17 +27,23 @@ const STACK_FONT_SCALE = 1.3;
 
 interface Props {
   view: ChecklistView;
+  /**
+   * Whether the screen showing the card is focused. Home stays mounted under the Take screen, which
+   * marks the first take: announcing then would cut off that screen's own VoiceOver warning.
+   */
+  focused: boolean;
   onAction: (step: ChecklistStep) => void;
   onHide: () => void;
 }
 
 /** Compact, skippable 3-step card on Home until the first export. One primary action. */
-export function FirstRunChecklist({ view, onAction, onHide }: Props) {
+export function FirstRunChecklist({ view, focused, onAction, onHide }: Props) {
   const { colors } = useTheme();
   const stacked = useWindowDimensions().fontScale > STACK_FONT_SCALE;
   const title = view.celebrate ? t('firstRun.celebrateTitle') : t('firstRun.checklistTitle');
-  // Subtle, one-time celebration: announced when the card switches to it (iOS; live region on Android).
-  useAnnounce(view.celebrate ? title : null);
+  // Subtle, one-time celebration: announced when the card switches to it, or when Home regains focus
+  // with it showing (iOS; live region on Android).
+  useAnnounce(view.celebrate && focused ? title : null);
   return (
     <Card testID="first-run-checklist">
       <View style={styles.header}>

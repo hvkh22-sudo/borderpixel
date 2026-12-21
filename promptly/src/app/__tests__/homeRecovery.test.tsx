@@ -23,6 +23,7 @@ jest.mock('expo-router', () => {
   const React = jest.requireActual('react');
   return {
     router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
+    useIsFocused: () => true,
     useLocalSearchParams: () => ({}),
     // Focus runs once on mount; a reload here can only come from the deps changing.
     useFocusEffect: (cb: () => void | (() => void)) => React.useEffect(cb, [cb]),

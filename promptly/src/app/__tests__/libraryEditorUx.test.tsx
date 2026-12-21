@@ -23,6 +23,7 @@ jest.mock('expo-router', () => {
   const React = jest.requireActual('react');
   return {
     router: { push: (...a: unknown[]) => mockPush(...a), replace: (...a: unknown[]) => mockPush(...a), back: jest.fn() },
+    useIsFocused: () => true,
     useLocalSearchParams: () => mockParams,
     Redirect: () => null,
     // Mount is the first focus and unmount the last blur; blur() and refocus() cover a screen that

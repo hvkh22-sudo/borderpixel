@@ -2,7 +2,7 @@
  * @jest-environment node
  */
 /* First-take guidance: Home checklist, setup hint, take hint. Real SQLite repositories. */
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { INITIAL_FIRST_RUN, loadFirstRun, type FirstRunFlags } from '../../features/onboarding/firstRun';
 import { setAnalyticsSink, type AnalyticsEvent } from '../../services/analytics';
@@ -15,6 +15,8 @@ import { useAccess } from '../../state/access';
 let mockRepos: Awaited<ReturnType<typeof createRepos>>;
 const mockPush = jest.fn();
 const mockParams: Record<string, string> = {};
+// Home stays mounted (blurred) under the Take screen; tests flip this to model that.
+const mockFocused = { value: true };
 
 jest.mock('../../services/db', () => ({ getRepositories: () => Promise.resolve(mockRepos) }));
 // The real device support (as in the production build: burn-in off) unless a test overrides it.
@@ -57,6 +59,7 @@ jest.mock('expo-router', () => {
     router: { push: (...a: unknown[]) => mockPush(...a), replace: (...a: unknown[]) => mockPush(...a), back: jest.fn() },
     useLocalSearchParams: () => mockParams,
     useFocusEffect: (cb: () => void | (() => void)) => React.useEffect(cb, [cb]),
+    useIsFocused: () => mockFocused.value,
     Redirect: () => null,
     Stack: { Screen: () => null },
   };
@@ -71,6 +74,7 @@ beforeEach(async () => {
   mockRepos = await createRepos();
   mockPush.mockClear();
   for (const k of Object.keys(mockParams)) delete mockParams[k];
+  mockFocused.value = true;
   useSettings.getState().hydrate({ onboardingDone: true });
   useSpeakingRate.getState().reset();
   useFirstRun.getState().hydrate(INITIAL_FIRST_RUN);
@@ -179,6 +183,58 @@ describe('Home first-video checklist', () => {
     expect(firstRunSteps()).toEqual([]);
     useFirstRun.getState().complete('firstExport');
     expect(firstRunSteps()).toEqual(['exported']);
+  });
+
+  describe('celebration announcement (VoiceOver)', () => {
+    let said: jest.SpyInstance;
+    let os: string;
+    beforeEach(() => {
+      const { AccessibilityInfo, Platform } = require('react-native');
+      os = Platform.OS;
+      Platform.OS = 'ios';
+      said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+      // An earlier test's spy may still be installed: only this test's announcements count.
+      said.mockClear();
+    });
+    afterEach(() => {
+      said.mockRestore();
+      require('react-native').Platform.OS = os;
+    });
+
+    it('stays quiet while Home is blurred under the Take screen, then announces on return', async () => {
+      await mockRepos.scripts.create({ title: 'Launch', body: 'We are live.' });
+      const Home = require('../index').default;
+      // Re-renders Home the way a focus change does in the navigator.
+      let refocus = () => {};
+      const Harness = () => {
+        const [, setTick] = require('react').useState(0);
+        refocus = () => setTick((n: number) => n + 1);
+        return <Home />;
+      };
+      mockFocused.value = false;
+      await renderScreen(<Harness />);
+      await screen.findByLabelText('Step 2 of 3: Record, current step');
+      // The Take screen loads the first take while Home is still mounted underneath.
+      useFirstRun.getState().complete('firstTakeRecorded');
+      expect(await screen.findByText('Your first take is ready')).toBeTruthy();
+      await new Promise((res) => setTimeout(res, 20));
+      expect(said).not.toHaveBeenCalledWith('Your first take is ready');
+
+      // Back on Home: the card is in view, so the celebration is announced once.
+      mockFocused.value = true;
+      await act(async () => refocus());
+      await waitFor(() => expect(said).toHaveBeenCalledWith('Your first take is ready'));
+      expect(said.mock.calls.filter(([m]) => m === 'Your first take is ready')).toHaveLength(1);
+    });
+
+    it('announces right away when the first take is marked while Home is focused', async () => {
+      await mockRepos.scripts.create({ title: 'Launch', body: 'We are live.' });
+      const Home = require('../index').default;
+      await renderScreen(<Home />);
+      await screen.findByLabelText('Step 2 of 3: Record, current step');
+      useFirstRun.getState().complete('firstTakeRecorded');
+      await waitFor(() => expect(said).toHaveBeenCalledWith('Your first take is ready'));
+    });
   });
 
   it('Hide removes the checklist for good', async () => {
