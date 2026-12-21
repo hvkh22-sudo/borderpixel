@@ -695,7 +695,12 @@ export default function RecordScreen() {
               color="#fff"
               background="rgba(0,0,0,0.35)"
               disabled={isBusy(state.status)}
-              onPress={() => setPosition((p) => (p === 'front' ? 'back' : 'front'))}
+              onPress={() => {
+                // Saved at once, like the text size: Retake and the next visit open on this side too.
+                const next = position === 'front' ? 'back' : 'front';
+                setPosition(next);
+                useSettings.getState().setCamera({ position: next });
+              }}
             />
           </View>
 

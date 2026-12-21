@@ -216,11 +216,12 @@ jest.mock('react-native-vision-camera', () => {
     };
   };
   return {
-    Camera: (props: { isActive: boolean; onStarted?: () => void }) => {
+    Camera: (props: { isActive: boolean; device?: string; onStarted?: () => void }) => {
       mockCam.isActive.push(props.isActive);
       const onStarted = React.useRef(props.onStarted);
       React.useEffect(() => onStarted.current?.(), []);
-      return React.createElement(View, { testID: 'camera' });
+      // `device` is passed through so tests can read which side the screen opened.
+      return React.createElement(View, { testID: 'camera', device: props.device } as object);
     },
     useCameraPermission: () => usePerm('camera'),
     useMicrophonePermission: () => usePerm('mic'),
@@ -1198,6 +1199,24 @@ describe('Record: small UX fixes (B99)', () => {
     await fireEvent.press(screen.getByLabelText('Scroll slower'));
     screen.unmount();
     expect(useSettings.getState().prompter.wpm).toBe(140);
+  });
+
+  it('keeps the flipped camera side for the next take (Retake and reopening Record)', async () => {
+    expect(useSettings.getState().camera.position).toBe('front');
+    await openRecord('timed');
+    expect(screen.getByTestId('camera').props.device).toBe('front');
+    await press('record-flip');
+    expect(screen.getByTestId('camera').props.device).toBe('back');
+    expect(useSettings.getState().camera).toMatchObject({ position: 'back', orientation: 'portrait', resolution: '1080p', fps: 30 });
+    await screen.unmount();
+
+    const Record = require('../record/[id]').default;
+    await renderScreen(<Record />);
+    await screen.findByTestId('prompter');
+    expect(screen.getByTestId('camera').props.device).toBe('back');
+    await press('record-flip');
+    expect(screen.getByTestId('camera').props.device).toBe('front');
+    expect(useSettings.getState().camera.position).toBe('front');
   });
 });
 
