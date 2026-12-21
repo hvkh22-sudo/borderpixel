@@ -11,6 +11,7 @@ import {
   AppState,
   StyleSheet,
   TextInput,
+  type TextInputInstance,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -128,6 +129,9 @@ export default function Editor() {
   // Untitled (or auto-titled) scripts keep taking their title from the first line until the user edits the title.
   const autoTitle = useRef(false);
   const loadedOnce = useRef(false);
+  const bodyInput = useRef<TextInputInstance>(null);
+  /** The pending first-load focus of the body (a new blank script opens with the keyboard up). */
+  const focusFrame = useRef<number | null>(null);
   /** Last cursor/selection in the body, for inserting a pause mark there. */
   const selection = useRef<{ start: number; end: number } | null>(null);
   /** B113: how many takes this script has (the "Takes" chip opens them). */
@@ -255,6 +259,14 @@ export default function Editor() {
           latest.current = { title: s.title, body: s.body, dirty: false };
           setHistory(createHistory(s.body, Date.now()));
           setLoaded(true);
+          // `autoFocus` is read only when the input mounts, which is before this load, so a blank
+          // script focuses its body here, once, after the now-editable input has rendered.
+          if (s.body === "") {
+            focusFrame.current = requestAnimationFrame(() => {
+              focusFrame.current = null;
+              if (mounted.current) bodyInput.current?.focus();
+            });
+          }
         } catch (e) {
           logDiagnostic("storage", "editor_load_failed", e);
           // A failed refresh keeps the loaded text (and any pending edits) on screen.
@@ -353,6 +365,8 @@ export default function Editor() {
     return () => {
       sub.remove();
       mounted.current = false;
+      if (focusFrame.current !== null) cancelAnimationFrame(focusFrame.current);
+      focusFrame.current = null;
       if (saveTimer.current) clearTimeout(saveTimer.current);
       saveTimer.current = null;
       if (snapTimer.current) clearTimeout(snapTimer.current);
@@ -683,13 +697,13 @@ export default function Editor() {
       ) : null}
       {words > 0 && !compact ? <FitMeter seconds={spokenSec} /> : null}
       <TextInput
+        ref={bodyInput}
         maxFontSizeMultiplier={MAX_FONT_SCALE}
         testID="editor-body"
         value={body}
         onChangeText={onBody}
         onSelectionChange={(e) => (selection.current = e.nativeEvent.selection)}
         multiline
-        autoFocus={loaded && body.length === 0}
         placeholder={t("editor.bodyPlaceholder")}
         placeholderTextColor={colors.textMuted}
         style={[
