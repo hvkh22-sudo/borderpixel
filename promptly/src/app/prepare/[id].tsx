@@ -223,8 +223,10 @@ export default function Prepare() {
   }
 
   // An empty script (Create › Blank, then Back) reached from the Home checklist: there is nothing to
-  // read, so send the user to write it instead of recording under an empty prompter.
-  if (script && !script.body.trim()) {
+  // read, so send the user to write it instead of recording under an empty prompter. A script with
+  // no words (only emoji, symbols or `//` pauses) counts as empty: there is nothing to say, Timed
+  // mode would have nothing to time and the estimate would read 0:00.
+  if (script && scriptWords === 0) {
     return (
       <Screen>
         <Text center accessibilityLiveRegion="polite">

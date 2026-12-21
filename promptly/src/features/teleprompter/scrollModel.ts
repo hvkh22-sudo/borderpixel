@@ -328,6 +328,18 @@ export function pixelsPerSecond(contentHeight: number, wordCount: number, wpm: n
   return (pxPerWord * wpm) / 60;
 }
 
+/**
+ * Word count Timed mode scrolls by. A script with no words (only emoji, symbols, punctuation or `//`
+ * pauses) has a countWords of 0, which would make pixelsPerSecond 0: Play would do nothing and the
+ * end would never be reported. Prepare and the editor stop such a script before recording, but
+ * Record can still be reached directly (a link), so it is timed by its whitespace-separated pieces
+ * instead, at least one.
+ */
+export function timedWordCount(script: string, wordCount: number): number {
+  if (wordCount > 0) return wordCount;
+  return Math.max(1, script.split(/\s+/).filter(Boolean).length);
+}
+
 export const MIN_WPM = 60;
 export const MAX_WPM = 260;
 export const WPM_STEP = 10;

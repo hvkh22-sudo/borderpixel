@@ -48,6 +48,7 @@ import {
   scrollOffsetForChar,
   splitRenderChunks,
   timedStep,
+  timedWordCount,
 } from './scrollModel';
 
 /** A letter or digit: text a spoken word could match (punctuation and spaces are skipped). */
@@ -111,7 +112,8 @@ export const Teleprompter = forwardRef<TeleprompterHandle, Props>(function Telep
   const lastFrameTs = useSharedValue<number | null>(null);
 
   const topPad = viewport * settings.readingLine;
-  const wordCount = useMemo(() => countWords(script), [script]);
+  // Never 0 (a script of emoji or pause marks only), or Timed mode would not scroll at all.
+  const wordCount = useMemo(() => timedWordCount(script, countWords(script)), [script]);
   // Direction follows the script's content, not the UI language: the dominant script, so a
   // Hebrew script that opens with a Latin title still reads right-to-left (same rule as the editor).
   const direction = useMemo(() => majorityDirection(script), [script]);

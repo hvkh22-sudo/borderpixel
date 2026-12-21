@@ -573,7 +573,8 @@ export default function Editor() {
     router.push(path);
   };
   const startRecording = async () => {
-    if (!body.trim()) {
+    // No words (empty, or only emoji, symbols or `//` pauses): Prepare would only send the user back.
+    if (countWords(body) === 0) {
       notify(t("editor.emptyRecord"));
       return;
     }

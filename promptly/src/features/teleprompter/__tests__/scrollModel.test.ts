@@ -16,6 +16,7 @@ import {
   pixelsPerSecond,
   remapOffset,
   scrollOffsetForChar,
+  timedWordCount,
 } from '../scrollModel';
 import { markSpans } from '../marks';
 
@@ -61,6 +62,14 @@ describe('scrollModel', () => {
     // 120px for 6 words = 20px/word; 150 wpm = 2.5 words/s → 50 px/s
     expect(pixelsPerSecond(120, 6, 150)).toBe(50);
     expect(pixelsPerSecond(0, 6, 150)).toBe(0);
+  });
+
+  it('times a script with no words by its whitespace-separated pieces, so Timed mode still scrolls', () => {
+    expect(timedWordCount('One two three', 3)).toBe(3);
+    expect(timedWordCount('🎉🎉🎉\n👋❤️👨‍👩‍👧', 0)).toBe(2);
+    expect(timedWordCount('// // //', 0)).toBe(3);
+    expect(timedWordCount('   \n ', 0)).toBe(1);
+    expect(pixelsPerSecond(120, timedWordCount('🎉🎉🎉\n👋❤️👨‍👩‍👧', 0), 150)).toBeGreaterThan(0);
   });
 
   it('clamps WPM to supported steps', () => {

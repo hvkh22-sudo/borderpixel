@@ -51,6 +51,9 @@ const LAYOUT = (lh = LH) => [
 ];
 
 interface Opts {
+  script?: string;
+  /** Per-chunk layout reported after mount; defaults to LAYOUT() (the chunks of SHORT). */
+  layout?: ReturnType<typeof LAYOUT>;
   mode?: ScrollMode;
   playing?: boolean;
   settings?: Partial<PrompterSettings>;
@@ -96,7 +99,7 @@ async function mount(opts: Opts = {}) {
     <GestureHandlerRootView>
       <Teleprompter
         ref={ref}
-        script={SHORT}
+        script={o.script ?? SHORT}
         settings={{ ...DEFAULT_PROMPTER, ...o.settings }}
         mode={o.mode ?? 'manual'}
         playing={o.playing ?? false}
@@ -112,7 +115,7 @@ async function mount(opts: Opts = {}) {
   const viewport = screen.root!.queryAll((n) => typeof n.props.onLayout === 'function' && n.props.accessibilityRole === 'text')[0]!;
   const resize = (height: number) => act(async () => viewport.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 300, height } } }));
   await resize(VIEWPORT);
-  await reportLayout();
+  await reportLayout(opts.layout);
   return { ref, resize, rerender: (o: Opts) => act(async () => r.rerender(ui({ ...opts, ...o }))) };
 }
 
@@ -351,6 +354,25 @@ describe('Teleprompter timed mode', () => {
     expect(offset()).toBeCloseTo(160);
     expect(onEnd).toHaveBeenCalledTimes(1);
     await settle(200);
+    expect(onEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it('a script with no words (emoji only) still scrolls and reports the end', async () => {
+    // countWords is 0 here: Timed mode times such a script by its whitespace-separated pieces (4).
+    const script = '🎉🎉🎉 👋👋\n\n❤️ 👨‍👩‍👧';
+    const layout = [
+      { y: 0, lines: [{ text: '🎉🎉🎉 👋👋', y: 0, height: LH }] },
+      { y: LH, lines: [{ text: ' ', y: 0, height: LH }] },
+      { y: 2 * LH, lines: [{ text: '❤️ 👨‍👩‍👧', y: 0, height: LH }] },
+    ];
+    const onEnd = jest.fn();
+    // 120 px of content over 4 pieces at 120 wpm: 60 px/s, the end after about 2 s.
+    const { rerender } = await mount({ script, layout, mode: 'timed', playing: false, onEnd, settings: { wpm: 120 } });
+    await rerender({ playing: true });
+    await settle(500);
+    expect(offset()).toBeGreaterThan(0);
+    await settle(2000);
+    expect(offset()).toBeCloseTo(120);
     expect(onEnd).toHaveBeenCalledTimes(1);
   });
 
