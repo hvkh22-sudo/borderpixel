@@ -76,6 +76,7 @@ import { getRepositories } from '../../services/db';
 import { recordingFile } from '../../services/files';
 import { ensureSpeechPermission, speechPermissionDeniedKey } from '../../services/speechEngine';
 import { TranscriptionError, transcribeRecording } from '../../services/transcription';
+import { leaveGuardsOff } from '../../state/session';
 import { useSettings } from '../../state/settings';
 import type { Recording } from '../../storage/repositories';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -471,16 +472,18 @@ export default function CaptionsEditor() {
   }, [errorKey]);
 
   usePreventRemove(dirty, ({ repeat }) => {
+    const discard = () => {
+      setSaved(current);
+      repeat();
+    };
+    // Delete all is returning to Home: the take is gone, there is nothing left to save into.
+    if (leaveGuardsOff()) {
+      discard();
+      return;
+    }
     Alert.alert(t('captions.unsavedTitle'), undefined, [
       { text: t('common.cancel'), style: 'cancel' },
-      {
-        text: t('captions.discard'),
-        style: 'destructive',
-        onPress: () => {
-          setSaved(current);
-          repeat();
-        },
-      },
+      { text: t('captions.discard'), style: 'destructive', onPress: discard },
       {
         text: t('captions.save'),
         onPress: () =>

@@ -6,6 +6,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { FREE_ACCESS } from '../../features/monetization/entitlements';
 import { useAccess } from '../../state/access';
+import { useSession } from '../../state/session';
 import { useSettings } from '../../state/settings';
 import { createRepos, OK_BUTTON, renderScreen } from './testUtils';
 
@@ -1484,6 +1485,43 @@ describe('Captions editor: follow-ups (dirty state, cursors, timing panel, take 
     await fireEvent.press(screen.getByLabelText('End 0.1 seconds later'));
     expect(screen.getByText('End 0:04.0')).toBeTruthy();
     expect(screen.getByLabelText('End 0.1 seconds later').props.accessibilityState).toMatchObject({ disabled: true });
+  });
+
+  // Delete all returns to Home over this editor: the take is gone, so leaving is not held and
+  // nothing is saved into its row. Once Home clears the flag, unsaved edits are guarded again.
+  it('lets Delete all leave without asking or saving, and asks again once the flag is cleared', async () => {
+    const { Alert } = require('react-native');
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const saveCaptions = jest.spyOn(mockRepos.recordings, 'saveCaptions');
+    await openSaved([{ id: 'c1', startMs: 0, endMs: 1000, text: 'hello' }]);
+    await fireEvent.changeText(screen.getByDisplayValue('hello'), 'hello!');
+    expect(preventRemove()).toBe(true);
+    type Prevent = (o: { data: { action: unknown }; repeat: () => void }) => void;
+    const leave = async () => {
+      const repeat = jest.fn();
+      const callback = jest.mocked(require('expo-router/react-navigation').usePreventRemove).mock.calls.at(-1)?.[1] as Prevent;
+      await act(async () => callback({ data: { action: { type: 'POP_TO' } }, repeat }));
+      return repeat;
+    };
+    saveCaptions.mockClear();
+    try {
+      useSession.getState().markDataWiped();
+      const repeat = await leave();
+      expect(alert).not.toHaveBeenCalled();
+      expect(repeat).toHaveBeenCalledTimes(1);
+      expect(saveCaptions).not.toHaveBeenCalled();
+
+      useSession.getState().clearDataWiped();
+      await fireEvent.changeText(screen.getByDisplayValue('hello!'), 'hello again');
+      expect(preventRemove()).toBe(true);
+      const asked = await leave();
+      expect(alert).toHaveBeenCalledTimes(1);
+      expect(alert.mock.calls[0]?.[0]).toBe('Save your caption changes?');
+      expect(asked).not.toHaveBeenCalled();
+    } finally {
+      useSession.getState().clearDataWiped();
+      alert.mockRestore();
+    }
   });
 });
 

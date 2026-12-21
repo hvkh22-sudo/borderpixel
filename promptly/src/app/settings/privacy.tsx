@@ -136,6 +136,9 @@ export default function Privacy() {
           notify(t('privacy.deleted'));
           // Back to the Home under Settings, not a new Home on top: Back would otherwise show
           // Settings and the old Home, which can still list the deleted scripts.
+          // Editors lower in the stack must not hold the way back to save into the deleted rows:
+          // their leave guards read this flag, set before dismissTo asks them (Home clears it).
+          useSession.getState().markDataWiped();
           router.dismissTo('/');
         },
       },

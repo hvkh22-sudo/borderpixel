@@ -19,6 +19,16 @@ interface SessionStore {
    */
   scriptsVersion: number;
   scriptsChanged(): void;
+  /**
+   * Set by Settings > Privacy > Delete all right before it returns to Home. Expo Router asks every
+   * route that dismissTo removes, so an editor lower in the stack with unsaved changes (captions,
+   * script, take note) would otherwise hold the way back and offer to save into a row that was just
+   * deleted. Every leave guard (usePreventRemove) checks this first and lets its screen go without
+   * asking. Home clears it once it is focused again, so later edits are guarded as before.
+   */
+  dataWiped: boolean;
+  markDataWiped(): void;
+  clearDataWiped(): void;
 }
 
 export const useSession = create<SessionStore>((set) => ({
@@ -27,4 +37,10 @@ export const useSession = create<SessionStore>((set) => ({
   dismissRecovered: () => set({ recoveredTakeIds: [] }),
   scriptsVersion: 0,
   scriptsChanged: () => set((st) => ({ scriptsVersion: st.scriptsVersion + 1 })),
+  dataWiped: false,
+  markDataWiped: () => set({ dataWiped: true }),
+  clearDataWiped: () => set({ dataWiped: false }),
 }));
+
+/** True while Delete all is returning to Home: leave guards let their screens go without asking. */
+export const leaveGuardsOff = (): boolean => useSession.getState().dataWiped;

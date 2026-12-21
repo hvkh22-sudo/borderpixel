@@ -9,6 +9,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { Alert, type AlertButton } from 'react-native';
 
+import { useSession } from '../../state/session';
 import { createRepos, renderScreen } from './testUtils';
 
 let mockRepos: Awaited<ReturnType<typeof createRepos>>;
@@ -30,7 +31,10 @@ beforeEach(async () => {
   for (const k of Object.keys(mockParams)) delete mockParams[k];
 });
 
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => {
+  jest.restoreAllMocks();
+  useSession.getState().clearDataWiped();
+});
 
 const Editor = () => {
   const Screen = require('../scripts/[id]').default;
@@ -185,5 +189,39 @@ describe('Editor: leaving while the text is not saved', () => {
     await new Promise((r) => setImmediate(r));
     expect(update).toHaveBeenCalledTimes(2);
     expect((await mockRepos.scripts.get(s.id))?.body).toBe('Hello there');
+  });
+
+  // Delete all returns to Home over this editor: the script was just deleted, so leaving is not
+  // held and nothing is written on the way out (Home clears the flag, then Back asks again).
+  it('lets Delete all leave without asking or saving, and asks again once the flag is cleared', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const { input } = await openFailing();
+    const update = jest.spyOn(mockRepos.scripts, 'update').mockRejectedValue(new Error('SQLITE_FULL'));
+    await fireEvent.changeText(input, 'Hello there, creators');
+    await waitFor(() => expect(stats()).toMatch(/Not saved, retrying…/));
+    expect(blocking()).toBe(true);
+
+    useSession.getState().markDataWiped();
+    const calls = update.mock.calls.length;
+    const repeat = tryToLeave();
+    expect(alert).not.toHaveBeenCalled();
+    expect(repeat).toHaveBeenCalledTimes(1);
+    screen.unmount();
+    await new Promise((r) => setImmediate(r));
+    expect(update.mock.calls.length).toBe(calls);
+  });
+
+  it('still asks when the flag was cleared again (Home focused after Delete all)', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const { input } = await openFailing();
+    jest.spyOn(mockRepos.scripts, 'update').mockRejectedValue(new Error('SQLITE_FULL'));
+    await fireEvent.changeText(input, 'Hello there, creators');
+    await waitFor(() => expect(stats()).toMatch(/Not saved, retrying…/));
+    useSession.getState().markDataWiped();
+    useSession.getState().clearDataWiped();
+    const repeat = tryToLeave();
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert.mock.calls[0]?.[0]).toBe('Latest changes not saved');
+    expect(repeat).not.toHaveBeenCalled();
   });
 });

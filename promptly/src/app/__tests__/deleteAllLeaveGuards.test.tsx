@@ -1,0 +1,167 @@
+/**
+ * @jest-environment node
+ */
+/*
+ * "Delete all my data" with a captions editor holding unsaved edits lower in the stack, against
+ * Expo Router's real stack and its real usePreventRemove (the setup file mocks it for other screens).
+ * Stack: [index, captions/[id] (dirty), settings/index, settings/privacy], reachable from the editor
+ * through "Speech language". dismissTo('/') removes every route above Home, and Expo Router asks each
+ * removed route with a leave guard. Before the fix, the editor's guard blocked the pop and asked
+ * "Unsaved captions" over Privacy for a take that had just been deleted: Save wrote to a deleted
+ * row and Cancel left the stale screens in place.
+ */
+import { router, Stack } from 'expo-router';
+import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { Alert, Pressable, Text } from 'react-native';
+
+import { t } from '../../localization/i18n';
+import { useAccess } from '../../state/access';
+import { useSession } from '../../state/session';
+import { useSettings } from '../../state/settings';
+import { ThemeProvider } from '../../theme/ThemeProvider';
+import { createRepos } from './testUtils';
+
+let mockRepos: Awaited<ReturnType<typeof createRepos>>;
+
+jest.mock('expo-router/react-navigation', () => jest.requireActual('expo-router/react-navigation'));
+jest.mock('../../services/db', () => ({ getRepositories: () => Promise.resolve(mockRepos) }));
+jest.mock('../../services/files', () => ({
+  recordingFile: (name: string) => ({ uri: `file:///docs/${name}`, exists: true }),
+  deleteRecordingFile: jest.fn(),
+  wipeLocalFiles: () => 0,
+}));
+jest.mock('../../services/purchases', () => ({ purchasesAvailable: () => false, appUserId: async () => null }));
+jest.mock('../../features/recording/finalizeTake', () => ({
+  ...jest.requireActual('../../features/recording/finalizeTake'),
+  canRestoreAudio: () => false,
+}));
+jest.mock('expo-video', () => ({
+  useVideoPlayer: () => ({ currentTime: 0, duration: 10, play: jest.fn(), pause: jest.fn() }),
+  VideoView: () => null,
+}));
+jest.mock('expo', () => ({
+  ...jest.requireActual('expo'),
+  useEvent: (_p: unknown, _e: string, initial: unknown) => initial,
+}));
+jest.mock('expo-keep-awake', () => ({
+  activateKeepAwakeAsync: jest.fn(() => Promise.resolve()),
+  deactivateKeepAwake: jest.fn(() => Promise.resolve()),
+}));
+
+// Load (and, on a cold Jest cache, transform) the screens once, outside the tests' time budget.
+beforeAll(() => {
+  require('../index');
+  require('../captions/[id]');
+  require('../settings/privacy');
+}, 60_000);
+
+beforeEach(async () => {
+  mockRepos = await createRepos();
+  useSession.setState(useSession.getInitialState());
+  useAccess.setState({ loaded: true });
+  useSettings.getState().hydrate({ onboardingDone: true });
+});
+
+afterEach(() => jest.restoreAllMocks());
+
+function Layout() {
+  return (
+    <ThemeProvider>
+      <Stack />
+    </ThemeProvider>
+  );
+}
+
+function routes() {
+  return {
+    _layout: { default: Layout, unstable_settings: { initialRouteName: 'index' } },
+    // The real Home: it is what turns the leave guards back on once Delete all has reached it.
+    index: require('../index').default,
+    'captions/[id]': require('../captions/[id]').default,
+    'settings/index': () => (
+      <Pressable accessibilityRole="button" testID="open-privacy" onPress={() => router.push('/settings/privacy')}>
+        <Text>Settings</Text>
+      </Pressable>
+    ),
+    'settings/privacy': require('../settings/privacy').default,
+  };
+}
+
+type NavState = { routes: { name: string; state?: NavState }[] };
+/** Route names of the app's Stack (the router state wraps it in a '__root' route). */
+const stackRouteNames = (state: NavState | undefined) => state?.routes[0]?.state?.routes.map((r) => r.name);
+const alertTitles = (alert: jest.SpyInstance) => alert.mock.calls.map((c) => c[0] as string);
+const UNSAVED_CAPTIONS = t('captions.unsavedTitle');
+
+/** A take with saved captions, opened in the editor and edited (unsaved), then Settings › Privacy. */
+async function openDirtyCaptionsUnderPrivacy() {
+  const s = await mockRepos.scripts.create({ title: 'T', body: 'hello there' });
+  const take = await mockRepos.recordings.add({ scriptId: s.id, fileName: 'take.mp4', durationMs: 4000, width: null, height: null, status: 'ready' });
+  await mockRepos.recordings.saveCaptions(take.id, [{ id: 'c1', startMs: 0, endMs: 1000, text: 'hello' }], 'clean', 'lower');
+  const r = await renderRouter(routes(), { initialUrl: '/' });
+  await act(async () => router.push(`/captions/${take.id}`));
+  await fireEvent.changeText(await screen.findByDisplayValue('hello'), 'hello!');
+  // "Speech language" on the editor pushes Settings over it.
+  await act(async () => router.push('/settings'));
+  await fireEvent.press(screen.getByTestId('open-privacy'));
+  expect(stackRouteNames(r.getRouterState() as NavState | undefined)).toEqual(['index', 'captions/[id]', 'settings/index', 'settings/privacy']);
+  return { r, take };
+}
+
+async function confirmDeleteAll(alert: jest.SpyInstance) {
+  await fireEvent.press(screen.getByLabelText('Delete all my data'));
+  const buttons = alert.mock.calls.at(-1)![2] as { style?: string; onPress?: () => Promise<void> }[];
+  await act(async () => buttons.find((b) => b.style === 'destructive')!.onPress!());
+}
+
+it('returns to Home after Delete all without asking about unsaved captions of the deleted take', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const { r, take } = await openDirtyCaptionsUnderPrivacy();
+
+  const realDismissTo = router.dismissTo;
+  const wipedAtDismiss: boolean[] = [];
+  const dismissTo = jest.spyOn(router, 'dismissTo').mockImplementation((...args) => {
+    wipedAtDismiss.push(useSession.getState().dataWiped);
+    realDismissTo(...args);
+  });
+
+  await confirmDeleteAll(alert);
+
+  // Set before dismissTo asks the routes it removes, and cleared once Home is focused again.
+  expect(dismissTo).toHaveBeenCalledWith('/');
+  expect(wipedAtDismiss).toEqual([true]);
+  expect(useSession.getState().dataWiped).toBe(false);
+  expect(alertTitles(alert)).not.toContain(UNSAVED_CAPTIONS);
+  expect(alert).toHaveBeenLastCalledWith('All data deleted', undefined, [{ text: 'OK' }]);
+  expect(await mockRepos.recordings.get(take.id)).toBeNull();
+  expect(screen.getByTestId('home-create')).toBeTruthy();
+  expect(r.getPathname()).toBe('/');
+  expect(stackRouteNames(r.getRouterState() as NavState | undefined)).toEqual(['index']);
+});
+
+it('still asks about unsaved captions when the editor is left any other way', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const { r } = await openDirtyCaptionsUnderPrivacy();
+
+  await act(async () => router.dismissTo('/'));
+
+  expect(alertTitles(alert)).toEqual([UNSAVED_CAPTIONS]);
+  expect(stackRouteNames(r.getRouterState() as NavState | undefined)).toEqual(['index', 'captions/[id]', 'settings/index', 'settings/privacy']);
+});
+
+it('asks about unsaved captions again for edits made after Delete all reached Home', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await openDirtyCaptionsUnderPrivacy();
+  await confirmDeleteAll(alert);
+  expect(useSession.getState().dataWiped).toBe(false);
+
+  // A new take and captions, edited and left with Back.
+  const take = await mockRepos.recordings.add({ scriptId: null, fileName: 'new.mp4', durationMs: 4000, width: null, height: null, status: 'ready' });
+  await mockRepos.recordings.saveCaptions(take.id, [{ id: 'c1', startMs: 0, endMs: 1000, text: 'again' }], 'clean', 'lower');
+  await act(async () => router.push(`/captions/${take.id}`));
+  await fireEvent.changeText(await screen.findByDisplayValue('again'), 'again!');
+  alert.mockClear();
+  await act(async () => router.back());
+
+  expect(alertTitles(alert)).toEqual([UNSAVED_CAPTIONS]);
+});

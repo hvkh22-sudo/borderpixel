@@ -59,6 +59,10 @@ export default function Home() {
   const firstRunFlags = useFirstRun((s) => s.flags);
   const checklist = firstRunHydrated ? checklistView(firstRunFlags) : null;
   const focused = useIsFocused();
+  // Delete all is back on Home: every screen it removed has gone, so leave guards ask again.
+  useEffect(() => {
+    if (focused) useSession.getState().clearDataWiped();
+  }, [focused]);
   // Only scripts with text or a typed title count as "written": a blank one the editor is about to
   // discard (Create › Blank, then Back) may still be in this load, or left over from an earlier launch.
   const scriptCount = data?.scripts.filter(hasUserContent).length ?? 0;

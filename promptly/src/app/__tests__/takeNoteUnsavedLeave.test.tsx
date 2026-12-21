@@ -11,6 +11,7 @@ import { Alert, type AlertButton } from 'react-native';
 
 import { createRepos, renderScreen } from './testUtils';
 import { useAccess } from '../../state/access';
+import { useSession } from '../../state/session';
 import { useSettings } from '../../state/settings';
 
 let mockRepos: Awaited<ReturnType<typeof createRepos>>;
@@ -54,7 +55,10 @@ beforeEach(async () => {
   for (const k of Object.keys(mockParams)) delete mockParams[k];
 });
 
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => {
+  jest.restoreAllMocks();
+  useSession.getState().clearDataWiped();
+});
 
 type Prevent = (o: { data: { action: unknown }; repeat: () => void }) => void;
 const preventRemove = () => jest.mocked(require('expo-router/react-navigation').usePreventRemove);
@@ -162,5 +166,25 @@ describe('Take: leaving while the note is not saved', () => {
     const repeat = tryToLeave();
     expect(repeat).toHaveBeenCalledTimes(1);
     expect(alert.mock.calls.length).toBe(alerts);
+  });
+
+  // Delete all returns to Home over this screen: the take was just deleted, so leaving is not held
+  // and the note is not retried into its row.
+  it('lets Delete all leave without asking about the note or retrying it', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const { input } = await openTake();
+    const setNote = jest.spyOn(mockRepos.recordings, 'setNote').mockRejectedValue(new Error('SQLITE_FULL'));
+    await failNote(input);
+    expect(blocking()).toBe(true);
+
+    useSession.getState().markDataWiped();
+    const calls = setNote.mock.calls.length;
+    const repeat = tryToLeave();
+    expect(alert).not.toHaveBeenCalled();
+    expect(repeat).toHaveBeenCalledTimes(1);
+    screen.unmount();
+    await new Promise((res) => setImmediate(res));
+    expect(setNote.mock.calls.length).toBe(calls);
+    expect(mockDeleteFile).not.toHaveBeenCalled();
   });
 });

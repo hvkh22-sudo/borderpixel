@@ -58,7 +58,7 @@ import { getRepositories } from "../../services/db";
 import { logDiagnostic } from "../../services/diagnosticsLog";
 import { deriveTitle, FolderNameTakenError, type Folder } from "../../storage/repositories";
 import { useFirstRun } from "../../state/firstRun";
-import { useSession } from "../../state/session";
+import { leaveGuardsOff, useSession } from "../../state/session";
 import { useDurationWpm } from "../../state/speakingRate";
 import { useTheme } from "../../theme/ThemeProvider";
 import { MAX_FONT_SCALE, spacing, typography } from "../../theme/tokens";
@@ -405,21 +405,23 @@ export default function Editor() {
     return flush();
   };
   usePreventRemove(saveState === "failed", ({ repeat }) => {
+    const discard = () => {
+      // A fresh object, so a save still running that fails now leaves it clean (its catch only
+      // re-marks the edit it was writing) and nothing stores the discarded text on unmount.
+      latest.current = { ...latest.current, dirty: false };
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+      setSaveState("saved");
+      repeat();
+    };
+    // Delete all is returning to Home: the script is gone, there is nothing left to save into.
+    if (leaveGuardsOff()) {
+      discard();
+      return;
+    }
     Alert.alert(t("editor.unsavedLeaveTitle"), t("editor.unsavedLeaveBody"), [
       { text: t("common.cancel"), style: "cancel" },
-      {
-        text: t("captions.discard"),
-        style: "destructive",
-        onPress: () => {
-          // A fresh object, so a save still running that fails now leaves it clean (its catch only
-          // re-marks the edit it was writing) and nothing stores the discarded text on unmount.
-          latest.current = { ...latest.current, dirty: false };
-          if (saveTimer.current) clearTimeout(saveTimer.current);
-          saveTimer.current = null;
-          setSaveState("saved");
-          repeat();
-        },
-      },
+      { text: t("captions.discard"), style: "destructive", onPress: discard },
       {
         text: t("common.retry"),
         onPress: () =>

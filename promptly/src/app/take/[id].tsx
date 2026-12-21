@@ -33,6 +33,7 @@ import { logDiagnostic } from "../../services/diagnosticsLog";
 import { deleteRecordingFile, recordingFile } from "../../services/files";
 import { useAccess } from "../../state/access";
 import { useFirstRun } from "../../state/firstRun";
+import { leaveGuardsOff } from "../../state/session";
 import { useSettings } from "../../state/settings";
 import { radius, spacing } from "../../theme/tokens";
 import { recognizerSettled, useRecheckUntil } from "../../hooks/useRecheckUntil";
@@ -72,17 +73,19 @@ export default function Take() {
       repeat();
       return;
     }
+    const discard = () => {
+      noteGuard.current?.discard();
+      setNoteFailed(false);
+      repeat();
+    };
+    // Delete all is returning to Home: the take is gone, there is nothing left to save into.
+    if (leaveGuardsOff()) {
+      discard();
+      return;
+    }
     Alert.alert(t("editor.unsavedLeaveTitle"), t("editor.unsavedLeaveBody"), [
       { text: t("common.cancel"), style: "cancel" },
-      {
-        text: t("captions.discard"),
-        style: "destructive",
-        onPress: () => {
-          noteGuard.current?.discard();
-          setNoteFailed(false);
-          repeat();
-        },
-      },
+      { text: t("captions.discard"), style: "destructive", onPress: discard },
       {
         text: t("common.retry"),
         onPress: () =>
