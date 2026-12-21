@@ -178,6 +178,16 @@ export default function Editor() {
               s = await repos.scripts.get(id);
               if (!alive) return;
             }
+            // A take or a Studio version made while the screen was covered (Prepare, Studio, Takes)
+            // makes it a kept script, even if its text is cleared afterwards (bug hunt 2026-12-21).
+            if (emptyAtLoad.current) {
+              const [takes, versions] = await Promise.all([
+                repos.recordings.countForScript(id).catch(() => 1),
+                repos.scripts.listVersions(id).then((v) => v.length, () => 1),
+              ]);
+              if (takes > 0 || versions > 0) emptyAtLoad.current = false;
+              if (!alive) return;
+            }
             if (!s || latest.current.dirty) return;
             if (
               s.body === latest.current.body &&
@@ -301,7 +311,9 @@ export default function Editor() {
    * B100: a script that was empty when opened and is still empty with an automatic title (Create ›
    * Blank or Library +, then Back) is soft-deleted instead of leaving an empty "Untitled" row. Never
    * a script with any text or a typed title, nor an existing script the user emptied (on this visit
-   * or an earlier one), nor one that is starred, has takes or was filed into a folder. Restorable
+   * or an earlier one), nor one that is starred, has takes or Studio versions (checked again on each
+   * return to this screen), was filed into a folder, or had Prepare, Studio or Takes opened from this
+   * screen. Restorable
    * (`scripts.restore`), and restored if the user comes back to this screen. True when discarded.
    */
   const discardIfUntouchedEmpty = useCallback((): boolean => {
@@ -460,27 +472,28 @@ export default function Editor() {
   };
 
   const once = useSingleFlight();
+  /**
+   * Opens Prepare, Studio or Takes on top of this screen. From then on the script is never discarded
+   * as untouched (B100): a take or a Studio version may come of it, and clearing the text on the way
+   * back must not take those with it (bug hunt 2026-12-21).
+   */
+  const goForward = async (path: string) => {
+    await flush();
+    emptyAtLoad.current = false;
+    leavingForward.current = true;
+    router.push(path);
+  };
   const startRecording = async () => {
     if (!body.trim()) {
       Alert.alert(t("editor.emptyRecord"));
       return;
     }
-    await flush();
-    leavingForward.current = true;
-    router.push(`/prepare/${id}`);
+    await goForward(`/prepare/${id}`);
   };
   // Studio and Takes go through the same guard as Record: a double tap would push the screen twice,
   // and a Studio opened on the older text could later overwrite the newer draft.
-  const openStudio = async () => {
-    await flush();
-    leavingForward.current = true;
-    router.push(`/studio?scriptId=${id}`);
-  };
-  const openTakes = async () => {
-    await flush();
-    leavingForward.current = true;
-    router.push(`/takes?scriptId=${id}`);
-  };
+  const openStudio = () => goForward(`/studio?scriptId=${id}`);
+  const openTakes = () => goForward(`/takes?scriptId=${id}`);
 
   // Counted once per text, not on every render (each re-render of a long script re-read all of it).
   const words = useMemo(() => countWords(body), [body]);

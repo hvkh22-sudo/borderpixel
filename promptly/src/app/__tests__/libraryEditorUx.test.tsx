@@ -15,6 +15,8 @@ import { createRepos, renderScreen } from './testUtils';
 let mockRepos: Awaited<ReturnType<typeof createRepos>>;
 const mockPush = jest.fn();
 const mockParams: Record<string, string> = {};
+/** Focus effects of the mounted screens, so a test can blur and refocus one that stays mounted. */
+const mockFocus = { entries: new Set<{ cb: () => void | (() => void); cleanup?: void | (() => void) }>() };
 
 jest.mock('../../services/db', () => ({ getRepositories: () => Promise.resolve(mockRepos) }));
 jest.mock('expo-router', () => {
@@ -23,11 +25,33 @@ jest.mock('expo-router', () => {
     router: { push: (...a: unknown[]) => mockPush(...a), replace: (...a: unknown[]) => mockPush(...a), back: jest.fn() },
     useLocalSearchParams: () => mockParams,
     Redirect: () => null,
-    useFocusEffect: (cb: () => void | (() => void)) => React.useEffect(cb, [cb]),
+    // Mount is the first focus and unmount the last blur; blur() and refocus() cover a screen that
+    // stays mounted under another one (Prepare, Studio, Takes pushed on top of the editor).
+    useFocusEffect: (cb: () => void | (() => void)) =>
+      React.useEffect(() => {
+        const entry = { cb, cleanup: cb() };
+        mockFocus.entries.add(entry);
+        return () => {
+          mockFocus.entries.delete(entry);
+          const cleanup = entry.cleanup;
+          entry.cleanup = undefined;
+          if (cleanup) cleanup();
+        };
+      }, [cb]),
     // Render header buttons so they can be pressed like any other control.
     Stack: { Screen: ({ options }: { options?: { headerRight?: () => unknown } }) => options?.headerRight?.() ?? null },
   };
 });
+
+const blur = () =>
+  act(async () =>
+    mockFocus.entries.forEach((e) => {
+      const cleanup = e.cleanup;
+      e.cleanup = undefined;
+      if (cleanup) cleanup();
+    }),
+  );
+const refocus = () => act(async () => mockFocus.entries.forEach((e) => void (e.cleanup = e.cb())));
 
 let events: AnalyticsEvent[] = [];
 beforeEach(async () => {
@@ -316,6 +340,81 @@ describe('Untouched empty scripts (B100)', () => {
       const s = await mockRepos.scripts.create({ title: UNTITLED, body: '', folderId: folder.id });
       await openAndLeave(s.id);
       expect(remove).toHaveBeenCalledWith(s.id);
+    });
+  });
+
+  // Bug hunt 2026-12-21: emptyAtLoad was decided on the first load only. Create › Blank, type,
+  // Record (Prepare is pushed over the editor, which stays mounted), save a take, come Back, clear
+  // the text, Back: the script with a take was soft-deleted.
+  describe('a blank script that gained takes or went forward on this visit', () => {
+    const leaveForwardAndReturn = async (button: string, meanwhile: () => Promise<unknown>) => {
+      await fireEvent.press(screen.getByTestId(button));
+      await waitFor(() => expect(mockPush).toHaveBeenCalled());
+      await blur();
+      await meanwhile();
+      await refocus();
+      // The refocus re-reads the take count.
+      await act(() => new Promise((r) => setTimeout(r, 20)));
+    };
+
+    it('Blank, type, Record, a take saved, Back, text cleared, Back: the script is kept', async () => {
+      const remove = jest.spyOn(mockRepos.scripts, 'remove');
+      const s = await mockRepos.scripts.create({ title: UNTITLED, body: '' });
+      await openAndLeave(s.id, async (sc) => {
+        await fireEvent.changeText(sc.getByTestId('editor-body'), 'Hello there');
+        await leaveForwardAndReturn('editor-record', () =>
+          mockRepos.recordings.add({ scriptId: s.id, fileName: 'take.mp4', durationMs: 4000, width: null, height: null, status: 'ready' }),
+        );
+        expect(mockPush).toHaveBeenCalledWith(`/prepare/${s.id}`);
+        await fireEvent.changeText(sc.getByTestId('editor-body'), '');
+        await blur();
+      });
+      expect(remove).not.toHaveBeenCalled();
+      expect(await mockRepos.scripts.get(s.id)).not.toBeNull();
+      expect(await mockRepos.recordings.countForScript(s.id)).toBe(1);
+    });
+
+    it('a take found on refocus keeps it even without going forward from this editor', async () => {
+      const remove = jest.spyOn(mockRepos.scripts, 'remove');
+      const s = await mockRepos.scripts.create({ title: UNTITLED, body: '' });
+      await openAndLeave(s.id, async () => {
+        // Left untouched: discarded, then restored on the way back (B100). A take was saved meanwhile.
+        await blur();
+        await act(() => new Promise((r) => setTimeout(r, 20)));
+        await mockRepos.recordings.add({ scriptId: s.id, fileName: 'take.mp4', durationMs: 4000, width: null, height: null, status: 'ready' });
+        await refocus();
+        await act(() => new Promise((r) => setTimeout(r, 20)));
+        await blur();
+      });
+      expect(remove).toHaveBeenCalledTimes(1);
+      expect(await mockRepos.scripts.get(s.id)).not.toBeNull();
+    });
+
+    it('Record and back with no take, text cleared, Back: still kept (it went forward this visit)', async () => {
+      const remove = jest.spyOn(mockRepos.scripts, 'remove');
+      const s = await mockRepos.scripts.create({ title: UNTITLED, body: '' });
+      await openAndLeave(s.id, async (sc) => {
+        await fireEvent.changeText(sc.getByTestId('editor-body'), 'Hello there');
+        await leaveForwardAndReturn('editor-record', async () => {});
+        await fireEvent.changeText(sc.getByTestId('editor-body'), '');
+        await blur();
+      });
+      expect(remove).not.toHaveBeenCalled();
+      expect(await mockRepos.scripts.get(s.id)).not.toBeNull();
+    });
+
+    it('a truly untouched blank script still goes after a refocus with nothing new', async () => {
+      const remove = jest.spyOn(mockRepos.scripts, 'remove');
+      const s = await mockRepos.scripts.create({ title: UNTITLED, body: '' });
+      await openAndLeave(s.id, async () => {
+        await blur();
+        // Left and restored (B100), then back on the editor with nothing new: it goes again on Back.
+        await refocus();
+        await act(() => new Promise((r) => setTimeout(r, 20)));
+        await blur();
+      });
+      expect(remove).toHaveBeenCalledWith(s.id);
+      expect(await mockRepos.scripts.get(s.id)).toBeNull();
     });
   });
 
