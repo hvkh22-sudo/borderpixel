@@ -6,6 +6,7 @@ const mockCleanInbox = jest.fn(() => 0);
 const mockFiles = new Map<string, { text: string; size: number; bytes?: Uint8Array }>();
 const mockDeleted: string[] = [];
 const mockRead: string[] = [];
+const mockBytesRead: string[] = [];
 
 // iOS leaves the picker's own copy in tmp/<bundle-id>-Inbox: every import empties it.
 jest.mock('../files', () => ({ cleanImportInbox: () => mockCleanInbox() }));
@@ -21,10 +22,13 @@ jest.mock('expo-file-system', () => ({
     }
     async text() {
       mockRead.push(this.mockUri);
-      return mockFiles.get(this.mockUri)!.text;
+      const f = mockFiles.get(this.mockUri)!;
+      // Like the native read: lenient UTF-8 that keeps a BOM (Android).
+      return f.bytes ? new TextDecoder('utf-8', { ignoreBOM: true }).decode(f.bytes) : f.text;
     }
     async bytes() {
       mockRead.push(this.mockUri);
+      mockBytesRead.push(this.mockUri);
       const f = mockFiles.get(this.mockUri)!;
       return f.bytes ?? new TextEncoder().encode(f.text);
     }
@@ -39,6 +43,7 @@ beforeEach(() => {
   mockFiles.clear();
   mockDeleted.length = 0;
   mockRead.length = 0;
+  mockBytesRead.length = 0;
 });
 
 it('returns the text and deletes the picker’s cache copy (it holds every script in plain text)', async () => {
@@ -73,12 +78,20 @@ it.each([
   expect(mockDeleted).toEqual(['file:///cache/w.json']);
 });
 
-it('refuses a file that is not text (invalid UTF-8) as an invalid backup, and still deletes the copy', async () => {
-  const bytes = new Uint8Array([0x7b, 0xc3, 0x28, 0x7d]);
+it('refuses a UTF-16 file that cannot be decoded as an invalid backup, and still deletes the copy', async () => {
+  const bytes = new Uint8Array([0xff, 0xfe, 0x7b]); // a BOM and half a code unit
   mockFiles.set('file:///cache/bin.json', { text: '', size: bytes.length, bytes });
   mockPicker.mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///cache/bin.json', name: 'bin.json', size: bytes.length }] });
   await expect(pickBackupText()).rejects.toMatchObject({ code: 'invalid_json' });
   expect(mockDeleted).toEqual(['file:///cache/bin.json']);
+});
+
+it('keeps the native read for an ordinary UTF-8 backup (no byte decoding in JS)', async () => {
+  const bytes = new TextEncoder().encode('{"format":"x","t":"שלום"}');
+  mockFiles.set('file:///cache/u.json', { text: '', size: bytes.length, bytes });
+  mockPicker.mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///cache/u.json', name: 'u.json', size: bytes.length }] });
+  await expect(pickBackupText()).resolves.toBe('{"format":"x","t":"שלום"}');
+  expect(mockBytesRead).toEqual([]);
 });
 
 it('still returns the text when the Inbox clean-up throws', async () => {

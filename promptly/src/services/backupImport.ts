@@ -20,12 +20,15 @@ export async function pickBackupText(): Promise<string | null> {
   try {
     const size = typeof asset.size === 'number' ? asset.size : file.size;
     if (typeof size === 'number' && size > MAX_BACKUP_BYTES) throw new BackupError('too_large', String(size));
-    // Bytes, not text(): a backup re-saved by Windows Notepad or PowerShell can be UTF-16 with a
-    // BOM, which text() reads as UTF-8 garbage. decodeText handles UTF-8 (BOM optional) and UTF-16
-    // with a BOM, and refuses anything that is not valid text.
-    const text = decodeText(await file.bytes());
-    if (text === null) throw new BackupError('invalid_json', 'not text');
-    return text;
+    // The native read handles UTF-8 (a BOM is kept on Android and dropped here). A backup re-saved
+    // by Windows Notepad or PowerShell as UTF-16 with a BOM comes back as replacement characters
+    // and NULs: only then are the bytes decoded in JS (decodeText: UTF-16 with a BOM, or strict
+    // UTF-8), so an ordinary backup of up to MAX_BACKUP_BYTES keeps the fast native read.
+    const text = await file.text();
+    if (!looksMisdecoded(text)) return text.replace(/^\uFEFF/, '');
+    const decoded = decodeText(await file.bytes());
+    if (decoded === null) throw new BackupError('invalid_json', 'not text');
+    return decoded;
   } finally {
     try {
       file.delete(); // the picker's cache copy (it holds every script in plain text), not the user's file
@@ -38,4 +41,9 @@ export async function pickBackupText(): Promise<string | null> {
       // Best effort: "Delete all my data" retries it.
     }
   }
+}
+
+/** UTF-16 read as UTF-8: the BOM becomes replacement characters and ASCII gains NULs. */
+function looksMisdecoded(text: string): boolean {
+  return text.startsWith('\uFFFD') || text.slice(0, 64).includes('\u0000');
 }
