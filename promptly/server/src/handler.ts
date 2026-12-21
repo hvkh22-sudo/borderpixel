@@ -83,7 +83,14 @@ const ENTITLEMENT_RECHECK_MS = 30 * 1000;
 
 type CachedEntitlement = Entitlement & { fetchedAt?: number };
 
-async function resolveEntitlement(deps: Deps, userId: string, opts: { bypassCache?: boolean } = {}): Promise<{ e: Entitlement; fetchedAt: number }> {
+/** Thrown when a caller's per-address lookup budget refuses a RevenueCat lookup. */
+class LookupLimited extends Error {}
+
+async function resolveEntitlement(
+  deps: Deps,
+  userId: string,
+  opts: { bypassCache?: boolean; beforeLookup?: () => Promise<boolean> } = {},
+): Promise<{ e: Entitlement; fetchedAt: number }> {
   const now = deps.now();
   if (!opts.bypassCache) {
     const cached = await deps.store.cacheGet<CachedEntitlement>(`user:${userId}`, 'entitlement', now);
@@ -92,6 +99,8 @@ async function resolveEntitlement(deps: Deps, userId: string, opts: { bypassCach
       return { e, fetchedAt: fetchedAt ?? 0 };
     }
   }
+  // Only a real lookup is charged: a cached entitlement costs the caller nothing.
+  if (opts.beforeLookup && !(await opts.beforeLookup())) throw new LookupLimited();
   const e = await deps.entitlement(userId);
   const ttl = e.plan === 'free' ? FREE_ENTITLEMENT_TTL_MS : ENTITLEMENT_TTL_MS;
   await deps.store.cachePut<CachedEntitlement>(`user:${userId}`, 'entitlement', { ...e, fetchedAt: now }, now + ttl);
@@ -247,16 +256,17 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
 
   // Daily caps answer 'daily_limit' (lasts until the next UTC day); 'rate_limited' is the provider's
   // short-lived 429. Both are 429, so an older app still treats them as a rate limit.
-  // Each unknown user id costs a RevenueCat lookup: bounded per address on its own counter (like
-  // /v1/balance), so the free per-IP cap below never has to apply to paid users.
-  const lookupCheck = await deps.store.consume(ip, `l:${day}`, deps.config.ipPerDay * 5);
-  if (!lookupCheck.allowed) return json(429, { error: 'daily_limit' });
-
+  // Each RevenueCat lookup (an id whose entitlement is not cached) is bounded per address on its own
+  // counter (like /v1/balance), so the free per-IP cap below never has to apply to paid users. A cached
+  // entitlement costs no unit, so ids minted on a shared address cannot lock out a known subscriber.
   let ent: Entitlement;
   let entFetchedAt: number;
   try {
-    ({ e: ent, fetchedAt: entFetchedAt } = await resolveEntitlement(deps, userId));
-  } catch {
+    ({ e: ent, fetchedAt: entFetchedAt } = await resolveEntitlement(deps, userId, {
+      beforeLookup: async () => (await deps.store.consume(ip, `l:${day}`, deps.config.ipPerDay * 5)).allowed,
+    }));
+  } catch (err) {
+    if (err instanceof LookupLimited) return json(429, { error: 'daily_limit' });
     return json(503, { error: 'entitlement_unavailable' });
   }
   const scope = `user:${userId}`;

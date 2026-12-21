@@ -4,7 +4,7 @@ Cloudflare Worker, `POST /v1/studio`, `GET /v1/balance`, `POST /v1/integrity/cha
 
 Pipeline: validate (body ≤ 64 KB read with a byte cap — chunked bodies too; field limits, enums, language tag) →
 daily budget check (the whole day's budget can't fit this request's worst case: 503 `busy_today` before any daily
-unit or entitlement lookup is spent) → per-IP entitlement-lookup limit (5 × `IP_PER_DAY`; IPv6 keyed on its /64) →
+unit or entitlement lookup is spent) → per-IP entitlement-lookup limit (5 × `IP_PER_DAY`, charged only when the entitlement is not cached; IPv6 keyed on its /64) →
 entitlement (RevenueCat REST, cached 10 min) → free tier only: free-share check (the free share of the budget can't fit
 this request's worst case: 503 `busy_today` before the per-IP unit is spent), then the per-IP daily limit
 (`IP_PER_DAY`, default 40; paid ids can't be minted and are bounded by their quota, so a shared address such as CGNAT

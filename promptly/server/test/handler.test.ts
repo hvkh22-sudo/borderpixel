@@ -324,6 +324,22 @@ describe('handler', () => {
     expect(await s.deps.store.get(ipKey('1.2.3.4'), 'l:2026-10-20')).toBe(5);
   });
 
+  it('a cached entitlement costs no lookup unit, so spent lookups do not lock out a known subscriber', async () => {
+    // Minted ids on a shared address can spend the lookup counter; a subscriber whose entitlement is
+    // cached needs no lookup and must still get through.
+    const s = setup({ ent: { plan: 'subscription', creditPacks: 0 }, config: { ipPerDay: 1, proPerMonth: 100 } });
+    expect((await handle(req(IMPROVE), s.deps)).status).toBe(200);
+    expect(await s.deps.store.get(ipKey('1.2.3.4'), 'l:2026-10-20')).toBe(1);
+    await s.deps.store.add(ipKey('1.2.3.4'), 'l:2026-10-20', 4); // other ids spent the rest
+    for (let i = 0; i < 3; i++) expect((await handle(req(IMPROVE), s.deps)).status).toBe(200);
+    expect(s.entitlementCalls()).toBe(1);
+    expect(await s.deps.store.get(ipKey('1.2.3.4'), 'l:2026-10-20')).toBe(5);
+    // A new id still needs a lookup and is refused.
+    const r = await handle(req(IMPROVE, { 'x-app-user-id': '$RCAnonymousID:user0000000009' }), s.deps);
+    expect(r.status).toBe(429);
+    expect(await r.json()).toEqual({ error: 'daily_limit' });
+  });
+
   it('a free request after the free share is spent gets busy_today without spending the per-IP unit', async () => {
     const budget = (worstCase(IMPROVE) * 2.5) / 1e6; // free share 0.5 → room for one free reservation
     const s = setup({ config: { dailyBudgetUsd: budget, freePerMonth: 100, ipPerDay: 3 } });
