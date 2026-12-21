@@ -92,10 +92,24 @@ export const APP_ATTEST_INDEX_PREFIX = 'aakey_idx:';
 export const APP_ATTEST_INDEX_GRACE_MS = 30 * 24 * 60 * 60 * 1000;
 const indexKey = (keyId: string) => `${APP_ATTEST_INDEX_PREFIX}${keyId}`;
 
-/** Issues a single-use, short-lived server nonce scoped to the user (stored in the Durable Object). */
-export async function issueChallenge(ctx: Ctx, userId: string, day: string): Promise<{ challenge: string; expiresAt: number } | null> {
+/**
+ * Issues a single-use, short-lived server nonce scoped to the user (stored in the Durable Object).
+ * `beforeIssue` runs only after the per-user daily cap allowed the request (the caller's per-address
+ * cap), so a request the user's own cap refuses spends nothing else; when it refuses, the per-user
+ * unit is given back.
+ */
+export async function issueChallenge(
+  ctx: Ctx,
+  userId: string,
+  day: string,
+  opts: { beforeIssue?: () => Promise<boolean> } = {},
+): Promise<{ challenge: string; expiresAt: number } | null> {
   const rate = await ctx.store.consume(userScope(userId), `chal_issued:${day}`, ctx.integrity.config.challengesPerDay);
   if (!rate.allowed) return null;
+  if (opts.beforeIssue && !(await opts.beforeIssue())) {
+    await ctx.store.refund(userScope(userId), `chal_issued:${day}`).catch(() => {});
+    return null;
+  }
   const challenge = toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
   const expiresAt = ctx.now() + ctx.integrity.config.challengeTtlMs;
   await ctx.store.cachePut(userScope(userId), `chal:${challenge}`, 1, expiresAt);

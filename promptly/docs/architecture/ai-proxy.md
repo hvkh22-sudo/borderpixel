@@ -40,8 +40,15 @@ requests (Android). Code: `server/src/integrity.ts` (protocol + policy), `appAtt
 ### Endpoints (all require `x-app-user-id`)
 - `POST /v1/integrity/challenge` → `{challenge, expiresAt}`. 32 random bytes (base64url), stored in the
   user's Durable Object with a 5-minute TTL, **single use** (atomic take on verification), bound to the
-  user id that requested it. Max 300 per user per day. 404 when `INTEGRITY_MODE=off`.
+  user id that requested it. Max 60 per user per day (`chal_issued:`). 404 when `INTEGRITY_MODE=off`.
 - `POST /v1/integrity/attest` (iOS, once per install) body `{keyId, attestation, challenge}` → 200 / 400.
+- Per-IP limit on both (`i:`, 5 × `IP_PER_DAY`, 429 `rate_limited`; IPv6 keyed on its /64). For a challenge
+  it is spent only after the per-user daily cap allowed it (a request that cap refuses spends no `i:` unit;
+  a challenge the `i:` cap refuses gives the per-user unit back). Applied to free and unknown ids only:
+  an id whose cached entitlement is paying (subscription or lifetime) skips it, since paid ids cannot be
+  minted and are bounded by their per-user cap, so ids spending a shared address's budget (CGNAT, office
+  Wi-Fi) cannot cut a known subscriber off from signed requests. Only the entitlement cache is read on
+  these routes (no RevenueCat lookup): an id not cached counts as unknown and is capped.
 
 ### iOS — App Attest
 1. App: `generateKeyAsync()` once; key id kept in expo-secure-store. `attestKeyAsync(keyId, challenge)`

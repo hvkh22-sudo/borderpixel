@@ -160,6 +160,91 @@ describe('challenges', () => {
   });
 });
 
+describe('per-IP integrity cap (shared address)', () => {
+  const IP_SCOPE = 'ip:1.2.3.4';
+  const DAY = '2026-10-20';
+  const SUB = '$RCAnonymousID:subscriber000000';
+  const freeId = (i: number) => `$RCAnonymousID:free${String(i).padStart(12, '0')}`;
+  /** ipPerDay 1 → 5 per-IP integrity units a day. */
+  const smallIpBudget = (ctx: ReturnType<typeof setup>) => {
+    ctx.deps.config.ipPerDay = 1;
+  };
+  const cacheEntitlement = (ctx: ReturnType<typeof setup>, user: string, e: Entitlement) =>
+    ctx.store.cachePut(`user:${user}`, 'entitlement', { ...e, fetchedAt: NOW }, NOW + 10 * 60 * 1000);
+
+  it('lets a subscriber with a cached paying entitlement get challenges after free ids spent the address budget', async () => {
+    const ctx = setup({ mode: 'enforce' });
+    smallIpBudget(ctx);
+    // No RevenueCat lookup happens on this path: only the cached entitlement is read.
+    ctx.deps.entitlement = async () => {
+      throw new Error('no lookup expected');
+    };
+    for (let i = 0; i < 5; i++) await challenge(ctx.deps, freeId(i));
+    expect((await handle(post('/v1/integrity/challenge', '', {}, freeId(5)), ctx.deps)).status).toBe(429);
+
+    await cacheEntitlement(ctx, SUB, PRO);
+    await challenge(ctx.deps, SUB);
+    await challenge(ctx.deps, SUB);
+    await cacheEntitlement(ctx, '$RCAnonymousID:lifetime00000000', { plan: 'lifetime', creditPacks: 0 });
+    await challenge(ctx.deps, '$RCAnonymousID:lifetime00000000');
+    // The subscriber's challenges spent no per-IP unit.
+    expect(await ctx.store.get(IP_SCOPE, `i:${DAY}`)).toBe(5);
+  });
+
+  it('spends no per-IP unit on a challenge refused by the per-user cap', async () => {
+    const ctx = setup({ mode: 'enforce' });
+    smallIpBudget(ctx);
+    ctx.deps.integrity!.config.challengesPerDay = 2;
+    await challenge(ctx.deps);
+    await challenge(ctx.deps);
+    // One id looping past its own cap must not use up the address's budget.
+    for (let i = 0; i < 20; i++) {
+      const r = await handle(post('/v1/integrity/challenge', ''), ctx.deps);
+      expect(r.status).toBe(429);
+      expect(await r.json()).toEqual({ error: 'rate_limited' });
+    }
+    expect(await ctx.store.get(IP_SCOPE, `i:${DAY}`)).toBe(2);
+    await challenge(ctx.deps, freeId(1));
+  });
+
+  it('gives the per-user unit back when the per-IP cap refuses', async () => {
+    const ctx = setup({ mode: 'enforce' });
+    smallIpBudget(ctx);
+    for (let i = 0; i < 5; i++) await challenge(ctx.deps, freeId(i));
+    expect((await handle(post('/v1/integrity/challenge', ''), ctx.deps)).status).toBe(429);
+    expect(await ctx.store.get(`user:${USER}`, `chal_issued:${DAY}`)).toBe(0);
+  });
+
+  it('still caps free and unknown ids per address', async () => {
+    const ctx = setup({ mode: 'enforce', ent: PRO });
+    smallIpBudget(ctx);
+    // A cached free entitlement, and ids with no cached entitlement (unknown: even if RevenueCat
+    // would say paying, nothing is looked up here), all share the address budget.
+    await cacheEntitlement(ctx, freeId(0), FREE);
+    await challenge(ctx.deps, freeId(0));
+    for (let i = 1; i < 5; i++) await challenge(ctx.deps, freeId(i));
+    const refusedFree = await handle(post('/v1/integrity/challenge', '', {}, freeId(0)), ctx.deps);
+    expect(refusedFree.status).toBe(429);
+    expect(await refusedFree.json()).toEqual({ error: 'rate_limited' });
+    expect((await handle(post('/v1/integrity/challenge', '', {}, freeId(9)), ctx.deps)).status).toBe(429);
+    // Attestation is capped on the same budget.
+    const attest = await handle(post('/v1/integrity/attest', JSON.stringify({ keyId: 'k', attestation: 'a', challenge: 'c' }), {}, freeId(9)), ctx.deps);
+    expect(attest.status).toBe(429);
+    expect(await attest.json()).toEqual({ error: 'rate_limited' });
+  });
+
+  it('does not cap attestation for a cached paying entitlement', async () => {
+    const ctx = setup({ mode: 'enforce' });
+    smallIpBudget(ctx);
+    for (let i = 0; i < 5; i++) await challenge(ctx.deps, freeId(i));
+    await cacheEntitlement(ctx, SUB, PRO);
+    const attest = await handle(post('/v1/integrity/attest', JSON.stringify({ keyId: 'k', attestation: 'a', challenge: 'c' }), {}, SUB), ctx.deps);
+    // Past the address cap: the attestation itself is checked (and fails on this bogus input).
+    expect(attest.status).toBe(400);
+    expect(await attest.json()).toEqual({ error: 'attestation_failed' });
+  });
+});
+
 describe('iOS App Attest requests', () => {
   it('verifies an assertion over SHA256(body + challenge) and advances the counter', async () => {
     const ctx = setup({ mode: 'enforce' });

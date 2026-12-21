@@ -208,13 +208,25 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
 
   if (req.method === 'POST' && url.pathname.startsWith('/v1/integrity/')) {
     if (integrity.config.mode === 'off') return json(404, { error: 'integrity_disabled' });
-    const ipIntegrity = await deps.store.consume(ip, `i:${day}`, deps.config.ipPerDay * 5);
-    if (!ipIntegrity.allowed) return json(429, { error: 'rate_limited' });
+    // Per-address cap (5 × IP_PER_DAY) on integrity calls. Free ids can be minted at will, so free and
+    // unknown ids share it; an id whose cached entitlement is paying cannot be minted and is bounded by
+    // its own per-user challenge cap, so ids spending a shared address's budget (CGNAT, office Wi-Fi)
+    // must not cut a known subscriber off from signed requests. Only the cache is read: no RevenueCat
+    // lookup on this path (an id not cached counts as unknown).
+    const ipIntegrityAllowed = async () => {
+      const cached = await deps.store
+        .cacheGet<CachedEntitlement>(`user:${userId}`, 'entitlement', deps.now())
+        .catch(() => null);
+      if (cached && cached.plan !== 'free') return true;
+      return (await deps.store.consume(ip, `i:${day}`, deps.config.ipPerDay * 5)).allowed;
+    };
     if (url.pathname === '/v1/integrity/challenge') {
-      const c = await issueChallenge(ctx, userId, day);
+      // The per-address unit is spent only once the user's own daily cap allowed the challenge.
+      const c = await issueChallenge(ctx, userId, day, { beforeIssue: ipIntegrityAllowed });
       return c ? json(200, c) : json(429, { error: 'rate_limited' });
     }
     if (url.pathname === '/v1/integrity/attest') {
+      if (!(await ipIntegrityAllowed())) return json(429, { error: 'rate_limited' });
       const read = await readJson(req);
       if ('error' in read) return read.error;
       const b = read.body as { keyId?: unknown; attestation?: unknown; challenge?: unknown } | null;
