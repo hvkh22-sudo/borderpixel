@@ -189,7 +189,11 @@ describe('Editor paste when iOS denies clipboard access', () => {
   const DENIED =
     'Promptly couldn’t read the clipboard. Allow pasting from other apps in Settings, or long-press in a script’s text and tap Paste.';
   beforeEach(() => Object.defineProperty(Platform, 'OS', { value: 'ios', configurable: true }));
-  afterEach(() => Object.defineProperty(Platform, 'OS', { value: os, configurable: true }));
+  afterEach(() => {
+    Object.defineProperty(Platform, 'OS', { value: os, configurable: true });
+    // Paths that never ask (only spaces, Android) leave their queued answer behind: drop it.
+    jest.mocked(Clipboard.hasStringAsync).mockReset().mockImplementation(() => Promise.resolve(false));
+  });
   const openAndPaste = async (clip: string, hasString: boolean | Error) => {
     const s = await mockRepos.scripts.create({ title: 'Draft', body: 'Hello there' });
     mockParams.id = s.id;

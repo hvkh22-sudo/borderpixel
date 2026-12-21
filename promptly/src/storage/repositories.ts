@@ -107,7 +107,8 @@ export function foldForSearch(text: string): string {
     .normalize('NFKD')
     .replace(SEARCH_DIACRITICS, '')
     .normalize('NFC')
-    .replace(/[\u0640\u00AD\u200B-\u200D\u2060\uFEFF]/g, '')
+    // Variation selectors only pick a glyph style (emoji vs text heart), so '❤️' still finds '❤'.
+    .replace(/[\u0640\u00AD\u200B-\u200D\u2060\uFEFF\uFE00-\uFE0F]|[\u{E0100}-\u{E01EF}]/gu, '')
     .toLocaleLowerCase();
 }
 

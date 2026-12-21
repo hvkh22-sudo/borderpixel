@@ -293,6 +293,11 @@ describe('FolderRepository', () => {
     const cafe = await scripts.create({ title: 'Café opening', body: '' });
     expect((await scripts.list({ query: 'cafe' })).map((s) => s.id)).toEqual([cafe.id]);
     expect((await scripts.list({ query: 'CAFÉ' })).map((s) => s.id)).toEqual([cafe.id]);
+    // Variation selectors only pick emoji or text style: '❤️' and '❤' find each other.
+    const heart = await scripts.create({ title: 'I \u2764 this', body: '' });
+    expect((await scripts.list({ query: '\u2764\uFE0F' })).map((s) => s.id)).toEqual([heart.id]);
+    const emojiHeart = await scripts.create({ title: 'Love \u2764\uFE0F it', body: '' });
+    expect((await scripts.list({ query: 'love \u2764' })).map((s) => s.id)).toEqual([emojiHeart.id]);
   });
 
   it('matches apostrophe and quote variants in search (iOS Smart Punctuation, Hebrew geresh)', async () => {
