@@ -5,6 +5,7 @@
  * recovery, export cleanup and purchases finish after the first screen
  * (docs/architecture/performance.md).
  */
+import { reloadAppAsync } from 'expo';
 import { getLocales } from 'expo-localization';
 import { useEffect, useState } from 'react';
 import Constants from 'expo-constants';
@@ -16,7 +17,7 @@ import { loadFirstRun } from '../features/onboarding/firstRun';
 import { canonicalSpeechLocale } from '../features/settings/speechLocales';
 import { isRecordingActive, recoverOrphanRecordings } from '../features/recording/orphanRecovery';
 import { preferredUiLanguage, setLanguage } from '../localization/i18n';
-import { syncLayoutDirection } from '../localization/layoutDirection';
+import { localeIsRtl, syncLayoutDirectionOnMount } from '../localization/layoutDirection';
 import { setAnalyticsEnabled, setAnalyticsSink, track } from '../services/analytics';
 import { installAnalyticsTransport } from '../services/analyticsTransport';
 import { getRepositories } from '../services/db';
@@ -67,8 +68,17 @@ export function useBootstrap(): { ready: boolean; recovered: number } {
       const locales = getLocales();
       const locale = locales[0];
       setLanguage(preferredUiLanguage(locales.map((l) => l.languageCode)));
-      // Layout mirroring follows the UI language; a mismatch is fixed for the next launch.
-      if (syncLayoutDirection() && __DEV__) console.info('layout direction updated; restart the app to apply');
+      // Layout mirroring follows the UI language; a mismatch is fixed for the next launch, except
+      // after an Android language change remounted the root in this runtime: reload JS so its cached
+      // direction matches the native layout (otherwise the screen is half mirrored).
+      const direction = syncLayoutDirectionOnMount(localeIsRtl(locale));
+      if (direction === 'reload') {
+        void reloadAppAsync('layout direction changed').catch((e: unknown) =>
+          logDiagnostic('js', 'direction_reload_failed', e),
+        );
+      } else if (direction === 'next-launch' && __DEV__) {
+        console.info('layout direction updated; restart the app to apply');
+      }
       let repos: Awaited<ReturnType<typeof getRepositories>> | null = null;
       try {
         repos = await getRepositories();

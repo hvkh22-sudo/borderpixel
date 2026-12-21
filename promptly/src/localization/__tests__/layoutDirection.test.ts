@@ -1,7 +1,15 @@
 import { I18nManager } from 'react-native';
 
 import { setLanguage } from '../i18n';
-import { bidiIsolate, contentDirectionStyle, contentTextStyle, syncLayoutDirection, type DirectionManager } from '../layoutDirection';
+import {
+  bidiIsolate,
+  contentDirectionStyle,
+  contentTextStyle,
+  createLayoutDirectionSync,
+  localeIsRtl,
+  syncLayoutDirection,
+  type DirectionManager,
+} from '../layoutDirection';
 
 function manager(isRTL: boolean): DirectionManager & { allowRTL: jest.Mock; forceRTL: jest.Mock } {
   return { isRTL, allowRTL: jest.fn(), forceRTL: jest.fn() };
@@ -40,6 +48,123 @@ describe('syncLayoutDirection', () => {
     const m = manager(false);
     expect(syncLayoutDirection(m)).toBe(true);
     expect(m.forceRTL).toHaveBeenCalledWith(true);
+  });
+});
+
+describe('syncLayoutDirection with the device direction known', () => {
+  afterEach(() => setLanguage('en'));
+
+  it('does not persist a forced RTL when the device locale already lays out right to left', () => {
+    // Forced RTL outlives the language: after the phone goes back to English the layout would stay mirrored.
+    setLanguage('he');
+    const m = manager(false);
+    expect(syncLayoutDirection(m, true)).toBe(true);
+    expect(m.allowRTL).toHaveBeenCalledWith(true);
+    expect(m.forceRTL).toHaveBeenCalledWith(false);
+    expect(m.forceRTL).not.toHaveBeenCalledWith(true);
+  });
+
+  it('still forces RTL when the UI is Hebrew but the device\'s first language is left to right', () => {
+    setLanguage('he'); // e.g. device languages [ru, he]: no Russian UI, so Hebrew
+    const m = manager(false);
+    expect(syncLayoutDirection(m, false)).toBe(true);
+    expect(m.forceRTL).toHaveBeenCalledWith(true);
+  });
+
+  it('keeps the Persian device unmirrored (English UI on an RTL device)', () => {
+    setLanguage('fa');
+    const m = manager(true);
+    expect(syncLayoutDirection(m, true)).toBe(true);
+    expect(m.allowRTL).toHaveBeenCalledWith(false);
+    expect(m.forceRTL).toHaveBeenCalledWith(false);
+  });
+});
+
+describe('localeIsRtl', () => {
+  it('uses the text direction the device reports, else the language code', () => {
+    expect(localeIsRtl({ languageCode: 'en', textDirection: 'rtl' })).toBe(true);
+    expect(localeIsRtl({ languageCode: 'he', textDirection: 'ltr' })).toBe(false);
+    expect(localeIsRtl({ languageCode: 'he' })).toBe(true);
+    expect(localeIsRtl({ languageCode: 'iw' })).toBe(true); // legacy Android code for Hebrew
+    expect(localeIsRtl({ languageCode: 'fa', textDirection: null })).toBe(true);
+    expect(localeIsRtl({ languageCode: 'en' })).toBe(false);
+    expect(localeIsRtl(undefined)).toBe(false);
+  });
+});
+
+/**
+ * Android recreates MainActivity when the phone language changes and the root remounts in the same
+ * JS runtime: strings switch, but JS I18nManager.isRTL is a constant read at bundle load while the
+ * new native surface reads the direction afresh.
+ */
+describe('createLayoutDirectionSync (root mounts in one JS runtime)', () => {
+  afterEach(() => setLanguage('en'));
+
+  it('first mount (cold start): a mismatch is written for the next launch, no reload', () => {
+    setLanguage('fa');
+    const m = manager(true);
+    const sync = createLayoutDirectionSync(m);
+    expect(sync(true)).toBe('next-launch');
+    expect(m.allowRTL).toHaveBeenCalledWith(false);
+    expect(m.forceRTL).toHaveBeenCalledWith(false);
+  });
+
+  it('first mount with layout matching the UI: nothing to do', () => {
+    setLanguage('he');
+    const m = manager(true);
+    expect(createLayoutDirectionSync(m)(true)).toBe('unchanged');
+    expect(m.allowRTL).not.toHaveBeenCalled();
+    expect(m.forceRTL).not.toHaveBeenCalled();
+  });
+
+  it('remount after the phone switched English -> Hebrew: reloads, without persisting a forced RTL', () => {
+    const m = manager(false); // JS isRTL cached at bundle load (English)
+    const sync = createLayoutDirectionSync(m);
+    expect(sync(false)).toBe('unchanged');
+    setLanguage('he');
+    expect(sync(true)).toBe('reload');
+    expect(m.allowRTL).toHaveBeenLastCalledWith(true);
+    expect(m.forceRTL).toHaveBeenLastCalledWith(false);
+    expect(m.forceRTL).not.toHaveBeenCalledWith(true);
+  });
+
+  it('remount after the phone switched Hebrew -> English: reloads to an unmirrored layout', () => {
+    setLanguage('he');
+    const m = manager(true);
+    const sync = createLayoutDirectionSync(m);
+    expect(sync(true)).toBe('unchanged');
+    setLanguage('en');
+    expect(sync(false)).toBe('reload');
+    expect(m.allowRTL).toHaveBeenLastCalledWith(false);
+    expect(m.forceRTL).toHaveBeenLastCalledWith(false);
+  });
+
+  it('remount after the phone switched English -> Persian: the native layout mirrors, so reload to keep it LTR', () => {
+    const m = manager(false);
+    const sync = createLayoutDirectionSync(m);
+    expect(sync(false)).toBe('unchanged');
+    setLanguage('fa'); // no Persian UI: English text
+    expect(sync(true)).toBe('reload');
+    expect(m.allowRTL).toHaveBeenLastCalledWith(false);
+    expect(m.forceRTL).toHaveBeenLastCalledWith(false);
+  });
+
+  it('remount with no direction change (StrictMode double effect, or English -> German): no reload', () => {
+    const m = manager(false);
+    const sync = createLayoutDirectionSync(m);
+    expect(sync(false)).toBe('unchanged');
+    setLanguage('de');
+    expect(sync(false)).toBe('unchanged');
+    expect(sync(false)).toBe('unchanged');
+    expect(m.allowRTL).not.toHaveBeenCalled();
+  });
+
+  it('remount on the same RTL device keeps the cold-start mismatch for the next launch (no reload loop)', () => {
+    setLanguage('fa');
+    const m = manager(true);
+    const sync = createLayoutDirectionSync(m);
+    expect(sync(true)).toBe('next-launch');
+    expect(sync(true)).toBe('next-launch');
   });
 });
 

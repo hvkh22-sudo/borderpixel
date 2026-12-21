@@ -53,6 +53,11 @@ const mockState: {
   transport: null,
 };
 
+jest.mock('expo', () => ({
+  ...jest.requireActual('expo'),
+  reloadAppAsync: jest.fn(() => Promise.resolve()),
+}));
+
 jest.mock('../../services/db', () => ({
   getRepositories: () => mockState.repos,
 }));
@@ -185,6 +190,35 @@ describe('useBootstrap', () => {
       expect(currentLanguage()).toBe('he');
       // Speech still defaults to the first device locale: the user may speak Russian on camera.
       expect(useSettings.getState().speechLocale).toBe('ru-RU');
+    } finally {
+      spy.mockRestore();
+      setLanguage('en');
+    }
+  });
+
+  // Android recreates the activity when the phone language changes and remounts the root in the
+  // same JS runtime, whose I18nManager.isRTL was read at bundle load: a direction flip must reload JS.
+  it('reloads when a remount in the same runtime follows a language change that flips the direction', async () => {
+    const { reloadAppAsync } = require('expo') as { reloadAppAsync: jest.Mock };
+    const localization = require('expo-localization') as { getLocales: () => unknown };
+    const spy = jest.spyOn(localization, 'getLocales').mockReturnValue([{ languageCode: 'en', languageTag: 'en-US' }]);
+    try {
+      const first = await renderHook(() => useBootstrap());
+      await waitFor(() => expect(first.result.current.ready).toBe(true));
+      await first.unmount();
+      reloadAppAsync.mockClear(); // earlier tests in this runtime may have used another language
+
+      spy.mockReturnValue([{ languageCode: 'he', languageTag: 'he-IL' }]);
+      const second = await renderHook(() => useBootstrap());
+      await waitFor(() => expect(second.result.current.ready).toBe(true));
+      expect(currentLanguage()).toBe('he');
+      expect(reloadAppAsync).toHaveBeenCalledTimes(1);
+      await second.unmount();
+
+      // Same language again (or StrictMode's double effect): no further reload.
+      const third = await renderHook(() => useBootstrap());
+      await waitFor(() => expect(third.result.current.ready).toBe(true));
+      expect(reloadAppAsync).toHaveBeenCalledTimes(1);
     } finally {
       spy.mockRestore();
       setLanguage('en');

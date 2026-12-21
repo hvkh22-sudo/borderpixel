@@ -68,6 +68,11 @@ export function isRtl(): boolean {
   return RTL_LANGUAGES.has(activeLanguage);
 }
 
+/** Whether a language (any code a device reports, legacy "iw" included) is written right-to-left. */
+export function isRtlLanguage(languageCode: string): boolean {
+  return RTL_LANGUAGES.has(baseLanguage(languageCode));
+}
+
 type Join<K, P> = K extends string
   ? P extends string
     ? `${K}.${P}`
