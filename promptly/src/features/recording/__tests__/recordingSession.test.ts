@@ -546,3 +546,81 @@ describe('RecordingSession: Voice Follow fails mid-take', () => {
     expect(onVoiceFollowFailed).not.toHaveBeenCalled();
   });
 });
+
+describe('RecordingSession: storage, notices and durations at the end of a take', () => {
+  it('separate audio (Android Voice Follow): leaves room for the mux to write a second copy of the video', async () => {
+    const free = 2 * 1024 ** 3;
+    const h = setup({ free });
+    await startRecording(h, { scriptId: 's1', voiceFollow: fakeVoiceFollow(), separateAudio: true });
+    expect(h.deps.createRecorder.mock.calls[0]?.[0]?.maxFileSize).toBe(Math.floor((free - 150 * 1024 * 1024) / 2));
+  });
+
+  it.each([
+    ['an interruption', (s: RecordingSession) => s.interrupt()],
+    ['a camera error', (s: RecordingSession) => s.cameraError()],
+  ])('%s right after the user tapped Stop does not label the take interrupted', async (_label, interrupt) => {
+    const h = setup();
+    const rec = await startRecording(h);
+    const stopped = deferred<void>();
+    rec.stopImpl = () => stopped.promise;
+    void h.session.stop();
+    await flush();
+    interrupt(h.session);
+    await flush();
+    stopped.resolve();
+    rec.finish();
+    await flush();
+    expect(rec.stopCalls).toBe(1);
+    expect(h.deps.onTakeSaved).toHaveBeenCalledWith(expect.objectContaining({ notice: null }));
+  });
+
+  it('an interruption after a Stop queued while starting does not label the take interrupted', async () => {
+    const h = setup();
+    const p = h.session.start(manual);
+    await flush();
+    void h.session.stop();
+    h.session.interrupt();
+    h.rec().started.resolve();
+    await p;
+    await flush();
+    h.rec().finish();
+    await flush();
+    expect(h.deps.onTakeSaved).toHaveBeenCalledWith(expect.objectContaining({ notice: null }));
+  });
+
+  it('a take salvaged by the stop watchdog ends when Stop was tapped, not when the watchdog fired', async () => {
+    const h = setup();
+    const rec = await startRecording(h);
+    h.files.set(rec.filePath, 1_000);
+    h.tick(5_000);
+    await h.session.stop();
+    h.tick(15_000);
+    jest.advanceTimersByTime(15_000);
+    await flush();
+    expect(h.finalize).toHaveBeenCalledWith(expect.objectContaining({ durationMs: 5_000, status: 'recovered' }));
+    expect(h.deps.onTakeSaved).toHaveBeenCalledWith(expect.objectContaining({ durationMs: 5_000 }));
+  });
+
+  it('a take salvaged after stopRecording threw ends when Stop was tapped', async () => {
+    const h = setup();
+    const rec = await startRecording(h);
+    rec.stopImpl = () => Promise.reject(new Error('Not currently recording!'));
+    h.files.set(rec.filePath, 1_000);
+    h.tick(4_000);
+    await h.session.stop();
+    h.tick(3_000);
+    jest.advanceTimersByTime(3_000);
+    await flush();
+    expect(h.finalize).toHaveBeenCalledWith(expect.objectContaining({ durationMs: 4_000 }));
+  });
+
+  it('a recorder error mid-take (no Stop) still ends the take at the error', async () => {
+    const h = setup();
+    const rec = await startRecording(h);
+    h.files.set(rec.filePath, 1_000);
+    h.tick(7_000);
+    rec.onError?.(new Error('session interrupted'));
+    await flush();
+    expect(h.finalize).toHaveBeenCalledWith(expect.objectContaining({ durationMs: 7_000 }));
+  });
+});

@@ -132,10 +132,6 @@ export function estimateBytesPerSecond(bitRate = 17_000_000, audioBitRate = 128_
   return (bitRate + audioBitRate) / 8;
 }
 
-export function remainingRecordSeconds(freeBytes: number, bytesPerSecond = estimateBytesPerSecond()): number {
-  return Math.max(0, Math.floor((freeBytes - 100 * 1024 * 1024) / bytesPerSecond));
-}
-
 /** Bytes kept free for the OS, the database and the Android audio mux when a take hits the size limit. */
 export const RECORDING_HEADROOM_BYTES = 150 * 1024 * 1024;
 
@@ -143,9 +139,21 @@ export const RECORDING_HEADROOM_BYTES = 150 * 1024 * 1024;
  * File-size limit for a new recorder: the take finalizes normally (reason
  * 'max-file-size-reached') before the disk is full. `undefined` when free
  * space is unknown — iOS converts the limit with Int64(Double), which traps
- * on Infinity/NaN.
+ * on Infinity/NaN. `separateAudio` (Android Voice Follow): the audio mux
+ * writes a second copy of the video before the raw take is deleted, so the
+ * take may use only half of the space.
  */
-export function recorderMaxFileSize(freeBytes: number): number | undefined {
+export function recorderMaxFileSize(freeBytes: number, separateAudio = false): number | undefined {
   if (!Number.isFinite(freeBytes) || freeBytes <= 0) return undefined;
-  return Math.floor(Math.max(50 * 1024 * 1024, freeBytes - RECORDING_HEADROOM_BYTES));
+  const usable = freeBytes - RECORDING_HEADROOM_BYTES;
+  return Math.floor(Math.max(50 * 1024 * 1024, separateAudio ? usable / 2 : usable));
+}
+
+/** Seconds a new take can record before its size limit; 0 when start() would refuse it. */
+export function remainingRecordSeconds(
+  freeBytes: number,
+  { separateAudio = false, bytesPerSecond = estimateBytesPerSecond() }: { separateAudio?: boolean; bytesPerSecond?: number } = {},
+): number {
+  if (!(freeBytes >= MIN_FREE_BYTES_TO_RECORD)) return 0;
+  return Math.max(0, Math.floor((recorderMaxFileSize(freeBytes, separateAudio) ?? 0) / bytesPerSecond));
 }

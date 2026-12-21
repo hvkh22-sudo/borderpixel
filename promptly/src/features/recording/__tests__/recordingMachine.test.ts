@@ -1,5 +1,6 @@
 import {
   INITIAL_RECORDING_STATE,
+  MIN_FREE_BYTES_TO_RECORD,
   RecordingEvent,
   RecordingState,
   estimateBytesPerSecond,
@@ -104,12 +105,28 @@ describe('storage estimates', () => {
     expect(recorderMaxFileSize(1)).toBe(50 * 1024 * 1024);
   });
 
-  it('converts bit rates to bytes per second and keeps 100 MB aside', () => {
+  it('converts bit rates to bytes per second', () => {
     expect(estimateBytesPerSecond()).toBe((17_000_000 + 128_000) / 8);
     expect(estimateBytesPerSecond(8_000, 8_000)).toBe(2_000);
-    // 100 MB reserved, the rest at 1 MB/s.
-    expect(remainingRecordSeconds(100 * 1024 * 1024 + 30 * 1024 * 1024, 1024 * 1024)).toBe(30);
-    expect(remainingRecordSeconds(100 * 1024 * 1024 + 30 * 1024 * 1024 + 1, 1024 * 1024)).toBe(30);
+  });
+
+  it('estimates from the size limit the recorder gets, and 0 when a take would be refused', () => {
+    const MiB = 1024 * 1024;
+    // Below the reserve start() enforces, no take can start.
+    expect(remainingRecordSeconds(MIN_FREE_BYTES_TO_RECORD - 1, { bytesPerSecond: MiB })).toBe(0);
+    expect(remainingRecordSeconds(250 * MiB)).toBe(0);
+    // At 1 MB/s: the recorder's limit is free space minus the 150 MB headroom.
+    expect(remainingRecordSeconds(MIN_FREE_BYTES_TO_RECORD, { bytesPerSecond: MiB })).toBe(150);
+    expect(remainingRecordSeconds(400 * MiB + 1, { bytesPerSecond: MiB })).toBe(250);
+  });
+
+  it('separate audio (Android Voice Follow): halves the limit so the audio mux has room for a second copy', () => {
+    const MiB = 1024 * 1024;
+    expect(recorderMaxFileSize(1024 ** 3, true)).toBe(Math.floor((1024 ** 3 - 150 * MiB) / 2));
+    expect(recorderMaxFileSize(1024 ** 3, false)).toBe(1024 ** 3 - 150 * MiB);
+    expect(recorderMaxFileSize(Number.NaN, true)).toBeUndefined();
+    expect(remainingRecordSeconds(450 * MiB, { separateAudio: true, bytesPerSecond: MiB })).toBe(150);
+    expect(remainingRecordSeconds(MIN_FREE_BYTES_TO_RECORD - 1, { separateAudio: true, bytesPerSecond: MiB })).toBe(0);
   });
 });
 

@@ -1096,6 +1096,17 @@ describe('Record: failures and interruptions', () => {
     expect(mockRouter.replace).toHaveBeenCalledWith(`/take/${rows[0]!.id}?notice=interrupted`);
   });
 
+  it('low-storage banner: counts minutes from the recorder limit, halved for Android Voice Follow (audio mux)', async () => {
+    mockDisk.free = 320 * 1024 * 1024;
+    await openRecord();
+    expect(screen.getByText('About 1 minute of storage left')).toBeTruthy();
+    screen.unmount();
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await openRecord('voice');
+    expect(screen.queryByText(/minutes? of storage left/)).toBeNull();
+    expect(screen.getByTestId('record-low-storage-text').props.children).toBe('Your device is almost out of storage. Free up space to record.');
+  });
+
   it('keeps recording through an "inactive" app state (Control Center)', async () => {
     await openRecord();
     await startTake();
@@ -1107,7 +1118,9 @@ describe('Record: failures and interruptions', () => {
   it('blocks a take when storage is low', async () => {
     mockDisk.free = 200 * 1024 * 1024;
     await openRecord();
-    expect(screen.getByText('About 0 minutes of storage left')).toBeTruthy();
+    // The banner never promises minutes for a take that would be refused.
+    expect(screen.queryByText(/minutes? of storage left/)).toBeNull();
+    expect(screen.getByTestId('record-low-storage-text').props.children).toBe('Your device is almost out of storage. Free up space to record.');
     await press('record-button');
     expect(await screen.findByText('Your device is almost out of storage. Free up space to record.')).toBeTruthy();
     expect(mockCam.recorders).toHaveLength(0);

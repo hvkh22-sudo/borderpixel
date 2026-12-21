@@ -118,6 +118,8 @@ interface Take {
   startedAt: number | null;
   phase: Phase;
   stopRequested: boolean;
+  /** When the recorder was asked to stop: the take's end if it never reports finished. */
+  stopRequestedAt: number | null;
   notice: TakeNotice | null;
   /** Voice Follow failed during the take (reported once). */
   voiceFollowFailed: boolean;
@@ -239,6 +241,7 @@ export class RecordingSession {
       startedAt: null,
       phase: 'starting',
       stopRequested: false,
+      stopRequestedAt: null,
       notice: null,
       voiceFollowFailed: false,
       watchdog: null,
@@ -248,7 +251,7 @@ export class RecordingSession {
 
     let recorder: RecorderLike;
     try {
-      recorder = await this.deps.createRecorder({ filePath: take.plannedPath, maxFileSize: recorderMaxFileSize(free) });
+      recorder = await this.deps.createRecorder({ filePath: take.plannedPath, maxFileSize: recorderMaxFileSize(free, opts.separateAudio) });
     } catch (e) {
       this.deps.log?.('createRecorder failed', e);
       this.endTake(take);
@@ -296,7 +299,9 @@ export class RecordingSession {
   async stop(notice?: TakeNotice): Promise<void> {
     const take = this.take;
     if (!take || take.phase === 'settled') return;
-    if (notice && !take.notice) take.notice = notice;
+    // An interruption after the user's own Stop does not make the take an interrupted one.
+    const userStopped = take.phase === 'stopping' || take.stopRequested;
+    if (notice && !take.notice && !userStopped) take.notice = notice;
     if (take.phase === 'starting') {
       take.stopRequested = true;
       return;
@@ -336,6 +341,7 @@ export class RecordingSession {
   private async requestStop(take: Take): Promise<void> {
     if (take.phase !== 'recording' || !take.recorder) return;
     take.phase = 'stopping';
+    take.stopRequestedAt = this.deps.now();
     this.dispatch({ type: 'STOP' });
     try {
       await take.recorder.stopRecording();
@@ -384,7 +390,8 @@ export class RecordingSession {
   /** Recorder error or stop watchdog: register whatever reached the disk. */
   private async salvage(take: Take): Promise<void> {
     if (!this.settle(take)) return;
-    const finishedAt = this.deps.now();
+    // Watchdog or grace period: the recording ended at Stop, not when the timer fired.
+    const finishedAt = take.stopRequestedAt ?? this.deps.now();
     const path = take.recorder?.filePath || take.plannedPath;
     this.deps.onFailure?.('recorder_error');
     if (this.deps.fileSize(path) > 0) {

@@ -523,7 +523,8 @@ export default function RecordScreen() {
       );
   const canEditTextSize = script != null && !isBusy(state.status);
   const changeTextSize = (direction: 1 | -1) => useSettings.getState().setPrompter({ fontSize: stepFontSize(prompter.fontSize, direction) });
-  const lowStorageSec = remainingRecordSeconds(availableBytes());
+  // Same limit and reserve as the take itself; under a minute (or refused) says to free up space instead.
+  const lowStorageMin = Math.floor(remainingRecordSeconds(availableBytes(), { separateAudio }) / 60);
   // The file follows the screen orientation; nudge when it differs from the chosen frame.
   const rotateHint =
     !isBusy(state.status) && cameraSettings.orientation === 'landscape' && !landscape
@@ -706,10 +707,10 @@ export default function RecordScreen() {
                 />
               ) : null}
             </View>
-          ) : !recording && lowStorageSec < 300 ? (
+          ) : !recording && lowStorageMin < 5 ? (
             <View testID="record-low-storage" style={styles.scrim}>
               <Text testID="record-low-storage-text" variant="caption" color={palette.amber500} center>
-                {t('record.lowStorageSoon', { n: Math.max(0, Math.floor(lowStorageSec / 60)) })}
+                {lowStorageMin > 0 ? t('record.lowStorageSoon', { n: lowStorageMin }) : t('record.lowStorage')}
               </Text>
             </View>
           ) : null}
