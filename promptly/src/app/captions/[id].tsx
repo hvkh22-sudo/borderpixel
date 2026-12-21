@@ -167,6 +167,8 @@ export default function CaptionsEditor() {
   }, [id]);
 
   const generatingRef = useRef(false);
+  /** Captions finished while the app was in the background: saved once they are on screen. */
+  const saveWhenReadyRef = useRef(false);
   const generate = async () => {
     // One run at a time: two runs would share the single recognizer and its listeners.
     if (!uri || !rec || generatingRef.current) return;
@@ -211,6 +213,9 @@ export default function CaptionsEditor() {
       forgetCursors();
       setSaved(null);
       setPhase('ready');
+      // Finished in the background: no 'background' event is coming to save it, so it is saved on
+      // the next render (backgroundSave). Generate again already asked before replacing stored captions.
+      if (AppState.currentState === 'background') saveWhenReadyRef.current = true;
       // Once per Generate (later edits change the count but are not announced).
       announce(t('a11y.captionsReady', { n: generated.length }), 'all');
       track({ name: 'captions_generated', words: words.length, durationSec: Math.round((Date.now() - started) / 1000) });
@@ -298,10 +303,21 @@ export default function CaptionsEditor() {
   // Generated captions can take minutes and live only in this screen until saved: if the app goes to
   // the background (where the OS may close it), save them so the work is not lost.
   const backgroundSave = useRef<() => void>(() => {});
+  /** A background save is writing: a second 'background' event in the meantime does not write again. */
+  const backgroundSavingRef = useRef(false);
   useEffect(() => {
     backgroundSave.current = () => {
-      if (dirty && phase === 'ready') void persist();
+      if (!dirty || phase !== 'ready' || backgroundSavingRef.current) return;
+      backgroundSavingRef.current = true;
+      void persist().finally(() => {
+        backgroundSavingRef.current = false;
+      });
     };
+    // Runs only while mounted, so captions that finish after the screen closed are not saved.
+    if (saveWhenReadyRef.current && phase === 'ready') {
+      saveWhenReadyRef.current = false;
+      backgroundSave.current();
+    }
   });
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next) => {

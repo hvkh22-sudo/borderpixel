@@ -549,21 +549,22 @@ describe('Captions editor: small UX fixes (B99)', () => {
   });
 });
 
+/** Captures AppState listeners so a test can send the app to the background. */
+function captureAppState() {
+  const { AppState } = require('react-native');
+  const listeners: ((s: string) => void)[] = [];
+  const original = AppState.addEventListener;
+  AppState.addEventListener = (e: string, h: (s: string) => void) => {
+    if (e === 'change') listeners.push(h);
+    return { remove: () => {} };
+  };
+  return {
+    background: () => act(async () => listeners.forEach((l) => l('background'))),
+    restore: () => (AppState.addEventListener = original),
+  };
+}
+
 describe('Captions editor: Generate again over stored captions', () => {
-  /** Captures AppState listeners so a test can send the app to the background. */
-  function captureAppState() {
-    const { AppState } = require('react-native');
-    const listeners: ((s: string) => void)[] = [];
-    const original = AppState.addEventListener;
-    AppState.addEventListener = (e: string, h: (s: string) => void) => {
-      if (e === 'change') listeners.push(h);
-      return { remove: () => {} };
-    };
-    return {
-      background: () => act(async () => listeners.forEach((l) => l('background'))),
-      restore: () => (AppState.addEventListener = original),
-    };
-  }
   type Button = { text: string; style?: string; onPress?: () => void };
   const stored = [{ id: 'c1', startMs: 0, endMs: 1000, text: 'my hand-edited words' }];
   let appState: ReturnType<typeof captureAppState>;
@@ -628,6 +629,88 @@ describe('Captions editor: Generate again over stored captions', () => {
     await fireEvent.changeText(screen.getByDisplayValue('my hand-edited words'), 'edited again');
     await appState.background();
     await waitFor(async () => expect(await storedTexts(r.id)).toEqual(['edited again']));
+  });
+});
+
+describe('Captions editor: captions that finish while the app is in the background', () => {
+  let appState: ReturnType<typeof captureAppState>;
+  let originalState: unknown;
+  beforeEach(() => {
+    appState = captureAppState();
+    originalState = require('react-native').AppState.currentState;
+  });
+  afterEach(() => {
+    appState.restore();
+    require('react-native').AppState.currentState = originalState;
+  });
+
+  /** Generate with a recognizer that finishes only when the test says so. */
+  async function generateDeferred() {
+    const r = await setupTake();
+    let finish!: (v: typeof timedResult) => void;
+    mockTranscribe.mockImplementation(() => new Promise((resolve) => (finish = resolve)));
+    const realSave = mockRepos.recordings.saveCaptions.bind(mockRepos.recordings);
+    const saveCaptions = jest.spyOn(mockRepos.recordings, 'saveCaptions');
+    const Captions = require('../captions/[id]').default;
+    const view = await renderScreen(<Captions />);
+    await fireEvent.press(await screen.findByLabelText('Generate captions'));
+    await waitFor(() => expect(mockTranscribe).toHaveBeenCalledTimes(1));
+    return { r, saveCaptions, realSave, view, finish: (v: typeof timedResult) => act(async () => finish(v)) };
+  }
+  const goToBackground = async () => {
+    require('react-native').AppState.currentState = 'background';
+    await appState.background();
+  };
+
+  it('saves them once, though no background event comes after they are ready (the OS may close the app)', async () => {
+    const { r, saveCaptions, finish } = await generateDeferred();
+    await goToBackground(); // while still generating: nothing to save yet
+    await finish(timedResult);
+    await waitFor(async () => expect((await mockRepos.recordings.get(r.id))?.cues?.map((c) => c.text)).toEqual(['Write your script']));
+    await act(async () => {});
+    expect(saveCaptions).toHaveBeenCalledTimes(1);
+    expect((saveCaptions.mock.calls[0]![1] as { text: string }[]).map((c) => c.text)).toEqual(['Write your script']);
+    saveCaptions.mockRestore();
+  });
+
+  it('does not write them twice when a background event comes while that save is still writing', async () => {
+    const { r, saveCaptions, realSave, finish } = await generateDeferred();
+    await goToBackground();
+    let release!: () => void;
+    saveCaptions.mockImplementation(async (...a) => {
+      await new Promise<void>((resolve) => (release = resolve));
+      return realSave(...a);
+    });
+    await finish(timedResult);
+    await waitFor(() => expect(saveCaptions).toHaveBeenCalledTimes(1));
+    await appState.background();
+    await act(async () => release());
+    await waitFor(async () => expect((await mockRepos.recordings.get(r.id))?.cues?.length).toBeGreaterThan(0));
+    await appState.background();
+    await act(async () => {});
+    expect(saveCaptions).toHaveBeenCalledTimes(1);
+    saveCaptions.mockRestore();
+  });
+
+  it('does not save them by itself while the app is open', async () => {
+    const { r, saveCaptions, finish } = await generateDeferred();
+    require('react-native').AppState.currentState = 'active';
+    await finish(timedResult);
+    await screen.findByDisplayValue('Write your script');
+    await act(async () => {});
+    expect(saveCaptions).not.toHaveBeenCalled();
+    expect((await mockRepos.recordings.get(r.id))?.cues).toBeFalsy();
+    saveCaptions.mockRestore();
+  });
+
+  it('does not save them after the screen was closed', async () => {
+    const { saveCaptions, view, finish } = await generateDeferred();
+    await goToBackground();
+    await view.unmount();
+    await finish(timedResult);
+    await act(async () => {});
+    expect(saveCaptions).not.toHaveBeenCalled();
+    saveCaptions.mockRestore();
   });
 });
 
