@@ -123,7 +123,7 @@ function assertUniqueIds(rows: { id: string }[], what: string): void {
 }
 
 /**
- * Validates a backup file. Throws `BackupError` for anything that is not a
+ * Validates a backup file (a leading byte order mark is ignored). Throws `BackupError` for anything that is not a
  * well-formed backup of a supported version. A script pointing at a folder
  * missing from the file lands in "No folder"; versions of scripts missing from
  * the file are dropped (they cannot be shown without their script).
@@ -131,7 +131,8 @@ function assertUniqueIds(rows: { id: string }[], what: string): void {
 export function parseBackup(text: string): BackupData {
   let raw: unknown;
   try {
-    raw = JSON.parse(text);
+    // A file re-saved as "UTF-8 with BOM" (Windows Notepad, PowerShell) keeps the BOM in Android's text read.
+    raw = JSON.parse(text.replace(/^\uFEFF/, ''));
   } catch {
     throw new BackupError('invalid_json');
   }

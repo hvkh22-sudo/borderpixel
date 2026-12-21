@@ -1,7 +1,8 @@
-/** Lets the user pick a backup file and returns its text, or null if cancelled. */
+/** Lets the user pick a backup file and returns its decoded text, or null if cancelled. */
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 
+import { decodeText } from '../features/scripts/textImport';
 import { BackupError } from '../storage/backup';
 import { cleanImportInbox } from './files';
 
@@ -19,7 +20,12 @@ export async function pickBackupText(): Promise<string | null> {
   try {
     const size = typeof asset.size === 'number' ? asset.size : file.size;
     if (typeof size === 'number' && size > MAX_BACKUP_BYTES) throw new BackupError('too_large', String(size));
-    return await file.text();
+    // Bytes, not text(): a backup re-saved by Windows Notepad or PowerShell can be UTF-16 with a
+    // BOM, which text() reads as UTF-8 garbage. decodeText handles UTF-8 (BOM optional) and UTF-16
+    // with a BOM, and refuses anything that is not valid text.
+    const text = decodeText(await file.bytes());
+    if (text === null) throw new BackupError('invalid_json', 'not text');
+    return text;
   } finally {
     try {
       file.delete(); // the picker's cache copy (it holds every script in plain text), not the user's file

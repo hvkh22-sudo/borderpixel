@@ -165,6 +165,17 @@ describe('import merge', () => {
     expect(await collectBackup(target)).toEqual(await collectBackup(source));
   });
 
+  // Bug hunt: a backup re-saved as "UTF-8 with BOM" (Notepad, PowerShell) was refused as not a
+  // backup, because Android's text read keeps the BOM and JSON.parse rejects it.
+  it('imports a backup whose text starts with a byte order mark', async () => {
+    const { repos: source } = await seeded();
+    const text = '\uFEFF' + serializeBackup(await collectBackup(source), 1);
+    const target = await setup('t');
+    const result = await importBackup(target, text, fresh());
+    expect(result).toEqual({ scriptsAdded: 2, foldersAdded: 2, versionsAdded: 1, skippedScripts: 0 });
+    expect(await collectBackup(target)).toEqual(await collectBackup(source));
+  });
+
   // Bug hunt 2026-12-20: the writes were not in a transaction, so a failure part way left half an import.
   it('a failure part way stores nothing, and a retry then imports everything', async () => {
     const { repos: source } = await seeded();

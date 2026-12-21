@@ -3,7 +3,7 @@ import { MAX_BACKUP_BYTES, pickBackupText } from '../backupImport';
 
 const mockPicker = jest.fn();
 const mockCleanInbox = jest.fn(() => 0);
-const mockFiles = new Map<string, { text: string; size: number }>();
+const mockFiles = new Map<string, { text: string; size: number; bytes?: Uint8Array }>();
 const mockDeleted: string[] = [];
 const mockRead: string[] = [];
 
@@ -22,6 +22,11 @@ jest.mock('expo-file-system', () => ({
     async text() {
       mockRead.push(this.mockUri);
       return mockFiles.get(this.mockUri)!.text;
+    }
+    async bytes() {
+      mockRead.push(this.mockUri);
+      const f = mockFiles.get(this.mockUri)!;
+      return f.bytes ?? new TextEncoder().encode(f.text);
     }
     delete() {
       mockDeleted.push(this.mockUri);
@@ -42,6 +47,38 @@ it('returns the text and deletes the picker’s cache copy (it holds every scrip
   await expect(pickBackupText()).resolves.toBe('{"format":"x"}');
   expect(mockDeleted).toEqual(['file:///cache/b.json']);
   expect(mockCleanInbox).toHaveBeenCalledTimes(1);
+});
+
+function utf16(text: string, littleEndian: boolean): Uint8Array {
+  const out = new Uint8Array(2 + text.length * 2);
+  out.set(littleEndian ? [0xff, 0xfe] : [0xfe, 0xff]);
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    out[2 + i * 2] = littleEndian ? c & 0xff : c >> 8;
+    out[3 + i * 2] = littleEndian ? c >> 8 : c & 0xff;
+  }
+  return out;
+}
+
+// Bug hunt: a backup re-saved by Windows Notepad or PowerShell (UTF-8 with BOM, or UTF-16 with a
+// BOM) was refused as not a backup.
+it.each([
+  ['UTF-8 with BOM', new Uint8Array([0xef, 0xbb, 0xbf, ...new TextEncoder().encode('{"format":"x","t":"שלום"}')])],
+  ['UTF-16 LE with BOM', utf16('{"format":"x","t":"שלום"}', true)],
+  ['UTF-16 BE with BOM', utf16('{"format":"x","t":"שלום"}', false)],
+])('decodes a backup saved as %s', async (_name, bytes) => {
+  mockFiles.set('file:///cache/w.json', { text: '', size: bytes.length, bytes });
+  mockPicker.mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///cache/w.json', name: 'w.json', size: bytes.length }] });
+  await expect(pickBackupText()).resolves.toBe('{"format":"x","t":"שלום"}');
+  expect(mockDeleted).toEqual(['file:///cache/w.json']);
+});
+
+it('refuses a file that is not text (invalid UTF-8) as an invalid backup, and still deletes the copy', async () => {
+  const bytes = new Uint8Array([0x7b, 0xc3, 0x28, 0x7d]);
+  mockFiles.set('file:///cache/bin.json', { text: '', size: bytes.length, bytes });
+  mockPicker.mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///cache/bin.json', name: 'bin.json', size: bytes.length }] });
+  await expect(pickBackupText()).rejects.toMatchObject({ code: 'invalid_json' });
+  expect(mockDeleted).toEqual(['file:///cache/bin.json']);
 });
 
 it('still returns the text when the Inbox clean-up throws', async () => {
