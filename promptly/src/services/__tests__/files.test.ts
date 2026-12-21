@@ -25,6 +25,12 @@ const mockInfoThrows = new Set<string>();
 const mockDeleteThrows = new Set<string>();
 const mockCopy: { size: number | null } = { size: null }; // null = copy keeps the source size
 const mockDisk: { free: number | null | undefined | (() => number) } = { free: 0 };
+// The local PromptlyMedia module: null = not in this build; the iOS function may be absent (Android, old build).
+const mockNative: { module: { availableCapacityForImportantUsage?: () => unknown } | null } = { module: null };
+
+jest.mock('expo', () => ({
+  requireOptionalNativeModule: (name: string) => (name === 'PromptlyMedia' ? mockNative.module : null),
+}));
 
 jest.mock('expo-file-system', () => {
   const join = (base: string, name: string) => `${base.replace(/\/$/, '')}/${name}`;
@@ -87,6 +93,7 @@ beforeEach(() => {
   mockDeleteThrows.clear();
   mockCopy.size = null;
   mockDisk.free = 0;
+  mockNative.module = null;
 });
 
 test('isInsideRecordings covers the folder and everything under it, with or without the file:// scheme', () => {
@@ -331,4 +338,53 @@ test('availableBytes passes a real free-space number through, including 0', () =
   expect(availableBytes()).toBe(5_000_000_000);
   mockDisk.free = 0;
   expect(availableBytes()).toBe(0);
+});
+
+// iOS: availableDiskSpace is systemFreeSize, which leaves out purgeable space; the native
+// "important usage" capacity is what iOS offers a user-started recording, so it wins when known.
+describe('availableBytes prefers the native important-usage capacity', () => {
+  beforeEach(() => {
+    mockDisk.free = 1_000;
+  });
+
+  test('uses the native value over availableDiskSpace, including 0', () => {
+    mockNative.module = { availableCapacityForImportantUsage: () => 9_000_000_000 };
+    expect(availableBytes()).toBe(9_000_000_000);
+    mockNative.module = { availableCapacityForImportantUsage: () => 0 };
+    expect(availableBytes()).toBe(0);
+  });
+
+  test('falls back to availableDiskSpace when the module or the function is missing', () => {
+    mockNative.module = null;
+    expect(availableBytes()).toBe(1_000);
+    mockNative.module = {};
+    expect(availableBytes()).toBe(1_000);
+  });
+
+  test.each([
+    ['null', null],
+    ['undefined', undefined],
+    ['NaN', Number.NaN],
+    ['Infinity', Number.POSITIVE_INFINITY],
+    ['negative', -1],
+    ['a string', '5000'],
+  ])('falls back to availableDiskSpace when the native value is %s', (_label, value) => {
+    mockNative.module = { availableCapacityForImportantUsage: () => value };
+    expect(availableBytes()).toBe(1_000);
+  });
+
+  test('falls back to availableDiskSpace when the native call throws', () => {
+    mockNative.module = {
+      availableCapacityForImportantUsage: () => {
+        throw new Error('native failure');
+      },
+    };
+    expect(availableBytes()).toBe(1_000);
+  });
+
+  test('both unknown still reads as Infinity', () => {
+    mockNative.module = { availableCapacityForImportantUsage: () => null };
+    mockDisk.free = null;
+    expect(availableBytes()).toBe(Number.POSITIVE_INFINITY);
+  });
 });

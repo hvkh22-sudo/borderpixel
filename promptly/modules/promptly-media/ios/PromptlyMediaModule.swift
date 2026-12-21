@@ -91,6 +91,16 @@ public final class PromptlyMediaModule: Module {
       return ports.contains { bluetooth.contains($0.portType) }
     }
 
+    // Free space for a user-started recording. expo-file-system's availableDiskSpace is systemFreeSize,
+    // which leaves out purgeable space the OS frees on demand. nil when the query fails.
+    Function("availableCapacityForImportantUsage") { () -> Double? in
+      guard let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first,
+        let values = try? documents.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]),
+        let bytes = values.volumeAvailableCapacityForImportantUsage
+      else { return nil }
+      return Double(bytes)
+    }
+
     Function("supportsOnDeviceSpeech") { (locale: String) -> Bool in
       guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: locale)) else { return false }
       return recognizer.supportsOnDeviceRecognition

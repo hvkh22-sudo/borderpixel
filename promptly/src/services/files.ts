@@ -3,7 +3,10 @@
  * documents directory (never the cache, which the OS may purge). Exports are
  * temporary and live in the cache.
  */
+import { requireOptionalNativeModule } from 'expo';
 import { Directory, File, Paths } from 'expo-file-system';
+
+import type { PromptlyMediaNativeModule } from '../../modules/promptly-media';
 
 export function recordingsDir(): Directory {
   const dir = new Directory(Paths.document, 'recordings');
@@ -76,15 +79,37 @@ export function toFileUri(path: string): string {
   return path.startsWith('file://') ? path : `file://${path}`;
 }
 
+const isByteCount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+
 /**
- * Free bytes on the app's volume, or Infinity when unknown. iOS types availableDiskSpace as
- * Int64? and returns nil (null here) when the query fails; callers compare the result with
- * numbers, so anything but a finite non-negative number must read as unknown, not as 0.
+ * iOS: the volume's capacity for important (user-started) work, from the local PromptlyMedia module,
+ * or null when unknown (Android, builds older than the function, a failed query). Looked up here,
+ * not through nativeMedia.ts, which imports this file.
+ */
+function importantUsageBytes(): number | null {
+  try {
+    const m = requireOptionalNativeModule<PromptlyMediaNativeModule>('PromptlyMedia');
+    if (!m || typeof m.availableCapacityForImportantUsage !== 'function') return null;
+    const v: unknown = m.availableCapacityForImportantUsage();
+    return isByteCount(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Free bytes on the app's volume, or Infinity when unknown. On iOS, availableDiskSpace is
+ * systemFreeSize, which leaves out purgeable space the OS frees on demand, so it can read far below
+ * what a recording may use; the native important-usage capacity is preferred when known. iOS types
+ * availableDiskSpace as Int64? and returns nil (null here) when the query fails; callers compare the
+ * result with numbers, so anything but a finite non-negative number must read as unknown, not as 0.
  */
 export function availableBytes(): number {
+  const important = importantUsageBytes();
+  if (important != null) return important;
   try {
     const v: unknown = Paths.availableDiskSpace;
-    return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : Number.POSITIVE_INFINITY;
+    return isByteCount(v) ? v : Number.POSITIVE_INFINITY;
   } catch {
     return Number.POSITIVE_INFINITY;
   }

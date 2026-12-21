@@ -102,6 +102,12 @@ export interface PromptlyMediaNativeModule {
    * Android: any connected Bluetooth audio device). Read-only. Absent in builds older than this API.
    */
   bluetoothAudioConnected?(): boolean;
+  /**
+   * iOS: bytes available on the documents volume for important usage
+   * (`volumeAvailableCapacityForImportantUsage`, which counts purgeable space the OS frees on demand),
+   * or null when the query fails. Absent on Android and in builds older than this API.
+   */
+  availableCapacityForImportantUsage?(): number | null;
   /** iOS: true on the Simulator. Absent on Android and in builds older than this constant. */
   readonly isSimulator?: boolean;
   addListener(event: 'onProgress', cb: (e: ProgressEvent) => void): { remove(): void };
