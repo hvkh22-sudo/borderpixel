@@ -110,6 +110,42 @@ describe('backup format', () => {
     expect(data.versions).toEqual([]);
   });
 
+  // Bug hunt 2026-12-21: one row dated ahead (device clock set forward) rejected the whole file.
+  it('imports future-dated rows, clamping their times to now', async () => {
+    const now = Date.now();
+    const future = now + 3 * 24 * 60 * 60 * 1000;
+    const text = JSON.stringify({
+      format: BACKUP_FORMAT,
+      version: 1,
+      exportedAt: future,
+      folders: [{ id: 'f', name: 'Ahead', createdAt: future, sortOrder: 0 }],
+      scripts: [
+        { id: 'a', title: 'Ahead', body: 'x', favorite: false, createdAt: future, updatedAt: future, lastOpenedAt: future, folderId: 'f' },
+        { id: 'b', title: 'Normal', body: 'y', favorite: false, createdAt: 1, updatedAt: 2, lastOpenedAt: null, folderId: null },
+      ],
+      versions: [{ id: 'v', scriptId: 'a', body: 'old', source: 'manual', createdAt: future }],
+    });
+    const data = parseBackup(text);
+    const a = data.scripts.find((s) => s.id === 'a')!;
+    for (const t of [a.createdAt, a.updatedAt, a.lastOpenedAt!, data.folders[0]!.createdAt, data.versions[0]!.createdAt]) {
+      expect(t).toBeGreaterThanOrEqual(now);
+      expect(t).toBeLessThan(future);
+    }
+    expect(data.scripts.find((s) => s.id === 'b')).toMatchObject({ createdAt: 1, updatedAt: 2 });
+
+    const target = await setup('t');
+    const result = await importBackup(target, text, fresh());
+    expect(result).toEqual({ scriptsAdded: 2, foldersAdded: 1, versionsAdded: 1, skippedScripts: 0 });
+  });
+
+  it('still rejects times that are not non-negative integers', () => {
+    const script = { id: 's', title: 't', body: 'b', favorite: false, createdAt: 1, updatedAt: 1, lastOpenedAt: null, folderId: null };
+    const file = (s: object) => JSON.stringify({ format: BACKUP_FORMAT, version: 1, exportedAt: 1, folders: [], scripts: [s], versions: [] });
+    for (const bad of [-1, 1.5, '1', null]) {
+      expect(() => parseBackup(file({ ...script, updatedAt: bad }))).toThrow(BackupError);
+    }
+  });
+
   it('names export files by local date', () => {
     expect(backupFileName(new Date(2026, 0, 5))).toBe('promptly-scripts-2026-01-05.json');
   });

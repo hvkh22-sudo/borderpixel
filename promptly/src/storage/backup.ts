@@ -63,23 +63,25 @@ export function serializeBackup(data: BackupData, exportedAt: number): string {
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isId = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 128;
-// Epoch ms no later than a day from now: a far-future time would sort first forever or show "Invalid Date".
-const isTime = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= Date.now() + 24 * 60 * 60 * 1000;
+const isTime = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+// A future time (the device clock was set ahead) is clamped to now rather than rejecting the whole
+// file: left as is it would sort first forever or show "Invalid Date".
+const clampTime = (t: number, now: number) => Math.min(t, now);
 
 function fail(detail: string): never {
   throw new BackupError('malformed', detail);
 }
 
-function parseFolder(v: unknown, i: number): Folder {
+function parseFolder(v: unknown, i: number, now: number): Folder {
   if (!isObj(v) || !isId(v.id) || typeof v.name !== 'string' || !isTime(v.createdAt) || typeof v.sortOrder !== 'number' || !Number.isFinite(v.sortOrder)) {
     fail(`folders[${i}]`);
   }
   const name = normalizeFolderName(v.name);
   if (!name) fail(`folders[${i}].name`);
-  return { id: v.id, name, createdAt: v.createdAt, sortOrder: v.sortOrder };
+  return { id: v.id, name, createdAt: clampTime(v.createdAt, now), sortOrder: v.sortOrder };
 }
 
-function parseScript(v: unknown, i: number): Script {
+function parseScript(v: unknown, i: number, now: number): Script {
   if (
     !isObj(v) ||
     !isId(v.id) ||
@@ -98,18 +100,18 @@ function parseScript(v: unknown, i: number): Script {
     title: v.title,
     body: v.body,
     favorite: v.favorite,
-    createdAt: v.createdAt,
-    updatedAt: v.updatedAt,
-    lastOpenedAt: v.lastOpenedAt,
+    createdAt: clampTime(v.createdAt, now),
+    updatedAt: clampTime(v.updatedAt, now),
+    lastOpenedAt: v.lastOpenedAt === null ? null : clampTime(v.lastOpenedAt, now),
     folderId: v.folderId,
   };
 }
 
-function parseVersion(v: unknown, i: number): ScriptVersionRow {
+function parseVersion(v: unknown, i: number, now: number): ScriptVersionRow {
   if (!isObj(v) || !isId(v.id) || !isId(v.scriptId) || typeof v.body !== 'string' || typeof v.source !== 'string' || !isTime(v.createdAt)) {
     fail(`versions[${i}]`);
   }
-  return { id: v.id, scriptId: v.scriptId, body: v.body, source: v.source, createdAt: v.createdAt };
+  return { id: v.id, scriptId: v.scriptId, body: v.body, source: v.source, createdAt: clampTime(v.createdAt, now) };
 }
 
 function assertUniqueIds(rows: { id: string }[], what: string): void {
@@ -139,9 +141,10 @@ export function parseBackup(text: string): BackupData {
   }
   if (!Array.isArray(raw.folders) || !Array.isArray(raw.scripts) || !Array.isArray(raw.versions)) fail('missing arrays');
 
-  const folders = raw.folders.map(parseFolder);
-  const scripts = raw.scripts.map(parseScript);
-  const versions = raw.versions.map(parseVersion);
+  const now = Date.now();
+  const folders = raw.folders.map((v, i) => parseFolder(v, i, now));
+  const scripts = raw.scripts.map((v, i) => parseScript(v, i, now));
+  const versions = raw.versions.map((v, i) => parseVersion(v, i, now));
   assertUniqueIds(folders, 'folder');
   assertUniqueIds(scripts, 'script');
   assertUniqueIds(versions, 'version');
