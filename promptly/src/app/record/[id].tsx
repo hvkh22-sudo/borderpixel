@@ -62,6 +62,9 @@ import { useSettings, type ScrollMode } from '../../state/settings';
 import { useDurationWpm, useSpeakingRate } from '../../state/speakingRate';
 import { palette, radius, spacing } from '../../theme/tokens';
 
+/** How often a ready Voice Follow take re-reads whether Bluetooth audio is connected. */
+const BLUETOOTH_RECHECK_MS = 2000;
+
 /** Keeps the Timed speed in settings for Prepare and the next Record (no write when unchanged). */
 function persistWpm(wpm: number) {
   if (useSettings.getState().prompter.wpm !== wpm) useSettings.getState().setPrompter({ wpm });
@@ -356,8 +359,24 @@ export default function RecordScreen() {
   }, [state.status, countdown]);
 
   // Voice Follow with Bluetooth audio connected: the recognizer may hear the headset mic (lag, missed
-  // words). Checked on open and when the app comes back (headphones are often paired meanwhile).
-  const bluetoothAudio = useMemo(() => voice && appActive && PromptlyMedia.bluetoothAudioConnected() === true, [voice, appActive]);
+  // words). While a Voice Follow take is ready to start, re-read on every return to 'active' (also from
+  // 'inactive': Control Center never backgrounds the app) and on a light interval, so connecting or
+  // disconnecting headphones on this screen updates the hint. Never polled during a countdown or take.
+  const [bluetoothAudio, setBluetoothAudio] = useState(false);
+  const bluetoothRecheckRef = useRef<(() => void) | null>(null);
+  const watchBluetooth = voice && appActive && state.status === 'ready';
+  useEffect(() => {
+    if (!watchBluetooth) return;
+    // A synchronous, read-only native query (audio route / device list): cheap at this interval.
+    const recheck = () => setBluetoothAudio(PromptlyMedia.bluetoothAudioConnected() === true);
+    recheck();
+    bluetoothRecheckRef.current = recheck;
+    const timer = setInterval(recheck, BLUETOOTH_RECHECK_MS);
+    return () => {
+      clearInterval(timer);
+      bluetoothRecheckRef.current = null;
+    };
+  }, [watchBluetooth]);
 
   // Leaving the app stops the take cleanly so the file is finalized (and cancels a countdown).
   useEffect(() => {
@@ -365,6 +384,7 @@ export default function RecordScreen() {
       // 'inactive' (Control Center, incoming-call banner) keeps recording; background stops cleanly.
       setAppActive(s !== 'background');
       if (s === 'background') session.interrupt();
+      if (s === 'active') bluetoothRecheckRef.current?.();
     });
     return () => sub.remove();
   }, [session]);

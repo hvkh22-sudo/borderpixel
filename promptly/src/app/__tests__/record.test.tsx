@@ -90,6 +90,8 @@ const mockMedia = {
   keyListeners: new Set<(e: { key: string; repeat: boolean }) => void>(),
   setRemoteKeysEnabled: jest.fn(),
   bluetooth: false,
+  /** How many times the screen asked the native module about Bluetooth audio. */
+  bluetoothChecks: 0,
   muxAudio: jest.fn(async (_job: string, _video: string, _segments: { uri: string; offsetMs: number }[], output: string) => {
     mockFs.set(output, 6000);
     return output;
@@ -269,7 +271,10 @@ jest.mock('expo', () => {
       name === 'PromptlyMedia'
         ? {
             setRemoteKeysEnabled: (on: boolean) => mockMedia.setRemoteKeysEnabled(on),
-            bluetoothAudioConnected: () => mockMedia.bluetooth,
+            bluetoothAudioConnected: () => {
+              mockMedia.bluetoothChecks += 1;
+              return mockMedia.bluetooth;
+            },
             muxAudio: (...a: Parameters<typeof mockMedia.muxAudio>) => mockMedia.muxAudio(...a),
             cancel: () => {},
             addListener: (event: string, cb: (e: { key: string; repeat: boolean }) => void) => {
@@ -325,6 +330,7 @@ beforeEach(async () => {
   mockMedia.keyListeners.clear();
   mockMedia.setRemoteKeysEnabled.mockClear();
   mockMedia.muxAudio.mockClear();
+  mockMedia.bluetoothChecks = 0;
   mockPrompter.props = null;
   Object.values(mockPrompter.handle).forEach((f) => f.mockClear());
   mockUuid = 0;
@@ -906,6 +912,57 @@ describe('Record: Voice Follow (iOS)', () => {
       mockMedia.bluetooth = true;
       await openRecord('timed');
       expect(screen.queryByTestId('record-bluetooth-hint')).toBeNull();
+    });
+
+    it('rechecks when the app returns from inactive (Control Center)', async () => {
+      mockMedia.bluetooth = true;
+      await openRecord('voice');
+      expect(screen.getByTestId('record-bluetooth-hint')).toBeTruthy();
+      // Disconnecting from Control Center only makes the app 'inactive', never 'background'.
+      mockMedia.bluetooth = false;
+      await act(async () => appStateHandler?.('inactive'));
+      await act(async () => appStateHandler?.('active'));
+      expect(screen.queryByTestId('record-bluetooth-hint')).toBeNull();
+    });
+
+    it('drops the hint once the headphones disconnect while the screen is open', async () => {
+      mockMedia.bluetooth = true;
+      await openRecord('voice');
+      expect(screen.getByTestId('record-bluetooth-hint')).toBeTruthy();
+      mockMedia.bluetooth = false;
+      await advance(2000);
+      expect(screen.queryByTestId('record-bluetooth-hint')).toBeNull();
+    });
+
+    it('shows the hint when headphones connect while the screen is open', async () => {
+      await openRecord('voice');
+      expect(screen.queryByTestId('record-bluetooth-hint')).toBeNull();
+      mockMedia.bluetooth = true;
+      await advance(2000);
+      expect(screen.getByTestId('record-bluetooth-hint')).toBeTruthy();
+    });
+
+    it('does not poll during a take', async () => {
+      await openRecord('voice');
+      await startTake();
+      const during = mockMedia.bluetoothChecks;
+      await advance(10_000);
+      expect(mockMedia.bluetoothChecks).toBe(during);
+    });
+
+    it('does not poll outside Voice Follow', async () => {
+      await openRecord('timed');
+      await advance(10_000);
+      expect(mockMedia.bluetoothChecks).toBe(0);
+    });
+
+    it('stops polling when the screen unmounts', async () => {
+      await openRecord('voice');
+      await screen.unmount();
+      const before = mockMedia.bluetoothChecks;
+      // Nothing is mounted any more, so no act(): only timers left behind would run.
+      jest.advanceTimersByTime(10_000);
+      expect(mockMedia.bluetoothChecks).toBe(before);
     });
   });
 
