@@ -11,30 +11,12 @@ import { Text } from '../../components/Text';
 import { announce } from '../../hooks/useAnnounce';
 import { useSingleFlight } from '../../hooks/useSingleFlight';
 import { createTapUnlock, markDiagnosticsUnlocked } from '../../features/diagnostics/tapUnlock';
-import { canonicalSpeechLocale, speechLocaleOptions } from '../../features/settings/speechLocales';
-import { currentLanguage, t, type TKey } from '../../localization/i18n';
+import { canonicalSpeechLocale, speechLocaleName, speechLocaleOptions } from '../../features/settings/speechLocales';
+import { currentLanguage, t } from '../../localization/i18n';
 import { PromptlyMedia } from '../../services/nativeMedia';
 import { DEFAULT_PROMPTER, useSettings, type Appearance } from '../../state/settings';
 import { useAccess } from '../../state/access';
 import { spacing } from '../../theme/tokens';
-
-/**
- * A readable language name (screen readers spelled out "h e dash I L"): the full name for listed
- * locales, the language name and region code for other regions (fr-CA), the code only as a last resort.
- */
-function speechLocaleName(tag: string): string {
-  const key = `settings.speechLocaleNames.${tag}` as TKey;
-  const name = t(key);
-  if (name !== key) return name;
-  const [lang = '', ...rest] = tag.split('-');
-  // Only a two-letter country is shown: "es-419" or a script subtag ("zh-Hans") would be read out as a number or code.
-  const region = rest.find((p) => /^[A-Z]{2}$/.test(p));
-  const langKey = `settings.speechLanguageNames.${lang}` as TKey;
-  const language = t(langKey);
-  if (language === langKey) return tag;
-  // Region codes are the same in every language, so they are not translated.
-  return region ? `${language} (${region})` : language;
-}
 
 /**
  * Reset teleprompter asks first (it drops every reading setting at once) and says when it is done:

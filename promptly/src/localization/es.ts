@@ -269,6 +269,7 @@ export const es: Strings = {
     modeVoiceHint: 'Avanza mientras hablas',
     voiceTrial: 'Te queda 1 toma gratis con Seguimiento de voz||Te quedan {n} tomas gratis con Seguimiento de voz',
     voiceTrialUsed: 'Ya usaste tus {n} tomas gratis con Seguimiento de voz. Seguimiento de voz es parte de Pro; Ritmo fijo y A mano siguen siendo gratis.',
+    sampleLanguage: 'Idioma de este ejemplo: {language}. El Seguimiento de voz y los subtítulos escuchan en: {speech}. Para que coincidan, cámbialo en {settings} > {speechLanguage}.',
     voiceUnavailable: 'El Seguimiento de voz aún no está disponible en este dispositivo o idioma.',
     useTimed: 'Usar ritmo fijo',
     speed: 'Velocidad',

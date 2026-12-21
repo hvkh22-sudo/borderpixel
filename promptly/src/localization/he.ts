@@ -271,6 +271,7 @@ export const he: Strings = {
     modeVoiceHint: 'התסריט מתקדם יחד עם הדיבור',
     voiceTrial: 'טייקים חינמיים שנותרו עם מעקב קולי: {n}',
     voiceTrialUsed: 'נוצלו כל {n} הטייקים החינמיים עם מעקב קולי. מעקב קולי הוא חלק מ-Pro; גלילה בקצב קבוע וגלילה ידנית נשארות בחינם.',
+    sampleLanguage: 'שפת הדוגמה: {language}. מעקב קולי וכתוביות מאזינים בשפה: {speech}. כדי להתאים, אפשר לשנות אותה ב{settings} > {speechLanguage}.',
     voiceUnavailable: 'מעקב קולי עדיין לא זמין במכשיר הזה או בשפה הזו.',
     useTimed: 'גלילה בקצב קבוע',
     speed: 'מהירות',

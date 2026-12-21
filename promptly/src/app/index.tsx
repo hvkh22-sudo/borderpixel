@@ -14,10 +14,10 @@ import { Text } from '../components/Text';
 import { checklistView, type ChecklistStep } from '../features/onboarding/firstRun';
 import { FirstRunChecklist } from '../features/onboarding/FirstRunChecklist';
 import { hasUserContent } from '../features/scripts/content';
-import { sampleScriptFor } from '../features/scripts/sample';
+import { sampleLanguageFor, sampleScriptFor } from '../features/scripts/sample';
 import { estimateSpeakingSeconds } from '../features/voice-follow/text';
 import { useFocusData } from '../hooks/useAsyncData';
-import { currentLanguage, formatClock, formatDateTime, formatDuration, t } from '../localization/i18n';
+import { baseLanguage, currentLanguage, formatClock, formatDateTime, formatDuration, t } from '../localization/i18n';
 import { contentTextStyle, flipInRtl } from '../localization/layoutDirection';
 import { track } from '../services/analytics';
 import { APP_NAME } from '../services/config';
@@ -66,7 +66,12 @@ export default function Home() {
     const s = await repos.scripts.create(sampleScriptFor(currentLanguage()));
     track({ name: 'script_created', source: 'sample' });
     useFirstRun.getState().complete('firstScriptCreated');
-    router.push(`/prepare/${s.id}`);
+    // A device language without a UI dictionary (it-IT) gives an English sample while Voice Follow and
+    // captions listen in Italian: Prepare explains that for this sample (it compares with the live
+    // speech language, so the note goes once Speech language is changed). Not stored with the script.
+    const sampleLang = sampleLanguageFor(currentLanguage());
+    const mismatch = sampleLang !== baseLanguage(useSettings.getState().speechLocale);
+    router.push(mismatch ? `/prepare/${s.id}?sampleLang=${sampleLang}` : `/prepare/${s.id}`);
   };
 
   const checklistAction = (step: ChecklistStep) => {

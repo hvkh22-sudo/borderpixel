@@ -28,7 +28,8 @@ let activeLanguage = "en";
 /** Legacy ISO 639 codes some Android/Java versions still report. */
 const LEGACY_CODES: Record<string, string> = { iw: "he", ji: "yi", in: "id" };
 
-function baseLanguage(languageCode: string): string {
+/** The language part of a locale tag, lower-cased ("it-IT" → "it", "iw_IL" → "he"). */
+export function baseLanguage(languageCode: string): string {
   const raw = languageCode.split(/[-_]/)[0]!.toLowerCase();
   return LEGACY_CODES[raw] ?? raw;
 }

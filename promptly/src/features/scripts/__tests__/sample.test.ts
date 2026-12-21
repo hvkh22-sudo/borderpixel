@@ -6,7 +6,7 @@ import { fr } from '../../../localization/fr';
 import { he } from '../../../localization/he';
 import { UI_LANGUAGES } from '../../../localization/i18n';
 import { pt } from '../../../localization/pt';
-import { SAMPLE_SCRIPT, sampleScriptFor } from '../sample';
+import { SAMPLE_SCRIPT, sampleLanguageFor, sampleScriptFor } from '../sample';
 
 const DICTIONARIES: Record<string, Strings> = { en, he, es, pt, fr, de, ar };
 
@@ -48,5 +48,13 @@ describe('sample script honesty', () => {
   });
   it('does not gender the speaker in Hebrew', () => {
     expect(sampleScriptFor('he').body).not.toMatch(/אני (קורא|עוצר|ממשיך)\b/);
+  });
+});
+
+describe('sampleLanguageFor', () => {
+  it('names the language of the sample sampleScriptFor returns', () => {
+    for (const lang of UI_LANGUAGES) expect(sampleLanguageFor(lang)).toBe(lang);
+    expect(sampleLanguageFor('it')).toBe('en');
+    expect(sampleLanguageFor('xx')).toBe('en');
   });
 });

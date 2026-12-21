@@ -253,6 +253,7 @@ export const en = {
     modeVoiceHint: 'Moves as you speak',
     voiceTrial: '1 free Voice Follow take left||{n} free Voice Follow takes left',
     voiceTrialUsed: 'You’ve used your {n} free Voice Follow takes. Voice Follow is part of Pro; Timed and Manual stay free.',
+    sampleLanguage: 'This sample is in {language}. Voice Follow and captions listen in {speech}. To match, change it in {settings} > {speechLanguage}.',
     voiceUnavailable: 'Voice Follow isn’t available on this device or language yet.',
     useTimed: 'Use Timed scrolling',
     speed: 'Speed',

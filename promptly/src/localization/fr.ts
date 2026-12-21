@@ -271,6 +271,7 @@ export const fr: Strings = {
     modeVoiceHint: 'Avance au fil de votre voix',
     voiceTrial: 'Encore 1 prise gratuite avec le Suivi vocal||Encore {n} prises gratuites avec le Suivi vocal',
     voiceTrialUsed: 'Vous avez utilisé vos {n} prises gratuites avec le Suivi vocal. Le Suivi vocal fait partie de Pro ; Vitesse fixe et Manuel restent gratuits.',
+    sampleLanguage: 'Langue de cet exemple : {language}. Le Suivi vocal et les sous-titres écoutent en : {speech}. Pour harmoniser, modifiez-la dans {settings} > {speechLanguage}.',
     voiceUnavailable: 'Le Suivi vocal n’est pas encore disponible sur cet appareil ou dans cette langue.',
     useTimed: 'Utiliser la vitesse fixe',
     speed: 'Vitesse',

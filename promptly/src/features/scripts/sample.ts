@@ -46,5 +46,10 @@ export function sampleScriptFor(language: string): SampleScript {
   return SAMPLES[language] ?? EN;
 }
 
+/** The language `sampleScriptFor(language)` is written in: `language` when it has a sample, else 'en'. */
+export function sampleLanguageFor(language: string): string {
+  return SAMPLES[language] ? language : 'en';
+}
+
 /** English sample (kept for callers and tests that expect it). */
 export const SAMPLE_SCRIPT = EN;

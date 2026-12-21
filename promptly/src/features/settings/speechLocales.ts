@@ -7,6 +7,8 @@
  */
 import { getLocales } from 'expo-localization';
 
+import { t, type TKey } from '../../localization/i18n';
+
 const BASE_LOCALES = ['en-US', 'en-GB', 'en-AU', 'en-CA', 'en-IN', 'he-IL'];
 
 /** Region used when the device reports a bare language (the iOS Simulator reports "he"). */
@@ -68,4 +70,22 @@ export function speechLocaleOptions(current: string, uiLanguage: string, device:
     if (tag && !out.includes(tag)) out.push(tag);
   }
   return out;
+}
+
+/**
+ * A readable language name (screen readers spelled out "h e dash I L"): the full name for listed
+ * locales, the language name and region code for other regions (fr-CA), the code only as a last resort.
+ */
+export function speechLocaleName(tag: string): string {
+  const key = `settings.speechLocaleNames.${tag}` as TKey;
+  const name = t(key);
+  if (name !== key) return name;
+  const [lang = '', ...rest] = tag.split('-');
+  // Only a two-letter country is shown: "es-419" or a script subtag ("zh-Hans") would be read out as a number or code.
+  const region = rest.find((p) => /^[A-Z]{2}$/.test(p));
+  const langKey = `settings.speechLanguageNames.${lang}` as TKey;
+  const language = t(langKey);
+  if (language === langKey) return tag;
+  // Region codes are the same in every language, so they are not translated.
+  return region ? `${language} (${region})` : language;
 }

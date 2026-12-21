@@ -267,6 +267,7 @@ export const pt: Strings = {
     modeVoiceHint: 'Avança enquanto você fala',
     voiceTrial: 'Resta 1 tomada grátis com Rolagem por voz||Restam {n} tomadas grátis com Rolagem por voz',
     voiceTrialUsed: 'Você já usou suas {n} tomadas grátis com Rolagem por voz. A Rolagem por voz faz parte do Pro; Ritmo fixo e À mão continuam grátis.',
+    sampleLanguage: 'Idioma deste exemplo: {language}. A Rolagem por voz e as legendas ouvem em: {speech}. Para combinar, altere em {settings} > {speechLanguage}.',
     voiceUnavailable: 'A Rolagem por voz ainda não está disponível neste aparelho ou idioma.',
     useTimed: 'Usar Ritmo fixo',
     speed: 'Velocidade',

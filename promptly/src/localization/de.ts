@@ -269,6 +269,7 @@ export const de: Strings = {
     modeVoiceHint: 'Läuft mit, während du sprichst',
     voiceTrial: 'Noch 1 Gratis-Take mit Stimm-Tracking||Noch {n} Gratis-Takes mit Stimm-Tracking',
     voiceTrialUsed: 'Du hast deine {n} Gratis-Takes mit Stimm-Tracking aufgebraucht. Stimm-Tracking gehört zu Pro; Zeitgesteuert und Manuell bleiben kostenlos.',
+    sampleLanguage: 'Sprache dieses Beispiels: {language}. Stimm-Tracking und Untertitel arbeiten mit: {speech}. Zum Angleichen in {settings} > {speechLanguage} ändern.',
     voiceUnavailable: 'Stimm-Tracking ist für dieses Gerät oder diese Sprache noch nicht verfügbar.',
     useTimed: 'Zeitgesteuert scrollen',
     speed: 'Tempo',

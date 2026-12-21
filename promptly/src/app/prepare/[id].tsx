@@ -5,6 +5,7 @@ import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { decorative } from '../../components/a11y';
 import { Button } from '../../components/Button';
+import { Card } from '../../components/Card';
 import { InlineTip } from '../../components/InlineTip';
 import { ListRow } from '../../components/ListRow';
 import { Screen } from '../../components/Screen';
@@ -30,7 +31,8 @@ import { suggestedTimedWpm } from '../../features/teleprompter/speakingRate';
 import { MAX_WPM, MIN_WPM, WPM_STEP } from '../../features/teleprompter/scrollModel';
 import { Teleprompter } from '../../features/teleprompter/Teleprompter';
 import { estimateSpeakingSeconds } from '../../features/voice-follow/text';
-import { formatDecimal, formatDuration, t, type TKey } from '../../localization/i18n';
+import { canonicalSpeechLocale, speechLocaleName } from '../../features/settings/speechLocales';
+import { baseLanguage, formatDecimal, formatDuration, t, UI_LANGUAGES, type TKey } from '../../localization/i18n';
 import { track } from '../../services/analytics';
 import { getRepositories } from '../../services/db';
 import { support } from '../../services/deviceSupport';
@@ -60,7 +62,9 @@ const voiceFollowSettled = () => recognizerSettled(support.voiceFollow());
 
 export default function Prepare() {
   useRecheckUntil(voiceFollowSettled);
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // `sampleLang`: set by Home's Try a sample when the sample's language differs from the speech language.
+  const { id, sampleLang } = useLocalSearchParams<{ id: string; sampleLang?: string }>();
+  const speechLocale = useSettings((s) => s.speechLocale);
   const [script, setScript] = useState<Script | null>(null);
   const prompter = useSettings((s) => s.prompter);
   const camera = useSettings((s) => s.camera);
@@ -191,6 +195,9 @@ export default function Prepare() {
     }
   };
 
+  // Compared with the live speech language: the note goes once the user changes it in Settings.
+  const sampleMismatch = !!sampleLang && UI_LANGUAGES.includes(sampleLang) && sampleLang !== baseLanguage(speechLocale);
+
   const modeHint =
     mode === 'manual' ? t('prepare.modeManualHint') : mode === 'timed' ? t('prepare.modeTimedHint') : t('prepare.modeVoiceHint');
 
@@ -241,6 +248,26 @@ export default function Prepare() {
             </Text>
           ) : null}
         </InlineTip>
+      ) : null}
+
+      {sampleMismatch ? (
+        <Card testID="prepare-sample-language">
+          <Text variant="callout">
+            {t('prepare.sampleLanguage', {
+              language: t(`settings.speechLanguageNames.${sampleLang}` as TKey),
+              speech: speechLocaleName(canonicalSpeechLocale(speechLocale)),
+              settings: t('settings.title'),
+              speechLanguage: t('settings.speechLanguage'),
+            })}
+          </Text>
+          <Button
+            testID="prepare-sample-speech-language"
+            label={t('settings.speechLanguage')}
+            icon="language"
+            variant="secondary"
+            onPress={once(() => router.push('/settings'), 'open_speech_settings')}
+          />
+        </Card>
       ) : null}
 
       <Section
