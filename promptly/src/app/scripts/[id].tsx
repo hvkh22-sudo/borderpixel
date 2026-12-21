@@ -1,4 +1,3 @@
-import * as Clipboard from "expo-clipboard";
 import {
   router,
   Stack,
@@ -10,6 +9,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } f
 import {
   Alert,
   AppState,
+  Linking,
   StyleSheet,
   TextInput,
   type TextInputInstance,
@@ -52,6 +52,7 @@ import {
   flipInRtl,
 } from "../../localization/layoutDirection";
 import { aiAvailable } from "../../services/ai";
+import { readClipboardText } from "../../services/clipboard";
 import { getRepositories } from "../../services/db";
 import { logDiagnostic } from "../../services/diagnosticsLog";
 import { deriveTitle, FolderNameTakenError, type Folder } from "../../storage/repositories";
@@ -122,8 +123,8 @@ export default function Editor() {
   const [folderId, setFolderId] = useState<string | null>(null);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [folderSheet, setFolderSheet] = useState<"pick" | "new" | null>(null);
-  /** Paste found nothing: said until the next edit. */
-  const [pasteEmpty, setPasteEmpty] = useState(false);
+  /** Paste found nothing, or iOS would not let the app read it: said until the next edit. */
+  const [pasteNote, setPasteNote] = useState<"empty" | "denied" | null>(null);
   /** B100: the script had no text when opened (Create › Blank, Library +); see `discardIfUntouchedEmpty`. */
   const emptyAtLoad = useRef(false);
   const discarded = useRef(false);
@@ -439,7 +440,7 @@ export default function Editor() {
   };
 
   const onBody = (text: string) => {
-    setPasteEmpty(false);
+    setPasteNote(null);
     setBody(text);
     const nextTitle = autoTitle.current
       ? deriveTitle(text, t("common.untitled"))
@@ -467,12 +468,13 @@ export default function Editor() {
   };
 
   const pasteAppend = async () => {
-    const clip = await Clipboard.getStringAsync();
-    if (!clip) {
-      setPasteEmpty(true);
-      announce(t("create.clipboardEmpty"), "all");
+    const read = await readClipboardText();
+    if (read.kind !== "text") {
+      setPasteNote(read.kind);
+      announce(t(read.kind === "denied" ? "create.clipboardDenied" : "create.clipboardEmpty"), "all");
       return;
     }
+    const clip = read.text;
     const next = body ? `${body}\n\n${clip}` : clip;
     selection.current = null;
     setHistory((h) =>
@@ -746,10 +748,18 @@ export default function Editor() {
             ? t("editor.notSaved")
             : t("editor.saving")}
       </Text>
-      {pasteEmpty ? (
+      {pasteNote ? (
         <Text testID="editor-paste-empty" variant="caption" muted>
-          {t("create.clipboardEmpty")}
+          {t(pasteNote === "denied" ? "create.clipboardDenied" : "create.clipboardEmpty")}
         </Text>
+      ) : null}
+      {pasteNote === "denied" ? (
+        <Button
+          testID="editor-paste-settings"
+          label={t("common.openSettings")}
+          variant="secondary"
+          onPress={() => void Linking.openSettings()}
+        />
       ) : null}
       {words > 0 && !compact ? <FitMeter seconds={spokenSec} /> : null}
       <TextInput

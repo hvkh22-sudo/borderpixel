@@ -182,6 +182,62 @@ describe('Editor paste with an empty clipboard', () => {
   });
 });
 
+// iOS 16+: a denied "Allow Paste" prompt (or Paste from Other Apps = Deny) makes the read come back
+// '' while the clipboard does hold text, so "empty" would be wrong.
+describe('Editor paste when iOS denies clipboard access', () => {
+  const os = Platform.OS;
+  const DENIED =
+    'Promptly couldn’t read the clipboard. Allow pasting from other apps in Settings, or long-press in a script’s text and tap Paste.';
+  beforeEach(() => Object.defineProperty(Platform, 'OS', { value: 'ios', configurable: true }));
+  afterEach(() => Object.defineProperty(Platform, 'OS', { value: os, configurable: true }));
+  const openAndPaste = async (clip: string, hasString: boolean | Error) => {
+    const s = await mockRepos.scripts.create({ title: 'Draft', body: 'Hello there' });
+    mockParams.id = s.id;
+    jest.mocked(Clipboard.getStringAsync).mockResolvedValueOnce(clip);
+    if (hasString instanceof Error) jest.mocked(Clipboard.hasStringAsync).mockRejectedValueOnce(hasString);
+    else jest.mocked(Clipboard.hasStringAsync).mockResolvedValueOnce(hasString);
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    await renderScreen(<Editor />);
+    await screen.findByDisplayValue('Hello there');
+    await fireEvent.press(screen.getByTestId('editor-paste'));
+    return announce;
+  };
+
+  it('says the app could not read it, offers Settings, and changes nothing', async () => {
+    const { Linking } = require('react-native');
+    const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
+    const announce = await openAndPaste('', true);
+    expect(await screen.findByTestId('editor-paste-empty')).toHaveTextContent(DENIED);
+    expect(announce).toHaveBeenCalledWith(DENIED);
+    expect(screen.getByTestId('editor-body').props.value).toBe('Hello there');
+    await fireEvent.press(screen.getByTestId('editor-paste-settings'));
+    expect(openSettings).toHaveBeenCalled();
+    // The note and its button go away with the next edit.
+    await fireEvent.changeText(screen.getByTestId('editor-body'), 'Hello there!');
+    expect(screen.queryByTestId('editor-paste-empty')).toBeNull();
+    expect(screen.queryByTestId('editor-paste-settings')).toBeNull();
+  });
+
+  it.each([
+    ['nothing on the clipboard', '', false],
+    ['the check fails', '', new Error('pasteboard')],
+    ['only spaces on the clipboard', '  \n ', true],
+  ] as const)('still says empty when %s', async (_case, clip, hasString) => {
+    const announce = await openAndPaste(clip, hasString);
+    expect(await screen.findByTestId('editor-paste-empty')).toHaveTextContent('Your clipboard is empty.');
+    expect(announce).toHaveBeenCalledWith('Your clipboard is empty.');
+    expect(screen.queryByTestId('editor-paste-settings')).toBeNull();
+    expect(screen.getByTestId('editor-body').props.value).toBe('Hello there');
+  });
+
+  it('keeps "empty" on Android, where an empty read is not a denial', async () => {
+    Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
+    await openAndPaste('', true);
+    expect(await screen.findByTestId('editor-paste-empty')).toHaveTextContent('Your clipboard is empty.');
+    expect(screen.queryByTestId('editor-paste-settings')).toBeNull();
+  });
+});
+
 describe('Untouched empty scripts (B100)', () => {
   // The untitled text the Library + button and Create › Blank give a new script.
   const UNTITLED = 'Untitled script';

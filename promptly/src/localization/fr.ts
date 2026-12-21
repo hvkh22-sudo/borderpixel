@@ -109,6 +109,7 @@ export const fr: Strings = {
     ai: 'Écrire avec l’IA',
     aiHint: 'Transformez une idée en script',
     clipboardEmpty: 'Votre presse-papiers est vide.',
+    clipboardDenied: 'Promptly n’a pas pu lire le presse-papiers. Autorisez le collage depuis d’autres apps dans Réglages, ou appuyez longuement sur le texte d’un script et touchez Coller.',
     file: 'Importer un fichier texte',
     fileHint: 'Un fichier .txt ou .md depuis Fichiers ou Drive',
     fileEmpty: 'Ce fichier ne contient aucun texte.',

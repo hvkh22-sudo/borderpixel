@@ -107,6 +107,7 @@ export const es: Strings = {
     ai: 'Escribir con IA',
     aiHint: 'Convierte una idea en un guion',
     clipboardEmpty: 'Tu portapapeles está vacío.',
+    clipboardDenied: 'Promptly no pudo leer el portapapeles. Permite pegar desde otras apps en Ajustes, o mantén pulsado el texto de un guion y toca Pegar.',
     file: 'Importar un archivo de texto',
     fileHint: 'Un archivo .txt o .md desde Archivos o Drive',
     fileEmpty: 'Ese archivo no tiene texto.',

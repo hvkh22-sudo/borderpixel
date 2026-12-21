@@ -1,10 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { decorative } from '../components/a11y';
+import { Button } from '../components/Button';
 import { useAnnounce } from '../hooks/useAnnounce';
 import { useSingleFlight } from '../hooks/useSingleFlight';
 import { Screen } from '../components/Screen';
@@ -17,11 +17,14 @@ import { useFirstRun } from '../state/firstRun';
 import { useTheme } from '../theme/ThemeProvider';
 import { radius, spacing } from '../theme/tokens';
 import { aiAvailable } from '../services/ai';
+import { readClipboardText } from '../services/clipboard';
 import { pickScriptFile } from '../services/scriptFileImport';
 
 export default function Create() {
   const { colors } = useTheme();
   const [message, setMessage] = useState<string | null>(null);
+  /** iOS would not let the app read the clipboard: the message offers Settings. */
+  const [pasteDenied, setPasteDenied] = useState(false);
   // VoiceOver ignores the message's live region.
   useAnnounce(message);
   // A double tap must not create two scripts.
@@ -39,16 +42,19 @@ export default function Create() {
   const paste = async () => {
     // Cleared first so a repeated failure is announced again.
     setMessage(null);
-    const text = (await Clipboard.getStringAsync()).trim();
-    if (!text) {
-      setMessage(t('create.clipboardEmpty'));
+    setPasteDenied(false);
+    const read = await readClipboardText();
+    if (read.kind !== 'text') {
+      setPasteDenied(read.kind === 'denied');
+      setMessage(t(read.kind === 'denied' ? 'create.clipboardDenied' : 'create.clipboardEmpty'));
       return;
     }
-    await createAndOpen(text, 'paste');
+    await createAndOpen(read.text.trim(), 'paste');
   };
 
   const importFile = async () => {
     setMessage(null);
+    setPasteDenied(false);
     let result;
     try {
       result = await pickScriptFile();
@@ -108,6 +114,9 @@ export default function Create() {
         <Text muted center accessibilityLiveRegion="polite">
           {message}
         </Text>
+      ) : null}
+      {message && pasteDenied ? (
+        <Button testID="create-open-settings" label={t('common.openSettings')} variant="secondary" onPress={() => void Linking.openSettings()} />
       ) : null}
     </Screen>
   );

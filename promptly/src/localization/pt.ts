@@ -105,6 +105,7 @@ export const pt: Strings = {
     ai: 'Escrever com IA',
     aiHint: 'Transforme uma ideia em roteiro',
     clipboardEmpty: 'Sua área de transferência está vazia.',
+    clipboardDenied: 'O Promptly não conseguiu ler a área de transferência. Permita colar de outros apps nos Ajustes, ou toque e segure no texto de um roteiro e toque em Colar.',
     file: 'Importar um arquivo de texto',
     fileHint: 'Um arquivo .txt ou .md do Arquivos ou do Drive',
     fileEmpty: 'Esse arquivo não tem texto.',

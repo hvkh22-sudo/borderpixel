@@ -107,6 +107,7 @@ export const de: Strings = {
     ai: 'Mit KI schreiben',
     aiHint: 'Mach aus einer Idee ein Skript',
     clipboardEmpty: 'Deine Zwischenablage ist leer.',
+    clipboardDenied: 'Promptly konnte die Zwischenablage nicht lesen. Erlaube das Einfügen aus anderen Apps in den Einstellungen oder halte den Text eines Skripts gedrückt und tippe auf „Einfügen“.',
     file: 'Textdatei importieren',
     fileHint: 'Eine .txt- oder .md-Datei aus Dateien oder Drive',
     fileEmpty: 'Diese Datei enthält keinen Text.',

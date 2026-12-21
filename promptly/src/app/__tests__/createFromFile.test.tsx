@@ -3,7 +3,7 @@
  */
 /* New video › Import a text file: the picked file becomes a script; bad files get a message. */
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { AccessibilityInfo, Platform } from 'react-native';
+import { AccessibilityInfo, Linking, Platform } from 'react-native';
 
 import { importTextFile } from '../../features/scripts/textImport';
 import { SINGLE_FLIGHT_HOLD_MS } from '../../hooks/useSingleFlight';
@@ -16,7 +16,7 @@ const mockReplace = jest.fn();
 
 jest.mock('../../services/db', () => ({ getRepositories: () => Promise.resolve(mockRepos) }));
 jest.mock('../../services/scriptFileImport', () => ({ pickScriptFile: () => mockPick() }));
-jest.mock('expo-clipboard', () => ({ getStringAsync: jest.fn(async () => '') }));
+jest.mock('expo-clipboard', () => ({ getStringAsync: jest.fn(async () => ''), hasStringAsync: jest.fn(async () => false) }));
 jest.mock('expo-router', () => ({ router: { replace: (...a: unknown[]) => mockReplace(...a), push: jest.fn() } }));
 
 const utf8 = (s: string) => new TextEncoder().encode(s);
@@ -72,6 +72,70 @@ it('reports a picker failure', async () => {
   await openCreate();
   fireEvent.press(screen.getByTestId('create-file'));
   expect(await screen.findByText('Couldn’t open that file. Try again.')).toBeTruthy();
+});
+
+// iOS 16+: a denied "Allow Paste" prompt (or Paste from Other Apps = Deny) makes the read come back
+// '' while the clipboard does hold the script, so "empty" would be wrong.
+describe('paste when iOS denies clipboard access', () => {
+  const os = Platform.OS;
+  const DENIED =
+    'Promptly couldn’t read the clipboard. Allow pasting from other apps in Settings, or long-press in a script’s text and tap Paste.';
+  const clipboard = () => require('expo-clipboard') as { getStringAsync: jest.Mock; hasStringAsync: jest.Mock };
+  let said: jest.SpyInstance;
+  beforeEach(() => {
+    said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    said.mockClear();
+    Object.defineProperty(Platform, 'OS', { value: 'ios', configurable: true });
+  });
+  afterEach(() => {
+    Object.defineProperty(Platform, 'OS', { value: os, configurable: true });
+    said.mockRestore();
+    clipboard().getStringAsync.mockImplementation(async () => '');
+    clipboard().hasStringAsync.mockImplementation(async () => false);
+  });
+  const paste = async (clip: string, hasString: boolean | Error) => {
+    clipboard().getStringAsync.mockImplementation(async () => clip);
+    clipboard().hasStringAsync.mockImplementation(async () => {
+      if (hasString instanceof Error) throw hasString;
+      return hasString;
+    });
+    await openCreate();
+    fireEvent.press(screen.getByTestId('create-paste'));
+  };
+
+  it('says the app could not read it, announces it, and offers Settings', async () => {
+    const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
+    try {
+      await paste('', true);
+      expect(await screen.findByText(DENIED)).toBeTruthy();
+      await waitFor(() => expect(said).toHaveBeenCalledWith(DENIED));
+      expect(screen.queryByText('Your clipboard is empty.')).toBeNull();
+      fireEvent.press(screen.getByTestId('create-open-settings'));
+      expect(openSettings).toHaveBeenCalled();
+      expect(await mockRepos.scripts.list()).toHaveLength(0);
+      expect(mockReplace).not.toHaveBeenCalled();
+    } finally {
+      openSettings.mockRestore();
+    }
+  });
+
+  it.each([
+    ['nothing on the clipboard', '', false],
+    ['the check fails', '', new Error('pasteboard')],
+    ['only spaces on the clipboard', '  \n ', true],
+  ] as const)('still says empty when %s', async (_case, clip, hasString) => {
+    await paste(clip, hasString);
+    expect(await screen.findByText('Your clipboard is empty.')).toBeTruthy();
+    expect(screen.queryByTestId('create-open-settings')).toBeNull();
+    expect(await mockRepos.scripts.list()).toHaveLength(0);
+  });
+
+  it('keeps "empty" on Android, where an empty read is not a denial', async () => {
+    Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
+    await paste('', true);
+    expect(await screen.findByText('Your clipboard is empty.')).toBeTruthy();
+    expect(screen.queryByTestId('create-open-settings')).toBeNull();
+  });
 });
 
 // VoiceOver ignores the message's live region, and a repeated failure must be heard again.

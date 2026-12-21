@@ -91,6 +91,7 @@ export const en = {
     ai: 'Write with AI',
     aiHint: 'Turn an idea into a script',
     clipboardEmpty: 'Your clipboard is empty.',
+    clipboardDenied: 'Promptly couldn’t read the clipboard. Allow pasting from other apps in Settings, or long-press in a script’s text and tap Paste.',
     file: 'Import a text file',
     fileHint: 'A .txt or .md file from Files or Drive',
     fileEmpty: 'That file has no text.',
