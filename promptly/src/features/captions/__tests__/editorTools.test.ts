@@ -275,6 +275,13 @@ describe('split at the cursor', () => {
     expect(t[0]!.text + t[1]!.text).toBe(th);
   });
 
+  it('never cuts a single word of a spaced script in the middle', () => {
+    for (const text of ['hello', '  Bonjour  ', 'שלום', 'مرحبا']) {
+      const cues = [cue('a', 0, 1000, text)];
+      expect(splitCueAtCursor(cues, 'a', undefined)).toBe(cues);
+    }
+  });
+
   it('leaves a single-grapheme cue unchanged', () => {
     for (const text of ['字', '👩‍💻', '🇯🇵', 'é']) {
       const cues = [cue('a', 0, 1000, text)];

@@ -966,9 +966,9 @@ export function splitCueAt(cues: Cue[], id: string, offset: number): Cue[] {
 
 /**
  * Split at the cursor when it is inside the text; otherwise (no cursor, or at an end) at the middle word.
- * A cue with a single word, as in Chinese, Japanese or Thai (no spaces between words), splits at the
+ * A cue with a single word in a script written without spaces (Chinese, Japanese, Thai) splits at the
  * middle character instead; splitCueAt moves that offset past any grapheme it lands in, so a cue of a
- * single grapheme stays as it is.
+ * single grapheme stays as it is. A single word in a spaced script is never cut in the middle.
  */
 export function splitCueAtCursor(cues: Cue[], id: string, cursor: number | undefined): Cue[] {
   if (cursor !== undefined) {
@@ -980,6 +980,7 @@ export function splitCueAtCursor(cues: Cue[], id: string, cursor: number | undef
   const trimmed = c.text.trim();
   const words = trimmed.split(/\s+/);
   if (words.length < 2) {
+    if (!NO_SPACE_CHAR.test(trimmed)) return cues;
     const leading = c.text.length - c.text.trimStart().length;
     return splitCueAt(cues, id, leading + Math.floor(trimmed.length / 2));
   }
