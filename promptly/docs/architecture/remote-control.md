@@ -62,8 +62,11 @@ views with interaction disabled, so `pressesBegan` would never fire; the zero fr
 receiving touches. `pressesBegan` reads `UIPress.key` (iOS 13.4+; pod minimum is 16.4) and
 maps `UIKeyboardHIDUsage` arrows, PageUp/Down, Space, Return/Enter, keypad Enter; other presses
 go to `super`. It does not adopt `UIKeyInput`, so no software keyboard appears. It re-claims
-first responder on `UIWindow.didBecomeKeyNotification` / `didBecomeActiveNotification` (alerts
-and sheets take it away) and never steals it from an active text input. No swizzling.
+first responder on `UIWindow.didBecomeKeyNotification` / `didBecomeActiveNotification` /
+`UIWindow.didBecomeHiddenNotification` (alerts and sheets take it away) and never steals it from
+an active text input. It never moves into a key window above `.normal` (React Native's
+`Alert.alert` window): while an alert is up it gives up first responder, so keys cannot scroll or
+stop the take behind the alert and Return/Escape stay with the alert. No swizzling.
 
 Limitations: consumer-page media keys (play/pause, next) are routed by iOS to
 `MPRemoteCommandCenter` / Now Playing, not to `UIPress`, and taking Now Playing would interfere

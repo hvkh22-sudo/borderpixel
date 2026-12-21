@@ -104,6 +104,8 @@ final class RemoteKeyController {
         center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in self?.attach() },
         // A text field took first responder while typing; reclaim once the keyboard is gone.
         center.addObserver(forName: UIResponder.keyboardDidHideNotification, object: nil, queue: .main) { [weak self] _ in self?.attach() },
+        // An alert window going away: come back to the app's window.
+        center.addObserver(forName: UIWindow.didBecomeHiddenNotification, object: nil, queue: .main) { [weak self] _ in self?.attach() },
       ]
     }
     attach()
@@ -122,6 +124,13 @@ final class RemoteKeyController {
 
   private func attach() {
     guard let v = view, let window = Self.keyWindow() else { return }
+    // An alert (React Native's Alert.alert makes its own key window above .normal) owns the keys
+    // while it is up: following it there would let Enter stop the take behind the alert and keep
+    // Return/Escape from the alert. Give up first responder and wait for the app's window.
+    if window.windowLevel.rawValue > UIWindow.Level.normal.rawValue {
+      if v.isFirstResponder { v.resignFirstResponder() }
+      return
+    }
     if v.window !== window {
       v.removeFromSuperview()
       window.addSubview(v)
