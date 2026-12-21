@@ -153,6 +153,12 @@ tags:
     id: script-action-delete
 - tapOn:
     id: library-undo-dismiss
+# Deleted for good: the script must leave the list (the search still filters on its title).
+- extendedWaitUntil:
+    notVisible:
+      id: library-script-item
+      text: ".*Maestro CRUD.*"
+    timeout: 5000
 - tapOn:
     id: library-search
 - eraseText:
