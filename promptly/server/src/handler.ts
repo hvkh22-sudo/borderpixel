@@ -245,10 +245,12 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   const spentToday = await deps.store.get('global', `spend:${day}`).catch(() => 0);
   if (spentToday + reserved > dailyBudgetMicro) return busyToday('');
 
-  const ipCheck = await deps.store.consume(ip, `d:${day}`, deps.config.ipPerDay);
   // Daily caps answer 'daily_limit' (lasts until the next UTC day); 'rate_limited' is the provider's
   // short-lived 429. Both are 429, so an older app still treats them as a rate limit.
-  if (!ipCheck.allowed) return json(429, { error: 'daily_limit' });
+  // Each unknown user id costs a RevenueCat lookup: bounded per address on its own counter (like
+  // /v1/balance), so the free per-IP cap below never has to apply to paid users.
+  const lookupCheck = await deps.store.consume(ip, `l:${day}`, deps.config.ipPerDay * 5);
+  if (!lookupCheck.allowed) return json(429, { error: 'daily_limit' });
 
   let ent: Entitlement;
   let entFetchedAt: number;
@@ -258,6 +260,20 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     return json(503, { error: 'entitlement_unavailable' });
   }
   const scope = `user:${userId}`;
+
+  /** The per-IP daily unit this request consumed, if any (given back when nothing is sent). */
+  let ipDayKey: string | null = null;
+  if (ent.plan === 'free') {
+    // Free ids can be minted at will, so free traffic is capped per address. Paid ids cannot be minted
+    // and are bounded by their own quota: a shared address (CGNAT, office Wi-Fi) must not lock them out.
+    // A spent free share refuses before the unit is consumed. A read error falls through; the
+    // reservation below decides.
+    const spentFree = await deps.store.get('global', `spend_free:${day}`).catch(() => 0);
+    if (spentFree + reserved > dailyBudgetMicro * deps.config.freeBudgetShare) return busyToday(ent.plan);
+    const ipCheck = await deps.store.consume(ip, `d:${day}`, deps.config.ipPerDay);
+    if (!ipCheck.allowed) return json(429, { error: 'daily_limit' });
+    ipDayKey = `d:${day}`;
+  }
 
   /** The unverified-paid daily counter this request consumed, if any (given back when nothing is sent). */
   let unverifiedKey: string | null = null;
@@ -314,14 +330,16 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (ent.plan === 'free') budgetKeys.unshift({ key: `spend_free:${day}`, limit: dailyBudgetMicro * deps.config.freeBudgetShare });
   const held: string[] = [];
   /**
-   * Releases the reservations held so far and refunds the user's units (nothing was sent to the
-   * model): the quota unit and the unverified-paid daily unit. The per-IP unit stays spent: it paid for
-   * the entitlement lookup, and refunding it would let rotated user ids look up RevenueCat without bound.
+   * Releases the reservations held so far and refunds the units (nothing was sent to the model): the
+   * quota unit, the unverified-paid daily unit and the free per-IP daily unit. The per-IP lookup unit
+   * stays spent: it paid for the entitlement lookup, and refunding it would let rotated user ids look
+   * up RevenueCat without bound.
    */
   const rollback = async () => {
     for (const k of held) await deps.store.add('global', k, -reserved).catch(() => {});
     await deps.store.refund(scope, chargedKey).catch(() => {});
     if (unverifiedKey) await deps.store.refund(scope, unverifiedKey).catch(() => {});
+    if (ipDayKey) await deps.store.refund(ip, ipDayKey).catch(() => {});
   };
   try {
     for (const b of budgetKeys) {

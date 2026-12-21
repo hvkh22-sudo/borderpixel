@@ -295,12 +295,47 @@ describe('handler', () => {
     expect(await r.json()).toEqual({ error: 'rate_limited' });
   });
 
-  it('enforces the per-IP daily limit with 429 daily_limit (lasts until the next UTC day)', async () => {
-    const { deps } = setup({ ent: { plan: 'subscription', creditPacks: 0 }, config: { ipPerDay: 1, proPerMonth: 100 } });
+  it('enforces the per-IP daily limit on free traffic with 429 daily_limit (lasts until the next UTC day)', async () => {
+    const { deps } = setup({ config: { ipPerDay: 1, freePerMonth: 100 } });
     expect((await handle(req(IMPROVE), deps)).status).toBe(200);
     const r = await handle(req(IMPROVE), deps);
     expect(r.status).toBe(429);
     expect(await r.json()).toEqual({ error: 'daily_limit' });
+  });
+
+  it('a subscriber behind a shared address is not stopped by free traffic that spent the per-IP cap', async () => {
+    // Free ids can be minted at will; paid ids cannot and are bounded by their monthly quota.
+    const free = setup({ config: { ipPerDay: 2, freePerMonth: 100 } });
+    for (let i = 0; i < 2; i++) expect((await handle(req(IMPROVE, { 'x-app-user-id': `$RCAnonymousID:free000000000${i}` }), free.deps)).status).toBe(200);
+    expect((await handle(req(IMPROVE, { 'x-app-user-id': '$RCAnonymousID:free0000000009' }), free.deps)).status).toBe(429);
+    const paid = setup({ ent: { plan: 'subscription', creditPacks: 0 }, config: { ipPerDay: 2, proPerMonth: 100 } });
+    paid.deps.store = free.deps.store;
+    for (let i = 0; i < 3; i++) expect((await handle(req(IMPROVE), paid.deps)).status).toBe(200);
+  });
+
+  it('caps entitlement lookups per address with their own counter (429 daily_limit)', async () => {
+    // ipPerDay 1 → 5 lookups a day; the free per-IP cap is out of the way (paid plan).
+    const s = setup({ ent: { plan: 'subscription', creditPacks: 0 }, config: { ipPerDay: 1, proPerMonth: 100 } });
+    for (let i = 0; i < 5; i++) expect((await handle(req(IMPROVE, { 'x-app-user-id': `$RCAnonymousID:user000000000${i}` }), s.deps)).status).toBe(200);
+    const r = await handle(req(IMPROVE, { 'x-app-user-id': '$RCAnonymousID:user0000000009' }), s.deps);
+    expect(r.status).toBe(429);
+    expect(await r.json()).toEqual({ error: 'daily_limit' });
+    expect(s.entitlementCalls()).toBe(5);
+    expect(await s.deps.store.get(ipKey('1.2.3.4'), 'l:2026-10-20')).toBe(5);
+  });
+
+  it('a free request after the free share is spent gets busy_today without spending the per-IP unit', async () => {
+    const budget = (worstCase(IMPROVE) * 2.5) / 1e6; // free share 0.5 → room for one free reservation
+    const s = setup({ config: { dailyBudgetUsd: budget, freePerMonth: 100, ipPerDay: 3 } });
+    await s.deps.store.add('global', 'spend_free:2026-10-20', worstCase(IMPROVE)); // other free users' spend
+    for (let i = 0; i < 4; i++) {
+      const r = await handle(req(IMPROVE), s.deps);
+      expect(r.status).toBe(503);
+      expect(await r.json()).toEqual({ error: 'busy_today' });
+    }
+    expect(await s.deps.store.get(ipKey('1.2.3.4'), 'd:2026-10-20')).toBe(0);
+    expect(await s.deps.store.get(`user:${USER}`, 'm:2026-10')).toBe(0);
+    expect(s.logs.filter((l) => l.event === 'budget_exhausted' && l.plan === 'free')).toHaveLength(4);
   });
 
   it('stops all traffic when the daily budget is spent', async () => {
@@ -327,6 +362,7 @@ describe('handler', () => {
       expect(await r.json()).toEqual({ error: 'busy_today' });
     }
     expect(await s.deps.store.get(ipKey('1.2.3.4'), 'd:2026-10-20')).toBe(0);
+    expect(await s.deps.store.get(ipKey('1.2.3.4'), 'l:2026-10-20')).toBe(0);
     expect(await s.deps.store.get(`user:${USER}`, 'm:2026-10')).toBe(0);
     expect(s.entitlementCalls()).toBe(0);
     expect(s.logs.filter((l) => l.event === 'budget_exhausted')).toHaveLength(3);
@@ -484,7 +520,7 @@ describe('handler', () => {
     expect(ipKey('2001:db8::1')).toBe('ip6:2001:db8:0:0::/64');
     expect(ipKey('1.2.3.4')).toBe('ip:1.2.3.4');
     expect(ipKey(null)).toBe('ip:unknown');
-    const { deps } = setup({ ent: { plan: 'subscription', creditPacks: 0 }, config: { ipPerDay: 1, proPerMonth: 100 } });
+    const { deps } = setup({ config: { ipPerDay: 1 } });
     expect((await handle(req(IMPROVE, { 'cf-connecting-ip': '2001:db8:1:2::1' }), deps)).status).toBe(200);
     expect((await handle(req(IMPROVE, { 'cf-connecting-ip': '2001:db8:1:2::9' }), deps)).status).toBe(429);
     const big = new ReadableStream<Uint8Array>({
