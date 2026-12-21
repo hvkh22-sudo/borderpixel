@@ -11,15 +11,24 @@ const BASE_LOCALES = ['en-US', 'en-GB', 'en-AU', 'en-CA', 'en-IN', 'he-IL'];
 /** Region used when the device reports a bare language (the iOS Simulator reports "he"). */
 const DEFAULT_REGION: Record<string, string> = { he: 'IL', en: 'US', es: 'ES', pt: 'BR', fr: 'FR', de: 'DE', ar: 'SA' };
 
+/** Region implied by a Chinese script subtag when the tag has none ("zh-Hant" → zh-TW). */
+const SCRIPT_REGION: Record<string, string> = { HANS: 'CN', HANT: 'TW' };
+
 /**
  * Normalizes a locale tag for speech recognition: "iw" → "he" (older Android/Java), "_" → "-",
  * upper-case region, and a default region for a bare language ("he" → "he-IL"), which the
- * recognizers expect.
+ * recognizers expect. A script subtag is dropped ("zh-Hans-CN" → "zh-CN", "sr-Latn-RS" →
+ * "sr-RS"): iOS only accepts its exact supported locales. Older builds stored it upper-cased
+ * ("zh-HANS-CN"), so any 4-letter subtag counts as a script and those values are repaired too.
  */
 export function canonicalSpeechLocale(tag: string): string {
-  const [lang = '', ...rest] = tag.replace('_', '-').split('-').filter(Boolean);
+  const [lang = '', ...rest] = tag.replace(/_/g, '-').split('-').filter(Boolean);
   const code = lang.toLowerCase() === 'iw' ? 'he' : lang.toLowerCase();
-  const region = rest.length ? rest.map((p) => p.toUpperCase()) : DEFAULT_REGION[code] ? [DEFAULT_REGION[code]] : [];
+  const first = rest[0] ?? '';
+  const script = /^[a-z]{4}$/i.test(first) ? first.toUpperCase() : '';
+  const subtags = script ? rest.slice(1).filter((p) => /^([a-z]{2}|\d{3})$/i.test(p)) : rest;
+  const fallback = (code === 'zh' && SCRIPT_REGION[script]) || DEFAULT_REGION[code];
+  const region = subtags.length ? subtags.map((p) => p.toUpperCase()) : fallback ? [fallback] : [];
   return [code, ...region].join('-');
 }
 
