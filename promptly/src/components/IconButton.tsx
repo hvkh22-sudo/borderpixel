@@ -8,6 +8,8 @@ interface Props {
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
   accessibilityHint?: string;
+  /** Current value a screen reader reads after the label, e.g. the speed a Slower/Faster button changes. */
+  accessibilityValue?: { text: string };
   onPress: () => void;
   color?: string;
   background?: string;
@@ -22,7 +24,7 @@ interface Props {
   testID?: string;
 }
 
-export function IconButton({ icon, label, accessibilityHint, onPress, color, background, size = 22, disabled, expanded, style, iconStyle, testID }: Props) {
+export function IconButton({ icon, label, accessibilityHint, accessibilityValue, onPress, color, background, size = 22, disabled, expanded, style, iconStyle, testID }: Props) {
   const { colors } = useTheme();
   return (
     <Pressable
@@ -30,6 +32,7 @@ export function IconButton({ icon, label, accessibilityHint, onPress, color, bac
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
+      accessibilityValue={accessibilityValue}
       accessibilityState={{ disabled: !!disabled, ...(expanded !== undefined ? { expanded } : {}) }}
       hitSlop={8}
       disabled={disabled}

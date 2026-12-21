@@ -34,7 +34,7 @@ import type { SavedTake, TakeOptions } from '../../features/recording/recordingS
 import { useRecordingSession } from '../../features/recording/useRecordingSession';
 import { canStepFontSize, stepFontSize } from '../../features/teleprompter/fontSizeStep';
 import { acceptRecordToggle, mapRemoteKey } from '../../features/teleprompter/remoteKeys';
-import { clampWpm } from '../../features/teleprompter/scrollModel';
+import { clampWpm, MAX_WPM, MIN_WPM } from '../../features/teleprompter/scrollModel';
 import { breakPaceSegment, startPaceTracker, timedSample, trackCursor, voiceSample } from '../../features/teleprompter/speakingRate';
 import {
   advanceTimedProgress,
@@ -657,6 +657,9 @@ export default function RecordScreen() {
       : !isBusy(state.status) && cameraSettings.orientation === 'portrait' && deviceLandscape
         ? t('record.rotatePortrait')
         : null;
+  // The buttons carry the speed as their value: screen readers read it on focus and after a tap, with
+  // no spoken announcement that would go into the take. At a limit the button is disabled, not silent.
+  const speedA11yValue = { text: t('prepare.wpm', { n: wpm }) };
   const speedValue = (
     <Text
       testID="record-wpm"
@@ -665,7 +668,7 @@ export default function RecordScreen() {
       center
       maxFontSizeMultiplier={WPM_CAPTION_MAX_SCALE}
       style={[styles.tabular, { minWidth: controlsLayout.captionWidth }]}
-      accessibilityLabel={t('prepare.wpm', { n: wpm })}
+      accessibilityLabel={speedA11yValue.text}
     >
       {wpm}
     </Text>
@@ -909,9 +912,25 @@ export default function RecordScreen() {
               <View testID="record-speed" style={controlsLayout.stackWpm ? styles.speedStacked : styles.speedRow}>
                 {controlsLayout.stackWpm ? speedValue : null}
                 <View style={styles.speedRow}>
-                  <IconButton icon="remove" label={t('record.slower')} color="#fff" background="rgba(0,0,0,0.35)" onPress={() => changeWpm(-10)} />
+                  <IconButton
+                    icon="remove"
+                    label={t('record.slower')}
+                    accessibilityValue={speedA11yValue}
+                    disabled={wpm <= MIN_WPM}
+                    color="#fff"
+                    background="rgba(0,0,0,0.35)"
+                    onPress={() => changeWpm(-10)}
+                  />
                   {controlsLayout.stackWpm ? null : speedValue}
-                  <IconButton icon="add" label={t('record.faster')} color="#fff" background="rgba(0,0,0,0.35)" onPress={() => changeWpm(10)} />
+                  <IconButton
+                    icon="add"
+                    label={t('record.faster')}
+                    accessibilityValue={speedA11yValue}
+                    disabled={wpm >= MAX_WPM}
+                    color="#fff"
+                    background="rgba(0,0,0,0.35)"
+                    onPress={() => changeWpm(10)}
+                  />
                 </View>
               </View>
             ) : null}

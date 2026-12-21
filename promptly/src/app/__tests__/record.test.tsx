@@ -707,6 +707,62 @@ describe('Record: labels, roles and live regions (B87)', () => {
     expect(within(notice).getByLabelText('Try again').props.accessibilityRole).toBe('button');
     expect(unnamedControls()).toEqual([]);
   });
+
+  // Timed speed: screen readers read the current speed as the buttons' value (on focus and after a
+  // tap) and hear when a limit is reached, with no spoken announcement that would go into the take.
+  describe('timed speed buttons', () => {
+    const slower = () => screen.getByLabelText('Scroll slower');
+    const faster = () => screen.getByLabelText('Scroll faster');
+
+    it.each(['ios', 'android'] as const)('%s: both buttons carry the current speed as their value and it follows a tap', async (os) => {
+      jest.replaceProperty(Platform, 'OS', os);
+      useSettings.getState().setPrompter({ wpm: 150, countdownSec: 0 });
+      await openRecord('timed');
+      expect(slower().props.accessibilityValue).toMatchObject({ text: '150 words/min' });
+      expect(faster().props.accessibilityValue).toMatchObject({ text: '150 words/min' });
+      await fireEvent.press(faster());
+      expect(faster().props.accessibilityValue).toMatchObject({ text: '160 words/min' });
+      expect(slower().props.accessibilityValue).toMatchObject({ text: '160 words/min' });
+      await fireEvent.press(slower());
+      await fireEvent.press(slower());
+      expect(slower().props.accessibilityValue).toMatchObject({ text: '140 words/min' });
+      // During a take too, still without speaking anything into the recording.
+      await startTake();
+      announced.mockClear();
+      await fireEvent.press(faster());
+      expect(faster().props.accessibilityValue).toMatchObject({ text: '150 words/min' });
+      expect(announced).not.toHaveBeenCalled();
+      await stopTakeAndSave();
+    });
+
+    it('Slower is disabled at the minimum speed and Faster at the maximum', async () => {
+      useSettings.getState().setPrompter({ wpm: 70, countdownSec: 0 });
+      await openRecord('timed');
+      expect(slower().props.accessibilityState).toMatchObject({ disabled: false });
+      await fireEvent.press(slower());
+      expect(screen.getByTestId('record-wpm')).toHaveTextContent('60');
+      expect(slower().props.accessibilityState).toMatchObject({ disabled: true });
+      expect(slower()).toBeDisabled();
+      expect(faster().props.accessibilityState).toMatchObject({ disabled: false });
+      expect(faster()).toBeEnabled();
+      await fireEvent.press(faster());
+      expect(slower().props.accessibilityState).toMatchObject({ disabled: false });
+      expect(announced).not.toHaveBeenCalled();
+    });
+
+    it('Faster is disabled at the maximum speed', async () => {
+      useSettings.getState().setPrompter({ wpm: 250, countdownSec: 0 });
+      await openRecord('timed');
+      expect(faster().props.accessibilityState).toMatchObject({ disabled: false });
+      await fireEvent.press(faster());
+      expect(screen.getByTestId('record-wpm')).toHaveTextContent('260');
+      expect(faster().props.accessibilityState).toMatchObject({ disabled: true });
+      expect(faster()).toBeDisabled();
+      expect(slower()).toBeEnabled();
+      expect(faster().props.accessibilityValue).toMatchObject({ text: '260 words/min' });
+      expect(announced).not.toHaveBeenCalled();
+    });
+  });
 });
 
 // B86 (audit check 7): the record controls at Android 200 % (font_scale 2.0), iOS AX5 (about 3.12)
