@@ -539,9 +539,12 @@ function preservePunctuation(recognized: string, scriptWord: string, script: str
 export function updateCueText(cues: Cue[], id: string, text: string): Cue[] {
   return cues.map((c) => {
     if (c.id !== id) return c;
-    // Whitespace is collapsed but not trimmed while typing: a trailing space is how the next word
-    // starts (trimming it would glue words together). normalizeCueTexts trims on save.
-    const next = text.replace(/\s+/g, ' ');
+    // Only ASCII whitespace runs are collapsed while typing (a typed newline becomes a space at once:
+    // a cue is one paragraph, lines are wrapped by capCueLines). Other spaces are kept as typed: iOS
+    // Pinyin marked text has U+2006 between syllables, and changing the controlled value mid-composition
+    // ends it. Not trimmed either: a trailing space is how the next word starts. normalizeCueTexts
+    // collapses the rest and trims on save.
+    const next = text.replace(/[ \t\n\v\f\r]+/g, ' ');
     if (next === c.text) return c;
     const { words: _dropped, ...rest } = c;
     return { ...rest, text: next };
@@ -619,12 +622,27 @@ export function shiftAll(cues: Cue[], deltaMs: number): Cue[] {
   return cues.map((c) => ({ ...c, startMs: c.startMs + d, endMs: c.endMs + d, ...(c.words ? { words: shiftWords(c.words, d) } : {}) }));
 }
 
+/** Whitespace runs collapsed on save: every kind but the no-break and ideographic spaces, which are typography. */
+const SAVED_SPACE_RUN = /[^\S\u00A0\u202F\u3000]+/g;
+
 /**
- * Cue text as saved: trimmed (editing keeps a trailing space so the next word can be typed), and
- * cues whose text was cleared dropped, so captions emptied by hand are stored as no captions.
+ * Cue text as saved: whitespace runs collapsed to one space (editing keeps IME spaces such as U+2006
+ * while a composition is open; a committed word has none) and trimmed (editing keeps a trailing space
+ * so the next word can be typed), and cues whose text was cleared dropped, so captions emptied by hand
+ * are stored as no captions. A cue whose inner text changes loses its word timing, as on any edit.
  */
 export function normalizeCueTexts(cues: Cue[]): Cue[] {
-  return cues.filter((c) => c.text.trim().length > 0).map((c) => (c.text === c.text.trim() ? c : { ...c, text: c.text.trim() }));
+  return cues
+    .filter((c) => c.text.trim().length > 0)
+    .map((c) => {
+      const trimmed = c.text.trim();
+      const text = trimmed.replace(SAVED_SPACE_RUN, ' ');
+      if (text !== trimmed) {
+        const { words: _dropped, ...rest } = c;
+        return { ...rest, text };
+      }
+      return c.text === text ? c : { ...c, text };
+    });
 }
 
 /**

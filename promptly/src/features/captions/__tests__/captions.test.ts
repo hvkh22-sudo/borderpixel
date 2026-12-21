@@ -150,6 +150,24 @@ describe('cue editing', () => {
     expect(normalizeCueTexts(updateCueText(base, 'c2', '  five   SIX '))[1]!.text).toBe('five SIX');
   });
 
+  it('keeps IME composition spaces while typing (iOS Pinyin marked text, ideographic space)', () => {
+    // iOS Pinyin puts U+2006 between syllables of the marked text: rewriting it changes the controlled
+    // value mid-composition and iOS ends the composition, so multi-syllable words could not be typed.
+    expect(updateCueText(base, 'c2', 'ni\u2006hao')[1]!.text).toBe('ni\u2006hao');
+    expect(updateCueText(base, 'c2', '你好\u3000世界')[1]!.text).toBe('你好\u3000世界');
+    expect(updateCueText(base, 'c2', 'a\u2006\u2006b ')[1]!.text).toBe('a\u2006\u2006b ');
+    // A typed newline is not part of a composition: it becomes a space at once (cues are one paragraph).
+    expect(updateCueText(base, 'c2', 'five\nsix\r\n\tseven')[1]!.text).toBe('five six seven');
+  });
+
+  it('collapses every whitespace run to one space on save, keeping no-break and ideographic spaces', () => {
+    const typed = updateCueText(updateCueText(base, 'c1', ' ni\u2006hao   world\u2006 \n'), 'c2', '你好\u3000世界 « oui\u00A0»');
+    const savedCues = normalizeCueTexts(typed);
+    expect(savedCues.map((c) => c.text)).toEqual(['ni hao world', '你好\u3000世界 « oui\u00A0»']);
+    // What the export reads is what was saved: no IME space reaches the SRT file.
+    expect(toSrt(savedCues)).toBe('1\n00:00:00,000 --> 00:00:01,000\nni hao world\n\n2\n00:00:01,000 --> 00:00:02,000\n你好\u3000世界 « oui\u00A0»\n');
+  });
+
   it('drops cues whose text was cleared when saving (a fully cleared set is no captions)', () => {
     expect(normalizeCueTexts(updateCueText(base, 'c1', '  ')).map((c) => c.id)).toEqual(['c2']);
     expect(normalizeCueTexts(updateCueText(updateCueText(base, 'c1', ''), 'c2', ' '))).toEqual([]);

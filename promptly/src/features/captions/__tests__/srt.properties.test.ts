@@ -1,18 +1,18 @@
 /* Property tests for SRT export: structure, order, overlap and round trip through the parser. */
 import fc from 'fast-check';
 
-import { fixOverlaps, formatSrtTime, parseSrt, toSrt, updateCueText, type Cue } from '../captions';
+import { fixOverlaps, formatSrtTime, normalizeCueTexts, parseSrt, toSrt, updateCueText, type Cue } from '../captions';
 
 const RUNS = { numRuns: 400 };
 const MAX_MS = 100 * 3_600_000 - 1; // the SRT clock has two hour digits
 
-/** Any text a cue can hold after editing: whitespace collapsed (updateCueText), trimmed on save. */
+/** Any text a saved cue can hold: typed (updateCueText), then collapsed and trimmed on save (normalizeCueTexts); '' when cleared. */
 const cueText = fc
   .oneof(
     fc.string({ minLength: 1, maxLength: 40 }),
-    fc.constantFrom('שלום עולם', 'Hello --> world', '1', '00:00:01,000', '‏RTL', 'end.\n\nnext', '🎬 take 2', 'مرحبا world'),
+    fc.constantFrom('שלום עולם', 'Hello --> world', '1', '00:00:01,000', '‏RTL', 'end.\n\nnext', '🎬 take 2', 'مرحبا world', 'ni\u2006hao ', '你好\u3000世界', 'oui\u00A0!'),
   )
-  .map((t) => updateCueText([{ id: 'x', startMs: 0, endMs: 1, text: '' }], 'x', t)[0]!.text.trim());
+  .map((t) => normalizeCueTexts(updateCueText([{ id: 'x', startMs: 0, endMs: 1, text: '' }], 'x', t))[0]?.text ?? '');
 
 /** Cues in any order, any length, possibly overlapping, possibly empty: what an edit session can leave. */
 const anyCues = fc.array(fc.tuple(fc.integer({ min: 0, max: MAX_MS - 10_000 }), fc.integer({ min: 1, max: 10_000 }), cueText), { maxLength: 25 }).map((xs) =>
