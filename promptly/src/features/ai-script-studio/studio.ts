@@ -124,13 +124,14 @@ export function currentText(h: VersionHistory): string {
 
 /** Candidate opening ends: a line break, Latin punctuation followed by whitespace, or CJK enders. */
 const OPENING_END = /\r?\n|[.!?…]+["'”’)\]]*(?=\s)|[。！？]+/g;
-const LOWERCASE_ABBREVIATIONS = new Set(['e.g', 'i.e', 'vs']);
+/** Abbreviations whose '.' never ends a sentence. A plain short word ('Hi.', 'Yes.', 'No.') still does. */
+const ABBREVIATIONS = new Set(['dr', 'mr', 'mrs', 'ms', 'st', 'jr', 'sr', 'prof', 'mt', 'vs', 'e.g', 'i.e']);
 
 /**
  * Whether a candidate Latin match really ends the first sentence. An ellipsis ends it only before a
  * capital letter, a line break or the end of the text (never in scripts without letter case, so the
- * opening keeps more text rather than leaving a fragment). A '.' after a short capitalised word
- * (Dr., Mr., Mrs., St.) or a common lowercase abbreviation (e.g., i.e., vs.) does not end it.
+ * opening keeps more text rather than leaving a fragment). A '.' after a known abbreviation (Dr., Mr.,
+ * Mrs., St., e.g., i.e., vs.) does not end it.
  */
 function endsSentence(text: string, index: number, match: string): boolean {
   const punct = match.replace(/["'”’)\]]+$/, '');
@@ -141,9 +142,8 @@ function endsSentence(text: string, index: number, match: string): boolean {
     if (!next || after.includes('\n')) return true;
     return next !== next.toLowerCase() && next === next.toUpperCase();
   }
-  const word = /\S*$/.exec(text.slice(0, index))![0];
-  if (/^\p{Lu}\p{Ll}{0,2}$/u.test(word)) return false;
-  return !LOWERCASE_ABBREVIATIONS.has(word.toLowerCase());
+  const word = /\S*$/.exec(text.slice(0, index))![0].replace(/^["'“‘(\[]+/, '');
+  return !ABBREVIATIONS.has(word.toLowerCase());
 }
 
 function findOpeningEnd(text: string): RegExpExecArray | null {

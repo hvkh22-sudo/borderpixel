@@ -88,6 +88,12 @@ describe('applyHook', () => {
     expect(applyHook('Me vs. you today. Then more.', 'Hook.')).toBe('Hook. Then more.');
   });
 
+  it('still ends the opening after a short ordinary word (Hi., Yes., No.)', () => {
+    expect(applyHook("Hi. I'm Dana. Today: lighting.", 'Hook.')).toBe("Hook. I'm Dana. Today: lighting.");
+    expect(applyHook('No. That is wrong.', 'Hook.')).toBe('Hook. That is wrong.');
+    expect(applyHook('Meet (Dr. Smith) today. Then more.', 'Hook.')).toBe('Hook. Then more.');
+  });
+
   it('still ends the opening at an ellipsis followed by a capital or a line break', () => {
     expect(applyHook('Wait... What happened?', 'Hook.')).toBe('Hook. What happened?');
     expect(applyHook('Wait… What happened?', 'Hook.')).toBe('Hook. What happened?');
