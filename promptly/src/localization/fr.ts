@@ -93,7 +93,7 @@ export const fr: Strings = {
     dismissTip: 'Ignorer le conseil',
     setupTip: 'Lisez à partir de la ligne en surbrillance. Utilisez Position de lecture pour la rapprocher de l’objectif. C’est parti ? Touchez Ouvrir la caméra.',
     setupTimed: 'Votre première prise utilise le défilement à vitesse fixe, le moyen le plus simple de commencer.',
-    setupVoiceTrial: 'Envie de garder les mains libres ? Essayez gratuitement le Suivi vocal sur {n} prises.',
+    setupVoiceTrial: 'Envie de garder les mains libres ? Essayez gratuitement le Suivi vocal sur 1 prise.||Envie de garder les mains libres ? Essayez gratuitement le Suivi vocal sur {n} prises.',
     recordTip: 'Regardez l’objectif, lisez la ligne en surbrillance',
     recordTipJump: 'Touchez une ligne pour reprendre à partir de là',
     takeTipCaptions: 'Ensuite : touchez Ajouter des sous-titres pour qu’on puisse suivre sans le son, puis touchez Exporter.',

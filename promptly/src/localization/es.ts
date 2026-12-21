@@ -91,7 +91,7 @@ export const es: Strings = {
     dismissTip: 'Descartar consejo',
     setupTip: 'Lee desde la línea resaltada. Usa Posición de lectura para acercarla a la lente. ¿Todo listo? Toca Abrir cámara.',
     setupTimed: 'Tu primera toma usa desplazamiento a ritmo fijo, la forma más sencilla de empezar.',
-    setupVoiceTrial: '¿Prefieres manos libres? Prueba Seguimiento de voz gratis en {n} tomas.',
+    setupVoiceTrial: '¿Prefieres manos libres? Prueba Seguimiento de voz gratis en 1 toma.||¿Prefieres manos libres? Prueba Seguimiento de voz gratis en {n} tomas.',
     recordTip: 'Mira a la lente y lee la línea resaltada',
     recordTipJump: 'Toca cualquier línea para empezar desde ahí',
     takeTipCaptions: 'Ahora: toca Agregar subtítulos para que tu video se entienda sin sonido y luego toca Exportar.',

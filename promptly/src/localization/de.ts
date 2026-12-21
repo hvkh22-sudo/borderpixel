@@ -91,7 +91,7 @@ export const de: Strings = {
     dismissTip: 'Tipp schließen',
     setupTip: 'Lies ab der markierten Zeile. Mit „Leseposition“ rückst du sie näher an die Linse. Bereit? Tippe auf „Kamera öffnen“.',
     setupTimed: 'Dein erster Take nutzt zeitgesteuertes Scrollen – der einfachste Einstieg.',
-    setupVoiceTrial: 'Lieber freihändig? Teste Stimm-Tracking {n} Takes lang gratis.',
+    setupVoiceTrial: 'Lieber freihändig? Teste Stimm-Tracking 1 Take lang gratis.||Lieber freihändig? Teste Stimm-Tracking {n} Takes lang gratis.',
     recordTip: 'Schau in die Linse und lies die markierte Zeile',
     recordTipJump: 'Tippe auf eine Zeile, um dort zu starten',
     takeTipCaptions: 'Als Nächstes: Tippe auf „Untertitel hinzufügen“, damit man auch ohne Ton folgen kann, dann auf „Exportieren“.',

@@ -233,9 +233,11 @@ export default function Prepare() {
           <Text variant="caption" muted>
             {t('firstRun.setupTimed')}
           </Text>
+          {/* Hidden for Pro, before purchases load and once the trial is used up (no 'trial' reason then).
+              Names the takes that remain: Delete all my data resets this tip but keeps the usage count. */}
           {voiceSupported && voiceGate.allowed && voiceGate.reason === 'trial' ? (
             <Text variant="caption" muted>
-              {t('firstRun.setupVoiceTrial', { n: LIMITS.freeVoiceFollowSessions })}
+              {t('firstRun.setupVoiceTrial', { n: voiceGate.remaining ?? LIMITS.freeVoiceFollowSessions })}
             </Text>
           ) : null}
         </InlineTip>

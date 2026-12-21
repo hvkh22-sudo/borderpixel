@@ -75,7 +75,7 @@ export const en = {
     dismissTip: 'Dismiss tip',
     setupTip: 'Read from the highlighted line. Use Reading position to move it closer to the lens. Ready? Tap Open camera.',
     setupTimed: 'Your first take uses Timed scrolling, the simplest way to start.',
-    setupVoiceTrial: 'Prefer hands-free? Try Voice Follow free for {n} takes.',
+    setupVoiceTrial: 'Prefer hands-free? Try Voice Follow free for 1 take.||Prefer hands-free? Try Voice Follow free for {n} takes.',
     recordTip: 'Look at the lens, read the highlighted line',
     recordTipJump: 'Tap any line to start from there',
     takeTipCaptions: 'Next: tap Add captions so people can follow with the sound off, then tap Export.',

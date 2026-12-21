@@ -76,6 +76,39 @@ describe('Voice Follow trial copy', () => {
     expect(screen.queryByTestId('prepare-voice-trial-used')).toBeNull();
   });
 
+  // After Settings > Privacy > Delete all my data the first-run flags reset but usage counters stay.
+  it('the first-visit tip names the takes that remain, not the full trial', async () => {
+    useFirstRun.getState().hydrate(INITIAL_FIRST_RUN);
+    useAccess.setState({ usage: { voiceFollowSessionsUsed: 7 } });
+    await openPrepare();
+    expect(screen.getByTestId('setup-tip')).toBeTruthy();
+    expect(screen.getByText('Prefer hands-free? Try Voice Follow free for 3 takes.')).toBeTruthy();
+    expect(screen.getByText('3 free Voice Follow takes left')).toBeTruthy();
+  });
+
+  it('the first-visit tip uses the singular for the last free take', async () => {
+    useFirstRun.getState().hydrate(INITIAL_FIRST_RUN);
+    useAccess.setState({ usage: { voiceFollowSessionsUsed: LIMITS.freeVoiceFollowSessions - 1 } });
+    await openPrepare();
+    expect(screen.getByText('Prefer hands-free? Try Voice Follow free for 1 take.')).toBeTruthy();
+  });
+
+  it('the first-visit tip offers no free takes once they are used up', async () => {
+    useFirstRun.getState().hydrate(INITIAL_FIRST_RUN);
+    useAccess.setState({ usage: { voiceFollowSessionsUsed: LIMITS.freeVoiceFollowSessions } });
+    await openPrepare();
+    expect(screen.getByTestId('setup-tip')).toBeTruthy();
+    expect(screen.queryByText(/Try Voice Follow free/)).toBeNull();
+  });
+
+  it('the first-visit tip offers no free takes to a Pro user', async () => {
+    useFirstRun.getState().hydrate(INITIAL_FIRST_RUN);
+    useAccess.setState({ access: { ...FREE_ACCESS, isPro: true, source: 'subscription' } });
+    await openPrepare();
+    expect(screen.getByTestId('setup-tip')).toBeTruthy();
+    expect(screen.queryByText(/Try Voice Follow free/)).toBeNull();
+  });
+
   it('shows the remaining count while the trial lasts', async () => {
     useAccess.setState({ usage: { voiceFollowSessionsUsed: 3 } });
     await openPrepare();

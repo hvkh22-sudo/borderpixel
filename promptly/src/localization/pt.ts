@@ -89,7 +89,7 @@ export const pt: Strings = {
     dismissTip: 'Dispensar dica',
     setupTip: 'Leia a partir da linha destacada. Use Posição de leitura para aproximá-la da lente. Tudo certo? Toque em Abrir câmera.',
     setupTimed: 'Sua primeira tomada usa a rolagem em Ritmo fixo, o jeito mais simples de começar.',
-    setupVoiceTrial: 'Prefere sem usar as mãos? Experimente a Rolagem por voz grátis em {n} tomadas.',
+    setupVoiceTrial: 'Prefere sem usar as mãos? Experimente a Rolagem por voz grátis em 1 tomada.||Prefere sem usar as mãos? Experimente a Rolagem por voz grátis em {n} tomadas.',
     recordTip: 'Olhe para a lente e leia a linha destacada',
     recordTipJump: 'Toque em qualquer linha para começar dali',
     takeTipCaptions: 'Próximo passo: toque em Adicionar legendas para que dê para acompanhar sem som e depois toque em Exportar.',
