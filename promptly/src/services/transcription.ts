@@ -126,7 +126,7 @@ export async function transcribeRecording(videoUri: string, locale: string, opts
       };
       try {
         const r = await recognize(source, locale, signal);
-        let segs = r.segments.map(capAndroidWordEnd);
+        let segs = estimateZeroLengthEnds(r.segments.map(capAndroidWordEnd), plan.endMs - plan.startMs);
         if (!segs.length && r.transcript && plans.length > 1) {
           // A part with text but no timing becomes one estimated phrase over the part's own share of the
           // take (overlaps cut at their midpoints), so it does not overlap its neighbours in time.
@@ -167,9 +167,29 @@ export async function transcribeRecording(videoUri: string, locale: string, opts
 const ANDROID_WORD_MIN_MS = 350;
 const ANDROID_WORD_MS_PER_CHAR = 80;
 
+function androidWordEstimateMs(s: RecognizedSegment): number {
+  return Math.max(ANDROID_WORD_MIN_MS, ANDROID_WORD_MS_PER_CHAR * s.text.trim().length);
+}
+
 function capAndroidWordEnd(s: RecognizedSegment): RecognizedSegment {
-  const cap = s.startMs + Math.max(ANDROID_WORD_MIN_MS, ANDROID_WORD_MS_PER_CHAR * s.text.trim().length);
+  const cap = s.startMs + androidWordEstimateMs(s);
   return s.endMs > cap ? { ...s, endMs: cap } : s;
+}
+
+/**
+ * Android (ExpoSpeechService getSegmentConfidences) reports the last word of each result with
+ * end = start, so its cue would vanish as the word begins and the take's final word would be cut
+ * off. Such a word gets the same speech-length estimate, ending before the next word starts and
+ * within the part (`limitMs`, part-relative, so never past the end of the take).
+ */
+function estimateZeroLengthEnds(segs: RecognizedSegment[], limitMs: number): RecognizedSegment[] {
+  return segs.map((s, i) => {
+    if (s.endMs > s.startMs) return s;
+    let end = Math.min(s.startMs + androidWordEstimateMs(s), limitMs);
+    const next = segs.slice(i + 1).find((n) => n.startMs > s.startMs);
+    if (next) end = Math.min(end, next.startMs - 1);
+    return end > s.startMs ? { ...s, endMs: end } : s;
+  });
 }
 
 /** Resolves with `work`, or rejects 'cancelled' as soon as `signal` aborts; a late result goes to `onLate`. */

@@ -143,7 +143,17 @@ function joinWords(texts: string[]): string {
 const BREAKING_SPACE = /[^\S\u00A0\u202F]/;
 const BREAKING_SPACES = /[^\S\u00A0\u202F]+/;
 
-export function segmentWords(words: TimedWord[], opts: SegmentationOptions = VERTICAL_SEGMENTATION): Cue[] {
+/**
+ * Shortest time a cue stays on screen after its last word starts. Some engines (Android, for the last
+ * word of each result) report a word with no duration; without this the cue would vanish as it is said.
+ */
+export const MIN_LAST_WORD_MS = 300;
+
+/**
+ * Groups words into cues. `takeDurationMs`, when known, keeps the last cue from running past the end
+ * of the take.
+ */
+export function segmentWords(words: TimedWord[], opts: SegmentationOptions = VERTICAL_SEGMENTATION, takeDurationMs?: number): Cue[] {
   const cues: Cue[] = [];
   let current: TimedWord[] = [];
   // Word timings are kept only when every word was timed by the engine.
@@ -154,10 +164,13 @@ export function segmentWords(words: TimedWord[], opts: SegmentationOptions = VER
     if (current.length === 0) return;
     const first = current[0]!;
     const last = current[current.length - 1]!;
+    let endMs = Math.max(last.endMs, last.startMs + MIN_LAST_WORD_MS, first.startMs + opts.minDurationMs);
+    // Padding never runs past the end of the take (a cue keeps at least 1 ms).
+    if (takeDurationMs !== undefined && takeDurationMs > 0 && endMs > takeDurationMs) endMs = Math.max(first.startMs + 1, takeDurationMs);
     const cue: Cue = {
       id: `c${cues.length + 1}`,
       startMs: first.startMs,
-      endMs: Math.max(last.endMs, first.startMs + opts.minDurationMs),
+      endMs,
       text: joinWords(current.map((w) => w.text)),
     };
     // Word timing maps one entry to each space-separated token of the text: a cue joined without spaces

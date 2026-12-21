@@ -60,6 +60,7 @@ import {
   segmentsToWords,
   shiftAll,
   updateCueText,
+  VERTICAL_SEGMENTATION,
   type Cue,
 } from '../../features/captions/captions';
 import { CAPTION_STYLES, type CaptionPosition, type CaptionStyleId } from '../../features/captions/captionStyles';
@@ -244,7 +245,8 @@ export default function CaptionsEditor() {
         );
       }
       setNotes(n);
-      const generated = segmentWords(words);
+      // The take's length keeps the last cue's padding inside the video.
+      const generated = segmentWords(words, VERTICAL_SEGMENTATION, durationMs);
       startFrom(generated);
       forgetCursors();
       setSaved(null);

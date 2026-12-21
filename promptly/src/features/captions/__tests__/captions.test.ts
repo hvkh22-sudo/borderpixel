@@ -27,6 +27,7 @@ import {
   normalizeCueTexts,
   hasCaptionText,
   VERTICAL_SEGMENTATION,
+  MIN_LAST_WORD_MS,
 } from '../captions';
 import { burnInPayload } from '../burnIn';
 import { CAPTION_STYLE_ORDER, CAPTION_STYLES, isCaptionStyleId } from '../captionStyles';
@@ -437,6 +438,37 @@ describe('segmentWords break rules at the exact limits', () => {
       { text: 'two', startMs: 350, endMs: 650, confidence: 0.9 },
     ];
     expect(segmentWords(withEmpty)[0]!.words).toBeUndefined();
+  });
+});
+
+// Android reports the last word of each recognizer result with end = start; the cue must not end the
+// moment that word begins.
+describe('segmentWords keeps a cue on screen for its last word', () => {
+  const sentence: TimedWord[] = [
+    { text: 'we', startMs: 0, endMs: 300, confidence: -1 },
+    { text: 'ship', startMs: 350, endMs: 650, confidence: -1 },
+    { text: 'weekly.', startMs: 1_000, endMs: 1_000, confidence: -1 },
+  ];
+
+  it('ends the cue at least a minimum word time after its last word starts', () => {
+    const [cue] = segmentWords(sentence);
+    expect(cue!.endMs).toBe(1_000 + MIN_LAST_WORD_MS);
+    expect(cueAt([cue!], 1_100)).toBe(cue);
+  });
+
+  it('still ends where the next cue starts', () => {
+    const next: TimedWord = { text: 'Then', startMs: 1_100, endMs: 1_400, confidence: -1 };
+    const cues = segmentWords([...sentence, next]);
+    expect(cues.map((c) => [c.text, c.startMs, c.endMs])).toEqual([
+      ['we ship weekly.', 0, 1_100],
+      ['Then', 1_100, 1_700],
+    ]);
+  });
+
+  it('never runs past the end of the take when its duration is known', () => {
+    expect(segmentWords(sentence, VERTICAL_SEGMENTATION, 1_150)[0]!.endMs).toBe(1_150);
+    // Min-duration padding is cut there too.
+    expect(segmentWords([{ text: 'hi', startMs: 0, endMs: 200, confidence: -1 }], VERTICAL_SEGMENTATION, 400)[0]!.endMs).toBe(400);
   });
 });
 

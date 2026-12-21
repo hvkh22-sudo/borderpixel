@@ -3,7 +3,7 @@
  * part is recognized in turn (fake recognizer), and results are merged onto
  * the take's timeline. A failed part becomes a reported gap.
  */
-import { segmentsToWords, segmentWords, hasWordLevelTiming } from '../../features/captions/captions';
+import { cueAt, segmentsToWords, segmentWords, hasWordLevelTiming } from '../../features/captions/captions';
 import { transcribeRecording } from '../transcription';
 
 type Listener = (e: unknown) => void;
@@ -245,6 +245,37 @@ it('does not let Android word end times swallow a pause (end = next word start -
   // "anyway" is not shown before it is said.
   expect(cues[0]!.endMs).toBeLessThan(2_300);
   expect(cues[1]!.startMs).toBe(2_300);
+  // "start" (reported with end = start) stays on screen while it is said.
+  expect(cues[1]!.endMs).toBeGreaterThan(2_900 + 200);
+  expect(cueAt(cues, 3_000)).toBe(cues[1]);
+});
+
+// Android reports the last word of each recognizer result with end = start: it had no duration, so
+// its cue disappeared the moment the word began and the take's final word was cut off.
+it('gives a zero-length Android word an estimated duration, within the next word and the part', async () => {
+  mockScript = (uri) => {
+    switch (part(uri)) {
+      case 1:
+        return {
+          segments: [
+            { segment: 'hi', startTimeMillis: 1_000, endTimeMillis: 1_000 },
+            { segment: 'there', startTimeMillis: 1_150, endTimeMillis: 1_149 + 300 },
+            { segment: 'friends', startTimeMillis: 5_000, endTimeMillis: 5_000 },
+          ],
+        };
+      case 3: // 98–120 s: the take's last word starts 100 ms before the end
+        return { segments: [{ segment: 'goodbye', startTimeMillis: 21_900, endTimeMillis: 21_900 }] };
+      default:
+        return { error: 'no-speech' };
+    }
+  };
+  const r = await transcribeRecording('file:///docs/take.mp4', 'en-US');
+  expect(r.segments.map((s) => [s.text, s.startMs, s.endMs])).toEqual([
+    ['hi', 1_000, 1_149], // clamped to 1 ms before "there"
+    ['there', 1_150, 1_449],
+    ['friends', 5_000, 5_000 + 7 * 80], // estimated from its length
+    ['goodbye', 119_900, 120_000], // never past the end of the take
+  ]);
 });
 
 it('does not repeat words heard in the overlap when parts have text but no timing', async () => {
