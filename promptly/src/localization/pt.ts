@@ -278,7 +278,7 @@ export const pt: Strings = {
     lineHeight: 'Espaçamento entre linhas',
     textWidth: 'Largura do texto',
     readingLine: 'Posição de leitura',
-    readingLineHint: 'Mais alto fica mais perto da lente',
+    readingLineHint: 'Menor % = mais perto do topo da tela e da lente',
     backdrop: 'Escurecer fundo',
     mirror: 'Espelhar texto',
     highContrast: 'Alto contraste',

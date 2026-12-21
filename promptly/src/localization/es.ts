@@ -280,7 +280,7 @@ export const es: Strings = {
     lineHeight: 'Interlineado',
     textWidth: 'Ancho del texto',
     readingLine: 'Posición de lectura',
-    readingLineHint: 'Más arriba queda más cerca de la lente',
+    readingLineHint: 'Menor % = más cerca de la parte superior y de la lente',
     backdrop: 'Oscurecer fondo',
     mirror: 'Texto en espejo',
     highContrast: 'Alto contraste',

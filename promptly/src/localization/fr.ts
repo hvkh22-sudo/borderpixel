@@ -282,7 +282,7 @@ export const fr: Strings = {
     lineHeight: 'Interligne',
     textWidth: 'Largeur du texte',
     readingLine: 'Position de lecture',
-    readingLineHint: 'Plus haut = plus près de l’objectif',
+    readingLineHint: 'Pourcentage plus bas = plus près du haut et de l’objectif',
     backdrop: 'Assombrissement du fond',
     mirror: 'Texte en miroir',
     highContrast: 'Contraste élevé',

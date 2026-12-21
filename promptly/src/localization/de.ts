@@ -280,7 +280,7 @@ export const de: Strings = {
     lineHeight: 'Zeilenabstand',
     textWidth: 'Textbreite',
     readingLine: 'Leseposition',
-    readingLineHint: 'Weiter oben = näher an der Linse',
+    readingLineHint: 'Kleinerer % = näher am oberen Rand und an der Linse',
     backdrop: 'Hintergrund abdunkeln',
     mirror: 'Text spiegeln',
     highContrast: 'Hoher Kontrast',
