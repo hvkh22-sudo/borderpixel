@@ -79,8 +79,8 @@ mode `report`, QUALITY_CHECKLIST "Known issues / risks").
 ## December 2026 summary (2026-12-06 → 12-21)
 Details per night are in the QUALITY_CHECKLIST rows "Night 2026-12-06/07 additions" through "Day
 2026-12-21 additions". Current totals: 3213 app tests (`npx jest`, 213 suites) and 166 server tests
-(Vitest), all local, 2026-12-21. The latest fully green promptly-ci run is 50762591872 on 4afba29
-(every job, including android-upgrade, ios-e2e with gating 06-paywall-links, and frame-play). All of this is Jest, CI
+(Vitest), all local, 2026-12-21. The latest fully green promptly-ci run is 50803910872 on c6b5877
+(every job, including android-upgrade, both android-e2e-wide variants, ios-e2e with the B109 Home settle wait, and frame-play). All of this is Jest, CI
 emulator or CI simulator evidence; none of it was run on a phone.
 
 ## Code review of recording → export (2026-10-28)
