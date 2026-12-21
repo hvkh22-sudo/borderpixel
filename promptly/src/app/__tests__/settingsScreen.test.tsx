@@ -2,7 +2,7 @@
  * @jest-environment node
  */
 /* Settings screen: remote-control switches, subscription label, navigation rows and the hidden unlock. */
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { AccessibilityInfo, Alert } from 'react-native';
 
 import { diagnosticsUnlocked } from '../../features/diagnostics/tapUnlock';
@@ -75,17 +75,49 @@ describe('Settings rows', () => {
     expect(screen.getByText(t('subscription.lifetime'))).toBeTruthy();
   });
 
+  const PAGES = [
+    ['settings-subscription', '/settings/subscription'],
+    ['settings-privacy', '/settings/privacy'],
+    ['settings-help', '/settings/help'],
+    ['settings-licenses', '/settings/licenses'],
+  ] as const;
+
   it('opens each settings page', async () => {
-    await open();
-    for (const [id, route] of [
-      ['settings-subscription', '/settings/subscription'],
-      ['settings-privacy', '/settings/privacy'],
-      ['settings-help', '/settings/help'],
-      ['settings-licenses', '/settings/licenses'],
-    ] as const) {
+    for (const [id, route] of PAGES) {
+      // A fresh screen per row: after a push the screen ignores taps while the next one slides in.
+      await open();
       await fireEvent.press(screen.getByTestId(id));
-      expect(mockPush).toHaveBeenLastCalledWith(route);
+      await waitFor(() => expect(mockPush).toHaveBeenLastCalledWith(route));
+      await screen.unmount();
     }
+  });
+
+  it.each(PAGES)('a double tap on %s opens %s once', async (id, route) => {
+    await open();
+    const row = screen.getByTestId(id);
+    await act(async () => {
+      fireEvent.press(row);
+      fireEvent.press(row);
+    });
+    await waitFor(() => expect(mockPush).toHaveBeenCalled());
+    // Let any second (unguarded) push land before counting.
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(mockPush.mock.calls).toEqual([[route]]);
+  });
+
+  it('a quick tap on a second row while the first page opens does not stack another screen', async () => {
+    await open();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('settings-privacy'));
+      fireEvent.press(screen.getByTestId('settings-help'));
+    });
+    await waitFor(() => expect(mockPush).toHaveBeenCalled());
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(mockPush.mock.calls).toEqual([['/settings/privacy']]);
   });
 
   it('resets the teleprompter settings to the defaults once confirmed, and announces it', async () => {
@@ -177,7 +209,7 @@ describe('Settings hidden diagnostics unlock', () => {
       expect(diagnosticsUnlocked(false)).toBe(false);
       now.mockReturnValue((clock += 300));
       await fireEvent.press(version);
-      expect(mockPush).toHaveBeenCalledWith('/settings/diagnostics');
+      await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/settings/diagnostics'));
       // Release builds then accept the diagnostics deep link for the rest of the session.
       expect(diagnosticsUnlocked(false)).toBe(true);
     } finally {

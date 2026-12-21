@@ -9,6 +9,7 @@ import { Section } from '../../components/Section';
 import { Segmented } from '../../components/Segmented';
 import { Text } from '../../components/Text';
 import { announce } from '../../hooks/useAnnounce';
+import { useSingleFlight } from '../../hooks/useSingleFlight';
 import { createTapUnlock, markDiagnosticsUnlocked } from '../../features/diagnostics/tapUnlock';
 import { canonicalSpeechLocale, speechLocaleOptions } from '../../features/settings/speechLocales';
 import { currentLanguage, t, type TKey } from '../../localization/i18n';
@@ -62,6 +63,9 @@ export default function Settings() {
   const remoteRecordToggle = useSettings((s) => s.remoteRecordToggle);
   const set = useSettings.getState().set;
   const [tapUnlock] = useState(() => createTapUnlock());
+  // One page at a time: a double tap (or a tap on a second row while the first page slides in) must not stack screens.
+  const once = useSingleFlight();
+  const openDiagnostics = once(() => router.push('/settings/diagnostics'), 'open_diagnostics');
 
   return (
     <Screen>
@@ -102,14 +106,14 @@ export default function Settings() {
         </Text>
       </Section>
       <Section>
-        <ListRow testID="settings-subscription" icon="card-outline" title={t('settings.subscription')} value={access.isPro ? (access.source === 'lifetime' ? t('subscription.lifetime') : t('subscription.pro')) : t('subscription.free')} onPress={() => router.push('/settings/subscription')} />
-        <ListRow testID="settings-privacy" icon="shield-checkmark-outline" title={t('settings.privacy')} onPress={() => router.push('/settings/privacy')} />
-        <ListRow testID="settings-help" icon="help-circle-outline" title={t('settings.help')} onPress={() => router.push('/settings/help')} />
-        <ListRow testID="settings-licenses" icon="document-text-outline" title={t('settings.licenses')} onPress={() => router.push('/settings/licenses')} />
+        <ListRow testID="settings-subscription" icon="card-outline" title={t('settings.subscription')} value={access.isPro ? (access.source === 'lifetime' ? t('subscription.lifetime') : t('subscription.pro')) : t('subscription.free')} onPress={once(() => router.push('/settings/subscription'), 'open_subscription')} />
+        <ListRow testID="settings-privacy" icon="shield-checkmark-outline" title={t('settings.privacy')} onPress={once(() => router.push('/settings/privacy'), 'open_privacy')} />
+        <ListRow testID="settings-help" icon="help-circle-outline" title={t('settings.help')} onPress={once(() => router.push('/settings/help'), 'open_help')} />
+        <ListRow testID="settings-licenses" icon="document-text-outline" title={t('settings.licenses')} onPress={once(() => router.push('/settings/licenses'), 'open_licenses')} />
         <ListRow testID="settings-reset-prompter" icon="refresh-outline" title={t('settings.resetPrompter')} onPress={confirmResetPrompter} />
       </Section>
       {/* Hidden entry to the diagnostics screen for device testing: tap 5 times. */}
-      <Text testID="settings-version" variant="caption" muted center onPress={() => tapUnlock(Date.now()) && (markDiagnosticsUnlocked(), router.push('/settings/diagnostics'))}>
+      <Text testID="settings-version" variant="caption" muted center onPress={() => tapUnlock(Date.now()) && (markDiagnosticsUnlocked(), openDiagnostics())}>
         {t('settings.version', { v: Constants.expoConfig?.version ?? '—' })}
       </Text>
     </Screen>
