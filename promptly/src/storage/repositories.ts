@@ -71,9 +71,19 @@ export function deriveTitle(body: string, fallback: string): string {
 
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 
-/** Case-, accent- and niqqud-insensitive form for search; Arabic tatweel and invisible format characters are dropped. */
+/**
+ * Case-, accent- and niqqud-insensitive form for search; Arabic tatweel and invisible format characters are dropped.
+ * Apostrophe and double-quote look-alikes (iOS Smart Punctuation, Hebrew geresh/gershayim) fold to ASCII ' and ".
+ * The quote fold runs before NFKD, which would otherwise turn U+00B4 into a space plus a combining accent.
+ */
 export function foldForSearch(text: string): string {
-  return text.normalize('NFKD').replace(/\p{M}/gu, '').replace(/[\u0640\u00AD\u200B-\u200D\u2060\uFEFF]/g, '').toLocaleLowerCase();
+  return text
+    .replace(/[\u2018\u2019\u201B\u02BC\u05F3\u0060\u00B4]/g, "'")
+    .replace(/[\u201C\u201D\u201F\u05F4]/g, '"')
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[\u0640\u00AD\u200B-\u200D\u2060\uFEFF]/g, '')
+    .toLocaleLowerCase();
 }
 
 const TITLE_COLLATOR = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });

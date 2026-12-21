@@ -211,6 +211,28 @@ describe('FolderRepository', () => {
     expect(titles.indexOf('Écrire vite')).toBeLessThan(titles.indexOf('Привет'));
   });
 
+  it('matches apostrophe and quote variants in search (iOS Smart Punctuation, Hebrew geresh)', async () => {
+    const { scripts } = await setup();
+    const straight = await scripts.create({ title: 'Intro', body: "Here's the plan, the \"big\" one" });
+    const curly = await scripts.create({ title: 'Outro', body: 'That\u2019s all, the \u201Cend\u201D' });
+    const he = await scripts.create({ title: 'Hebrew', body: 'ג\u05F3ירפה ו צה\u05F4ל' });
+    // Curly query finds a straight body.
+    expect((await scripts.list({ query: 'here\u2019s' })).map((s) => s.id)).toEqual([straight.id]);
+    expect((await scripts.list({ query: '\u201Cbig\u201D' })).map((s) => s.id)).toEqual([straight.id]);
+    // Straight query finds a curly body.
+    expect((await scripts.list({ query: "that's" })).map((s) => s.id)).toEqual([curly.id]);
+    expect((await scripts.list({ query: '"end"' })).map((s) => s.id)).toEqual([curly.id]);
+    // Other apostrophe look-alikes fold too.
+    for (const q of ['that\u2018s', 'that\u201Bs', 'that\u02BCs', 'that`s', 'that\u00B4s']) {
+      expect((await scripts.list({ query: q })).map((s) => s.id)).toEqual([curly.id]);
+    }
+    // Hebrew geresh and gershayim match their ASCII stand-ins, both ways.
+    expect((await scripts.list({ query: "ג'ירפה" })).map((s) => s.id)).toEqual([he.id]);
+    expect((await scripts.list({ query: 'צה"ל' })).map((s) => s.id)).toEqual([he.id]);
+    const heAscii = await scripts.create({ title: 'Hebrew ASCII', body: 'צה"ל' });
+    expect((await scripts.list({ query: 'צה\u201Dל' })).map((s) => s.id).sort()).toEqual([he.id, heAscii.id].sort());
+  });
+
   it('lists scripts by folder and keeps search and sort inside the folder', async () => {
     const { scripts, folders } = await setup();
     const f = await folders.create('Series');
