@@ -557,3 +557,43 @@ describe('caption import: no-space scripts and character references', () => {
     expect(importTextFile(utf8('It&#39;s &quot;fine&quot;'), 'a.txt')).toMatchObject({ ok: true, body: 'It&#39;s &quot;fine&quot;' });
   });
 });
+
+// Bug: the image, link and reference link label class ('[^\]]+') also matched '[' and a link target
+// ran to the end of the line, so a .md line of many '[' (or '[a](' repeated) backtracked
+// quadratically and froze Create > Import file for seconds.
+describe('Markdown links on a line of unclosed brackets', () => {
+  const timed = <T>(run: () => T): { value: T; ms: number } => {
+    const start = Date.now();
+    const value = run();
+    return { value, ms: Date.now() - start };
+  };
+
+  it('still reads inline, image and reference links as their text', () => {
+    expect(stripMarkdown('See [the site](https://x.y) and ![a cat](cat.png).')).toBe('See the site and a cat.');
+    expect(stripMarkdown('[empty]() and [a](b) [c](d)')).toBe('empty and a c');
+    expect(stripMarkdown('See [the docs][1].\n\n[1]: https://x.y')).toBe('See the docs.\n');
+  });
+
+  it('imports a line of 190,000 "[" quickly and keeps it', () => {
+    const line = '['.repeat(190_000);
+    const { value, ms } = timed(() => importTextFile(utf8(line), 'a.md'));
+    expect(value).toEqual({ ok: true, title: 'a', body: line });
+    expect(ms).toBeLessThan(2000);
+  });
+
+  it('imports "[a](" repeated 40,000 times quickly and keeps it', () => {
+    const line = '[a]('.repeat(40_000);
+    const { value, ms } = timed(() => importTextFile(utf8(line), 'a.md'));
+    expect(value).toEqual({ ok: true, title: 'a', body: line });
+    expect(ms).toBeLessThan(2000);
+  });
+
+  it('imports runs of "[[", "![", "[a][" and "![a](" quickly and keeps them', () => {
+    for (const unit of ['[[', '![', '[a][', '![a](']) {
+      const line = unit.repeat(Math.floor(190_000 / unit.length));
+      const { value, ms } = timed(() => importTextFile(utf8(line), 'a.md'));
+      expect(value).toEqual({ ok: true, title: 'a', body: line });
+      expect(ms).toBeLessThan(2000);
+    }
+  });
+});

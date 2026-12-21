@@ -273,9 +273,11 @@ export function stripMarkdown(text: string): string {
         .replace(/(!?)\[\[([^[\]|\n]+)(?:\|([^[\]\n]*))?\]\]/g, (_m, embed: string, page: string, alias?: string) =>
           embed ? '' : (alias?.trim() || page.trim()),
         )
-        .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1') // images → alt text
-        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1') // links → text
-        .replace(/\[([^\]]+)\](?:\[([^\]]*)\])?/g, reference) // reference links → text
+        // Labels hold no '[' and are bounded, and a target stops at a '[': otherwise a line of many
+        // '[' (or '[a](' repeated) backtracks quadratically and freezes the import for seconds.
+        .replace(/!\[([^[\]\n]{0,1000})\]\([^)[\n]*\)/g, '$1') // images → alt text
+        .replace(/\[([^[\]\n]{1,1000})\]\([^)[\n]*\)/g, '$1') // links → text
+        .replace(/\[([^[\]\n]{1,1000})\](?:\[([^[\]\n]{0,1000})\])?/g, reference) // reference links → text
         .replace(/`([^`]+)`/g, '$1') // inline code
         .replace(/~~([^\s~](?:[^~\n]*[^\s~])?)~~/g, '$1') // strikethrough → text
         // Bold (** or __) and _italic_ become the emphasis mark. A single *word* already is one, and
