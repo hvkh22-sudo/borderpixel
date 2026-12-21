@@ -167,7 +167,7 @@ export const pt: Strings = {
     stats: '{words} · ~{duration}',
     blanksOne: '1 [lacuna] para preencher',
     blanksMany: '{n} [lacunas] para preencher',
-    fitSummary: 'Cabe em um vídeo de {target} segundos, sobram {spare} s',
+    fitSummary: 'Cabe em um vídeo de {target} segundos, sobra {n} s||Cabe em um vídeo de {target} segundos, sobram {n} s',
     fitOver: 'Passa de 90 segundos em {over} s',
     saved: 'Salvo',
     saving: 'Salvando…',

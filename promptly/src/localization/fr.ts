@@ -171,7 +171,7 @@ export const fr: Strings = {
     stats: '{words} · ~{duration}',
     blanksOne: '1 [blanc] à remplir',
     blanksMany: '{n} [blancs] à remplir',
-    fitSummary: 'Tient dans une vidéo de {target} secondes, avec {spare} s de marge',
+    fitSummary: 'Tient dans une vidéo de {target} secondes, avec {n} s de marge',
     fitOver: 'Dépasse 90 secondes de {over} s',
     saved: 'Enregistré',
     saving: 'Enregistrement…',

@@ -169,7 +169,7 @@ export const es: Strings = {
     stats: '{words} · ~{duration}',
     blanksOne: '1 [espacio] por completar',
     blanksMany: '{n} [espacios] por completar',
-    fitSummary: 'Cabe en un video de {target} segundos; sobran {spare} s',
+    fitSummary: 'Cabe en un video de {target} segundos; sobra {n} s||Cabe en un video de {target} segundos; sobran {n} s',
     fitOver: 'Supera los 90 segundos por {over} s',
     saved: 'Guardado',
     saving: 'Guardando…',

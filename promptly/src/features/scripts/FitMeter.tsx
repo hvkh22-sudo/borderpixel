@@ -13,7 +13,7 @@ export function FitMeter({ seconds }: { seconds: number }) {
   const { colors } = useTheme();
   const report = fitReport(seconds);
   const summary =
-    report.best != null ? t('editor.fitSummary', { target: report.best, spare: Math.round(report.marginSec) }) : t('editor.fitOver', { over: Math.round(report.marginSec) });
+    report.best != null ? t('editor.fitSummary', { target: report.best, n: Math.round(report.marginSec) }) : t('editor.fitOver', { over: Math.round(report.marginSec) });
   const tone: Record<FitState, { bg: string; fg: string; border: string }> = {
     fits: { bg: colors.primarySoft, fg: colors.primaryText, border: colors.primarySoft },
     tight: { bg: 'transparent', fg: colors.warning, border: colors.warning },

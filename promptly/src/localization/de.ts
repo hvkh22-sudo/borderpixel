@@ -169,7 +169,7 @@ export const de: Strings = {
     stats: '{words} · ~{duration}',
     blanksOne: '1 [Lücke] zum Ausfüllen',
     blanksMany: '{n} [Lücken] zum Ausfüllen',
-    fitSummary: 'Passt in ein {target}-Sekunden-Video, {spare} s Puffer',
+    fitSummary: 'Passt in ein {target}-Sekunden-Video, {n} s Puffer',
     fitOver: '{over} s länger als 90 Sekunden',
     saved: 'Gespeichert',
     saving: 'Wird gespeichert…',

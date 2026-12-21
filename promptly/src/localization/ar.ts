@@ -173,7 +173,7 @@ export const ar: Strings = {
     stats: '{words} · حوالي {duration}',
     blanksOne: '[فراغ] واحد للتعبئة',
     blanksMany: '[فراغات] للتعبئة: {n}',
-    fitSummary: 'يناسب فيديو مدته {target} ثانية، مع {spare} ث متبقية',
+    fitSummary: 'يناسب فيديو مدته {target} ثانية، مع {n} ث متبقية',
     fitOver: 'أطول من 90 ثانية بمقدار {over} ث',
     saved: 'تم الحفظ',
     saving: 'جارٍ الحفظ…',

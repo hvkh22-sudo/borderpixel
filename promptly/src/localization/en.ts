@@ -153,7 +153,7 @@ export const en = {
     stats: '{words} · ~{duration}',
     blanksOne: '1 [blank] to fill in',
     blanksMany: '{n} [blanks] to fill in',
-    fitSummary: 'Fits a {target}-second video, {spare} s to spare',
+    fitSummary: 'Fits a {target}-second video, {n} s to spare',
     fitOver: 'Longer than 90 seconds by {over} s',
     saved: 'Saved',
     saving: 'Saving…',
