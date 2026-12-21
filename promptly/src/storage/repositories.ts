@@ -71,9 +71,9 @@ export function deriveTitle(body: string, fallback: string): string {
 
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 
-/** Case-, accent- and niqqud-insensitive form for search. */
+/** Case-, accent- and niqqud-insensitive form for search; Arabic tatweel and invisible format characters are dropped. */
 export function foldForSearch(text: string): string {
-  return text.normalize('NFKD').replace(/\p{M}/gu, '').toLocaleLowerCase();
+  return text.normalize('NFKD').replace(/\p{M}/gu, '').replace(/[\u0640\u00AD\u200B-\u200D\u2060\uFEFF]/g, '').toLocaleLowerCase();
 }
 
 const TITLE_COLLATOR = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });

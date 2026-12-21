@@ -122,8 +122,8 @@ export function currentText(h: VersionHistory): string {
   return h.versions[h.current]?.text ?? '';
 }
 
-/** Candidate opening ends: a line break, Latin punctuation followed by whitespace, or CJK enders. */
-const OPENING_END = /\r?\n|[.!?…]+["'”’)\]]*(?=\s)|[。！？]+/g;
+/** Candidate opening ends: a line break, Latin or Arabic punctuation followed by whitespace, or CJK enders. */
+const OPENING_END = /\r?\n|[.!?؟…]+["'”’»)\]]*(?=\s)|[。！？]+/g;
 /** Abbreviations whose '.' never ends a sentence. A plain short word ('Hi.', 'Yes.', 'No.') still does. */
 const ABBREVIATIONS = new Set(['dr', 'mr', 'mrs', 'ms', 'st', 'jr', 'sr', 'prof', 'mt', 'vs', 'e.g', 'i.e']);
 
@@ -134,8 +134,9 @@ const ABBREVIATIONS = new Set(['dr', 'mr', 'mrs', 'ms', 'st', 'jr', 'sr', 'prof'
  * Mrs., St., e.g., i.e., vs.) does not end it.
  */
 function endsSentence(text: string, index: number, match: string): boolean {
-  const punct = match.replace(/["'”’)\]]+$/, '');
-  if (/[!?]/.test(punct)) return true;
+  const punct = match.replace(/["'”’»)\]]+$/, '');
+  // '?', '!' and the Arabic '؟' always end it (Arabic has no letter case to check).
+  if (/[!?؟]/.test(punct)) return true;
   if (punct.includes('…') || punct.length > 1) {
     const after = /^\s*/.exec(text.slice(index + match.length))![0];
     const next = text.charAt(index + match.length + after.length);
@@ -150,7 +151,7 @@ function findOpeningEnd(text: string): RegExpExecArray | null {
   OPENING_END.lastIndex = 0;
   let m: RegExpExecArray | null;
   while ((m = OPENING_END.exec(text))) {
-    const latin = /^[.!?…]/.test(m[0]);
+    const latin = /^[.!?؟…]/.test(m[0]);
     if (!latin || endsSentence(text, m.index, m[0])) return m;
   }
   return null;

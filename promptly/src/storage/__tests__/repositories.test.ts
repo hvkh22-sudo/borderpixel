@@ -203,6 +203,10 @@ describe('FolderRepository', () => {
     expect((await scripts.list({ query: 'ECRIRE' })).map((s) => s.id)).toEqual([fr.id]);
     expect((await scripts.list({ query: 'שלום' })).map((s) => s.id)).toEqual([he.id]);
     expect((await scripts.list({ query: 'привет' })).map((s) => s.id)).toEqual([ru.id]);
+    // Arabic tatweel (kashida) and invisible format characters do not hide a match.
+    const ar = await scripts.create({ title: 'كـتـاب', body: 'how to pro\u00ADgram' });
+    expect((await scripts.list({ query: 'كتاب' })).map((s) => s.id)).toEqual([ar.id]);
+    expect((await scripts.list({ query: 'program' })).map((s) => s.id)).toEqual([ar.id]);
     const titles = (await scripts.list({ sort: 'title' })).map((s) => s.title);
     expect(titles.indexOf('Écrire vite')).toBeLessThan(titles.indexOf('Привет'));
   });

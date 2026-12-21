@@ -19,9 +19,14 @@ export interface Token {
   end: number;
 }
 
-// Combining marks (Hebrew niqqud, decomposed accents) belong to the word they sit on.
-const WORD_RE = /[\p{L}\p{N}][\p{L}\p{M}\p{N}]*(?:(?:['’\-׳״]|[,.](?=\p{N}))[\p{L}\p{N}][\p{L}\p{M}\p{N}]*)*/gu;
+// Combining marks (Hebrew niqqud, decomposed accents) belong to the word they sit on. So do invisible
+// joiners between two letters (soft hyphen, ZWNJ, ZWJ, word joiner, BOM); a zero-width space still
+// separates words (Thai and Khmer use it as the word break).
+const WORD_RE =
+  /[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}]|[\u00AD\u200C\u200D\u2060\uFEFF](?=[\p{L}\p{M}\p{N}]))*(?:(?:['’\-׳״]|[,.](?=\p{N}))[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}]|[\u00AD\u200C\u200D\u2060\uFEFF](?=[\p{L}\p{M}\p{N}]))*)*/gu;
 const COMBINING_MARKS_RE = /\p{M}/gu;
+/** Arabic tatweel (a stretching letter, \p{Lm}) and invisible format characters: never part of a word's spelling. */
+const INVISIBLE_RE = /[\u0640\u00AD\u200B-\u200D\u2060\uFEFF]/g;
 
 /** Number words → digits so "fifteen" and "15", "twenty-five" and "25" match. */
 const UNITS: Record<string, number> = {
@@ -67,6 +72,7 @@ export function normalizeWord(word: string): string {
   const base = word
     .normalize('NFKD')
     .replace(COMBINING_MARKS_RE, '')
+    .replace(INVISIBLE_RE, '')
     .toLowerCase()
     .replace(/[’'׳״"]/g, '')
     .replace(/-/g, '');
@@ -77,7 +83,7 @@ export function normalizeWord(word: string): string {
 
 /** Word stripped the way normalizeWord does, without turning number words into digits. */
 function bareWord(word: string): string {
-  return word.normalize('NFKD').replace(COMBINING_MARKS_RE, '').toLowerCase().replace(/[’'׳״"]/g, '').replace(/-/g, '');
+  return word.normalize('NFKD').replace(COMBINING_MARKS_RE, '').replace(INVISIBLE_RE, '').toLowerCase().replace(/[’'׳״"]/g, '').replace(/-/g, '');
 }
 
 /**
