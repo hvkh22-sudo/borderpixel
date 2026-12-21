@@ -618,6 +618,32 @@ describe('Captions editor: small UX fixes (B99)', () => {
     expect(await screen.findByLabelText('Generate captions')).toBeTruthy();
     alert.mockRestore();
   });
+
+  // Captions saved before blank cues were dropped on save can hold only blank cues: that is no
+  // captions (as on the take and export screens), so the editor offers Generate, not blank fields.
+  it('offers Generate for stored captions whose every text is blank (saved by an older build)', async () => {
+    const { Alert } = require('react-native');
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const r = await setupTake();
+    const blank = [
+      { id: 'c1', startMs: 0, endMs: 1000, text: '' },
+      { id: 'c2', startMs: 1000, endMs: 2000, text: ' \n ' },
+    ];
+    await mockRepos.recordings.saveCaptions(r.id, blank, 'bold', 'upper');
+    mockTranscribe.mockResolvedValue(timedResult);
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    expect(await screen.findByLabelText('Generate captions')).toBeTruthy();
+    expect(screen.queryByLabelText('Save captions')).toBeNull();
+    expect(screen.queryAllByLabelText(/^Caption \d+, starts at/)).toHaveLength(0);
+    // Opening the editor deletes nothing: the stored row stays as it was until a save replaces it.
+    expect((await mockRepos.recordings.get(r.id))?.cues).toEqual(blank);
+    // Nothing worth keeping is stored, so Generate does not ask before replacing it.
+    await fireEvent.press(screen.getByLabelText('Generate captions'));
+    expect(await screen.findByDisplayValue('Write your script')).toBeTruthy();
+    expect(alert).not.toHaveBeenCalled();
+    alert.mockRestore();
+  });
 });
 
 /** Captures AppState listeners so a test can send the app to the background. */

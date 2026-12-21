@@ -431,6 +431,43 @@ describe('RecordingRepository list summaries', () => {
     expect(await recordings.getByFileName('nope.mp4')).toBeNull();
   });
 
+  // Captions saved before blank cues were dropped on save can hold only cues whose text is blank.
+  // The list must agree with hasCaptionText (what the take, export and editor screens use).
+  it('does not mark a take captioned when every stored caption is blank (legacy rows)', async () => {
+    const { db, recordings } = await setup();
+    const rows: Record<string, string | null> = {
+      'blank.mp4': JSON.stringify([
+        { id: 'c1', startMs: 0, endMs: 500, text: '' },
+        { id: 'c2', startMs: 500, endMs: 900, text: '  \n\t\u00a0\u3000' },
+      ]),
+      'mixed.mp4': JSON.stringify([
+        { id: 'c1', startMs: 0, endMs: 500, text: ' ' },
+        { id: 'c2', startMs: 500, endMs: 900, text: 'Hello' },
+      ]),
+      'no-text.mp4': JSON.stringify([{ id: 'c1', startMs: 0, endMs: 500 }]),
+      'empty.mp4': '[]',
+      'corrupt.mp4': '[{"id":"c1","text":"Our secret launch line"',
+      'object.mp4': '{"text":"x"}',
+      'none.mp4': null,
+    };
+    for (const [fileName, json] of Object.entries(rows)) {
+      const r = await recordings.add({ scriptId: null, fileName, durationMs: 1000, width: null, height: null, status: 'ready' });
+      await db.runAsync('UPDATE recordings SET captions_json = ? WHERE id = ?', [json, r.id]);
+    }
+    const hasCues = Object.fromEntries((await recordings.listSummaries()).map((s) => [s.fileName, s.hasCues]));
+    expect(hasCues).toEqual({
+      'blank.mp4': false,
+      'mixed.mp4': true,
+      'no-text.mp4': false,
+      'empty.mp4': false,
+      'corrupt.mp4': false,
+      'object.mp4': false,
+      'none.mp4': false,
+    });
+    // Nothing is deleted: the stored captions stay as they were.
+    expect((await recordings.getByFileName('blank.mp4'))?.cues).toHaveLength(2);
+  });
+
   // B113: take rows name their script; the editor lists only its own takes.
   it('carries the title of a live script (LEFT JOIN), null for no script or a deleted one', async () => {
     const { recordings, scripts } = await setup();
@@ -460,7 +497,7 @@ describe('RecordingRepository list summaries', () => {
     expect(await recordings.countForScript('none')).toBe(0);
   });
 
-  it('stays fast with hundreds of long captioned takes (caption JSON is not read)', async () => {
+  it('stays fast with hundreds of long captioned takes (caption JSON is not parsed in JS)', async () => {
     const { recordings } = await setup();
     const cues = Array.from({ length: 300 }, (_, i) => ({ id: `c${i}`, startMs: i * 2000, endMs: i * 2000 + 1800, text: 'some caption words here' }));
     for (let i = 0; i < 300; i++) {

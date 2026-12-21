@@ -50,6 +50,7 @@ import {
   cueAt,
   deleteCue,
   estimateWordsFromTranscript,
+  hasCaptionText,
   hasWordLevelTiming,
   MAX_CUE_CHARS,
   canMergeWithNext,
@@ -175,8 +176,10 @@ export default function CaptionsEditor() {
       if (!r) setMissing(true);
       // The script only improves spelling: failing to read it must not hide an existing take.
       if (r?.scriptId) setScriptBody((await repos.scripts.get(r.scriptId).catch(() => null))?.body ?? '');
-      // Saved with no cues left: start over from "Generate" instead of an empty editor.
-      if (r?.cues?.length) {
+      // Saved with no cues left, or only blank ones (an older build kept cues whose text was
+      // cleared): start over from "Generate" instead of an editor of empty fields. Nothing is
+      // deleted here; the stored row stays until a save or a generation replaces it.
+      if (r?.cues && hasCaptionText(r.cues)) {
         // Cues saved before the two-line cap are split here, so the list matches the preview and no
         // field holds more than its maxLength (Android would cut the text to fit).
         const loaded = capCueLines(r.cues);

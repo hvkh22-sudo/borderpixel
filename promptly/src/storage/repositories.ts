@@ -488,6 +488,27 @@ function parseCues(json: string | null): Cue[] | null {
   return null;
 }
 
+/**
+ * The characters JavaScript's String.prototype.trim removes (whitespace and line terminators), as an
+ * SQL char() list, so the SQL check below trims exactly what hasCaptionText trims.
+ */
+const JS_TRIM_CHARS_SQL =
+  'char(9, 10, 11, 12, 13, 32, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8232, 8233, 8239, 8287, 12288, 65279)';
+
+/**
+ * SQL for "this take has captions to show", the same answer as hasCaptionText(parseCues(...)):
+ * stored JSON that is a list with at least one cue whose text is not blank. Missing, corrupt or
+ * non-list JSON is no captions (parseCues reads it as null), and so are captions saved before blank
+ * cues were dropped on save whose every text is blank. Each cue's text is read by its path in the
+ * whole document, so a list item that is not an object reads as no text instead of an SQL error.
+ */
+const HAS_CAPTION_TEXT_SQL = `(CASE WHEN r.captions_json IS NOT NULL AND r.captions_json NOT IN ('', '[]')
+           AND json_valid(r.captions_json) AND json_type(r.captions_json) = 'array'
+         THEN EXISTS (SELECT 1 FROM json_each(r.captions_json) c
+           WHERE json_type(r.captions_json, c.fullkey || '.text') = 'text'
+             AND trim(json_extract(r.captions_json, c.fullkey || '.text'), ${JS_TRIM_CHARS_SQL}) <> '')
+         ELSE 0 END)`;
+
 const toRecording = (r: RecordingRow): Recording => ({
   id: r.id,
   scriptId: r.script_id,
@@ -572,7 +593,7 @@ export class RecordingRepository {
 
   /**
    * Lists without the caption JSON (hundreds of long captioned takes would otherwise be parsed on
-   * every focus of the Takes screen). `hasCues` is true when at least one caption is saved.
+   * every focus of the Takes screen). `hasCues` is true when a saved caption has text (hasCaptionText).
    */
   async listSummaries(opts: { limit?: number; scriptId?: string } = {}): Promise<RecordingSummary[]> {
     const limit = opts.limit != null ? ` LIMIT ${Math.max(0, Math.floor(opts.limit))}` : '';
@@ -580,7 +601,7 @@ export class RecordingRepository {
     const rows = await this.deps.db.getAllAsync<Omit<RecordingRow, 'captions_json'> & { has_cues: number; script_title: string | null }>(
       `SELECT r.id, r.script_id, r.file_name, r.duration_ms, r.width, r.height, r.created_at, r.caption_style, r.caption_position,
          r.saved_to_library, r.status, r.audio_missing, r.is_best, r.note,
-         (r.captions_json IS NOT NULL AND r.captions_json NOT IN ('', '[]')) AS has_cues, s.title AS script_title
+         ${HAS_CAPTION_TEXT_SQL} AS has_cues, s.title AS script_title
        FROM recordings r LEFT JOIN scripts s ON s.id = r.script_id AND s.deleted_at IS NULL${where}
        ORDER BY r.created_at DESC${limit}`,
       opts.scriptId !== undefined ? [opts.scriptId] : [],
