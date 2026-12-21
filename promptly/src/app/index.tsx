@@ -173,7 +173,7 @@ export default function Home() {
               // The record shortcut sits beside the card, not inside it: a button nested in an accessible
               // card is unreachable for VoiceOver/TalkBack.
               <View key={s.id} style={styles.scriptRow}>
-                <Card testID="home-script-item" style={styles.flex} onPress={() => router.push(`/scripts/${s.id}`)} accessibilityLabel={`${s.title}, ~${formatDuration(estimateSpeakingSeconds(s.body, paceWpm))}`} accessibilityHint={t('a11y.openScriptHint')}>
+                <Card testID="home-script-item" style={styles.flex} onPress={once(() => router.push(`/scripts/${s.id}`), 'open_script')} accessibilityLabel={`${s.title}, ~${formatDuration(estimateSpeakingSeconds(s.body, paceWpm))}`} accessibilityHint={t('a11y.openScriptHint')}>
                   <Text variant="headline" numberOfLines={1}>
                     {s.title}
                   </Text>
@@ -191,7 +191,7 @@ export default function Home() {
                     label={t('home.recordScript', { title: s.title })}
                     color="#fff"
                     background={colors.record}
-                    onPress={() => router.push(`/prepare/${s.id}`)}
+                    onPress={once(() => router.push(`/prepare/${s.id}`), 'open_prepare')}
                   />
                 ) : null}
               </View>

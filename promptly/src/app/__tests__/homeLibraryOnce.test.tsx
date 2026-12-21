@@ -1,0 +1,79 @@
+/**
+ * @jest-environment node
+ */
+/* A double tap on a Home or Library entry opens its screen once (useSingleFlight), not twice. */
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+
+import { useAccess } from '../../state/access';
+import { useSettings } from '../../state/settings';
+import { createRepos, renderScreen } from './testUtils';
+
+let mockRepos: Awaited<ReturnType<typeof createRepos>>;
+const mockPush = jest.fn();
+
+jest.mock('../../services/db', () => ({ getRepositories: () => Promise.resolve(mockRepos) }));
+jest.mock('expo-router', () => {
+  const React = jest.requireActual('react');
+  return {
+    router: { push: (...a: unknown[]) => mockPush(...a), replace: (...a: unknown[]) => mockPush(...a), back: jest.fn() },
+    useLocalSearchParams: () => ({}),
+    useFocusEffect: (cb: () => void | (() => void)) => React.useEffect(cb, [cb]),
+    Redirect: () => null,
+    Stack: { Screen: () => null },
+  };
+});
+
+beforeEach(async () => {
+  useAccess.setState({ loaded: true });
+  mockRepos = await createRepos();
+  mockPush.mockClear();
+  useSettings.getState().hydrate({ onboardingDone: true });
+});
+
+async function doublePress(testID: string) {
+  const target = await screen.findByTestId(testID);
+  await act(async () => {
+    fireEvent.press(target);
+    fireEvent.press(target);
+  });
+  await waitFor(() => expect(mockPush).toHaveBeenCalled());
+  // Let any second (unguarded) push land before counting.
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 50));
+  });
+}
+
+describe('Home', () => {
+  it('a double tap on a recent script opens the editor once', async () => {
+    const s = await mockRepos.scripts.create({ title: 'Launch day', body: 'We are live today.' });
+    const Home = require('../index').default;
+    await renderScreen(<Home />);
+    await doublePress('home-script-item');
+    expect(mockPush.mock.calls).toEqual([[`/scripts/${s.id}`]]);
+  });
+
+  it('a double tap on the record shortcut opens the setup screen once', async () => {
+    const s = await mockRepos.scripts.create({ title: 'Launch day', body: 'We are live today.' });
+    const Home = require('../index').default;
+    await renderScreen(<Home />);
+    await doublePress('home-script-record');
+    expect(mockPush.mock.calls).toEqual([[`/prepare/${s.id}`]]);
+  });
+});
+
+describe('Library', () => {
+  it('a double tap on a script row opens the editor once', async () => {
+    const s = await mockRepos.scripts.create({ title: 'Launch day', body: 'We are live today.' });
+    const Library = require('../scripts/index').default;
+    await renderScreen(<Library />);
+    await doublePress('library-script-item');
+    expect(mockPush.mock.calls).toEqual([[`/scripts/${s.id}`]]);
+  });
+
+  it('a double tap on New script in the empty library opens the create screen once', async () => {
+    const Library = require('../scripts/index').default;
+    await renderScreen(<Library />);
+    await doublePress('library-empty-new');
+    expect(mockPush.mock.calls).toEqual([['/create']]);
+  });
+});

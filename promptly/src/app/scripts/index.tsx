@@ -103,12 +103,11 @@ const ScriptRow = memo(function ScriptRow({ item, folderLabel, paceWpm, colors, 
 });
 
 const NO_FOLDERS: FolderWithCount[] = [];
-const openScript = (s: Script) => router.push(`/scripts/${s.id}`);
 
 export default function Library() {
   const { colors } = useTheme();
   const [query, setQuery] = useState('');
-  // A double tap on + must not create two Untitled scripts.
+  // A double tap on + must not create two Untitled scripts, nor open a screen twice.
   const once = useSingleFlight();
   // SQLite is queried once typing pauses (200 ms), not on every keystroke;
   // clearing the field applies at once.
@@ -183,6 +182,9 @@ export default function Library() {
     ]);
   };
 
+  // One editor per tap. `once` keeps its identity (useCallback in the hook), so the memoized rows
+  // receive a stable onOpen.
+  const openScript = useMemo(() => once((s: Script) => router.push(`/scripts/${s.id}`), 'open_script'), [once]);
   const showActions = useCallback((s: Script) => setSheet({ kind: 'script', script: s }), []);
   const closeSheet = () => setSheet(null);
   const toggleFavorite = (s: Script) => act((r) => r.scripts.update(s.id, { favorite: !s.favorite }));
@@ -302,7 +304,7 @@ export default function Library() {
         onA11yAction={handleRowAction}
       />
     ),
-    [showFolderLabel, folderName, paceWpm, colors, showActions, handleRowAction],
+    [showFolderLabel, folderName, paceWpm, colors, openScript, showActions, handleRowAction],
   );
 
   const empty = searchQuery ? (
@@ -316,7 +318,7 @@ export default function Library() {
       icon="document-text-outline"
       title={t('library.empty')}
       body={t('library.emptyBody')}
-      action={<Button testID="library-empty-new" label={t('library.newScript')} icon="add" onPress={() => router.push('/create')} />}
+      action={<Button testID="library-empty-new" label={t('library.newScript')} icon="add" onPress={once(() => router.push('/create'), 'open_create')} />}
     />
   );
 
