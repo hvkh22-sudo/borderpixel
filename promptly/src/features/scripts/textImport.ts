@@ -3,8 +3,11 @@
  *
  * Decoding: UTF-8 (BOM optional) and UTF-16 with a BOM. Anything that is not valid UTF-8 is
  * rejected instead of guessed (a legacy code page, a .docx or a PDF would otherwise turn into
- * mojibake that the user then has to read aloud). Markdown is reduced to the words: heading
- * marks, emphasis marks, list bullets and link targets are dropped, line breaks are kept.
+ * mojibake that the user then has to read aloud). The picker's 'text/*' also lets RTF, HTML, XML
+ * and CSV through: those are rejected by extension, and RTF or HTML markup by its opening even
+ * under a .txt name, so the markup is never read aloud as the script. Markdown is reduced to the
+ * words: heading marks, emphasis marks, list bullets and link targets are dropped, line breaks
+ * are kept.
  */
 
 /** Teleprompter scripts are short; a larger file is almost certainly the wrong file. */
@@ -134,10 +137,16 @@ export function titleFromFileName(name: string | null | undefined): string | nul
   return title || null;
 }
 
+/** Text formats that are not a script: their markup or delimiters would be read aloud. */
+const NOT_PLAIN_TEXT_EXTENSION = /\.(rtf|rtfd|html?|xhtml|xml|csv|tsv|json|svg)$/i;
+/** RTF or HTML opening, after an optional BOM and whitespace. "<3 hello" is still text. */
+const MARKUP_START = /^\uFEFF?\s*(?:\{\\rtf|<!doctype\s+html|<html[\s>/])/i;
+
 export function importTextFile(bytes: Uint8Array, fileName?: string | null): TextImportResult {
   if (bytes.length > MAX_IMPORT_BYTES) return { ok: false, error: 'tooLarge' };
+  if (NOT_PLAIN_TEXT_EXTENSION.test(fileName ?? '')) return { ok: false, error: 'notText' };
   const decoded = decodeText(bytes);
-  if (decoded == null || decoded.includes('\u0000')) return { ok: false, error: 'notText' };
+  if (decoded == null || decoded.includes('\u0000') || MARKUP_START.test(decoded)) return { ok: false, error: 'notText' };
   const markdown = /\.(md|markdown)$/i.test(fileName ?? '');
   const body = normalizeScriptText(markdown ? stripMarkdown(decoded.replace(/\r\n?/g, '\n')) : decoded);
   if (!body) return { ok: false, error: 'empty' };

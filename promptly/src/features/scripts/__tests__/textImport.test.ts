@@ -81,6 +81,34 @@ describe('importTextFile', () => {
     expect(importTextFile(new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x00, 0x00]), 'a.txt')).toEqual({ ok: false, error: 'notText' });
     expect(importTextFile(new Uint8Array([0xf9, 0xec, 0xe5, 0xed]), 'a.txt')).toEqual({ ok: false, error: 'notText' });
   });
+
+  // The picker's 'text/*' also lets RTF, HTML, XML and CSV through (iOS public.text); their markup
+  // must not become the script body.
+  it('rejects rich text, markup and data files by name', () => {
+    expect(importTextFile(utf8('{\\rtf1\\ansi Hello}'), 'Script.rtf')).toEqual({ ok: false, error: 'notText' });
+    expect(importTextFile(utf8('Hello world'), 'Script.RTF')).toEqual({ ok: false, error: 'notText' });
+    expect(importTextFile(utf8('name,line\nA,Hello'), 'lines.csv')).toEqual({ ok: false, error: 'notText' });
+    for (const ext of ['rtfd', 'html', 'htm', 'xhtml', 'xml', 'tsv', 'json', 'svg']) {
+      expect(importTextFile(utf8('Hello world'), `a.${ext}`)).toEqual({ ok: false, error: 'notText' });
+    }
+  });
+
+  it('rejects RTF and HTML content under a text name', () => {
+    expect(importTextFile(utf8('{\\rtf1\\ansi\\deff0 Hello}'), 'Script.txt')).toEqual({ ok: false, error: 'notText' });
+    expect(importTextFile(new Uint8Array([0xef, 0xbb, 0xbf, ...utf8('\n  {\\RTF1 Hello}')]), 'a.txt')).toEqual({ ok: false, error: 'notText' });
+    expect(importTextFile(utf8('<!DOCTYPE html>\n<html><body>Hello</body></html>'), 'a.txt')).toEqual({ ok: false, error: 'notText' });
+    expect(importTextFile(utf8('  <HTML lang="en"><p>Hello</p></HTML>'), 'a')).toEqual({ ok: false, error: 'notText' });
+    expect(importTextFile(utf8('<html>Hello</html>'), 'a.md')).toEqual({ ok: false, error: 'notText' });
+  });
+
+  it('still imports plain text that only looks like markup', () => {
+    expect(importTextFile(utf8('<3 hello'), 'a.txt')).toEqual({ ok: true, title: 'a', body: '<3 hello' });
+    expect(importTextFile(utf8('<htmlish> is not a tag'), 'a.txt')).toMatchObject({ ok: true, body: '<htmlish> is not a tag' });
+    expect(importTextFile(utf8('{rtf is a word} here'), 'notes')).toEqual({ ok: true, title: 'notes', body: '{rtf is a word} here' });
+    expect(importTextFile(utf8('Hello'), 'My.script.text')).toEqual({ ok: true, title: 'My.script', body: 'Hello' });
+    expect(importTextFile(utf8('Hello'), 'Script.markdown')).toEqual({ ok: true, title: 'Script', body: 'Hello' });
+    expect(importTextFile(utf8('Hello'), null)).toEqual({ ok: true, title: null, body: 'Hello' });
+  });
 });
 
 /* Added after mutation testing (docs/testing/mutation-2026-12-08.md): the hand-written decoder is
