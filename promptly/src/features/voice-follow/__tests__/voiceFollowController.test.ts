@@ -118,3 +118,38 @@ describe('VoiceFollowController after stop', () => {
     expect(c.snapshot().status).toBe('idle');
   });
 });
+
+describe('VoiceFollowController after a wrong jump to the last line', () => {
+  it('leaves "finished" when the speaker carries on reading the body', () => {
+    // About 170 words of body, then the closing line the speaker ad-libs early.
+    const script = `Hey everyone, welcome back. Today we are going to talk about the morning routine that finally
+helped me get my editing done before lunch. It took me almost a year of trial and error, so I hope
+this saves you some time. The first thing I do is leave my phone in another room. Not on silent,
+not face down, in a different room entirely. The second thing is a short walk around the block
+before I open the laptop. Ten minutes outside wakes my brain up far better than coffee does. Third,
+I write down the single most important task for the day on a sticky note and put it on the edge of
+my screen. If the day goes sideways, at least that one thing gets finished. Fourth, I batch all my
+messages into one window after lunch instead of answering them as they arrive. Fifth, I stop working
+at the same time every evening, even when I am in the middle of something, because a rested brain
+edits faster the next morning. Those five habits changed how much I get done in a week.
+Thanks for watching and don't forget to like and subscribe.`;
+    const body = script.split(/\s+/);
+    const c = new VoiceFollowController(script);
+    c.markStarted(0);
+    const said: string[] = [];
+    let t = 0;
+    const say = (w: string) => {
+      said.push(w);
+      t += 300;
+      c.handleResult({ transcript: said.join(' '), isFinal: false }, t);
+    };
+    body.slice(0, 18).forEach(say);
+    expect(c.snapshot().cursor).toBe(17);
+    "and don't forget to like and subscribe".split(' ').forEach(say);
+    expect(c.snapshot().status).toBe('finished');
+    body.slice(18, 30).forEach(say);
+    expect(c.snapshot().status).toBe('speaking');
+    expect(c.snapshot().cursor).toBeGreaterThanOrEqual(26);
+    expect(c.snapshot().cursor).toBeLessThanOrEqual(29);
+  });
+});

@@ -471,3 +471,119 @@ describe('scripts in other writing systems', () => {
     expect(b.cursor).toBe(1);
   });
 });
+
+describe('recovering from a far jump onto an ad-lib', () => {
+  // ~170 words of body, then a call to action. Creators often say the call to action as an ad-lib
+  // early in the take; the aligner used to jump to the last line on it and never come back.
+  const BODY = `Hey everyone, welcome back. Today we are going to talk about the morning routine that finally
+helped me get my editing done before lunch. It took me almost a year of trial and error, so I hope
+this saves you some time. The first thing I do is leave my phone in another room. Not on silent,
+not face down, in a different room entirely. The second thing is a short walk around the block
+before I open the laptop. Ten minutes outside wakes my brain up far better than coffee does. Third,
+I write down the single most important task for the day on a sticky note and put it on the edge of
+my screen. If the day goes sideways, at least that one thing gets finished. Fourth, I batch all my
+messages into one window after lunch instead of answering them as they arrive. Fifth, I stop working
+at the same time every evening, even when I am in the middle of something, because a rested brain
+edits faster the next morning. Those five habits changed how much I get done in a week.`;
+  const CTA = "Thanks for watching and don't forget to like and subscribe.";
+  const SCRIPT_CTA = `${BODY}\n${CTA}`;
+  const words = tokenize(SCRIPT_CTA).map((t) => SCRIPT_CTA.slice(t.start, t.end));
+
+  it('comes back to the body after an ad-libbed call to action sent it to the last line', () => {
+    expect(words.length).toBeGreaterThan(170);
+    const a = new ScriptAligner(SCRIPT_CTA);
+    const { hyp } = speak(a, words.slice(0, 18));
+    expect(a.cursor).toBe(17);
+    // Ad-lib of the closing line, word by word, in the same utterance.
+    const adLib = "and don't forget to like and subscribe".split(' ');
+    const { hyp: afterAdLib } = speak(a, adLib, hyp);
+    // Then back to the body where the speaker left off.
+    const { results } = speak(a, words.slice(18, 30), afterAdLib);
+    expect(a.cursor).toBeGreaterThanOrEqual(26);
+    expect(a.cursor).toBeLessThanOrEqual(29);
+    expect(results.some((r) => r.kind === 'back')).toBe(true);
+    expect(a.isComplete).toBe(false);
+  });
+
+  it('still follows a speaker who really skipped to the closing line', () => {
+    const a = new ScriptAligner(SCRIPT_CTA);
+    const { hyp } = speak(a, words.slice(0, 18));
+    const ctaStart = words.length - tokenize(CTA).length;
+    speak(a, words.slice(ctaStart), hyp);
+    expect(a.isComplete).toBe(true);
+  });
+});
+
+describe('a line repeated in the script', () => {
+  const REPEATED = 'Say it with me. I am enough. I am enough. I am enough. Now breathe in slowly and hold it.';
+
+  it('moves on to the next copy when each line ends with a final result', () => {
+    const a = new ScriptAligner(REPEATED);
+    const cursors: number[] = [];
+    const lines = [
+      ['say it', 'say it with me'],
+      ['i am', 'i am enough'],
+      ['i am', 'i am enough'],
+      ['i am', 'i am enough'],
+      ['now breathe', 'now breathe in', 'now breathe in slowly'],
+    ];
+    for (const partials of lines) {
+      for (const p of partials) a.update(p);
+      a.resetUtterance();
+      cursors.push(a.cursor);
+    }
+    // say(0) it with me(3) | i am enough(6) | i am enough(9) | i am enough(12) | now breathe in slowly(16)
+    expect(cursors).toEqual([3, 6, 9, 12, 16]);
+  });
+
+  it('moves on to the next copy with final-only results', () => {
+    const a = new ScriptAligner('We will rock you. We will rock you. Then we clap twice.');
+    a.update('we will rock you');
+    a.resetUtterance();
+    expect(a.cursor).toBe(3);
+    a.update('we will rock you');
+    a.resetUtterance();
+    expect(a.cursor).toBe(7);
+    a.update('then we clap');
+    expect(a.cursor).toBe(10);
+  });
+});
+
+describe('one coincidental word right after a final result', () => {
+  it('does not step ahead on it', () => {
+    const a = new ScriptAligner(SCRIPT);
+    speak(a, scriptWords(0, 8)); // "... welcome back to the channel. Today"
+    a.resetUtterance();
+    expect(a.cursor).toBe(7);
+    // "show" is four words ahead ("Today I want to show").
+    a.update('show');
+    expect(a.cursor).toBe(7);
+  });
+
+  it('does not step ahead on it after off-script talk', () => {
+    const a = new ScriptAligner(SCRIPT);
+    speak(a, scriptWords(0, 61)); // "... Short takes are"
+    a.resetUtterance();
+    expect(a.cursor).toBe(60);
+    a.update('now i want to show you the trick');
+    a.resetUtterance();
+    expect(a.cursor).toBe(60);
+    // "and" is four words ahead ("easier to fix and").
+    a.update('and');
+    expect(a.cursor).toBe(60);
+  });
+
+  it('still takes the next word on its own, or one after two missed words', () => {
+    const a = new ScriptAligner(SCRIPT);
+    speak(a, scriptWords(0, 8));
+    a.resetUtterance();
+    a.update('i');
+    expect(a.cursor).toBe(8);
+    // Found by the benchmark: a recognizer restarting its utterance often misses the first words.
+    const b = new ScriptAligner(SCRIPT);
+    speak(b, scriptWords(0, 8)); // "... Today"
+    b.resetUtterance();
+    b.update('to'); // "I want" missed
+    expect(b.cursor).toBe(10);
+  });
+});

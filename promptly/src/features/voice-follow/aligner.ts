@@ -73,6 +73,10 @@ const MISMATCH = -1;
 const GAP = -1;
 /** Spoken words whose similarity rows are kept (a tail is 8 words; speech repeats). */
 const SIM_CACHE_SIZE = 64;
+/** Behind-or-at-the-cursor penalty when the whole tail is new speech (less than one matched word). */
+const BEHIND_NEW_SPEECH_PENALTY = 0.5;
+/** Forward progress past a jump's target that confirms the jump (no more looking back). */
+const JUMP_CONFIRM_WORDS = 4;
 
 export class ScriptAligner {
   readonly tokens: Token[];
@@ -87,6 +91,13 @@ export class ScriptAligner {
    * keeps them in its transcript, and they must not pull the cursor back to where they matched.
    */
   private ignoreSpoken = 0;
+  /**
+   * After a jump beyond the back window: where the cursor was before it, the jump's target and the
+   * words spoken since. A jump can rest on an ad-lib that happens to quote a later line (a call to
+   * action); until reading on from the target confirms it, speech that matches the old spot better
+   * brings the cursor back there.
+   */
+  private jumpReturn: { origin: number; target: number; wordsSince: number } | null = null;
 
   /**
    * Performance (see docs/architecture/performance.md): script words are
@@ -133,6 +144,7 @@ export class ScriptAligner {
   setCursor(index: number): void {
     this.cursorIndex = Math.max(-1, Math.min(index, this.tokens.length - 1));
     this.pendingJump = null;
+    this.jumpReturn = null;
   }
 
   /** Cursor index of the script word that contains the given character offset. */
@@ -184,7 +196,10 @@ export class ScriptAligner {
     const from = Math.max(0, this.cursorIndex - backWindow);
     const to = Math.min(this.tokens.length, this.cursorIndex + 1 + forwardWindow);
     const sims = tail.map((w) => this.similarities(w));
-    let best = this.align(sims, from, to);
+    // After a reset (or a chunk longer than the tail) every tail word is new speech: a match ending
+    // at or behind the cursor would be words already counted, so a copy ahead (a repeated line) wins.
+    const entirelyNew = newWords >= tail.length;
+    let best = this.align(sims, from, to, false, entirelyNew);
     if (!best || best.matches < this.config.jumpMinMatches) {
       // Nothing convincing nearby; look further ahead for a skipped section.
       // Skipped entirely when too few spoken words occur anywhere in the script
@@ -193,8 +208,33 @@ export class ScriptAligner {
       const far = to < this.tokens.length && this.matchableWords(sims) >= needed ? this.align(sims, to, this.tokens.length, true) : null;
       if (far && far.matches >= needed) best = far;
     }
+    const back = this.alignJumpOrigin(sims, from, newWords, best);
+    if (back) return this.confirm(back.end, 'back', back.matches / back.tailLen);
     if (!best) return this.result('hold', 0);
     return this.decide(best, newWords);
+  }
+
+  /**
+   * While a jump beyond the back window is unconfirmed, align the tail around the spot the jump
+   * left (the part of the script the normal search no longer covers). A clearly better match
+   * there is returned as a move back, which still needs the usual two-update confirmation.
+   */
+  private alignJumpOrigin(sims: Float32Array[], from: number, newWords: number, best: Candidate | null): Candidate | null {
+    const jr = this.jumpReturn;
+    if (!jr) return null;
+    jr.wordsSince += newWords;
+    // Reading on from the target confirms the jump; after two tails of speech the evidence is gone.
+    if (this.cursorIndex >= jr.target + JUMP_CONFIRM_WORDS || this.cursorIndex < jr.origin || jr.wordsSince > 2 * this.config.tailWords) {
+      this.jumpReturn = null;
+      return null;
+    }
+    const { backWindow, forwardWindow, jumpMinMatches } = this.config;
+    const lo = Math.max(0, jr.origin - backWindow);
+    const hi = Math.min(from, jr.origin + 1 + forwardWindow);
+    const c = this.align(sims, lo, hi, false, false, jr.origin);
+    if (!c || c.matches < jumpMinMatches || c.newMatches < jumpMinMatches) return null;
+    if (best && c.score <= best.score) return null;
+    return c;
   }
 
   /** Call when the recognizer starts a fresh utterance/session. */
@@ -250,7 +290,11 @@ export class ScriptAligner {
       // coincidental word in off-script talk pull the prompter up to a line ahead. The last word of
       // the script is exempt: after it no further word can confirm the step.
       const lastWord = c.end >= this.tokens.length - 1;
-      if (!starting && !lastWord && delta > newWords + 1 && c.newMatches < Math.min(2, c.tailLen)) return this.result('hold', confidence);
+      // Two even after a reset, when the tail is one word long: one coincidental word is not enough.
+      // The first word of an utterance may follow two missed ones (recognizers often drop the words
+      // right after a restart), so it may step one word further.
+      const missedAllowed = c.tailLen === 1 ? 2 : 1;
+      if (!starting && !lastWord && delta > newWords + missedAllowed && c.newMatches < 2) return this.result('hold', confidence);
       this.cursorIndex = c.end;
       this.pendingJump = null;
       return this.result('advance', confidence);
@@ -266,8 +310,12 @@ export class ScriptAligner {
   private confirm(end: number, kind: 'jump' | 'back', confidence: number): AlignmentResult {
     const pending = this.pendingJump;
     if (pending && pending.kind === kind && Math.abs(pending.end - end) <= 3) {
+      const before = this.cursorIndex;
       this.cursorIndex = end;
       this.pendingJump = null;
+      if (kind === 'back') this.jumpReturn = null;
+      // A jump past the back window leaves the old spot out of reach: remember it for a while.
+      else if (end - this.config.backWindow > before) this.jumpReturn = { origin: before, target: end, wordsSince: 0 };
       return this.result(kind, confidence);
     }
     this.pendingJump = { end, kind };
@@ -336,8 +384,11 @@ export class ScriptAligner {
    * break near-ties: its distance penalty stays below 1 (less than one matched
    * word) however long the script, so a section skipped thousands of words
    * ahead still beats a coincidental one-word match just past the window.
+   *
+   * `preferAhead` penalizes endings at or behind the anchor (the whole tail is new speech).
+   * `anchor` (default: the cursor) is the position distances and new matches are measured from.
    */
-  private align(sims: Float32Array[], from: number, to: number, far = false): Candidate | null {
+  private align(sims: Float32Array[], from: number, to: number, far = false, preferAhead = false, anchor = this.cursorIndex): Candidate | null {
     const m = sims.length;
     const n = to - from;
     if (m === 0 || n <= 0) return null;
@@ -349,7 +400,7 @@ export class ScriptAligner {
     let score = new Float64Array(width);
     let matches = new Int32Array(width);
     let fresh = new Int32Array(width);
-    const cursor = this.cursorIndex;
+    const cursor = anchor;
     const distanceWeight = far ? 1 / (this.tokens.length + 1) : 0.01;
     let best: Candidate | null = null;
     let bestAdjusted = -Infinity;
@@ -392,8 +443,9 @@ export class ScriptAligner {
         if (!isMatch || v <= 0) continue;
         const end = from + j - 1;
         const trailingUnmatched = m - i;
-        const distance = Math.abs(end - this.cursorIndex);
-        const adjusted = v - trailingUnmatched * 0.75 - distance * distanceWeight;
+        const distance = Math.abs(end - cursor);
+        const behind = preferAhead && end <= cursor ? BEHIND_NEW_SPEECH_PENALTY : 0;
+        const adjusted = v - trailingUnmatched * 0.75 - distance * distanceWeight - behind;
         if (adjusted > bestAdjusted) {
           bestAdjusted = adjusted;
           best = { end, matches: mc, newMatches: nc, score: v, tailLen: m };
