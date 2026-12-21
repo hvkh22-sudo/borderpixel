@@ -287,6 +287,22 @@ describe('useBootstrap', () => {
     await waitFor(async () => expect((await repos.kv.get<{ onboardingDone?: boolean }>('settings.v1', {})).onboardingDone).toBe(true));
   });
 
+  // Storage down at launch must not switch a Hebrew user's Voice Follow and captions to English.
+  it('defaults speech to the device language when the database cannot be opened', async () => {
+    mockState.repos = Promise.reject(new Error('disk I/O error'));
+    mockState.repos.catch(() => {});
+    const localization = require('expo-localization') as { getLocales: () => unknown };
+    const spy = jest.spyOn(localization, 'getLocales').mockReturnValue([{ languageCode: 'he', languageTag: 'he-IL' }]);
+    try {
+      const { result } = await renderHook(() => useBootstrap());
+      await waitFor(() => expect(result.current.ready).toBe(true));
+      expect(useSettings.getState().speechLocale).toBe('he-IL');
+    } finally {
+      spy.mockRestore();
+      setLanguage('en');
+    }
+  });
+
   it('logs a database that cannot be opened to the diagnostics log', async () => {
     const err = new Error('disk I/O error');
     mockState.repos = Promise.reject(err);
@@ -436,6 +452,15 @@ describe('useBootstrap', () => {
       await waitFor(() => expect(result.current.ready).toBe(true));
       expect(useSettings.getState().speechLocale).toBe('he-US');
       await act(async () => answer({ locales: ['en-US', 'he-IL'], installedLocales: [] }));
+      await waitFor(() => expect(useSettings.getState().speechLocale).toBe('he-IL'));
+    });
+
+    it('also aligns the device default when the database cannot be opened (he-US -> he-IL)', async () => {
+      supported(['en-US', 'he-IL']);
+      mockState.repos = Promise.reject(new Error('disk I/O error'));
+      mockState.repos.catch(() => {});
+      const { result } = await renderHook(() => useBootstrap());
+      await waitFor(() => expect(result.current.ready).toBe(true));
       await waitFor(() => expect(useSettings.getState().speechLocale).toBe('he-IL'));
     });
 

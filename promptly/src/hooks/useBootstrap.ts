@@ -14,7 +14,7 @@ import { AppState, Platform } from 'react-native';
 
 import { deriveAccess, FREE_ACCESS } from '../features/monetization/entitlements';
 import { loadFirstRun } from '../features/onboarding/firstRun';
-import { canonicalSpeechLocale } from '../features/settings/speechLocales';
+import { canonicalSpeechLocale, deviceSpeechLocale } from '../features/settings/speechLocales';
 import { isRecordingActive, recoverOrphanRecordings } from '../features/recording/orphanRecovery';
 import { preferredUiLanguage, setLanguage } from '../localization/i18n';
 import { localeIsRtl, syncLayoutDirectionOnMount } from '../localization/layoutDirection';
@@ -79,6 +79,8 @@ export function useBootstrap(): { ready: boolean; recovered: number } {
       } else if (direction === 'next-launch' && __DEV__) {
         console.info('layout direction updated; restart the app to apply');
       }
+      // Speech defaults to the device language whether or not storage opens (and after Delete all).
+      const deviceSpeech = deviceSpeechLocale();
       let repos: Awaited<ReturnType<typeof getRepositories>> | null = null;
       try {
         repos = await getRepositories();
@@ -93,7 +95,7 @@ export function useBootstrap(): { ready: boolean; recovered: number } {
         ]);
         // Device test overrides (diagnostics screen) apply before the first recording.
         useDiagnosticsOverrides.getState().hydrate(overrides);
-        const hydrated = { speechLocale: locale?.languageTag ?? 'en-US', ...saved };
+        const hydrated = { speechLocale: deviceSpeech, ...saved };
         useSettings.getState().hydrate({ ...hydrated, speechLocale: canonicalSpeechLocale(hydrated.speechLocale) });
         setAnalyticsEnabled(useSettings.getState().analyticsEnabled);
         // A corrupt stored counter counts as 0 rather than a string or NaN on the paywall.
@@ -124,7 +126,7 @@ export function useBootstrap(): { ready: boolean; recovered: number } {
       } catch (e) {
         if (__DEV__) console.warn('bootstrap storage failed', e);
         logDiagnostic('storage', 'bootstrap_storage_failed', e);
-        useSettings.getState().hydrate({});
+        useSettings.getState().hydrate({ speechLocale: deviceSpeech });
       }
       if (alive) setReady(true);
       track({ name: 'app_open' });
