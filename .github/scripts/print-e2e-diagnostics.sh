@@ -62,7 +62,7 @@ PY
     if [ "$TIMINGS_ONLY" = 0 ] && grep -q '"FAILED"' "$f"; then
       echo "=== FLOW-FAILED $f"
       python3 - "$f" <<'PY' || true
-import json, sys
+import datetime, json, sys
 try:
     cmds = json.load(open(sys.argv[1]))
 except Exception as e:
@@ -81,9 +81,18 @@ for c in cmds:
     err = meta.get("error")
     err = err.get("message", "") if isinstance(err, dict) else (str(err) if err else "")
     # Step duration (ms), when Maestro records one: shows whether a wait ran out at its limit.
-    dur = meta.get("duration")
-    dur = f"{dur / 1000:5.1f}s" if isinstance(dur, (int, float)) else "     -"
-    rows.append(f"{status:10} {dur} {name} {detail} {err}".rstrip())
+    ms = meta.get("duration")
+    dur = f"{ms / 1000:5.1f}s" if isinstance(ms, (int, float)) else "     -"
+    # Absolute UTC start-end of the step (metadata.timestamp, epoch ms), so a failure lines up with
+    # system log times such as ios-link-log.sh's UIOpenURLAction lines (B62); "n/a" when not recorded.
+    ts = meta.get("timestamp")
+    if isinstance(ts, (int, float)) and ts > 0:
+        start = datetime.datetime.fromtimestamp(ts / 1000, datetime.timezone.utc)
+        end = start + datetime.timedelta(milliseconds=ms) if isinstance(ms, (int, float)) else None
+        when = start.strftime("%H:%M:%S.%f")[:-3] + "-" + (end.strftime("%H:%M:%S.%f")[:-3] if end else "?")
+    else:
+        when = "n/a"
+    rows.append(f"{status:10} {dur} {when} {name} {detail} {err}".rstrip())
 for r in rows[-25:]:
     print(r)
 PY

@@ -348,6 +348,24 @@ describe('print-e2e-diagnostics.sh slow taps (B109)', () => {
     expect(r.stdout.indexOf('SLOW-TAP')).toBeLessThan(r.stdout.indexOf('FLOW-FAILED'));
   });
 
+  it('prints each failed-flow row with its absolute UTC start and end, or n/a without a timestamp (B62)', () => {
+    const at = Date.UTC(2026, 11, 21, 5, 57, 49, 600);
+    put(
+      'debug/d/commands-(14-deep-links).json',
+      JSON.stringify([
+        { ...step('tapOnElement', 1800), metadata: { status: 'COMPLETED', duration: 1800, timestamp: at - 21700 } },
+        { ...step('assertConditionCommand', 21100, 'FAILED', {}), metadata: { status: 'FAILED', duration: 21100, timestamp: at } },
+        step('takeScreenshotCommand', 400, 'COMPLETED', {}),
+      ]),
+    );
+    const r = spawnSync('sh', [SCRIPT, path.join(tmp, 'debug')], { encoding: 'utf8' });
+    expect(r.status).toBe(0);
+    const rows = r.stdout.split('\n');
+    expect(rows.find((l) => l.startsWith('COMPLETED') && l.includes('tapOnElement'))).toMatch(/ 05:57:27\.900-05:57:29\.700 tapOnElement/);
+    expect(rows.find((l) => l.startsWith('FAILED'))).toMatch(/ 05:57:49\.600-05:58:10\.700 assertConditionCommand/);
+    expect(rows.find((l) => l.includes('takeScreenshotCommand'))).toMatch(/ n\/a takeScreenshotCommand/);
+  });
+
   it('flags a non-optional wait or scroll that used half its timeout or more, in a passed flow', () => {
     put(
       'out-new/2026-12-15_1/commands-(06-paywall-links).json',
