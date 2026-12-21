@@ -105,9 +105,10 @@ export async function runStudio(req: StudioRequest, signal?: AbortSignal): Promi
     case 400:
       throw new AiError(err.error === 'script_too_long' || err.error === 'script_required' ? err.error : 'invalid_request', err.error);
     case 403:
-      // Server could not verify this install: re-attest from scratch on the next attempt. Not when
-      // the diagnostics override withheld the headers: the stored key is fine and must be kept.
-      if (err.error === 'integrity_required' && sendIntegrity) await integrity.reset();
+      // Server rejected the integrity headers this request carried: re-attest from scratch on the
+      // next attempt. Not when no headers went out (diagnostics override, or headersFor() gave up on
+      // a timeout / challenge limit): the server saw 'missing', and the stored key must be kept.
+      if (err.error === 'integrity_required' && Object.keys(integrityHeaders).length > 0) await integrity.reset();
       throw new AiError('unauthorized');
     case 401:
       throw new AiError('unauthorized');

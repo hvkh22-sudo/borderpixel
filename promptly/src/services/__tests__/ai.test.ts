@@ -42,6 +42,17 @@ describe('runStudio integrity_required', () => {
     expect(fetchMock.mock.calls[0][1].headers).not.toHaveProperty('x-integrity-platform');
     expect(mockIntegrity.reset).not.toHaveBeenCalled();
   });
+
+  // Bug hunt 2026-12-21: headersFor() swallows its own failures (timeout, challenge 429, Apple
+  // unavailable) and returns {}. The server then saw 'missing', not a rejected key, yet the stored
+  // key was deleted, so slow links re-attested forever and burned the day's challenges.
+  it('keeps the stored key when the integrity step produced no headers', async () => {
+    mockIntegrity.headersFor.mockResolvedValue({});
+    await expect(runStudio(req)).rejects.toEqual(new AiError('unauthorized'));
+    expect(mockIntegrity.headersFor).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][1].headers).not.toHaveProperty('x-integrity-platform');
+    expect(mockIntegrity.reset).not.toHaveBeenCalled();
+  });
 });
 
 describe('runStudio error codes', () => {
