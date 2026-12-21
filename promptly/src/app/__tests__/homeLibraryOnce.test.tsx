@@ -5,6 +5,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { useAccess } from '../../state/access';
+import { useSession } from '../../state/session';
 import { useSettings } from '../../state/settings';
 import { createRepos, renderScreen } from './testUtils';
 
@@ -27,6 +28,7 @@ beforeEach(async () => {
   useAccess.setState({ loaded: true });
   mockRepos = await createRepos();
   mockPush.mockClear();
+  useSession.setState({ recoveredTakes: 0 });
   useSettings.getState().hydrate({ onboardingDone: true });
 });
 
@@ -58,6 +60,49 @@ describe('Home', () => {
     await renderScreen(<Home />);
     await doublePress('home-script-record');
     expect(mockPush.mock.calls).toEqual([[`/prepare/${s.id}`]]);
+  });
+
+  it('a double tap on the takes shortcut opens the takes list once', async () => {
+    const Home = require('../index').default;
+    await renderScreen(<Home />);
+    await doublePress('home-takes');
+    expect(mockPush.mock.calls).toEqual([['/takes']]);
+  });
+
+  it('a double tap on the settings shortcut opens settings once', async () => {
+    const Home = require('../index').default;
+    await renderScreen(<Home />);
+    await doublePress('home-settings');
+    expect(mockPush.mock.calls).toEqual([['/settings']]);
+  });
+
+  it('a double tap on See all scripts opens the library once', async () => {
+    await mockRepos.scripts.create({ title: 'Launch day', body: 'We are live today.' });
+    const Home = require('../index').default;
+    await renderScreen(<Home />);
+    await doublePress('home-see-all-scripts');
+    expect(mockPush.mock.calls).toEqual([['/scripts']]);
+  });
+
+  it('a double tap on See all takes opens the takes list once', async () => {
+    const sc = await mockRepos.scripts.create({ title: 'Launch day', body: 'We are live today.' });
+    await mockRepos.recordings.add({ scriptId: sc.id, fileName: 'take.mp4', durationMs: 4000, width: null, height: null, status: 'ready' });
+    const Home = require('../index').default;
+    await renderScreen(<Home />);
+    await doublePress('home-see-all-takes');
+    expect(mockPush.mock.calls).toEqual([['/takes']]);
+  });
+
+  it('a double tap on the recovered-takes card dismisses it and opens the takes list once', async () => {
+    useSession.setState({ recoveredTakes: 2 });
+    const dismiss = jest.spyOn(useSession.getState(), 'dismissRecovered');
+    const Home = require('../index').default;
+    await renderScreen(<Home />);
+    await doublePress('home-recovered');
+    expect(mockPush.mock.calls).toEqual([['/takes']]);
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    expect(useSession.getState().recoveredTakes).toBe(0);
+    dismiss.mockRestore();
   });
 });
 

@@ -83,8 +83,8 @@ export default function Home() {
           {APP_NAME}
         </Text>
         <View style={styles.row}>
-          <IconButton testID="home-takes" icon="film-outline" label={t('home.takes')} onPress={() => router.push('/takes')} />
-          <IconButton testID="home-settings" icon="settings-outline" label={t('home.settings')} onPress={() => router.push('/settings')} />
+          <IconButton testID="home-takes" icon="film-outline" label={t('home.takes')} onPress={once(() => router.push('/takes'), 'open_takes')} />
+          <IconButton testID="home-settings" icon="settings-outline" label={t('home.settings')} onPress={once(() => router.push('/settings'), 'open_settings')} />
         </View>
       </View>
       <ScrollView contentContainerStyle={styles.content}>
@@ -132,10 +132,10 @@ export default function Home() {
         {recoveredTakes > 0 ? (
           <Card
             testID="home-recovered"
-            onPress={() => {
+            onPress={once(() => {
               useSession.getState().dismissRecovered();
               router.push('/takes');
-            }}
+            }, 'open_recovered')}
             accessibilityLabel={t('home.recovered', { n: recoveredTakes })}
           >
             <View style={styles.takeRow}>
@@ -167,7 +167,7 @@ export default function Home() {
               <Text variant="headline" accessibilityRole="header">
                 {t('home.recentScripts')}
               </Text>
-              <Button testID="home-see-all-scripts" label={t('home.seeAll')} variant="ghost" onPress={() => router.push('/scripts')} />
+              <Button testID="home-see-all-scripts" label={t('home.seeAll')} variant="ghost" onPress={once(() => router.push('/scripts'), 'open_scripts')} />
             </View>
             {data.scripts.map((s) => (
               // The record shortcut sits beside the card, not inside it: a button nested in an accessible
@@ -205,7 +205,7 @@ export default function Home() {
               <Text variant="headline" accessibilityRole="header">
                 {t('home.recentTakes')}
               </Text>
-              <Button testID="home-see-all-takes" label={t('home.seeAll')} variant="ghost" onPress={() => router.push('/takes')} />
+              <Button testID="home-see-all-takes" label={t('home.seeAll')} variant="ghost" onPress={once(() => router.push('/takes'), 'open_takes')} />
             </View>
             {data.takes.map((r) => (
               <Card key={r.id} testID="home-take-item" onPress={once(() => router.push(`/take/${r.id}`), 'open_take')} accessibilityLabel={[r.scriptTitle, formatDateTime(r.createdAt), formatClock(r.durationMs), r.hasCues ? t('takes.captioned') : null].filter(Boolean).join(', ')}>
