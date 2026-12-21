@@ -505,3 +505,50 @@ describe('Markdown escapes, tasks, comments, tables and references', () => {
     expect(importTextFile(utf8(text), 'a.txt')).toMatchObject({ ok: true, body: text });
   });
 });
+
+// Bug: every cue line was joined with a space, so a Chinese or Japanese caption file imported as
+// '我们今天讲 这个问题'; and numeric or named quote entities ('&#39;', '&quot;') stayed literal.
+describe('caption import: no-space scripts and character references', () => {
+  it('joins a Chinese SRT cue split without a space', () => {
+    const srt = '1\n00:00:00,000 --> 00:00:01,000\n我们今天讲\n\n2\n00:00:01,000 --> 00:00:02,000\n这个问题\n';
+    expect(importTextFile(utf8(srt), 'a.srt')).toMatchObject({ ok: true, body: '我们今天讲这个问题' });
+  });
+
+  it('joins the two lines of a Chinese SRT cue without a space', () => {
+    const srt = '1\n00:00:00,000 --> 00:00:02,000\n我们今天\n讲这个问题\n';
+    expect(importTextFile(utf8(srt), 'a.srt')).toMatchObject({ ok: true, body: '我们今天讲这个问题' });
+  });
+
+  it('joins Japanese WebVTT cues without a space and keeps the sentence break', () => {
+    const vtt = 'WEBVTT\n\n00:00.000 --> 00:01.000\n今日は\n\n00:01.000 --> 00:02.000\nいい天気です。\n\n00:02.000 --> 00:03.000\n散歩しましょう\n';
+    expect(importTextFile(utf8(vtt), 'a.vtt')).toMatchObject({ ok: true, body: '今日はいい天気です。\n散歩しましょう' });
+  });
+
+  it('still joins Latin and Hebrew cues with a space, and a CJK word next to Latin keeps its space', () => {
+    const latin = '1\n00:00:00,000 --> 00:00:01,000\nHello\n\n2\n00:00:01,000 --> 00:00:02,000\nthere\n';
+    expect(importTextFile(utf8(latin), 'a.srt')).toMatchObject({ ok: true, body: 'Hello there' });
+    const hebrew = '1\n00:00:00,000 --> 00:00:01,000\nשלום\n\n2\n00:00:01,000 --> 00:00:02,000\nלכולם\n';
+    expect(importTextFile(utf8(hebrew), 'a.srt')).toMatchObject({ ok: true, body: 'שלום לכולם' });
+    const mixed = '1\n00:00:00,000 --> 00:00:01,000\n我们用\n\n2\n00:00:01,000 --> 00:00:02,000\nPython\n';
+    expect(importTextFile(utf8(mixed), 'a.srt')).toMatchObject({ ok: true, body: '我们用 Python' });
+  });
+
+  it('decodes numeric, hex, quote and apostrophe references in caption files', () => {
+    const srt = '1\n00:00:00,000 --> 00:00:01,000\nIt&#39;s &#x27;here&#x27;, &quot;now&quot; &apos;ok&apos;\n';
+    expect(importTextFile(utf8(srt), 'a.srt')).toMatchObject({ ok: true, body: 'It\'s \'here\', "now" \'ok\'' });
+  });
+
+  it('decodes &amp; last, so an escaped reference stays literal', () => {
+    const srt = '1\n00:00:00,000 --> 00:00:01,000\nWrite &amp;#39; and &amp;quot;\n';
+    expect(importTextFile(utf8(srt), 'a.srt')).toMatchObject({ ok: true, body: 'Write &#39; and &quot;' });
+  });
+
+  it('leaves references to invalid code points as written', () => {
+    const srt = '1\n00:00:00,000 --> 00:00:01,000\nA &#0; B &#xD800; C &#x110000; D\n';
+    expect(importTextFile(utf8(srt), 'a.srt')).toMatchObject({ ok: true, body: 'A &#0; B &#xD800; C &#x110000; D' });
+  });
+
+  it('does not decode references in a plain text file', () => {
+    expect(importTextFile(utf8('It&#39;s &quot;fine&quot;'), 'a.txt')).toMatchObject({ ok: true, body: 'It&#39;s &quot;fine&quot;' });
+  });
+});

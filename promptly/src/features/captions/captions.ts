@@ -9,6 +9,7 @@
 
 import { formatDecimal } from '../../localization/i18n';
 import { normalizeWord, tokenize, wordSimilarity } from '../voice-follow/text';
+import { NO_SPACE_CHAR, wordSeparator } from '../voice-follow/unspacedScript';
 import { RLM, textNeedsRlm } from '../teleprompter/textDirection';
 import { hasMarks, markSpans } from '../teleprompter/marks';
 
@@ -116,20 +117,6 @@ export function hasWordLevelTiming(words: TimedWord[]): boolean {
  */
 const SENTENCE_END = /[.!?…؟。！？](?:[\u00A0\u202F]*["'’”»›)\]」』])*$/;
 const CLAUSE_END = /[,;:—–،؛、，；](?:[\u00A0\u202F]*["'’”»›)\]」』])*$/;
-
-/**
- * Scripts written without spaces between words (Chinese, Japanese, Thai, Lao, Khmer, Burmese) and the
- * CJK punctuation and full-width forms used with them.
- */
-const NO_SPACE_CHAR =
-  /[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Thai}\p{scx=Lao}\p{scx=Khmer}\p{scx=Myanmar}\u3000-\u303F\uFF01-\uFF65]/u;
-
-/** The separator between two recognized words in a cue: none between two words of a no-space script. */
-function wordSeparator(before: string, after: string): string {
-  const last = Array.from(before.slice(-2)).pop();
-  const first = after.codePointAt(0);
-  return last !== undefined && first !== undefined && NO_SPACE_CHAR.test(last) && NO_SPACE_CHAR.test(String.fromCodePoint(first)) ? '' : ' ';
-}
 
 /** Cue text from recognized words: joined with spaces, except inside a no-space script ('我们今天讲'). */
 function joinWords(texts: string[]): string {

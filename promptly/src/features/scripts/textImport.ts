@@ -16,7 +16,7 @@
  */
 
 import { EMPHASIS_RE } from '../teleprompter/marks';
-import { UNSPACED_LETTER } from '../voice-follow/unspacedScript';
+import { UNSPACED_LETTER, wordSeparator } from '../voice-follow/unspacedScript';
 
 /** Teleprompter scripts are short; a larger file is almost certainly the wrong file. */
 export const MAX_IMPORT_BYTES = 200_000;
@@ -348,8 +348,19 @@ const VTT_NON_CUE_BLOCK = /^(?:NOTE|STYLE|REGION)(?:[ \t]|$)/;
 const CAPTION_TAG = new RegExp(`</?(?:v|c|i|b|u|ruby|rt|lang|font|span)(?:[.\\s][^>]*)?>|<${TIME}>|\\{\\\\[^}]*\\}`, 'gi');
 const SENTENCE_END = /[.!?…。！？؟۔]["'”’)\]]*$/u;
 
+/** The character a numeric reference names, or null for 0, a surrogate or a value past U+10FFFF. */
+function codePointText(value: number): string | null {
+  if (!Number.isFinite(value) || value === 0 || value > 0x10ffff || (value >= 0xd800 && value <= 0xdfff)) return null;
+  return String.fromCodePoint(value);
+}
+
+/** Decodes the character references caption files use. &amp; goes last, so '&amp;#39;' stays '&#39;'. */
 function decodeCaptionEntities(text: string): string {
   return text
+    .replace(/&#(\d+);/g, (ref, dec: string) => codePointText(parseInt(dec, 10)) ?? ref)
+    .replace(/&#[xX]([0-9a-fA-F]+);/g, (ref, hex: string) => codePointText(parseInt(hex, 16)) ?? ref)
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&nbsp;/g, ' ')
@@ -371,7 +382,7 @@ function isCaptionFile(lines: string[], fileName: string | null | undefined): bo
 
 /**
  * The spoken text of a caption file, or null when it has no timing line at all (then it is read as
- * plain text). Lines of one cue are joined with spaces; a cue starts a new line after a sentence end,
+ * plain text). Lines of one cue are joined with spaces (none inside a no-space script such as Chinese); a cue starts a new line after a sentence end,
  * and a dialogue line ("- ...") always starts a new line.
  */
 export function stripCaptions(text: string): string | null {
@@ -401,7 +412,8 @@ export function stripCaptions(text: string): string | null {
   let out = '';
   for (const piece of pieces) {
     if (out === '') out = piece;
-    else out += (SENTENCE_END.test(out) || /^-/.test(piece) ? '\n' : ' ') + piece;
+    // No space between two characters of a no-space script ('我们今天' + '讲这个问题').
+    else out += (SENTENCE_END.test(out) || /^-/.test(piece) ? '\n' : wordSeparator(out, piece)) + piece;
   }
   return out;
 }
