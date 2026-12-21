@@ -98,6 +98,17 @@ describe('Pro that arrives while the paywall is open', () => {
     expect(events('purchase_completed')).toEqual([]);
   });
 
+  it('after a purchase the device refused (purchases turned off): closes, but credits no plan', async () => {
+    mockPurchase.mockResolvedValue({ status: 'not_allowed' });
+    await renderScreen(<Paywall />);
+    await screen.findByLabelText('Monthly, $4.99/month');
+    await fireEvent.press(screen.getByTestId('paywall-subscribe'));
+    await waitFor(() => expect(events('purchase_failed')).toHaveLength(1));
+    await listenerDelivers(subInfo);
+    await waitFor(() => expect(router.back).toHaveBeenCalledTimes(1));
+    expect(events('purchase_completed')).toEqual([]);
+  });
+
   it('after a cancelled attempt: closes, but does not credit the cancelled plan', async () => {
     mockPurchase.mockResolvedValue({ status: 'cancelled' });
     await renderScreen(<Paywall />);

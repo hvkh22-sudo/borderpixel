@@ -187,7 +187,6 @@ export default function ExportScreen() {
       rec.captionPosition,
       highlightOn,
     );
-    leftDuringRenderRef.current = false;
     setStatus({ kind: "rendering", progress: 0 });
     const job = PromptlyMedia.burnInCaptions(
       source.uri,
@@ -225,6 +224,9 @@ export default function ExportScreen() {
     setRunning(true);
     setPhotosBlocked(false);
     cancelledRef.current = false;
+    // Reset before anything can throw: a stale flag from an earlier render must not label this
+    // attempt's failure as a stopped render.
+    leftDuringRenderRef.current = false;
     let uri: string | null = null;
     // A captioned copy is a full-size temporary file: removed once saved to Photos or abandoned.
     // A shared copy is kept (the receiving app may still be reading it) until launch cleanup.

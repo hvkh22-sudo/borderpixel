@@ -140,6 +140,18 @@ describe('Export', () => {
       expect((await screen.findByTestId('export-status')).props.children).toBe(failed);
     });
 
+    it('keeps the generic failure when the render finished and the share sheet then failed', async () => {
+      require('expo-sharing').shareAsync.mockRejectedValueOnce(new Error('share failed'));
+      const Export = require('../export/[id]').default;
+      await renderScreen(<Export />);
+      await fireEvent.press(await screen.findByTestId('export-share-video'));
+      await screen.findByTestId('export-progress');
+      await appState.background();
+      await appState.active();
+      await act(async () => mockJob.resolve!('file:///cache/exports/captioned.mp4'));
+      expect((await screen.findByTestId('export-status')).props.children).toBe(failed);
+    });
+
     it('does not carry a background from an earlier render into the next one', async () => {
       const Export = require('../export/[id]').default;
       await renderScreen(<Export />);

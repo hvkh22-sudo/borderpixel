@@ -181,7 +181,8 @@ export default function Paywall() {
     const res = await purchase(pkg);
     setBusy(false);
     if (res.status !== 'purchased') track({ name: 'purchase_failed', product: selected, reason: res.status });
-    if (res.status === 'cancelled') attemptRef.current = null;
+    // A cancelled or device-refused attempt bought nothing: Pro arriving later is not its purchase.
+    if (res.status === 'cancelled' || res.status === 'not_allowed') attemptRef.current = null;
     if (res.status === 'purchased') {
       useAccess.getState().setAccess(deriveAccess(res.info));
       // false: the customer-info listener delivered this Pro first and the effect below handled it.
