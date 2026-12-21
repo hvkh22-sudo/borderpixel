@@ -1,7 +1,7 @@
 import { useEvent } from "expo";
 import { router, useLocalSearchParams } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, StyleSheet, View } from "react-native";
 
 import { DelayedLoading } from "../../components/DelayedLoading";
@@ -14,7 +14,9 @@ import { activeWordIndex, cueAt } from "../../features/captions/captions";
 import { checkFeature } from "../../features/monetization/entitlements";
 import {
   canRestoreAudio,
+  pendingRestore,
   restoreTakeAudio,
+  type RestoreAudioResult,
 } from "../../features/recording/finalizeTake";
 import { takeTip } from "../../features/onboarding/firstRun";
 import { TakeReview } from "../../features/recording/TakeReview";
@@ -42,8 +44,17 @@ export default function Take() {
     audioIssue?: string;
     notice?: string;
   }>();
-  const [restoring, setRestoring] = useState(false);
+  // Reopened while a restore started here earlier is still merging: shown as restoring from the start.
+  const [restoring, setRestoring] = useState(() => pendingRestore(id) != null);
   const [restored, setRestored] = useState(false);
+  // A restore outlives the screen (Back mid-merge): its result is reported by the screen still open.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   // One captions editor / export screen per tap (two stacked caption editors could save over each other).
   const once = useSingleFlight();
   const { data, error, reload } = useFocusData(async () => {
@@ -88,8 +99,43 @@ export default function Take() {
     checkFeature("captionWordHighlight", access, usage).allowed;
 
   useEffect(() => {
-    if (exists) player.play();
-  }, [exists, player]);
+    if (exists && !restoring) player.play();
+  }, [exists, player, restoring]);
+
+  // Reports a restore's (merge of the kept audio) result; always clears the busy state, which
+  // disables Captions, Export and Delete.
+  const settleRestore = async (result: RestoreAudioResult) => {
+    let r = result;
+    if ("error" in r) {
+      // Restored already (finished in the background after this screen loaded the take): the row
+      // no longer lacks sound, so this is not a failure.
+      try {
+        const now = await (await getRepositories()).recordings.get(id);
+        if (now && !now.audioMissing) r = { fileName: now.fileName };
+      } catch (e) {
+        logDiagnostic("mux", "restore_audio_recheck_failed", e);
+      }
+    }
+    if (!mounted.current) return;
+    setRestoring(false);
+    if ("error" in r) {
+      Alert.alert(t("preview.restoreSoundFailed"));
+      return;
+    }
+    setRestored(true);
+    announce(t("preview.restoredSound"), "all");
+    reload();
+  };
+  const restoreThrew = (e: unknown): RestoreAudioResult => {
+    logDiagnostic("mux", "restore_audio_threw", e);
+    return { error: "failed" };
+  };
+
+  // Reopened mid-merge (see `restoring`): await the running merge's real result.
+  useEffect(() => {
+    pendingRestore(id)?.catch(restoreThrew).then(settleRestore);
+    // Once per take opened; the callbacks only read stable values (id, reload, setters, refs).
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A saved take on screen is the activation milestone; the hint then points at captions, then Export.
   const firstRunHydrated = useFirstRun((s) => s.hydrated);
@@ -141,23 +187,13 @@ export default function Take() {
     if (restoring) return;
     setRestoring(true);
     player.pause();
-    // Always clear the busy state: it disables Captions, Export and Delete.
-    let r: Awaited<ReturnType<typeof restoreTakeAudio>>;
+    let r: RestoreAudioResult;
     try {
       r = await restoreTakeAudio(rec);
     } catch (e) {
-      logDiagnostic("mux", "restore_audio_threw", e);
-      r = { error: "failed" };
-    } finally {
-      setRestoring(false);
+      r = restoreThrew(e);
     }
-    if ("error" in r) {
-      if (r.error !== "busy") Alert.alert(t("preview.restoreSoundFailed"));
-      return;
-    }
-    setRestored(true);
-    announce(t("preview.restoredSound"), "all");
-    reload();
+    await settleRestore(r);
   };
 
   const remove = () =>

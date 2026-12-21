@@ -1,7 +1,7 @@
 /* finalizeTake file-safety paths over an in-memory file system. */
 import { Platform } from 'react-native';
 
-import { canRestoreAudio, finalizeTake, muxTimeoutMs, restoreTakeAudio, type FinalizeInput } from '../finalizeTake';
+import { canRestoreAudio, finalizeTake, muxTimeoutMs, pendingRestore, restoreTakeAudio, type FinalizeInput } from '../finalizeTake';
 
 
 const mockFs = new Map<string, number>(); // uri -> size in bytes
@@ -568,14 +568,31 @@ describe('Restore sound (merge kept audio later)', () => {
     expect(mockFs.has(`${REC}/take_1_av.mp4`)).toBe(false);
   });
 
-  it('refuses a second restore of the same take while the first is merging', async () => {
+  it('hands a second restore of the same take (the screen reopened mid-merge) the running merge, not a failure', async () => {
     setTiming([{ file: 'take_1_audio_0.wav', startedAt: 1_250 }]);
     let finish: (u: string) => void = () => {};
     mockMux.mockImplementation((_v, _s, out) => new Promise<string>((res) => (finish = () => (mockFs.set(out, 150), res(out)))));
+    expect(pendingRestore('r1')).toBeNull();
     const first = restoreTakeAudio(rec);
-    expect(await restoreTakeAudio(rec)).toEqual({ error: 'busy' });
+    // The reopened screen learns on mount that a merge is running for this take.
+    expect(pendingRestore('r1')).toBe(first);
+    expect(pendingRestore('other')).toBeNull();
+    const second = restoreTakeAudio(rec);
+    expect(second).toBe(first);
     finish('');
+    expect(await second).toEqual({ fileName: 'take_1_av.mp4' });
     expect(await first).toEqual({ fileName: 'take_1_av.mp4' });
+    expect(mockMux).toHaveBeenCalledTimes(1);
+    expect(pendingRestore('r1')).toBeNull();
+  });
+
+  it('forgets a failed merge so the take can be restored again', async () => {
+    setTiming([{ file: 'take_1_audio_0.wav', startedAt: 1_250 }]);
+    mockMux.mockRejectedValueOnce(new Error('mux'));
+    expect(await restoreTakeAudio(rec)).toEqual({ error: 'failed' });
+    expect(pendingRestore('r1')).toBeNull();
+    mockMux.mockImplementation(async (_v, _s, out) => (mockFs.set(out, 150), out));
+    expect(await restoreTakeAudio(rec)).toEqual({ fileName: 'take_1_av.mp4' });
   });
 
   it('ignores timing entries that point outside the take (no path tricks)', async () => {

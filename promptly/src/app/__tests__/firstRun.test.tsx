@@ -37,10 +37,11 @@ jest.mock('../../services/files', () => ({
   exportsDir: () => ({}),
   availableBytes: () => Number.MAX_SAFE_INTEGER,
 }));
-const mockRestore = { can: false, run: jest.fn() };
+const mockRestore: { can: boolean; run: jest.Mock; pending: Promise<unknown> | null } = { can: false, run: jest.fn(), pending: null };
 jest.mock('../../features/recording/finalizeTake', () => ({
   canRestoreAudio: () => mockRestore.can,
   restoreTakeAudio: (...a: unknown[]) => mockRestore.run(...a),
+  pendingRestore: () => mockRestore.pending,
 }));
 jest.mock('expo-video', () => ({
   useVideoPlayer: () => ({ currentTime: 0, duration: 10, play: jest.fn(), pause: jest.fn() }),
@@ -374,7 +375,9 @@ describe('Take screen states', () => {
 describe('Take screen: Restore sound', () => {
   afterEach(() => {
     mockRestore.can = false;
+    mockRestore.pending = null;
     mockRestore.run.mockReset();
+    jest.restoreAllMocks();
   });
 
   it('offers Restore sound for a take saved without sound when its audio was kept, then reloads', async () => {
@@ -391,6 +394,68 @@ describe('Take screen: Restore sound', () => {
     expect(mockRestore.run).toHaveBeenCalledWith(expect.objectContaining({ id: take.id, fileName: 'take.mp4' }));
     await waitFor(() => expect(screen.queryByTestId('take-restore-sound')).toBeNull());
     expect((await mockRepos.recordings.get(take.id))?.audioMissing).toBe(false);
+  });
+
+  it('reopened while the merge still runs: shows Restoring, then the real result, with no false failure', async () => {
+    const { Alert, AccessibilityInfo } = require('react-native');
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    const take = await mockRepos.recordings.add({ scriptId: null, fileName: 'take.mp4', durationMs: 4000, width: null, height: null, status: 'ready', audioMissing: true });
+    mockParams.id = take.id;
+    mockRestore.can = true;
+    let finish: () => void = () => {};
+    // Started from this take before the user went Back; still merging when the screen opens again.
+    mockRestore.pending = new Promise((res) => {
+      finish = async () => {
+        await mockRepos.recordings.replaceWithMerged(take.id, 'take_av.mp4');
+        res({ fileName: 'take_av.mp4' });
+      };
+    });
+    const Take = require('../take/[id]').default;
+    await renderScreen(<Take />);
+    const button = await screen.findByTestId('take-restore-sound');
+    await waitFor(() => expect(screen.getByText('Restoring sound…')).toBeTruthy());
+    expect(button.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByTestId('take-export').props.accessibilityState).toMatchObject({ disabled: true });
+    finish();
+    await waitFor(() => expect(screen.queryByTestId('take-restore-sound')).toBeNull());
+    expect(said).toHaveBeenCalledWith('Sound restored');
+    expect(alert).not.toHaveBeenCalled();
+    expect(mockRestore.run).not.toHaveBeenCalled();
+  });
+
+  it('a stale screen whose restore already finished in the background shows it restored instead of a failure', async () => {
+    const { Alert, AccessibilityInfo } = require('react-native');
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    const take = await mockRepos.recordings.add({ scriptId: null, fileName: 'take.mp4', durationMs: 4000, width: null, height: null, status: 'ready', audioMissing: true });
+    mockParams.id = take.id;
+    mockRestore.can = true;
+    const Take = require('../take/[id]').default;
+    await renderScreen(<Take />);
+    const button = await screen.findByTestId('take-restore-sound');
+    // The earlier merge completes after this screen loaded the old row; its kept audio is gone now.
+    await mockRepos.recordings.replaceWithMerged(take.id, 'take_av.mp4');
+    mockRestore.run.mockResolvedValue({ error: 'no_audio' });
+    await fireEvent.press(button);
+    await waitFor(() => expect(screen.queryByTestId('take-restore-sound')).toBeNull());
+    expect(said).toHaveBeenCalledWith('Sound restored');
+    expect(alert).not.toHaveBeenCalled();
+    expect((await mockRepos.recordings.get(take.id))?.fileName).toBe('take_av.mp4');
+  });
+
+  it('still says so when the merge really failed (the take still lacks sound)', async () => {
+    const { Alert } = require('react-native');
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const take = await mockRepos.recordings.add({ scriptId: null, fileName: 'take.mp4', durationMs: 4000, width: null, height: null, status: 'ready', audioMissing: true });
+    mockParams.id = take.id;
+    mockRestore.can = true;
+    mockRestore.run.mockResolvedValue({ error: 'failed' });
+    const Take = require('../take/[id]').default;
+    await renderScreen(<Take />);
+    await fireEvent.press(await screen.findByTestId('take-restore-sound'));
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('The sound couldn’t be added. Your video and its sound recording are both kept. Try again.'));
+    expect(screen.getByTestId('take-restore-sound')).toBeTruthy();
   });
 
   it('does not offer it when no audio was kept', async () => {

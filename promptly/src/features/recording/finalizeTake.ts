@@ -208,7 +208,8 @@ function hasUncollectedSegment(timing: AudioTiming | null, collected: PersistedA
   return timing.segments.some((s) => !names.has(s.file));
 }
 
-export type RestoreAudioError = 'unavailable' | 'no_audio' | 'failed' | 'busy';
+export type RestoreAudioError = 'unavailable' | 'no_audio' | 'failed';
+export type RestoreAudioResult = { fileName: string } | { error: RestoreAudioError };
 
 /** Whether a take saved without sound has kept audio with timing that Restore sound can merge. */
 export function canRestoreAudio(fileName: string): boolean {
@@ -223,26 +224,33 @@ export function canRestoreAudio(fileName: string): boolean {
   }
 }
 
+/** Takes whose audio is being merged right now, with the merge's result. */
+const restoringTakes = new Map<string, Promise<RestoreAudioResult>>();
+
+/** The merge running for this take, if any: a reopened take screen shows it and awaits its result. */
+export function pendingRestore(id: string): Promise<RestoreAudioResult> | null {
+  return restoringTakes.get(id) ?? null;
+}
+
 /**
  * Merges a take's kept audio (WAVs + timing file next to it) into `take_X_av.mp4`, the same way
  * finalizeTake does, then points the row at it. The video-only original, the WAVs and the timing
  * file are removed only after the merged file is in place; any failure leaves everything as it was.
  */
-/** Takes whose audio is being merged right now (a second tap, or the screen reopened mid-merge). */
-const restoringTakes = new Set<string>();
-
-export async function restoreTakeAudio(rec: { id: string; fileName: string; durationMs: number }): Promise<{ fileName: string } | { error: RestoreAudioError }> {
-  if (!PromptlyMedia.isAvailable()) return { error: 'unavailable' };
-  if (restoringTakes.has(rec.id)) return { error: 'busy' };
-  restoringTakes.add(rec.id);
-  try {
-    return await restoreTakeAudioOnce(rec);
-  } finally {
-    restoringTakes.delete(rec.id);
-  }
+export function restoreTakeAudio(rec: { id: string; fileName: string; durationMs: number }): Promise<RestoreAudioResult> {
+  if (!PromptlyMedia.isAvailable()) return Promise.resolve({ error: 'unavailable' });
+  // A second tap, or the take screen reopened mid-merge: share the running merge and its real result
+  // (a second merge would find the audio already moved, or race the first, and report a false failure).
+  const running = restoringTakes.get(rec.id);
+  if (running) return running;
+  const job = restoreTakeAudioOnce(rec).finally(() => {
+    if (restoringTakes.get(rec.id) === job) restoringTakes.delete(rec.id);
+  });
+  restoringTakes.set(rec.id, job);
+  return job;
 }
 
-async function restoreTakeAudioOnce(rec: { id: string; fileName: string; durationMs: number }): Promise<{ fileName: string } | { error: RestoreAudioError }> {
+async function restoreTakeAudioOnce(rec: { id: string; fileName: string; durationMs: number }): Promise<RestoreAudioResult> {
   const stem = rec.fileName.replace(/\.(mov|mp4)$/i, '');
   const raw = recordingFile(rec.fileName);
   const timingFile = recordingFile(audioTimingFileName(rec.fileName));
