@@ -49,3 +49,69 @@ describe('CaptionPreview base direction matches the export', () => {
     expect(previewDirection()).toBe(expected);
   });
 });
+
+/**
+ * Layout parity with the native burn-in (PromptlyMediaModule.swift captionLayer, Android
+ * CaptionOverlay.render): the text wraps at 0.86 x video width, the padding sits outside that
+ * width, the font is video width x fontSizeRatio, and the box is centred on positionY.
+ */
+describe('CaptionPreview layout matches the burn-in', () => {
+  const flat = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID, { includeHiddenElements: true }).props.style as never) as Record<string, unknown>;
+  const pct = (v: unknown) => {
+    if (typeof v === 'number') return v;
+    expect(typeof v).toBe('string');
+    expect(String(v)).toMatch(/%$/);
+    return parseFloat(String(v)) / 100;
+  };
+
+  it.each([360, 180, 1080])('wraps the text at 0.86 x frame width with padding outside (%i)', async (frameWidth) => {
+    await render(<CaptionPreview text="Hello everyone and welcome to the show today" styleId="softBox" position="lower" frameWidth={frameWidth} />);
+    const fontSize = frameWidth * 0.056;
+    const padH = fontSize * 0.45;
+    const text = flat('caption-preview-text');
+    expect(text.maxWidth).toBeCloseTo(frameWidth * 0.86, 6);
+    expect(text.fontSize).toBeCloseTo(fontSize, 6);
+
+    const box = flat('caption-preview-box');
+    expect(box.paddingHorizontal).toBeCloseTo(padH, 6);
+    // The box must be allowed to grow to the wrap width plus both paddings.
+    expect(box.maxWidth).toBeUndefined();
+
+    // The horizontal band the box is centred in fits 0.86W + 2 x padH, inside the frame.
+    const anchor = flat('caption-preview-anchor');
+    const left = anchor.left as number;
+    const right = anchor.right as number;
+    expect(typeof left).toBe('number');
+    expect(left).toBeCloseTo(right, 6);
+    expect(left).toBeGreaterThanOrEqual(0);
+    expect(frameWidth - left - right).toBeCloseTo(Math.min(frameWidth, frameWidth * 0.86 + 2 * padH), 6);
+    expect(anchor.alignItems).toBe('center');
+  });
+
+  it('uses the export font size on a small preview (no larger floor)', async () => {
+    await render(<CaptionPreview text="Hello" styleId="clean" position="lower" frameWidth={180} />);
+    expect(flat('caption-preview-text').fontSize).toBeCloseTo(180 * 0.052, 6);
+  });
+
+  const positions: ['lower' | 'middle' | 'upper', number][] = [['lower', 0.7], ['middle', 0.5], ['upper', 0.22]];
+  const texts = ['One line', 'A much longer caption that wraps\nonto a second line here'];
+
+  describe.each(positions)('centres the box on positionY (%s)', (position, y) => {
+    it.each(texts)('%s', async (text) => {
+      const frameWidth = 360;
+      const frameHeight = 640;
+      await render(<CaptionPreview text={text} styleId="softBox" position={position} frameWidth={frameWidth} />);
+      const anchor = flat('caption-preview-anchor');
+      // The box is centred inside the anchor (no fixed offset that ignores the line count) ...
+      expect(anchor.justifyContent).toBe('center');
+      expect(anchor.transform).toBeUndefined();
+      expect(flat('caption-preview-box').transform).toBeUndefined();
+      // ... and the anchor's centre line is positionY x frame height.
+      const top = pct(anchor.top) * frameHeight;
+      const bottom = pct(anchor.bottom) * frameHeight;
+      expect(top).toBeGreaterThanOrEqual(0);
+      expect(bottom).toBeGreaterThanOrEqual(0);
+      expect((top + (frameHeight - bottom)) / 2).toBeCloseTo(y * frameHeight, 6);
+    });
+  });
+});

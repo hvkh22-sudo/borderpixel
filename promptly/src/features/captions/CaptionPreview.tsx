@@ -22,16 +22,30 @@ export function CaptionPreview({ text, styleId, position, frameWidth, activeWord
   const s = CAPTION_STYLES[styleId];
   const shown = s.uppercase ? text.toUpperCase() : text;
   const highlight = s.highlightColor && activeWord >= 0 ? s.highlightColor : null;
-  const fontSize = Math.max(10, frameWidth * s.fontSizeRatio);
+  // Same size as the export (video width x ratio), with no minimum: a floor made the smallest
+  // preview (the 180pt editor frame) wrap differently from the video. The smallest style there is
+  // still about 9pt.
+  const fontSize = frameWidth * s.fontSizeRatio;
+  const padH = fontSize * 0.45;
+  // Native renderers wrap the text itself at 0.86 x video width and add the padding outside it, so
+  // the band the box is centred in is that width plus both paddings (kept inside the frame).
+  const inset = Math.max(0, frameWidth * 0.07 - padH);
+  // Native renderers centre the box on positionY (the centre of the caption block). An anchor whose
+  // centre line sits at Y, with the box centred in it, does that for any line count without
+  // measuring, so there is no first-frame jump.
+  const y = CAPTION_POSITION_Y[position];
+  const anchor = { left: inset, right: inset, top: `${Math.max(0, 2 * y - 1) * 100}%`, bottom: `${Math.max(0, 1 - 2 * y) * 100}%` } as const;
   return (
     // Visual overlay only: the cue text is editable in the cue list, and reading captions aloud
     // while the video plays would talk over its audio.
-    <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.wrap, { top: `${CAPTION_POSITION_Y[position] * 100}%` }]}>
-      <View style={[styles.box, s.backgroundColor ? { backgroundColor: s.backgroundColor, borderRadius: fontSize * 0.3 } : null, { paddingHorizontal: fontSize * 0.45, paddingVertical: fontSize * 0.25 }]}>
+    <View testID="caption-preview-anchor" pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.wrap, anchor]}>
+      <View testID="caption-preview-box" style={[s.backgroundColor ? { backgroundColor: s.backgroundColor, borderRadius: fontSize * 0.3 } : null, { paddingHorizontal: padH, paddingVertical: fontSize * 0.25 }]}>
         <Text
+          testID="caption-preview-text"
           maxFontSizeMultiplier={1}
           style={{
             fontSize,
+            maxWidth: frameWidth * 0.86,
             lineHeight: fontSize * 1.2,
             fontWeight: s.fontWeight,
             color: s.textColor,
@@ -60,6 +74,5 @@ export function CaptionPreview({ text, styleId, position, frameWidth, activeWord
 }
 
 const styles = StyleSheet.create({
-  wrap: { position: 'absolute', left: '7%', right: '7%', alignItems: 'center', transform: [{ translateY: -20 }] },
-  box: { maxWidth: '100%' },
+  wrap: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
 });
