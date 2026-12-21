@@ -37,7 +37,7 @@ jest.mock('../../services/purchases', () => ({
 jest.mock('expo-router', () => {
   const React = jest.requireActual('react');
   return {
-    router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
+    router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), dismissTo: jest.fn() },
     useLocalSearchParams: () => mockParams,
     // Runs on mount like a first focus; tests call refocus() to simulate returning to the screen.
     useFocusEffect: (cb: () => void | (() => void)) => {
@@ -293,6 +293,7 @@ describe('Editor pause mark', () => {
 });
 
 describe('Delete all my data', () => {
+  beforeEach(() => jest.requireMock('expo-router').router.dismissTo.mockClear());
   const confirmDelete = async () => {
     await renderScreen(<Privacy />);
     await fireEvent.press(screen.getByLabelText('Delete all my data'));
@@ -306,6 +307,8 @@ describe('Delete all my data', () => {
     await confirmDelete();
     expect(mockWipe).toHaveBeenCalled();
     expect(alert).toHaveBeenLastCalledWith('All data deleted');
+    // Pops back to the Home under Settings (privacyDeleteNavigation.test.tsx checks the real stack).
+    expect(jest.requireMock('expo-router').router.dismissTo).toHaveBeenCalledWith('/');
   });
 
   it('clears the Home "takes recovered" banner count', async () => {
@@ -324,6 +327,8 @@ describe('Delete all my data', () => {
     await confirmDelete();
     expect(alert).toHaveBeenLastCalledWith('Something went wrong. Please try again.');
     expect(diagnosticsLog.entries().map((e: { code: string }) => e.code)).toContain('delete_all_failed');
+    // Stays on Privacy so the user can try again.
+    expect(jest.requireMock('expo-router').router.dismissTo).not.toHaveBeenCalled();
   });
 
   it('keeps the free Voice Follow usage counter', async () => {

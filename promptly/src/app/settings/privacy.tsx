@@ -125,7 +125,9 @@ export default function Privacy() {
             return;
           }
           Alert.alert(t('privacy.deleted'));
-          router.replace('/');
+          // Back to the Home under Settings, not a new Home on top: Back would otherwise show
+          // Settings and the old Home, which can still list the deleted scripts.
+          router.dismissTo('/');
         },
       },
     ]);
