@@ -164,7 +164,7 @@ export const de: Strings = {
   editor: {
     titlePlaceholder: 'Titel',
     bodyPlaceholder: 'Skript einfügen oder tippen…',
-    stats: '{words} Wörter · ~{duration}',
+    stats: '{words} · ~{duration}',
     blanksOne: '1 [Lücke] zum Ausfüllen',
     blanksMany: '{n} [Lücken] zum Ausfüllen',
     fitSummary: 'Passt in ein {target}-Sekunden-Video, {spare} s Puffer',

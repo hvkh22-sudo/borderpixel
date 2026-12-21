@@ -148,7 +148,7 @@ export const en = {
   editor: {
     titlePlaceholder: 'Title',
     bodyPlaceholder: 'Paste or type your script…',
-    stats: '{words} words · ~{duration}',
+    stats: '{words} · ~{duration}',
     blanksOne: '1 [blank] to fill in',
     blanksMany: '{n} [blanks] to fill in',
     fitSummary: 'Fits a {target}-second video, {spare} s to spare',

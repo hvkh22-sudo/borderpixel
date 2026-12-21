@@ -55,10 +55,28 @@ describe("i18n", () => {
 
   it("translates and interpolates", () => {
     expect(t("common.done")).toBe("Done");
-    expect(t("editor.stats", { words: 12, duration: "5s" })).toBe(
+    expect(t("editor.stats", { words: t("common.words", { n: 12 }), duration: "5s" })).toBe(
       "12 words · ~5s",
     );
     expect(t("paywall.perMonth", {})).toBe("{price}/month");
+  });
+
+  it("words the editor count in the singular for one word", () => {
+    const stats = (n: number) => t("editor.stats", { words: t("common.words", { n }), duration: "5s" });
+    expect(stats(1)).toBe("1 word · ~5s");
+    expect(stats(12)).toBe("12 words · ~5s");
+    setLanguage("he");
+    expect(stats(1)).toBe("מילה אחת · כ-5s");
+  });
+
+  // Arabic needs a dual / 3-10 plural after a number; the counted singular "{n} دقيقة" is wrong for 2-10.
+  it("does not put a counted singular after 2-4 minutes in the Arabic low-storage banner", () => {
+    setLanguage("ar");
+    for (const n of [0, 2, 3, 4]) {
+      const s = t("record.lowStorageSoon", { n });
+      expect(s).toContain(String(n));
+      expect(s).not.toMatch(new RegExp(`${n} دقيقة`));
+    }
   });
 
   it("falls back to English for unknown languages", () => {
@@ -77,7 +95,7 @@ describe("i18n", () => {
     setLanguage("he-IL");
     expect(currentLanguage()).toBe("he");
     expect(t("common.done")).toBe("סיום");
-    expect(t("editor.stats", { words: 12, duration: "5 שנ׳" })).toBe(
+    expect(t("editor.stats", { words: t("common.words", { n: 12 }), duration: "5 שנ׳" })).toBe(
       "12 מילים · כ-5 שנ׳",
     );
     expect(t("paywall.perMonth", { price: "₪19.90" })).toBe("₪19.90 לחודש");
@@ -141,6 +159,8 @@ describe("i18n", () => {
               "diagnostics.aiStudio",
               // Format only ("{kind}: {verdict}"); French differs (space before the colon).
               "micCheck.lastCheckItem",
+              // Format only ("{words} · ~{duration}"); the words come from common.words. he and ar differ.
+              "editor.stats",
             ]
               .concat(Object.keys(en.platform).map((k) => `platform.${k}`))
               .concat(SAME_AS_ENGLISH[code] ?? []),

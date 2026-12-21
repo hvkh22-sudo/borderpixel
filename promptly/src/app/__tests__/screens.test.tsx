@@ -124,6 +124,15 @@ describe('Editor', () => {
     await waitFor(async () => expect((await mockRepos.scripts.get(s.id))?.body).toBe('Hello there, creators'), { timeout: 2000 });
     expect(screen.getByText(/3 words/)).toBeTruthy();
   });
+
+  it('counts a single word in the singular', async () => {
+    const s = await mockRepos.scripts.create({ title: 'Draft', body: 'Hello' });
+    mockParams.id = s.id;
+    const Editor = require('../scripts/[id]').default;
+    await renderScreen(<Editor />);
+    await screen.findByDisplayValue('Hello');
+    expect(screen.getByTestId('editor-stats')).toHaveTextContent(/^1 word · ~/);
+  });
 });
 
 describe('Paywall', () => {
@@ -178,6 +187,22 @@ describe('Prepare', () => {
     expect(await screen.findByText('150 words/min')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Speed +'));
     expect(useSettings.getState().prompter.wpm).toBe(160);
+  });
+
+  it('shows the line height with the UI language decimal separator', async () => {
+    const { setLanguage } = require('../../localization/i18n');
+    setLanguage('de');
+    try {
+      useSettings.getState().setPrompter({ lineHeight: 1.35 });
+      const s = await mockRepos.scripts.create({ title: 'T', body: 'Hello world' });
+      mockParams.id = s.id;
+      const Prepare = require('../prepare/[id]').default;
+      await renderScreen(<Prepare />);
+      expect(await screen.findByText('1,35')).toBeTruthy();
+      expect(screen.queryByText('1.35')).toBeNull();
+    } finally {
+      setLanguage('en');
+    }
   });
 
   it('offers Voice Follow as a free trial and opens the camera with the chosen mode', async () => {

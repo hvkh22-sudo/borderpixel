@@ -166,7 +166,7 @@ export const fr: Strings = {
   editor: {
     titlePlaceholder: 'Titre',
     bodyPlaceholder: 'Collez ou saisissez votre script…',
-    stats: '{words} mots · ~{duration}',
+    stats: '{words} · ~{duration}',
     blanksOne: '1 [blanc] à remplir',
     blanksMany: '{n} [blancs] à remplir',
     fitSummary: 'Tient dans une vidéo de {target} secondes, avec {spare} s de marge',

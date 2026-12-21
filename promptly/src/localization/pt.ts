@@ -162,7 +162,7 @@ export const pt: Strings = {
   editor: {
     titlePlaceholder: 'Título',
     bodyPlaceholder: 'Cole ou digite seu roteiro…',
-    stats: '{words} palavras · ~{duration}',
+    stats: '{words} · ~{duration}',
     blanksOne: '1 [lacuna] para preencher',
     blanksMany: '{n} [lacunas] para preencher',
     fitSummary: 'Cabe em um vídeo de {target} segundos, sobram {spare} s',

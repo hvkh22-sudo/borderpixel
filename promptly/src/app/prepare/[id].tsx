@@ -30,7 +30,7 @@ import { suggestedTimedWpm } from '../../features/teleprompter/speakingRate';
 import { MAX_WPM, MIN_WPM, WPM_STEP } from '../../features/teleprompter/scrollModel';
 import { Teleprompter } from '../../features/teleprompter/Teleprompter';
 import { estimateSpeakingSeconds } from '../../features/voice-follow/text';
-import { formatDuration, t, type TKey } from '../../localization/i18n';
+import { formatDecimal, formatDuration, t, type TKey } from '../../localization/i18n';
 import { track } from '../../services/analytics';
 import { getRepositories } from '../../services/db';
 import { support } from '../../services/deviceSupport';
@@ -311,7 +311,7 @@ export default function Prepare() {
 
       <Section title={t('prepare.display')}>
         <Stepper label={t('prepare.fontSize')} value={prompter.fontSize} display={`${prompter.fontSize}`} min={18} max={64} step={2} onChange={(fontSize) => setPrompter({ fontSize })} />
-        <Stepper label={t('prepare.lineHeight')} value={prompter.lineHeight} display={prompter.lineHeight.toFixed(2)} min={1.1} max={2} step={0.05} onChange={(lineHeight) => setPrompter({ lineHeight })} />
+        <Stepper label={t('prepare.lineHeight')} value={prompter.lineHeight} display={formatDecimal(prompter.lineHeight, { min: 2, max: 2 })} min={1.1} max={2} step={0.05} onChange={(lineHeight) => setPrompter({ lineHeight })} />
         <Stepper label={t('prepare.textWidth')} value={prompter.textWidth} display={`${Math.round(prompter.textWidth * 100)}%`} min={0.5} max={0.96} step={0.04} onChange={(textWidth) => setPrompter({ textWidth })} />
         <Stepper
           label={t('prepare.readingLine')}

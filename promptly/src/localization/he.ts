@@ -166,7 +166,7 @@ export const he: Strings = {
   editor: {
     titlePlaceholder: 'שם התסריט',
     bodyPlaceholder: 'הדביקו או הקלידו את התסריט…',
-    stats: '{words} מילים · כ-{duration}',
+    stats: '{words} · כ-{duration}',
     blanksOne: '[חלל] אחד למילוי',
     blanksMany: '{n} [חללים] למילוי',
     fitSummary: 'מתאים לסרטון של {target} שניות, נשארות {spare} שנ׳',

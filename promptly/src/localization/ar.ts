@@ -167,7 +167,7 @@ export const ar: Strings = {
   editor: {
     titlePlaceholder: 'العنوان',
     bodyPlaceholder: 'لصق النص أو كتابته هنا…',
-    stats: '{words} كلمة · حوالي {duration}',
+    stats: '{words} · حوالي {duration}',
     blanksOne: '[فراغ] واحد للتعبئة',
     blanksMany: '[فراغات] للتعبئة: {n}',
     fitSummary: 'يناسب فيديو مدته {target} ثانية، مع {spare} ث متبقية',
@@ -360,7 +360,7 @@ export const ar: Strings = {
     textSmaller: 'نص أصغر',
     textLarger: 'نص أكبر',
     lowStorage: 'مساحة التخزين على الجهاز توشك على النفاد. يلزم تحرير بعض المساحة للتسجيل.',
-    lowStorageSoon: 'تبقّت مساحة تكفي لدقيقة واحدة تقريبًا||تبقّت مساحة تكفي لنحو {n} دقيقة',
+    lowStorageSoon: 'تبقّت مساحة تكفي لدقيقة واحدة تقريبًا||المساحة المتبقية للتسجيل بالدقائق: {n} تقريبًا',
     start: 'بدء التسجيل',
     stop: 'إيقاف التسجيل',
     recording: 'جارٍ التسجيل',

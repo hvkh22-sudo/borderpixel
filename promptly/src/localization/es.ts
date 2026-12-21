@@ -164,7 +164,7 @@ export const es: Strings = {
   editor: {
     titlePlaceholder: 'Título',
     bodyPlaceholder: 'Pega o escribe tu guion…',
-    stats: '{words} palabras · ~{duration}',
+    stats: '{words} · ~{duration}',
     blanksOne: '1 [espacio] por completar',
     blanksMany: '{n} [espacios] por completar',
     fitSummary: 'Cabe en un video de {target} segundos; sobran {spare} s',

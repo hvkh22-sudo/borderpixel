@@ -634,7 +634,7 @@ export default function Editor() {
       ) : null}
       {/* Not a live region: it changes on every keystroke and would interrupt dictation/typing feedback. */}
       <Text testID="editor-stats" variant="caption" muted>
-        {t("editor.stats", { words, duration: formatDuration(spokenSec) })}
+        {t("editor.stats", { words: t("common.words", { n: words }), duration: formatDuration(spokenSec) })}
         {blanks > 0
           ? ` · ${blanks === 1 ? t("editor.blanksOne") : t("editor.blanksMany", { n: blanks })}`
           : ""}{" "}
