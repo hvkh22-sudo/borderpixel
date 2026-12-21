@@ -81,6 +81,34 @@ describe('Library rows', () => {
     expect((await mockRepos.scripts.list()).length).toBe(0);
   });
 
+  it('announces every delete, also a second one while Undo is still showing', async () => {
+    const { AccessibilityInfo, Platform } = require('react-native');
+    const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    // The react-native jest setup already mocks it, so the spy keeps earlier tests' calls.
+    said.mockClear();
+    const os = Platform.OS;
+    Platform.OS = 'ios';
+    try {
+      await mockRepos.scripts.create({ title: 'First take', body: 'one' });
+      await mockRepos.scripts.create({ title: 'Second take', body: 'two' });
+      const Library = require('../scripts/index').default;
+      await renderScreen(<Library />);
+
+      await fireEvent(await screen.findByRole('button', { name: /^First take,/ }), 'accessibilityAction', action('delete'));
+      await waitFor(() => expect(said.mock.calls.filter(([m]) => m === 'Script deleted')).toHaveLength(1));
+      // TalkBack reads the snackbar's live region; a new View makes it read the same text again.
+      const firstSnackbar = screen.getByTestId('library-undo-snackbar');
+
+      await fireEvent(await screen.findByRole('button', { name: /^Second take,/ }), 'accessibilityAction', action('delete'));
+      await waitFor(async () => expect((await mockRepos.scripts.list()).length).toBe(0));
+      await waitFor(() => expect(said.mock.calls.filter(([m]) => m === 'Script deleted')).toHaveLength(2));
+      expect(screen.getByTestId('library-undo-snackbar')).not.toBe(firstSnackbar);
+    } finally {
+      Platform.OS = os;
+      said.mockRestore();
+    }
+  });
+
   it('opens the move sheet with the title as the focused header', async () => {
     await mockRepos.scripts.create({ title: 'Hook ideas', body: 'stop scrolling' });
     const Library = require('../scripts/index').default;

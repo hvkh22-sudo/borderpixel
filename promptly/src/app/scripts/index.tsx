@@ -23,7 +23,7 @@ import { formatDate, formatDuration, t } from '../../localization/i18n';
 import { track } from '../../services/analytics';
 import { getRepositories } from '../../services/db';
 import { logDiagnostic } from '../../services/diagnosticsLog';
-import { useAnnounce } from '../../hooks/useAnnounce';
+import { announce } from '../../hooks/useAnnounce';
 import { useDurationWpm } from '../../state/speakingRate';
 import { FolderNameTakenError, type FolderWithCount, type Script, type ScriptSort } from '../../storage/repositories';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -192,8 +192,10 @@ export default function Library() {
     act(async (r) => {
       await r.scripts.remove(s.id);
       setUndoId(s.id);
+      // Said on every delete: a second one while Undo still shows keeps the same text, which a
+      // change-only announcement would skip. The custom 'delete' action has no other feedback.
+      announce(t('library.deleted'));
     });
-  useAnnounce(undoId ? t('library.deleted') : null);
 
   /** One screen-reader element per row; the row menu is also offered as custom actions. */
   const onRowAction = (s: Script, action: string) => {
@@ -391,7 +393,13 @@ export default function Library() {
         renderItem={renderItem}
       />
       {undoId ? (
-        <View style={[styles.snackbar, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }]} accessibilityLiveRegion="polite">
+        // Keyed by the deleted script so TalkBack's live region re-reads the same text after a second delete.
+        <View
+          key={undoId}
+          testID="library-undo-snackbar"
+          style={[styles.snackbar, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }]}
+          accessibilityLiveRegion="polite"
+        >
           <Text variant="callout" style={styles.flex}>
             {t('library.deleted')}
           </Text>
