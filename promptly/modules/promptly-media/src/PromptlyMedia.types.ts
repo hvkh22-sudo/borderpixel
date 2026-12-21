@@ -108,6 +108,15 @@ export interface PromptlyMediaNativeModule {
    * or null when the query fails. Absent on Android and in builds older than this API.
    */
   availableCapacityForImportantUsage?(): number | null;
+  /**
+   * Android: ask for transient audio focus (AUDIOFOCUS_GAIN_TRANSIENT, media / speech) so other apps
+   * pause their playback while a take records. True when granted; false when denied or the request
+   * failed (never throws). Repeated calls reuse the one held request. Absent on iOS (its recording
+   * audio session already interrupts other apps) and in builds older than this API.
+   */
+  requestRecordingAudioFocus?(): boolean;
+  /** Android: give back the focus taken by `requestRecordingAudioFocus`. Safe to call when none is held. */
+  abandonRecordingAudioFocus?(): boolean;
   /** iOS: true on the Simulator. Absent on Android and in builds older than this constant. */
   readonly isSimulator?: boolean;
   addListener(event: 'onProgress', cb: (e: ProgressEvent) => void): { remove(): void };

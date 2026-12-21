@@ -96,6 +96,9 @@ const mockMedia = {
     mockFs.set(output, 6000);
     return output;
   }),
+  /** Android audio focus: other apps' playback pauses during a take. */
+  requestRecordingAudioFocus: jest.fn(() => true),
+  abandonRecordingAudioFocus: jest.fn(() => true),
 };
 
 interface MockPrompterProps {
@@ -303,6 +306,8 @@ jest.mock('expo', () => {
               return mockMedia.bluetooth;
             },
             muxAudio: (...a: Parameters<typeof mockMedia.muxAudio>) => mockMedia.muxAudio(...a),
+            requestRecordingAudioFocus: () => mockMedia.requestRecordingAudioFocus(),
+            abandonRecordingAudioFocus: () => mockMedia.abandonRecordingAudioFocus(),
             cancel: () => {},
             addListener: (event: string, cb: (e: { key: string; repeat: boolean }) => void) => {
               if (event === 'onRemoteKey') mockMedia.keyListeners.add(cb);
@@ -364,6 +369,8 @@ beforeEach(async () => {
   mockMedia.keyListeners.clear();
   mockMedia.setRemoteKeysEnabled.mockClear();
   mockMedia.muxAudio.mockClear();
+  mockMedia.requestRecordingAudioFocus.mockClear();
+  mockMedia.abandonRecordingAudioFocus.mockClear();
   mockMedia.bluetoothChecks = 0;
   mockPrompter.props = null;
   mockPrompter.atEnd = false;
@@ -1487,6 +1494,113 @@ describe('Record: the Quality setting picks the camera format (iOS resolution bi
     const before = screen.getByTestId('camera').props.constraints;
     await fireEvent.press(screen.getByLabelText('Scroll faster'));
     expect(screen.getByTestId('camera').props.constraints).toBe(before);
+  });
+});
+
+// Android: nothing paused other apps' music or podcasts, so it played through a take and was recorded
+// into it (Timed: the camera mic; Voice Follow: the recognizer's audio, which also heard it). The
+// screen holds transient audio focus from the countdown to the end of the take. iOS is untouched:
+// its recording audio session already interrupts other apps.
+describe('Record: audio focus (Android)', () => {
+  const requests = () => mockMedia.requestRecordingAudioFocus.mock.calls.length;
+  const abandons = () => mockMedia.abandonRecordingAudioFocus.mock.calls.length;
+
+  beforeEach(() => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+  });
+
+  it('asks for focus when a take starts and gives it back when the take stops', async () => {
+    await openRecord('timed');
+    expect(requests()).toBe(0);
+    await startTake();
+    expect(requests()).toBe(1);
+    expect(abandons()).toBe(0);
+    await advance(1500);
+    await stopTakeAndSave();
+    expect(abandons()).toBe(1);
+    expect(requests()).toBe(1);
+  });
+
+  it('asks at the start of the countdown (other audio is quiet before recording) and gives it back on cancel', async () => {
+    useSettings.getState().setPrompter({ countdownSec: 3 });
+    await openRecord('timed');
+    await press('record-button');
+    expect(screen.getByTestId('record-countdown')).toBeTruthy();
+    expect(requests()).toBe(1);
+    expect(mockCam.recorders).toHaveLength(0);
+    await press('record-countdown');
+    await waitFor(() => expect(abandons()).toBe(1));
+    // One request for the whole countdown + take: the countdown running into the take does not ask again.
+    await press('record-button');
+    for (let i = 0; i < 3; i++) await advance(1000);
+    await waitFor(() => expect(screen.getByTestId('record-timer')).toBeTruthy());
+    expect(requests()).toBe(2);
+    expect(abandons()).toBe(1);
+    await stopTakeAndSave();
+    expect(abandons()).toBe(2);
+  });
+
+  it('Voice Follow: holds focus while the recognizer records the take', async () => {
+    await openRecord('voice');
+    await startTake();
+    await waitFor(() => expect(mockSpeech.start).toHaveBeenCalled());
+    expect(requests()).toBe(1);
+    expect(abandons()).toBe(0);
+    await press('record-button');
+    await advance(500);
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
+    expect(abandons()).toBe(1);
+  });
+
+  it('gives focus back when the take fails', async () => {
+    await openRecord('timed');
+    await startTake();
+    mockFs.clear(); // nothing reached the disk
+    await act(async () => recorder().fail());
+    expect(await screen.findByTestId('record-notice')).toBeTruthy();
+    expect(abandons()).toBe(1);
+  });
+
+  it('gives focus back when the app goes to the background', async () => {
+    await openRecord('timed');
+    await startTake();
+    await act(async () => appStateHandler!('background'));
+    expect(abandons()).toBe(1);
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
+    expect(abandons()).toBe(1);
+  });
+
+  it('gives focus back when the screen unmounts mid-take', async () => {
+    mockCam.autoFinish = false;
+    await openRecord('timed');
+    await startTake();
+    expect(abandons()).toBe(0);
+    await act(async () => screen.unmount());
+    expect(abandons()).toBe(1);
+  });
+
+  it('never asks for focus before a take', async () => {
+    await openRecord('voice');
+    await advance(5000);
+    expect(requests()).toBe(0);
+    expect(abandons()).toBe(0);
+  });
+});
+
+describe('Record: audio focus is Android only', () => {
+  it.each(['timed', 'voice'] as const)('iOS %s: never asks for or gives back Android audio focus', async (mode) => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    useSettings.getState().setPrompter({ countdownSec: 3 });
+    await openRecord(mode);
+    await press('record-button');
+    for (let i = 0; i < 3; i++) await advance(1000);
+    await waitFor(() => expect(screen.getByTestId('record-timer')).toBeTruthy());
+    await press('record-button');
+    await advance(500);
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
+    screen.unmount();
+    expect(mockMedia.requestRecordingAudioFocus).not.toHaveBeenCalled();
+    expect(mockMedia.abandonRecordingAudioFocus).not.toHaveBeenCalled();
   });
 });
 

@@ -54,6 +54,7 @@ import { useSingleFlight } from '../../hooks/useSingleFlight';
 import { useScreenOrientation } from '../../hooks/useScreenOrientation';
 import { formatClock, t } from '../../localization/i18n';
 import { track } from '../../services/analytics';
+import { recordingAudioFocus } from '../../services/audioFocus';
 import { config } from '../../services/config';
 import { getRepositories } from '../../services/db';
 import { deviceFacts } from '../../services/deviceSupport';
@@ -427,6 +428,18 @@ export default function RecordScreen() {
     });
     return () => sub.remove();
   }, [session]);
+
+  // Android: other apps' music or podcasts kept playing through a take and were recorded into it.
+  // Transient audio focus pauses them from the countdown (so the take starts quiet) until the recorder
+  // and recognizer stop; a failure, the background or leaving the screen gives it back. The service
+  // is a no-op on iOS, whose recording audio session already interrupts other apps.
+  const holdAudioFocus =
+    appActive && (state.status === 'countdown' || state.status === 'starting' || state.status === 'recording' || state.status === 'stopping');
+  useEffect(() => {
+    if (!holdAudioFocus) return;
+    recordingAudioFocus.request();
+    return () => recordingAudioFocus.abandon();
+  }, [holdAudioFocus]);
 
   // Screen-reader status. Start is announced on both platforms (the timer is not a live region:
   // it ticks twice a second); the rest uses live regions on Android and announcements on iOS.

@@ -27,6 +27,8 @@ const mockNative = {
   setRemoteKeysEnabled: jest.fn() as jest.Mock | undefined,
   bluetoothAudioConnected: jest.fn(() => true) as jest.Mock | undefined,
   supportsOnDeviceSpeech: jest.fn(() => true) as jest.Mock | undefined,
+  requestRecordingAudioFocus: jest.fn(() => true) as jest.Mock | undefined,
+  abandonRecordingAudioFocus: jest.fn(() => true) as jest.Mock | undefined,
 };
 const mockAvailable = { value: true };
 
@@ -56,6 +58,8 @@ beforeEach(() => {
   mockNative.setRemoteKeysEnabled = jest.fn();
   mockNative.bluetoothAudioConnected = jest.fn(() => true);
   mockNative.supportsOnDeviceSpeech = jest.fn(() => true);
+  mockNative.requestRecordingAudioFocus = jest.fn(() => true);
+  mockNative.abandonRecordingAudioFocus = jest.fn(() => true);
 });
 
 describe('jobs', () => {
@@ -114,6 +118,8 @@ describe('without the native module (Expo Go, old build)', () => {
     expect(PromptlyMedia.remoteKeysAvailable()).toBe(false);
     expect(PromptlyMedia.bluetoothAudioConnected()).toBeNull();
     expect(PromptlyMedia.supportsOnDeviceSpeech('en-US')).toBeNull();
+    expect(PromptlyMedia.requestRecordingAudioFocus()).toBe(false);
+    expect(() => PromptlyMedia.abandonRecordingAudioFocus()).not.toThrow();
     expect(() => PromptlyMedia.getVideoInfo('x')).toThrow(/not available in this build/);
     expect(() => PromptlyMedia.muxAudio('v', [], 'file:///cache/scratch/a.mp4')).toThrow(/not available/);
     const stop = PromptlyMedia.listenRemoteKeys(jest.fn());
@@ -202,5 +208,32 @@ describe('remote keys', () => {
     stop2();
     await new Promise((r) => setTimeout(r, 0));
     expect(mockNative.setRemoteKeysEnabled).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('recording audio focus (Android)', () => {
+  it('passes the native answer through and releases', () => {
+    const { PromptlyMedia } = load();
+    expect(PromptlyMedia.requestRecordingAudioFocus()).toBe(true);
+    PromptlyMedia.abandonRecordingAudioFocus();
+    expect(mockNative.requestRecordingAudioFocus).toHaveBeenCalledTimes(1);
+    expect(mockNative.abandonRecordingAudioFocus).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports "not held" when the build lacks the API (iOS, old build) or the call throws', () => {
+    mockNative.requestRecordingAudioFocus = undefined;
+    mockNative.abandonRecordingAudioFocus = undefined;
+    let m = load().PromptlyMedia;
+    expect(m.requestRecordingAudioFocus()).toBe(false);
+    expect(() => m.abandonRecordingAudioFocus()).not.toThrow();
+    mockNative.requestRecordingAudioFocus = jest.fn(() => {
+      throw new Error('boom');
+    });
+    mockNative.abandonRecordingAudioFocus = jest.fn(() => {
+      throw new Error('boom');
+    });
+    m = load().PromptlyMedia;
+    expect(m.requestRecordingAudioFocus()).toBe(false);
+    expect(() => m.abandonRecordingAudioFocus()).not.toThrow();
   });
 });

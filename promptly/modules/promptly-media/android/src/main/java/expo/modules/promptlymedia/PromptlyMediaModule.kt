@@ -10,13 +10,16 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
+import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.text.Layout
@@ -102,6 +105,68 @@ class PromptlyMediaModule : Module() {
   private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
   private val context get() = requireNotNull(appContext.reactContext) { "React context unavailable" }
 
+  // Recording audio focus (guarded by the two @Synchronized functions; sync Functions run on the JS
+  // thread, OnDestroy elsewhere). The request is kept so abandon releases the same one.
+  private var focusRequest: AudioFocusRequest? = null
+  private var legacyFocusHeld = false
+  /** Focus changes need no reaction: a take keeps recording; other apps resume after abandon. */
+  private val focusListener = AudioManager.OnAudioFocusChangeListener { }
+
+  private fun audioManager(): AudioManager? =
+    appContext.reactContext?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+
+  /** Transient focus so other apps pause their playback during a take. Never throws. */
+  @Synchronized
+  private fun requestRecordingAudioFocus(): Boolean = try {
+    val audio = audioManager()
+    when {
+      audio == null -> false
+      Build.VERSION.SDK_INT >= Build.VERSION_CODES.O -> {
+        val request = focusRequest ?: AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+          .setAudioAttributes(
+            AudioAttributes.Builder()
+              .setUsage(AudioAttributes.USAGE_MEDIA)
+              .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+              .build(),
+          )
+          .setOnAudioFocusChangeListener(focusListener, mainHandler)
+          .build()
+        focusRequest = request
+        audio.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+      }
+      else -> {
+        legacyFocusHeld = true
+        @Suppress("DEPRECATION")
+        audio.requestAudioFocus(focusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT) ==
+          AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+      }
+    }
+  } catch (e: Exception) {
+    false
+  }
+
+  /** Release the focus from [requestRecordingAudioFocus]; a no-op when none is held. Never throws. */
+  @Synchronized
+  private fun abandonRecordingAudioFocus(): Boolean = try {
+    val audio = audioManager()
+    val request = focusRequest
+    val legacy = legacyFocusHeld
+    focusRequest = null
+    legacyFocusHeld = false
+    when {
+      audio == null -> false
+      request != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ->
+        audio.abandonAudioFocusRequest(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+      legacy -> {
+        @Suppress("DEPRECATION")
+        audio.abandonAudioFocus(focusListener) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+      }
+      else -> true
+    }
+  } catch (e: Exception) {
+    false
+  }
+
   override fun definition() = ModuleDefinition {
     Name("PromptlyMedia")
 
@@ -119,6 +184,8 @@ class PromptlyMediaModule : Module() {
     OnDestroy {
       destroyed = true
       RemoteKeys.emitter = null
+      // JS reload mid-take: other apps must not stay paused for a dead runtime.
+      abandonRecordingAudioFocus()
       // JS reload / teardown: stop running exports (they would keep encoding for a dead runtime).
       mainHandler.post {
         exports.values.forEach {
@@ -141,6 +208,11 @@ class PromptlyMediaModule : Module() {
       )
       audio.getDevices(AudioManager.GET_DEVICES_ALL).any { it.type in bluetooth }
     }
+
+    // Android audio focus for a take (record screen): other apps' music or podcasts pause instead of
+    // playing into the recording. Synchronous; AudioManager may be called from any thread.
+    Function("requestRecordingAudioFocus") { requestRecordingAudioFocus() }
+    Function("abandonRecordingAudioFocus") { abandonRecordingAudioFocus() }
 
     AsyncFunction("getVideoInfo") { uri: String ->
       val r = MediaMetadataRetriever()

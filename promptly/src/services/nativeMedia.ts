@@ -93,6 +93,32 @@ export const PromptlyMedia = {
     }
   },
 
+  /**
+   * Android: transient audio focus for a take (other apps pause their playback). False when the build
+   * lacks the API (iOS, Expo Go, old build), focus was denied or the call failed. Callers go through
+   * `services/audioFocus`, which adds the platform check and idempotency.
+   */
+  requestRecordingAudioFocus(): boolean {
+    const m = native;
+    if (!m || typeof m.requestRecordingAudioFocus !== 'function') return false;
+    try {
+      return m.requestRecordingAudioFocus() === true;
+    } catch {
+      return false;
+    }
+  },
+
+  /** Android: release the focus from requestRecordingAudioFocus. Never throws. */
+  abandonRecordingAudioFocus(): void {
+    const m = native;
+    if (!m || typeof m.abandonRecordingAudioFocus !== 'function') return;
+    try {
+      m.abandonRecordingAudioFocus();
+    } catch {
+      // Best effort: the OS also drops the request when the app process ends.
+    }
+  },
+
   /** iOS: on-device recognition exists for this locale. Null when the build cannot tell (Android, old build). */
   supportsOnDeviceSpeech(locale: string): boolean | null {
     const m = native;
