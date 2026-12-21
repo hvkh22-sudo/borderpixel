@@ -82,6 +82,13 @@ afterAll(() => {
   require('react-native').AppState.currentState = presetAppState;
 });
 
+// Load (and, on a cold Jest cache, transform) the screen's module tree once, outside any test: on
+// a CI runner without a transform cache that took ~4-5 s and pushed the first test past its 5 s
+// limit (js job 157111621433). Each test keeps its own 5 s budget for the work it checks.
+beforeAll(() => {
+  require('../captions/[id]');
+}, 60_000);
+
 beforeEach(async () => {
   require('react-native').AppState.currentState = 'active';
   mockRepos = await createRepos();
