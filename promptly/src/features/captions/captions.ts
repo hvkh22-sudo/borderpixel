@@ -108,8 +108,9 @@ export function hasWordLevelTiming(words: TimedWord[]): boolean {
 }
 
 // Latin, Arabic (؟ ، ؛) and CJK full-width (。！？ 、，；) marks; a closing quote or bracket may follow.
-const SENTENCE_END = /[.!?…؟。！？]["'’”»)\]」』]?$/;
-const CLAUSE_END = /[,;:—–،؛、，；]$/;
+/** Closing quotes and brackets that may follow the punctuation ('go."', 'hello there,"', 'go.»)'). */
+const SENTENCE_END = /[.!?…؟。！？]["'’”»›)\]」』]*$/;
+const CLAUSE_END = /[,;:—–،؛、，；]["'’”»›)\]」』]*$/;
 
 export function segmentWords(words: TimedWord[], opts: SegmentationOptions = VERTICAL_SEGMENTATION): Cue[] {
   const cues: Cue[] = [];

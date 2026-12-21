@@ -81,6 +81,13 @@ describe('segmentWords', () => {
     for (let i = 1; i < cues.length; i++) expect(cues[i]!.startMs).toBeGreaterThanOrEqual(cues[i - 1]!.endMs);
   });
 
+  it('breaks at a comma or sentence end followed by closing quotes or brackets', () => {
+    const cues = segmentWords(words('She said "hello there," and then we left.'));
+    expect(cues[0]!.text).toBe('She said "hello there,"');
+    expect(segmentWords(words('He shouted "go." Then we ran away fast.'))[0]!.text).toBe('He shouted "go."');
+    expect(segmentWords(words('Il a dit «allez.») Puis nous sommes partis.'))[0]!.text).toBe('Il a dit «allez.»)');
+  });
+
   it('returns no cues for no speech', () => {
     expect(segmentWords([])).toEqual([]);
     expect(assessTranscript([]).hasSpeech).toBe(false);
