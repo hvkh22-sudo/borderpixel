@@ -76,6 +76,17 @@ export function textNeedsRlm(text: string): boolean {
 }
 
 /**
+ * Paragraph direction a caption cue gets once exported. The burn-in renderers (iOS natural
+ * direction, Android StaticLayout first-strong) and SRT players take it from the first strong
+ * letter of the exported text, which carries an RLM when textNeedsRlm. So a Hebrew-first cue with
+ * more Latin than Hebrew letters ("היום נדבר על Apple Vision") is still right-to-left there; the
+ * in-app preview uses this to match.
+ */
+export function cueDirection(text: string): TextDirection {
+  return textNeedsRlm(text) ? 'rtl' : detectDirection(text);
+}
+
+/**
  * React Native `textAlign` for script text. The prompter's 'left' setting
  * means "start of line" in the script's direction.
  *

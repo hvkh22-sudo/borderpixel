@@ -1,7 +1,7 @@
 /** In-app caption rendering that mirrors the native burn-in styles. */
 import { StyleSheet, Text, View } from 'react-native';
 
-import { RLM, majorityDirection, textNeedsRlm } from '../teleprompter/textDirection';
+import { RLM, cueDirection, textNeedsRlm } from '../teleprompter/textDirection';
 import { CAPTION_POSITION_Y, CAPTION_STYLES, type CaptionPosition, type CaptionStyleId } from './captionStyles';
 
 interface Props {
@@ -36,7 +36,9 @@ export function CaptionPreview({ text, styleId, position, frameWidth, activeWord
             fontWeight: s.fontWeight,
             color: s.textColor,
             textAlign: 'center',
-            writingDirection: majorityDirection(text),
+            // The direction the exported video and SRT resolve to, not the cue's majority: export
+            // renderers go by the first strong letter (after any RLM).
+            writingDirection: cueDirection(text),
             textShadowColor: s.strokeColor ?? 'transparent',
             textShadowRadius: s.strokeColor ? frameWidth * s.strokeWidthRatio * 2 : 0,
           }}
