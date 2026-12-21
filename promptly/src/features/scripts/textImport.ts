@@ -8,6 +8,8 @@
  * under a .txt name, so the markup is never read aloud as the script. Markdown is reduced to the
  * words: heading marks, emphasis marks, list bullets and link targets are dropped, line breaks
  * are kept. A leading YAML front matter block (Obsidian, Jekyll, Hugo) is dropped from Markdown.
+ * Caption files (WebVTT, SRT, SBV; Android's 'text/*' matches text/vtt) are reduced to their cue
+ * text: headers, comments, cue numbers, timecodes and inline tags are dropped.
  */
 
 import { UNSPACED_LETTER } from '../voice-follow/unspacedScript';
@@ -148,7 +150,7 @@ export function titleFromFileName(name: string | null | undefined): string | nul
   if (!name) return null;
   const base = name.split(/[\\/]/).pop() ?? '';
   const title = base
-    .replace(/\.(txt|md|markdown|text)$/i, '')
+    .replace(/\.(txt|md|markdown|text|vtt|srt|sbv)$/i, '')
     .replace(/[_]+/g, ' ')
     .trim();
   return title || null;
@@ -159,13 +161,76 @@ const NOT_PLAIN_TEXT_EXTENSION = /\.(rtf|rtfd|html?|xhtml|xml|csv|tsv|json|svg)$
 /** RTF or HTML opening, after an optional BOM and whitespace. "<3 hello" is still text. */
 const MARKUP_START = /^\uFEFF?\s*(?:\{\\rtf|<!doctype\s+html|<html[\s>/])/i;
 
+const CAPTION_EXTENSION = /\.(vtt|srt|sbv)$/i;
+const VTT_HEADER = /^WEBVTT(?:[ \t]|$)/;
+const TIME = String.raw`(?:\d+:)?\d{1,2}:\d{2}[.,]\d{3}`;
+/** WebVTT/SRT timing line (VTT cue settings may follow), or an SBV one ("0:00:00.000,0:00:02.500"). */
+const CUE_TIMING = new RegExp(`^\\s*(?:${TIME}[ \\t]+-->[ \\t]+${TIME}(?:[ \\t].*)?|\\d+:\\d{2}:\\d{2}\\.\\d{3},\\d+:\\d{2}:\\d{2}\\.\\d{3}[ \\t]*)$`);
+/** WebVTT blocks that are not cues. */
+const VTT_NON_CUE_BLOCK = /^(?:NOTE|STYLE|REGION)(?:[ \t]|$)/;
+/** Voice, class, italic/bold/underline, ruby, language and SRT font tags, and karaoke timestamps. */
+const CAPTION_TAG = new RegExp(`</?(?:v|c|i|b|u|ruby|rt|lang|font|span)(?:[.\\s][^>]*)?>|<${TIME}>|\\{\\\\[^}]*\\}`, 'gi');
+const SENTENCE_END = /[.!?…。！？؟۔]["'”’)\]]*$/u;
+
+function decodeCaptionEntities(text: string): string {
+  return text
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&lrm;/g, '\u200e')
+    .replace(/&rlm;/g, '\u200f')
+    .replace(/&amp;/g, '&');
+}
+
+/** True for a caption file: by name, a WEBVTT opening, or an SRT cue (optional index, timing line) first. */
+function isCaptionFile(lines: string[], fileName: string | null | undefined): boolean {
+  if (CAPTION_EXTENSION.test(fileName ?? '')) return true;
+  const first = lines.findIndex((line) => line.trim() !== '');
+  if (first === -1) return false;
+  const head = lines[first]!.trim();
+  if (VTT_HEADER.test(head)) return true;
+  if (CUE_TIMING.test(head)) return true;
+  return /^\d+$/.test(head) && CUE_TIMING.test(lines[first + 1] ?? '');
+}
+
+/**
+ * The spoken text of a caption file, or null when it has no timing line at all (then it is read as
+ * plain text). Lines of one cue are joined with spaces; a cue starts a new line after a sentence end,
+ * and a dialogue line ("- ...") always starts a new line.
+ */
+export function stripCaptions(text: string): string | null {
+  const blocks = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split(/\n[ \t]*\n/);
+  if (!blocks.some((block) => block.split('\n').some((line) => CUE_TIMING.test(line)))) return null;
+  const pieces: string[] = [];
+  blocks.forEach((block, index) => {
+    const lines = block.split('\n').filter((line) => line.trim() !== '');
+    if (lines.length === 0) return;
+    if (index === 0 && VTT_HEADER.test(lines[0]!.trim())) return;
+    if (VTT_NON_CUE_BLOCK.test(lines[0]!)) return;
+    const timing = lines.findIndex((line) => CUE_TIMING.test(line));
+    // Text after the timing line; a block without one keeps its text unless it is a bare cue number.
+    const textLines = timing === -1 ? (lines.length === 1 && /^\s*\d+\s*$/.test(lines[0]!) ? [] : lines) : lines.slice(timing + 1);
+    for (const raw of textLines) {
+      const line = decodeCaptionEntities(raw.replace(CAPTION_TAG, '')).replace(/\s+/g, ' ').trim();
+      if (line) pieces.push(line);
+    }
+  });
+  let out = '';
+  for (const piece of pieces) {
+    if (out === '') out = piece;
+    else out += (SENTENCE_END.test(out) || /^-/.test(piece) ? '\n' : ' ') + piece;
+  }
+  return out;
+}
+
 export function importTextFile(bytes: Uint8Array, fileName?: string | null): TextImportResult {
   if (bytes.length > MAX_IMPORT_BYTES) return { ok: false, error: 'tooLarge' };
   if (NOT_PLAIN_TEXT_EXTENSION.test(fileName ?? '')) return { ok: false, error: 'notText' };
   const decoded = decodeText(bytes);
   if (decoded == null || decoded.includes('\u0000') || MARKUP_START.test(decoded)) return { ok: false, error: 'notText' };
+  const captions = isCaptionFile(decoded.replace(/^\uFEFF/, '').split(/\r\n?|\n/), fileName) ? stripCaptions(decoded) : null;
   const markdown = /\.(md|markdown)$/i.test(fileName ?? '');
-  const body = normalizeScriptText(markdown ? stripMarkdown(stripFrontMatter(decoded.replace(/\r\n?/g, '\n'))) : decoded);
+  const body = normalizeScriptText(captions != null ? captions : markdown ? stripMarkdown(stripFrontMatter(decoded.replace(/\r\n?/g, '\n'))) : decoded);
   if (!body) return { ok: false, error: 'empty' };
   return { ok: true, title: titleFromFileName(fileName), body };
 }

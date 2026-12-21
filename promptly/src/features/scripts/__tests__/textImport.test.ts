@@ -268,3 +268,91 @@ describe('Markdown front matter', () => {
     expect(importTextFile(utf8(note), 'a.txt')).toMatchObject({ ok: true, body: note });
   });
 });
+
+// Bug: the picker's 'text/*' matches text/vtt, so a caption file was imported with its WEBVTT
+// header, cue numbers and timecode lines in the script, and '.vtt' left in the title.
+describe('caption files (WebVTT, SRT, SBV)', () => {
+  it('imports only the spoken text of a WebVTT file', () => {
+    const vtt = [
+      'WEBVTT - My video',
+      'Kind: captions',
+      'Language: en',
+      '',
+      'NOTE This is a comment',
+      'spanning two lines',
+      '',
+      'STYLE',
+      '::cue { color: yellow }',
+      '',
+      'REGION',
+      'id:fred width:40%',
+      '',
+      'intro-1',
+      '00:00:00.000 --> 00:00:02.500 align:start position:10%',
+      '<v Roger Bingham>Hello <b>everyone</b>, and',
+      '<c.yellow>welcome</c> back.',
+      '',
+      '2',
+      '00:02.500 --> 00:05.000',
+      '<i>Today</i> we <00:00:03.000><c>talk</c> about &amp; show',
+      'tea.',
+      '',
+    ].join('\n');
+    expect(importTextFile(utf8(vtt), 'my-video.vtt')).toEqual({
+      ok: true,
+      title: 'my-video',
+      body: 'Hello everyone, and welcome back.\nToday we talk about & show tea.',
+    });
+  });
+
+  it('recognises WebVTT by its opening under a text name, BOM included', () => {
+    const vtt = '\uFEFFWEBVTT\n\n00:00:01.000 --> 00:00:02.000\nJust this line\n\n00:00:02.000 --> 00:00:03.000\ncontinues here.';
+    expect(importTextFile(utf8(vtt), 'captions.txt')).toEqual({ ok: true, title: 'captions', body: 'Just this line continues here.' });
+  });
+
+  it('imports an SRT file with CRLF line endings', () => {
+    const srt = [
+      '1',
+      '00:00:00,000 --> 00:00:02,500',
+      'Stop scrolling.',
+      '',
+      '2',
+      '00:00:02,500 --> 00:00:05,000',
+      '<font color="#ffffff">This is</font>',
+      'the hook',
+      '',
+      '3',
+      '00:00:05,000 --> 00:00:07,000',
+      'you need!',
+      '',
+      '',
+    ].join('\r\n');
+    expect(importTextFile(utf8(srt), 'Hook_v2.srt')).toEqual({ ok: true, title: 'Hook v2', body: 'Stop scrolling.\nThis is the hook you need!' });
+  });
+
+  it('recognises SRT by its cue structure under a text name', () => {
+    const srt = '1\n00:00:00,000 --> 00:00:01,000\nשלום לכולם.\n\n2\n00:00:01,000 --> 00:00:02,000\nמה שלומכם?\n';
+    expect(importTextFile(utf8(srt), 'subs.txt')).toEqual({ ok: true, title: 'subs', body: 'שלום לכולם.\nמה שלומכם?' });
+  });
+
+  it('imports a YouTube SBV file', () => {
+    const sbv = '0:00:00.000,0:00:02.500\nHi there,\n\n0:00:02.500,0:00:05.000\n- this is a test.\n- Of captions.\n';
+    expect(importTextFile(utf8(sbv), 'captions.sbv')).toEqual({ ok: true, title: 'captions', body: 'Hi there,\n- this is a test.\n- Of captions.' });
+  });
+
+  it('reports a caption file with no cue text as empty', () => {
+    expect(importTextFile(utf8('WEBVTT\n\nNOTE nothing yet\n\n00:00:00.000 --> 00:00:01.000\n\n'), 'a.vtt')).toEqual({ ok: false, error: 'empty' });
+    expect(importTextFile(utf8('1\r\n00:00:00,000 --> 00:00:01,000\r\n<i></i>\r\n'), 'a.srt')).toEqual({ ok: false, error: 'empty' });
+  });
+
+  it('keeps plain text that merely mentions a timecode or WEBVTT', () => {
+    expect(importTextFile(utf8('At 00:00:01,000 --> 00:00:02,000 we cut.'), 'a.txt')).toMatchObject({ ok: true, body: 'At 00:00:01,000 --> 00:00:02,000 we cut.' });
+    expect(importTextFile(utf8('WEBVTTX is not a header'), 'a.txt')).toMatchObject({ ok: true, body: 'WEBVTTX is not a header' });
+  });
+
+  it('strips caption extensions from the title', () => {
+    expect(titleFromFileName('my-video.vtt')).toBe('my-video');
+    expect(titleFromFileName('/sdcard/Subs/Episode_1.SRT')).toBe('Episode 1');
+    expect(titleFromFileName('captions.sbv')).toBe('captions');
+  });
+});
