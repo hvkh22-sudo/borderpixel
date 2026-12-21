@@ -159,11 +159,45 @@ describe('ExpoSpeechEngine', () => {
 
 describe('persistOptions', () => {
   it("names each session's audio after the take, in the take's folder", () => {
-    expect(persistOptions('file:///docs/recordings/take_1', 0)).toEqual({ persist: true, outputDirectory: 'file:///docs/recordings', outputFileName: 'take_1_audio_0.wav' });
-    expect(persistOptions('file:///docs/recordings/take_1', 2).outputFileName).toBe('take_1_audio_2.wav');
+    expect(persistOptions('file:///docs/recordings/take_1', 0, 'android')).toEqual({ persist: true, outputDirectory: 'file:///docs/recordings', outputFileName: 'take_1_audio_0.wav' });
+    expect(persistOptions('file:///docs/recordings/take_1', 2, 'android').outputFileName).toBe('take_1_audio_2.wav');
     // No take: the recognizer's own default (cache) location.
-    expect(persistOptions(undefined, 0)).toEqual({ persist: true });
-    expect(persistOptions('take_1', 0)).toEqual({ persist: true });
+    expect(persistOptions(undefined, 0, 'android')).toEqual({ persist: true });
+    expect(persistOptions('take_1', 0, 'android')).toEqual({ persist: true });
+  });
+
+  /*
+   * iOS writes the WAV in the input format of the first audio engine unless a file format is given,
+   * and keeps writing raw buffers into it after an audio route change rebuilds the engine at another
+   * rate (AirPods/HFP 16 or 24 kHz vs ~48 kHz built-in), so the rest of the take played at the wrong
+   * speed. A fixed output format makes the library convert every engine's buffers to it.
+   */
+  it('fixes the file format on iOS so a route change cannot change the rate mid-file', () => {
+    expect(persistOptions('file:///docs/recordings/take_1', 0, 'ios')).toEqual({
+      persist: true,
+      outputDirectory: 'file:///docs/recordings',
+      outputFileName: 'take_1_audio_0.wav',
+      outputSampleRate: 16000,
+      outputEncoding: 'pcmFormatInt16',
+    });
+    // The cache-location fallback is a take's audio too.
+    expect(persistOptions(undefined, 0, 'ios')).toEqual({ persist: true, outputSampleRate: 16000, outputEncoding: 'pcmFormatInt16' });
+    expect(persistOptions('take_1', 0, 'ios')).toEqual({ persist: true, outputSampleRate: 16000, outputEncoding: 'pcmFormatInt16' });
+  });
+
+  it("leaves Android's options alone (its recorder is fixed at 16 kHz and ignores these fields)", () => {
+    for (const prefix of ['file:///docs/recordings/take_1', undefined]) {
+      const o = persistOptions(prefix, 0, 'android');
+      expect(o).not.toHaveProperty('outputSampleRate');
+      expect(o).not.toHaveProperty('outputEncoding');
+    }
+  });
+
+  it('passes the platform options to the recognizer for a take with separate audio', async () => {
+    const engine = new ExpoSpeechEngine();
+    await engine.start({ ...opts, persistAudio: true, audioFilePrefix: 'file:///docs/recordings/take_3' });
+    const rec = (start.mock.calls.at(-1)![0] as { recordingOptions: Record<string, unknown> }).recordingOptions;
+    expect(rec).toEqual(persistOptions('file:///docs/recordings/take_3', 0));
   });
 });
 

@@ -231,15 +231,36 @@ export class ExpoSpeechEngine implements SpeechEngine {
   }
 }
 
+export type PersistOptions = {
+  persist: true;
+  outputDirectory?: string;
+  outputFileName?: string;
+  outputSampleRate?: number;
+  outputEncoding?: 'pcmFormatInt16';
+};
+
+/**
+ * Fixed file format of the recognizer's WAV on iOS. Without it the library creates the file in the
+ * input format of the first audio engine and writes raw buffers into it; an audio route change
+ * (AirPods or a headset connecting or disconnecting) rebuilds the engine at another input rate
+ * (Bluetooth HFP 16/24 kHz vs ~48 kHz built-in) and keeps writing into the same file, so the rest of
+ * the take plays at the wrong speed. With an output rate the library writes through an
+ * AVAudioConverter that it rebuilds for each engine, so the file keeps one format. 16 kHz / 16-bit is
+ * what Android's recorder writes and what HFP delivers: buffers are only ever downsampled or copied.
+ */
+const IOS_FILE_FORMAT = { outputSampleRate: 16000, outputEncoding: 'pcmFormatInt16' } as const;
+
 /**
  * Recognizer audio files for a take: next to its video as `take_X_audio_N.wav` (a durable location
  * that recovery, take deletion and Delete all already handle), or the OS cache without a prefix.
+ * Android's recorder is fixed at 16 kHz and ignores the file-format fields, so they are iOS only.
  */
-export function persistOptions(prefix: string | undefined, index: number): { persist: true; outputDirectory?: string; outputFileName?: string } {
-  if (!prefix) return { persist: true };
+export function persistOptions(prefix: string | undefined, index: number, os: string = Platform.OS): PersistOptions {
+  const format = os === 'ios' ? IOS_FILE_FORMAT : {};
+  if (!prefix) return { persist: true, ...format };
   const slash = prefix.lastIndexOf('/');
-  if (slash <= 0 || slash === prefix.length - 1) return { persist: true };
-  return { persist: true, outputDirectory: prefix.slice(0, slash), outputFileName: `${prefix.slice(slash + 1)}_audio_${index}.wav` };
+  if (slash <= 0 || slash === prefix.length - 1) return { persist: true, ...format };
+  return { persist: true, outputDirectory: prefix.slice(0, slash), outputFileName: `${prefix.slice(slash + 1)}_audio_${index}.wav`, ...format };
 }
 
 export async function ensureSpeechPermission(): Promise<boolean> {
