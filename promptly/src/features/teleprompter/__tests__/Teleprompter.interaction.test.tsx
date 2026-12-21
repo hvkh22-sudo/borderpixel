@@ -13,9 +13,20 @@ import { DEFAULT_PROMPTER, type PrompterSettings, type ScrollMode } from '../../
 import { Teleprompter, type TeleprompterHandle } from '../Teleprompter';
 
 const mockReducedMotion = { value: false };
+/** The latest frame callback the Teleprompter registered, so a test can run one frame at a chosen moment. */
+const mockFrame: { cb: ((f: { timeSincePreviousFrame: number | null }) => void) | null } = { cb: null };
 jest.mock('react-native-reanimated', () => {
   const actual = jest.requireActual('react-native-reanimated');
-  return { __esModule: true, ...actual, default: actual.default, useReducedMotion: () => mockReducedMotion.value };
+  return {
+    __esModule: true,
+    ...actual,
+    default: actual.default,
+    useReducedMotion: () => mockReducedMotion.value,
+    useFrameCallback: (cb: (f: { timeSincePreviousFrame: number | null }) => void, autostart?: boolean) => {
+      mockFrame.cb = cb;
+      return actual.useFrameCallback(cb, autostart);
+    },
+  };
 });
 
 const SHORT = 'One two three four\n\nFive six';
@@ -268,5 +279,29 @@ describe('Teleprompter reflow', () => {
     const before = offset();
     await reportLayout();
     expect(offset()).toBeCloseTo(before);
+  });
+
+  it('does not jump back and end a Timed take when the text reflows taller mid-play', async () => {
+    const onEnd = jest.fn();
+    const { ref, rerender } = await mount({ mode: 'timed', playing: false, onEnd, settings: { wpm: 60 } });
+    await run(() => ref.current!.jumpToChar(SHORT.indexOf('Five')));
+    await settle();
+    expect(offset()).toBeCloseTo(140);
+    await rerender({ playing: true });
+    // Rotation / A+: every line twice as tall. A frame runs right after the index rebuild remaps
+    // the offset, before React re-renders with the new content height.
+    await act(async () => {
+      chunkTexts().forEach((n, i) => {
+        const l = LAYOUT(2 * LH)[i]!;
+        n.props.onLayout({ nativeEvent: { layout: { x: 0, y: l.y, width: 300, height: l.lines.length * 2 * LH } } });
+        n.props.onTextLayout({ nativeEvent: { lines: l.lines } });
+      });
+      await new Promise((res) => setTimeout(res, 5));
+      mockFrame.cb!({ timeSincePreviousFrame: 16 });
+    });
+    expect(onEnd).not.toHaveBeenCalled();
+    // Still on 'Five six' in the taller layout (centre 280), not thrown back to the old end (160).
+    expect(offset()).toBeGreaterThan(270);
+    expect(offset()).toBeLessThan(320);
   });
 });

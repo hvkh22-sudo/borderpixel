@@ -15,7 +15,7 @@
  * are merged into one script-wide LineIndex (buildChunkedLineIndex), so the
  * charOffset → scroll offset contract is unchanged.
  */
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { I18nManager, Platform, StyleSheet, View, type LayoutChangeEvent, type TextLayoutEvent } from 'react-native';
 import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import Animated, {
@@ -109,11 +109,22 @@ export const Teleprompter = forwardRef<TeleprompterHandle, Props>(function Telep
   // letter, so Latin-first lines of a right-to-left script get an RLM (iOS honours writingDirection).
   const rtlLines = Platform.OS === 'android' && direction === 'rtl';
 
+  // Read by rebuildIndex, which must keep a stable identity (a new one would reset the index).
+  const speedRef = useRef({ wordCount, wpm: settings.wpm });
+  useLayoutEffect(() => {
+    speedRef.current = { wordCount, wpm: settings.wpm };
+  }, [wordCount, settings.wpm]);
+
   const rebuildIndex = useCallback(() => {
     rebuildTimer.current = null;
     const idx = buildChunkedLineIndex(chunksRef.current, chunkLayouts.current);
     if (!idx) return;
     const prev = lineIndexRef.current;
+    // The scroll bounds and speed follow the new layout now, before the offset is remapped:
+    // the timed frame callback can run before React re-renders, and a stale (smaller) maxOffset
+    // would clamp the remapped offset back to the old end and report the end of the script.
+    maxOffset.value = idx.contentHeight;
+    pps.value = pixelsPerSecond(idx.contentHeight, speedRef.current.wordCount, speedRef.current.wpm);
     // Reflow (rotation, font size, width): stay on the same text instead of the same pixel,
     // which would land elsewhere or past the new end. A running animation retargets itself.
     if (prev && !animating.value && !dragging.value && (prev.contentHeight !== idx.contentHeight || prev.lines.length !== idx.lines.length)) {
@@ -122,7 +133,7 @@ export const Teleprompter = forwardRef<TeleprompterHandle, Props>(function Telep
     }
     lineIndexRef.current = idx;
     setContentHeight(idx.contentHeight);
-  }, [animating, dragging, offset, endNotified]);
+  }, [animating, dragging, offset, endNotified, maxOffset, pps]);
 
   useEffect(() => {
     chunksRef.current = chunks;
@@ -179,6 +190,7 @@ export const Teleprompter = forwardRef<TeleprompterHandle, Props>(function Telep
     [offset, animating, animGen],
   );
 
+  // Also set by rebuildIndex on a layout change; this covers speed and script changes.
   useEffect(() => {
     maxOffset.value = contentHeight;
     pps.value = pixelsPerSecond(contentHeight, wordCount, settings.wpm);
