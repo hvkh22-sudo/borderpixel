@@ -18,7 +18,9 @@ interface Props {
 }
 
 export function CaptionPreview({ text, styleId, position, frameWidth, activeWord = -1 }: Props) {
-  if (!text) return null;
+  // A blank cue (e.g. ' ' after an edit) would draw an empty background pill; Save, burn-in and the
+  // SRT drop it with the same trim test (burnInPayload, toSrt, hasCaptionText).
+  if (!text?.trim()) return null;
   const s = CAPTION_STYLES[styleId];
   const shown = s.uppercase ? text.toUpperCase() : text;
   const highlight = s.highlightColor && activeWord >= 0 ? s.highlightColor : null;

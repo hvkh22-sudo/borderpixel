@@ -115,3 +115,23 @@ describe('CaptionPreview layout matches the burn-in', () => {
     });
   });
 });
+
+/**
+ * A blank cue (e.g. text collapsed to ' ' by updateCueText) is dropped by Save, burn-in and SRT, so
+ * the preview must not draw an empty background pill for it either. Same blank test as
+ * burnInPayload / toSrt / hasCaptionText: String.prototype.trim (which also trims NBSP).
+ */
+describe('CaptionPreview blank cues', () => {
+  it.each([' ', '   ', '\u00A0', '\n'])('renders nothing for %j', async (text) => {
+    const cue = { id: 'c', startMs: 0, endMs: 1000, text };
+    expect(burnInPayload([cue], 'clean', 'lower', false).cues).toHaveLength(0);
+    await render(<CaptionPreview text={text} styleId="clean" position="lower" frameWidth={360} />);
+    expect(screen.queryByTestId('caption-preview-anchor', { includeHiddenElements: true })).toBeNull();
+    expect(screen.queryByTestId('caption-preview-box', { includeHiddenElements: true })).toBeNull();
+  });
+
+  it('still renders a cue with text', async () => {
+    await render(<CaptionPreview text="Hi" styleId="clean" position="lower" frameWidth={360} />);
+    expect(screen.getByTestId('caption-preview-text', { includeHiddenElements: true })).toHaveTextContent('Hi');
+  });
+});
