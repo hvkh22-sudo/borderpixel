@@ -44,8 +44,10 @@ requests (Android). Code: `server/src/integrity.ts` (protocol + policy), `appAtt
    `1.2.840.113635.100.8.2`; `SHA256(credCert public key, X9.62 uncompressed) == keyId`;
    `rpIdHash == SHA256("<APPLE_TEAM_ID>.<IOS_BUNDLE_ID>")`; counter 0; aaguid `appattest\0…` (production)
    or `appattestdevelop` (accepted only if `APP_ATTEST_ALLOW_DEVELOPMENT=true`); credentialId == keyId.
-   Stores `{publicKeySpki, environment}` under the user (400-day TTL) and binds keyId → user id (a key
-   can never be registered to a second user).
+   Stores `{publicKeySpki, environment, expiresAt}` under the user (400-day TTL, sliding: a verified
+   assertion within 30 days of expiry writes the key's records again with a fresh 400 days, so an
+   active key is renewed about once a year and one unused for 400 days expires) and binds keyId → user
+   id (a key can never be registered to a second user).
 3. Per request: headers `x-integrity-platform: ios`, `x-integrity-challenge`, `x-integrity-key-id`,
    `x-integrity-assertion` = `generateAssertionAsync(keyId, rawBody + challenge)`, i.e.
    `clientDataHash = SHA256(rawBody + challenge)`. Server: ES256 signature over
@@ -123,7 +125,8 @@ deleted when the same counter is first written on a later day, and (since 2026-1
 Object alarm a few minutes after the next UTC midnight, so the last counter of an IP address that
 never returns is gone within about 24 hours too (`pruneDayCounters` in `server/src/quota.ts`). Expired
 cache entries (unredeemed integrity challenges) are removed on the next cache write. Monthly and lifetime counters are kept.
-App Attest key records (`aakey:`) and ownership records (`aakey_owner:`) expire after 400 days; the
+App Attest key records (`aakey:`) and ownership records (`aakey_owner:`) expire at most 400 days after
+the key was last used (renewed with a verified assertion in the last 30 days before expiry); the
 per-user ownership index entry (`aakey_idx:`, since 2026-12-13) expires 30 days after its key, so the
 same pruner removes it once the shared record it points to has had time to be pruned.
 Challenges per user per day: 60 (was 300). The budget reservation assumes up to 3 input tokens per
