@@ -110,6 +110,28 @@ describe('backup format', () => {
     expect(data.versions).toEqual([]);
   });
 
+  // Bug hunt round 40: older versions let a folder named only by zero-width characters be created;
+  // once such names normalize to '', its backup must still restore (the folder is dropped).
+  it('restores a backup with a folder named only by invisible characters, its scripts unfiled', () => {
+    const text = JSON.stringify({
+      format: BACKUP_FORMAT,
+      version: 1,
+      exportedAt: 1,
+      folders: [
+        { id: 'blank', name: '\u200B\u200B', createdAt: 1, sortOrder: 0 },
+        { id: 'f', name: 'Hooks\u200B', createdAt: 1, sortOrder: 1 },
+      ],
+      scripts: [
+        { id: 's', title: 't', body: 'b', favorite: false, createdAt: 1, updatedAt: 1, lastOpenedAt: null, folderId: 'blank' },
+        { id: 's2', title: 't2', body: 'b2', favorite: false, createdAt: 1, updatedAt: 1, lastOpenedAt: null, folderId: 'f' },
+      ],
+      versions: [],
+    });
+    const data = parseBackup(text);
+    expect(data.folders.map((f) => [f.id, f.name])).toEqual([['f', 'Hooks']]);
+    expect(data.scripts.map((sc) => sc.folderId)).toEqual([null, 'f']);
+  });
+
   // Bug hunt 2026-12-21: one row dated ahead (device clock set forward) rejected the whole file.
   it('imports future-dated rows, clamping their times to now', async () => {
     const now = Date.now();

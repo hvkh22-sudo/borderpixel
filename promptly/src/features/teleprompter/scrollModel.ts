@@ -76,7 +76,10 @@ export function splitScript(script: string): ScriptChunk[] {
   return chunks;
 }
 
-/** Longest render chunk: what one Voice Follow word may make the native side re-measure. */
+/**
+ * Target length of a render chunk: what one Voice Follow word may make the native side re-measure.
+ * A chunk that ends after a long run of combining marks may run up to RENDER_CHUNK_OVERRUN_CHARS past it.
+ */
 export const RENDER_CHUNK_MAX_CHARS = 600;
 /** A soft break is looked for in the second half of a chunk, so chunks stay a useful size. */
 const RENDER_CHUNK_MIN_CHARS = RENDER_CHUNK_MAX_CHARS / 2;

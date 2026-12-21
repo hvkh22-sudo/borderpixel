@@ -72,12 +72,21 @@ function fail(detail: string): never {
   throw new BackupError('malformed', detail);
 }
 
-function parseFolder(v: unknown, i: number, now: number): Folder {
+/**
+ * Null for a folder whose name is only invisible characters: older versions let such a blank
+ * folder be created, and its backup must still restore. The folder is dropped and its scripts come
+ * back unfiled (the dangling-reference rule in parseBackup). A name of only whitespace was never
+ * creatable, so it still marks the file as malformed.
+ */
+function parseFolder(v: unknown, i: number, now: number): Folder | null {
   if (!isObj(v) || !isId(v.id) || typeof v.name !== 'string' || !isTime(v.createdAt) || typeof v.sortOrder !== 'number' || !Number.isFinite(v.sortOrder)) {
     fail(`folders[${i}]`);
   }
   const name = normalizeFolderName(v.name);
-  if (!name) fail(`folders[${i}].name`);
+  if (!name) {
+    if (v.name.replace(/\s+/g, '') !== '') return null;
+    fail(`folders[${i}].name`);
+  }
   return { id: v.id, name, createdAt: clampTime(v.createdAt, now), sortOrder: v.sortOrder };
 }
 
@@ -143,7 +152,7 @@ export function parseBackup(text: string): BackupData {
   if (!Array.isArray(raw.folders) || !Array.isArray(raw.scripts) || !Array.isArray(raw.versions)) fail('missing arrays');
 
   const now = Date.now();
-  const folders = raw.folders.map((v, i) => parseFolder(v, i, now));
+  const folders = raw.folders.map((v, i) => parseFolder(v, i, now)).filter((f): f is Folder => f !== null);
   const scripts = raw.scripts.map((v, i) => parseScript(v, i, now));
   const versions = raw.versions.map((v, i) => parseVersion(v, i, now));
   assertUniqueIds(folders, 'folder');
