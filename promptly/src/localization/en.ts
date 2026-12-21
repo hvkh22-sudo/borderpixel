@@ -542,6 +542,7 @@ export const en = {
     subscribe: 'Choose a plan',
     restore: 'Restore purchases',
     restored: 'Purchases restored',
+    proActive: 'Pro is now active. Thank you!',
     nothingToRestore: 'No previous purchases found',
     pending: 'Your purchase is pending approval.',
     failed: 'The purchase couldn’t be completed. Please try again.',

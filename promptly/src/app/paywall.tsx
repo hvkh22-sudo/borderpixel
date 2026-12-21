@@ -46,6 +46,7 @@ export default function Paywall() {
   const { fontScale, height } = useWindowDimensions();
   const inlinePurchase = fontScale > INLINE_PURCHASE_FONT_SCALE || height < INLINE_PURCHASE_MAX_HEIGHT;
   const access = useAccess((s) => s.access);
+  const accessLoaded = useAccess((s) => s.loaded);
   const plan = paywallPlan(access);
   const [packages, setPackages] = useState<PaywallPackages | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -56,7 +57,14 @@ export default function Paywall() {
   // B97: a close without a purchase or a restore that found Pro is reported once, on unmount.
   const trackedTrigger: PaywallTrigger = isKnownTrigger(trigger) ? trigger : 'general';
   const triggerRef = useRef(trackedTrigger);
+  // Set once Pro reached this paywall (purchase, restore, or Pro that arrived later): see finishWithPro.
   const gotProRef = useRef(false);
+  // Whether the user already had Pro when access first became known on this screen (a subscriber
+  // looking at Lifetime): only a change to Pro after that closes the paywall. null until loaded.
+  const proBaselineRef = useRef<boolean | null>(accessLoaded ? access.isPro : null);
+  // The plan of this visit's last purchase that did not end in a cancel (still running, pending or
+  // error): the only plan a later Pro can be credited to.
+  const attemptRef = useRef<PlanKey | null>(null);
   // The user can leave (Close, swipe-down, Android Back) while a purchase or restore is running.
   // router.back() is global, so after that it would pop the screen now on top: skip it then.
   const mountedRef = useRef(true);
@@ -119,22 +127,59 @@ export default function Paywall() {
       ? t('paywall.legalLifetime', { price: chosen.pkg?.product.priceString ?? chosen.price })
       : t(Platform.OS === 'ios' ? 'paywall.legalSubIos' : 'paywall.legalSubAndroid', { price: chosen.price });
 
+  /**
+   * Pro reached this paywall: records it once (no paywall_dismissed, the Pro activation grace) and
+   * closes the screen. The caller tracks its own event. False when it was already handled, so a
+   * purchase and the customer-info listener reporting the same Pro cannot close or count it twice.
+   * `announcement` is spoken because the screen closes before a message on it could be read
+   * (TalkBack has no live region left).
+   */
+  const finishWithPro = (announcement?: string): boolean => {
+    if (gotProRef.current) return false;
+    gotProRef.current = true;
+    if (useAccess.getState().access.isPro) useAccess.getState().markProGranted();
+    setMessage(null);
+    if (mountedRef.current) {
+      if (announcement) announce(announcement, 'all');
+      router.back();
+    }
+    return true;
+  };
+
+  // Pro that arrives later through the customer-info listener (useBootstrap): an Ask to Buy or pending
+  // payment approved, a charge whose receipt reached RevenueCat late, Pro bought on another device.
+  // Without this the paywall stays open with a stale "pending" / "couldn't be completed" message over
+  // plans that now only offer Lifetime. Waits while a purchase or restore runs: that call handles its
+  // own result, and this runs once it is done if nothing did.
+  useEffect(() => {
+    if (!accessLoaded) return;
+    if (proBaselineRef.current === null) {
+      proBaselineRef.current = access.isPro;
+      return;
+    }
+    if (!access.isPro || proBaselineRef.current || busy) return;
+    const attempt = attemptRef.current;
+    // Credited only to this visit's attempt, and only when the Pro that arrived is that kind of plan.
+    const product = attempt && (attempt === 'lifetime') === (access.source === 'lifetime') ? attempt : null;
+    if (finishWithPro(t('paywall.proActive')) && product) track({ name: 'purchase_completed', product });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reacts to Pro arriving; the rest is read then.
+  }, [accessLoaded, access.isPro, busy]);
+
   const buy = async () => {
     const pkg = options.find((o) => o.key === selected)?.pkg;
     if (!pkg) return;
     setBusy(true);
     setMessage(null);
     track({ name: 'purchase_started', product: selected });
+    attemptRef.current = selected;
     const res = await purchase(pkg);
     setBusy(false);
     if (res.status !== 'purchased') track({ name: 'purchase_failed', product: selected, reason: res.status });
+    if (res.status === 'cancelled') attemptRef.current = null;
     if (res.status === 'purchased') {
-      gotProRef.current = true;
-      const granted = deriveAccess(res.info);
-      useAccess.getState().setAccess(granted);
-      if (granted.isPro) useAccess.getState().markProGranted();
-      track({ name: 'purchase_completed', product: selected });
-      if (mountedRef.current) router.back();
+      useAccess.getState().setAccess(deriveAccess(res.info));
+      // false: the customer-info listener delivered this Pro first and the effect below handled it.
+      if (finishWithPro()) track({ name: 'purchase_completed', product: selected });
     } else if (res.status === 'pending') setMessage(t('paywall.pending'));
     else if (res.status === 'error') {
       // Local log only (no crash reporter). A cancelled purchase is the user's choice, not a failure.
@@ -158,14 +203,8 @@ export default function Paywall() {
       useAccess.getState().setAccess(a);
       track({ name: 'purchase_restored', found: a.isPro });
       if (a.isPro) {
-        gotProRef.current = true;
-        useAccess.getState().markProGranted();
-        // Pro is back: this paywall would only sell what the user owns. Announced here because the
-        // screen closes before a message on it could be read (TalkBack has no live region left).
-        if (mountedRef.current) {
-          announce(t('paywall.restored'), 'all');
-          router.back();
-        }
+        // Pro is back: this paywall would only sell what the user owns.
+        finishWithPro(t('paywall.restored'));
         return;
       }
       setMessage(t('paywall.nothingToRestore'));

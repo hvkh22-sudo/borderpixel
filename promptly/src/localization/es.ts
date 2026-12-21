@@ -555,6 +555,7 @@ export const es: Strings = {
     subscribe: 'Elige un plan',
     restore: 'Restaurar compras',
     restored: 'Compras restauradas',
+    proActive: 'Pro ya está activo. ¡Gracias!',
     nothingToRestore: 'No se encontraron compras anteriores',
     pending: 'Tu compra está pendiente de aprobación.',
     failed: 'No se pudo completar la compra. Inténtalo de nuevo.',

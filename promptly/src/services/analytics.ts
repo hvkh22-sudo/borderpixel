@@ -52,7 +52,7 @@ export type AnalyticsEvent =
   | { name: 'ai_request'; tool: StudioTool; ok: boolean }
   | { name: 'ai_output_reported'; tool: StudioTool }
   | { name: 'paywall_viewed'; trigger: PaywallTrigger }
-  /** The paywall closed without a purchase or a restore that found Pro. */
+  /** The paywall closed without a purchase, a restore that found Pro, or Pro arriving while it was open. */
   | { name: 'paywall_dismissed'; trigger: PaywallTrigger }
   | { name: 'purchase_started'; product: 'monthly' | 'annual' | 'lifetime' }
   | { name: 'purchase_failed'; product: 'monthly' | 'annual' | 'lifetime'; reason: 'cancelled' | 'pending' | 'error' }

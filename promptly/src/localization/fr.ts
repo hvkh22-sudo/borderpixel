@@ -557,6 +557,7 @@ export const fr: Strings = {
     subscribe: 'Choisir une formule',
     restore: 'Restaurer les achats',
     restored: 'Achats restaurés',
+    proActive: 'Pro est maintenant actif. Merci !',
     nothingToRestore: 'Aucun achat précédent trouvé',
     pending: 'Votre achat est en attente d’approbation.',
     failed: 'L’achat n’a pas pu aboutir. Réessayez.',

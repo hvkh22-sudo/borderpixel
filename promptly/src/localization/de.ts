@@ -555,6 +555,7 @@ export const de: Strings = {
     subscribe: 'Tarif wählen',
     restore: 'Käufe wiederherstellen',
     restored: 'Käufe wiederhergestellt',
+    proActive: 'Pro ist jetzt aktiv. Danke!',
     nothingToRestore: 'Keine früheren Käufe gefunden',
     pending: 'Dein Kauf wartet auf Bestätigung.',
     failed: 'Der Kauf konnte nicht abgeschlossen werden. Bitte versuch es nochmal.',

@@ -556,6 +556,7 @@ export const he: Strings = {
     subscribe: 'בחירת מסלול',
     restore: 'שחזור רכישות',
     restored: 'הרכישות שוחזרו',
+    proActive: 'תוכנית ה-Pro פעילה עכשיו. תודה!',
     nothingToRestore: 'לא נמצאו רכישות קודמות',
     pending: 'הרכישה ממתינה לאישור.',
     failed: 'לא הצלחנו להשלים את הרכישה. נסו שוב.',
