@@ -1,4 +1,4 @@
-# Editor undo / redo and the word count (B68): type, erase, undo, redo, then undo back to the empty
+# Editor undo / redo and the word count (B68): type, add a word, undo, redo, then undo back to the empty
 # script. Undo is the guard against losing text, and no other flow touched editor-undo / editor-redo /
 # editor-stats. Paste is covered in 12-licenses-diagnostics.yaml (it pastes the copied report).
 # English UI (the word count is matched as "N words"). Ends with an empty script, which the editor
@@ -37,11 +37,11 @@ tags:
     id: editor-stats
     text: "3 words.*"
 
-# Erase the last word (the caret is still at the end of the typed text), snapshot again.
-- eraseText:
-    charactersToErase: 6
-- hideKeyboard:
-    optional: true
+# Add a word, snapshot again. Appending, not erasing: on the iOS Simulator Maestro's eraseText deletes
+# with pauses longer than the 1.2 s snapshot delay, so the editor (correctly) snapshotted a half-erased
+# "Alpha beta gam" and Undo went back there (ios-e2e job 156749284895 on afe715c). inputText types in
+# one quick run (17 characters in 1.9 s there), so each change below is exactly one undo step.
+- inputText: " Delta."
 - extendedWaitUntil:
     visible:
       id: maestro-wait-never-present
@@ -49,10 +49,10 @@ tags:
     optional: true
 - assertVisible:
     id: editor-stats
-    text: "2 words.*"
-- takeScreenshot: screenshots/02u-1-erased
+    text: "4 words.*"
+- takeScreenshot: screenshots/02u-1-added
 
-# Undo brings the erased word back; redo removes it again.
+# Undo removes the added word; redo brings it back.
 - tapOn:
     id: editor-undo
 - extendedWaitUntil:
@@ -61,15 +61,19 @@ tags:
       text: "3 words.*"
     timeout: 5000
 - assertVisible:
-    text: ".*Alpha beta gamma\\..*"
+    id: editor-body
+    text: "\\s*Alpha beta gamma\\.\\s*"
 - takeScreenshot: screenshots/02u-2-undo
 - tapOn:
     id: editor-redo
 - extendedWaitUntil:
     visible:
       id: editor-stats
-      text: "2 words.*"
+      text: "4 words.*"
     timeout: 5000
+- assertVisible:
+    id: editor-body
+    text: ".*Alpha beta gamma\\. Delta\\..*"
 - takeScreenshot: screenshots/02u-3-redo
 
 # Two more undos: back to the typed text, then to the empty script the editor opened with.
