@@ -38,6 +38,12 @@ jest.mock('../../services/transcription', () => ({
   transcribeRecording: (...a: unknown[]) => mockTranscribe(...a),
 }));
 jest.mock('../../services/files', () => ({ recordingFile: (name: string) => ({ uri: `file:///docs/${name}`, exists: true }) }));
+// Whether a take saved without sound kept audio that Restore sound can merge.
+let mockCanRestore = false;
+jest.mock('../../features/recording/finalizeTake', () => ({
+  ...jest.requireActual('../../features/recording/finalizeTake'),
+  canRestoreAudio: () => mockCanRestore,
+}));
 jest.mock('expo-video', () => ({
   useVideoPlayer: () => ({ currentTime: 0, duration: 10, play: jest.fn(), pause: jest.fn() }),
   VideoView: () => null,
@@ -58,6 +64,7 @@ beforeEach(async () => {
   mockBurnInOk = true;
   mockCaptionsOk = true;
   mockCaptionsForceOk = false;
+  mockCanRestore = false;
   useAccess.setState({ access: FREE_ACCESS });
   useSettings.setState({ captionWordHighlight: false });
 });
@@ -281,6 +288,41 @@ describe('Captions editor', () => {
     await fireEvent.press(await screen.findByLabelText('Generate captions'));
     expect(await screen.findByText('We didn’t hear any speech in this take.')).toBeTruthy();
     expect(screen.queryByLabelText('Save captions')).toBeNull();
+  });
+
+  it('says a take has no sound to caption, without a Retry that can never work', async () => {
+    await setupTake();
+    const { TranscriptionError } = jest.requireActual('../../services/transcription');
+    mockTranscribe.mockRejectedValue(new TranscriptionError('no_audio'));
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    await fireEvent.press(await screen.findByLabelText('Generate captions'));
+    expect((await screen.findByTestId('captions-error')).props.children).toBe('This take has no sound to caption.');
+    expect(screen.queryByTestId('captions-generate')).toBeNull();
+  });
+
+  it('says a take saved without sound has nothing to caption, without starting transcription', async () => {
+    const s = await mockRepos.scripts.create({ title: 'T', body: 'Hello' });
+    const r = await mockRepos.recordings.add({ scriptId: s.id, fileName: 'take.mp4', durationMs: 4000, width: null, height: null, status: 'ready', audioMissing: true });
+    mockParams.id = r.id;
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    expect((await screen.findByTestId('captions-error')).props.children).toBe('This take has no sound to caption.');
+    expect(screen.queryByTestId('captions-generate')).toBeNull();
+    expect(mockTranscribe).not.toHaveBeenCalled();
+  });
+
+  it('points to Restore sound when a take saved without sound kept its audio', async () => {
+    mockCanRestore = true;
+    const r = await mockRepos.recordings.add({ scriptId: null, fileName: 'take.mp4', durationMs: 4000, width: null, height: null, status: 'ready', audioMissing: true });
+    mockParams.id = r.id;
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    expect((await screen.findByTestId('captions-error')).props.children).toBe(
+      'This take has no sound to caption. Restore its sound on the take screen first.',
+    );
+    expect(screen.queryByTestId('captions-generate')).toBeNull();
+    expect(mockTranscribe).not.toHaveBeenCalled();
   });
 
   // F7: only Voice Follow locks. Every caption style is free, with no PRO badge and no paywall.

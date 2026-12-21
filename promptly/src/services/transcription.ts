@@ -41,6 +41,8 @@ export type TranscriptionErrorCode =
   | 'unsupported_device'
   | 'language_not_supported'
   | 'no_speech'
+  /** The take has no audio track (saved without sound): nothing to caption, and Retry cannot help. */
+  | 'no_audio'
   | 'cancelled'
   | 'permission_denied'
   | 'failed';
@@ -85,7 +87,13 @@ export async function transcribeRecording(videoUri: string, locale: string, opts
   if (!PromptlyMedia.isAvailable()) throw new TranscriptionError('unsupported_device', 'promptly-media module missing');
   if (signal?.aborted) throw new TranscriptionError('cancelled');
   // Extraction can't be stopped natively; Cancel returns at once and the late WAV is deleted.
-  const wav = await untilAborted(PromptlyMedia.extractAudioToWav(videoUri, 16_000), signal, (late) => safeDelete(new File(late.uri)));
+  const wav = await untilAborted(PromptlyMedia.extractAudioToWav(videoUri, 16_000), signal, (late) => safeDelete(new File(late.uri))).catch(
+    (e: unknown) => {
+      // promptly-media (Android) rejects a movie without an audio track with code "NoAudioTrack".
+      if ((e as { code?: unknown } | null)?.code === 'NoAudioTrack') throw new TranscriptionError('no_audio', (e as Error).message);
+      throw e;
+    },
+  );
   const wavFile = new File(wav.uri);
   const handle = wavFile.open(FileMode.ReadOnly);
   try {

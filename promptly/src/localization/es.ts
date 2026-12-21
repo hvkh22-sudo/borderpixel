@@ -470,6 +470,8 @@ export const es: Strings = {
       unsupported_device: 'Los subtítulos automáticos aún no están disponibles en este dispositivo.',
       language_not_supported: 'Este idioma no es compatible con los subtítulos en el dispositivo.',
       no_speech: 'No escuchamos ninguna voz en esta toma.',
+      no_audio: 'Esta toma no tiene sonido para subtitular.',
+      no_audio_restorable: 'Esta toma no tiene sonido para subtitular. Primero restaura el sonido en la pantalla de la toma.',
       cancelled: 'Se canceló la generación de subtítulos.',
       permission_denied: 'Para crear subtítulos, permite el micrófono y el reconocimiento de voz en Configuración.',
       permission_denied_android: 'Para crear subtítulos, permite el micrófono en Configuración.',

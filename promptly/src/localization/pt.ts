@@ -468,6 +468,8 @@ export const pt: Strings = {
       unsupported_device: 'Legendas automáticas ainda não estão disponíveis neste aparelho.',
       language_not_supported: 'Este idioma não é compatível com legendas no aparelho.',
       no_speech: 'Não ouvimos nenhuma fala nesta tomada.',
+      no_audio: 'Esta tomada não tem som para legendar.',
+      no_audio_restorable: 'Esta tomada não tem som para legendar. Primeiro restaure o som na tela da tomada.',
       cancelled: 'A geração de legendas foi cancelada.',
       permission_denied: 'Para criar legendas, permita o microfone e o reconhecimento de fala nos Ajustes.',
       permission_denied_android: 'Para criar legendas, permita o microfone nos Ajustes.',

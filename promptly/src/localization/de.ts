@@ -470,6 +470,8 @@ export const de: Strings = {
       unsupported_device: 'Automatische Untertitel sind auf diesem Gerät noch nicht verfügbar.',
       language_not_supported: 'Diese Sprache wird für Untertitel auf dem Gerät nicht unterstützt.',
       no_speech: 'Wir haben in diesem Take keine Sprache erkannt.',
+      no_audio: 'Dieser Take hat keinen Ton für Untertitel.',
+      no_audio_restorable: 'Dieser Take hat keinen Ton für Untertitel. Stelle zuerst den Ton auf dem Take-Bildschirm wieder her.',
       cancelled: 'Das Erstellen der Untertitel wurde abgebrochen.',
       permission_denied: 'Erlaube das Mikrofon und die Spracherkennung in den Einstellungen, um Untertitel zu erstellen.',
       permission_denied_android: 'Erlaube das Mikrofon in den Einstellungen, um Untertitel zu erstellen.',

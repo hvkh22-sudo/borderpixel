@@ -47,6 +47,7 @@ import {
   type Cue,
 } from '../../features/captions/captions';
 import { CAPTION_STYLES, type CaptionPosition, type CaptionStyleId } from '../../features/captions/captionStyles';
+import { canRestoreAudio } from '../../features/recording/finalizeTake';
 import { announce, useAnnounce } from '../../hooks/useAnnounce';
 import { useSingleFlight } from '../../hooks/useSingleFlight';
 import { formatClock, formatDecimal, t } from '../../localization/i18n';
@@ -89,6 +90,9 @@ const captionsSettled = () => recognizerSettled(support.captions());
  */
 const permissionDeniedKey = () =>
   Platform.OS === 'android' ? 'captions.errors.permission_denied_android' : 'captions.errors.permission_denied';
+
+/** No sound to caption: transcribing again cannot help, so no Retry is offered for these. */
+const NO_AUDIO_KEYS: readonly string[] = ['captions.errors.no_audio', 'captions.errors.no_audio_restorable'];
 
 export default function CaptionsEditor() {
   useRecheckUntil(captionsSettled);
@@ -165,6 +169,11 @@ export default function CaptionsEditor() {
         setSaved({ cues: loaded, styleId: r.captionStyle ?? 'clean', position: r.captionPosition });
         onDiskRef.current = true;
         setPhase('ready');
+      } else if (r?.audioMissing) {
+        // Saved without sound: say so at once instead of a Generate that can only fail. A take that
+        // kept its audio can get it back with Restore sound on the take screen.
+        setErrorKey(canRestoreAudio(r.fileName) ? 'captions.errors.no_audio_restorable' : 'captions.errors.no_audio');
+        setPhase('error');
       }
     })().catch((e: unknown) => {
       logDiagnostic('storage', 'captions_load_failed', e);
@@ -446,7 +455,9 @@ export default function CaptionsEditor() {
                 // Denied for good: asking again does nothing, so offer the system setting.
                 <Button testID="captions-open-settings" label={t('common.openSettings')} variant="secondary" onPress={() => void Linking.openSettings()} />
               ) : null}
-              <Button testID="captions-generate" label={phase === 'error' ? t('common.retry') : t('captions.generate')} icon="text" onPress={generate} />
+              {errorKey && NO_AUDIO_KEYS.includes(errorKey) ? null : (
+                <Button testID="captions-generate" label={phase === 'error' ? t('common.retry') : t('captions.generate')} icon="text" onPress={generate} />
+              )}
               <Text variant="caption" muted center>
                 {t('captions.onDevice')}
               </Text>

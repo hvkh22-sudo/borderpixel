@@ -210,6 +210,23 @@ it('returns at once on Cancel during audio extraction and deletes the late WAV',
   expect(mockStarted).toHaveLength(0);
 });
 
+// A take saved without sound (rec.audioMissing) has no audio track: promptly-media's Android
+// extractor rejects with code "NoAudioTrack". That is not a failure Retry can fix.
+it('reports a take without an audio track as no_audio, not a generic failure', async () => {
+  const { PromptlyMedia } = jest.requireMock('../nativeMedia');
+  PromptlyMedia.extractAudioToWav.mockRejectedValueOnce(Object.assign(new Error('The recording has no audio track'), { code: 'NoAudioTrack' }));
+  const code = await transcribeRecording('file:///docs/take.mp4', 'en-US').catch((e: { code: string }) => e.code);
+  expect(code).toBe('no_audio');
+  expect(mockStarted).toHaveLength(0);
+});
+
+it('keeps other extraction errors as they are', async () => {
+  const { PromptlyMedia } = jest.requireMock('../nativeMedia');
+  const boom = Object.assign(new Error('decoder'), { code: 'ERR_UNEXPECTED' });
+  PromptlyMedia.extractAudioToWav.mockRejectedValueOnce(boom);
+  await expect(transcribeRecording('file:///docs/take.mp4', 'en-US')).rejects.toBe(boom);
+});
+
 it('does not let Android word end times swallow a pause (end = next word start - 1 ms)', async () => {
   // expo-speech-recognition on Android 14+: each part ends 1 ms before the next starts; the last ends at its start.
   const parts = [

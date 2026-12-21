@@ -455,6 +455,8 @@ export const en = {
       unsupported_device: 'Automatic captions aren’t available on this device yet.',
       language_not_supported: 'This language isn’t supported for on-device captions.',
       no_speech: 'We didn’t hear any speech in this take.',
+      no_audio: 'This take has no sound to caption.',
+      no_audio_restorable: 'This take has no sound to caption. Restore its sound on the take screen first.',
       cancelled: 'Caption generation was cancelled.',
       // iOS: the combined permission is denied when either the microphone or Speech Recognition is off.
       permission_denied: 'To create captions, allow the microphone and speech recognition in Settings.',
