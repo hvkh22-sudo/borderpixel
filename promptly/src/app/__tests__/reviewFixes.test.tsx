@@ -290,6 +290,33 @@ describe('Editor pause mark', () => {
     await fireEvent.press(screen.getByTestId('editor-pause'));
     expect(screen.getByTestId('editor-body').props.value).toBe('Alpha beta gamma delta //');
   });
+
+  // Bug hunt: a range selected in the body (e.g. Select All to copy) stayed stored after the body
+  // lost focus without a selection event, so Pause replaced that invisible range with "//".
+  it('inserts at the end of a range left behind when the body lost focus', async () => {
+    const s = await mockRepos.scripts.create({ title: 'T', body: 'Hello world' });
+    mockParams.id = s.id;
+    await renderScreen(<Editor />);
+    const body = await screen.findByDisplayValue('Hello world');
+    await fireEvent(body, 'focus');
+    await fireEvent(body, 'selectionChange', { nativeEvent: { selection: { start: 0, end: 11 } } });
+    await fireEvent(body, 'blur');
+    await fireEvent(screen.getByTestId('editor-title'), 'focus');
+    await fireEvent.press(screen.getByTestId('editor-pause'));
+    expect(screen.getByTestId('editor-body').props.value).toBe('Hello world //');
+    await waitFor(async () => expect((await mockRepos.scripts.get(s.id))?.body).toBe('Hello world //'), { timeout: 2000 });
+  });
+
+  it('still replaces a range selected in the focused body', async () => {
+    const s = await mockRepos.scripts.create({ title: 'T', body: 'Hello big world' });
+    mockParams.id = s.id;
+    await renderScreen(<Editor />);
+    const body = await screen.findByDisplayValue('Hello big world');
+    await fireEvent(body, 'focus');
+    await fireEvent(body, 'selectionChange', { nativeEvent: { selection: { start: 6, end: 9 } } });
+    await fireEvent.press(screen.getByTestId('editor-pause'));
+    expect(screen.getByTestId('editor-body').props.value).toBe('Hello // world');
+  });
 });
 
 describe('Delete all my data', () => {

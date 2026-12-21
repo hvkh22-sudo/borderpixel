@@ -792,6 +792,15 @@ export default function Editor() {
         value={body}
         onChangeText={onBody}
         onSelectionChange={(e) => (selection.current = e.nativeEvent.selection)}
+        // Leaving the body (e.g. for the title) sends no selection event, so a range selected to copy
+        // would stay stored and Pause would replace that now-invisible text. Keep only a caret at its end.
+        onBlur={() => {
+          const sel = selection.current;
+          if (sel && sel.start !== sel.end) {
+            const end = Math.max(sel.start, sel.end);
+            selection.current = { start: end, end };
+          }
+        }}
         multiline
         placeholder={t("editor.bodyPlaceholder")}
         placeholderTextColor={colors.textMuted}
