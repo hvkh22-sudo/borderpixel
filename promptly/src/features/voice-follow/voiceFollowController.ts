@@ -144,7 +144,8 @@ export class VoiceFollowController {
     }
     if (e.isFinal) this.aligner.resetUtterance();
     if (this.aligner.isComplete) this.setStatus('finished');
-    else if (this.status !== 'error') this.setStatus('speaking');
+    // While lost, off-script words (a hold) keep it lost; only script progress, a resync or silence leave it.
+    else if (this.status !== 'error' && !(this.status === 'lost' && r.kind === 'hold')) this.setStatus('speaking');
     return r;
   }
 

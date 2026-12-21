@@ -34,6 +34,25 @@ describe('VoiceFollowController', () => {
     expect(c.snapshot()).toMatchObject({ status: 'listening', cursor: 6 });
   });
 
+  it('stays lost through off-script partial results instead of flipping back to speaking', () => {
+    const c = new VoiceFollowController(SCRIPT, { silenceAfterMs: 2000, lostAfterMs: 1500 });
+    c.markStarted(0);
+    c.handleResult({ transcript: 'write your script', isFinal: false }, 100);
+    const statuses: string[] = [];
+    c.subscribe((s) => statuses.push(s.status));
+    for (let t = 250; t <= 4000; t += 250) {
+      c.handleResult({ transcript: `unrelated banter number ${t}`, isFinal: false }, t);
+      c.tick(t);
+    }
+    const firstLost = statuses.indexOf('lost');
+    expect(firstLost).toBeGreaterThan(-1);
+    // Once lost, every later status is still 'lost': no lost/speaking flapping for the caption and announcer.
+    expect(statuses.slice(firstLost).every((s) => s === 'lost')).toBe(true);
+    // Reading the script again leaves 'lost'.
+    c.handleResult({ transcript: 'before you hit record', isFinal: false }, 4100);
+    expect(c.snapshot().status).toBe('speaking');
+  });
+
   it('keeps a tap/restart even though the recognizer still holds the words said before it', () => {
     const words = SCRIPT.split(/\s+/);
     const c = new VoiceFollowController(SCRIPT);
