@@ -85,16 +85,28 @@ export function deriveTitle(body: string, fallback: string): string {
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 /**
+ * Combining marks that are optional diacritics for search: the general combining diacritical blocks (Latin,
+ * Greek, Cyrillic accents), Hebrew niqqud and cantillation, and Arabic harakat and Quranic marks. Marks in other
+ * scripts (Indic vowel signs and viramas, Thai tone marks, kana voicing marks) change the word and are kept.
+ * The lookahead keeps non-mark characters inside these ranges, such as Hebrew maqaf or Arabic end of ayah.
+ */
+const SEARCH_DIACRITICS =
+  /(?=\p{M})[\u0300-\u036F\u1AB0-\u1AFF\u1DC0-\u1DFF\u20D0-\u20FF\uFE20-\uFE2F\u0591-\u05C7\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF]/gu;
+
+/**
  * Case-, accent- and niqqud-insensitive form for search; Arabic tatweel and invisible format characters are dropped.
  * Apostrophe and double-quote look-alikes (iOS Smart Punctuation, Hebrew geresh/gershayim) fold to ASCII ' and ".
  * The quote fold runs before NFKD, which would otherwise turn U+00B4 into a space plus a combining accent.
+ * NFKD folds width and compatibility forms and splits accents off; after the diacritics go, NFC recomposes what
+ * remains, so パ (ハ + U+309A after NFKD) stays パ and never matches ハ.
  */
 export function foldForSearch(text: string): string {
   return text
     .replace(/[\u2018\u2019\u201B\u02BC\u05F3\u0060\u00B4]/g, "'")
     .replace(/[\u201C\u201D\u201F\u05F4]/g, '"')
     .normalize('NFKD')
-    .replace(/\p{M}/gu, '')
+    .replace(SEARCH_DIACRITICS, '')
+    .normalize('NFC')
     .replace(/[\u0640\u00AD\u200B-\u200D\u2060\uFEFF]/g, '')
     .toLocaleLowerCase();
 }

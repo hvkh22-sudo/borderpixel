@@ -259,6 +259,42 @@ describe('FolderRepository', () => {
     expect(titles.indexOf('Écrire vite')).toBeLessThan(titles.indexOf('Привет'));
   });
 
+  it('keeps vowel signs, viramas, tone marks and kana voicing marks significant in search', async () => {
+    const { scripts } = await setup();
+    const pairs: [query: string, title: string][] = [
+      ['パン', 'ハンバーガーの作り方'],
+      ['काम', 'कम समय में वीडियो'],
+      ['की', 'कमल'],
+      ['ดี', 'ด่วน ข่าว'],
+      ['বাংলা', 'বংল'],
+    ];
+    for (const [, title] of pairs) await scripts.create({ title, body: '' });
+    for (const [query] of pairs) {
+      expect((await scripts.list({ query })).map((s) => s.title)).toEqual([]);
+    }
+    // True matches still match.
+    const hi = await scripts.create({ title: 'पानी की बोतल', body: '' });
+    const ja = await scripts.create({ title: 'パン屋の朝', body: '' });
+    const th = await scripts.create({ title: 'สวัสดี ครับ', body: '' });
+    const bn = await scripts.create({ title: 'বাংলা ভাষা', body: '' });
+    expect((await scripts.list({ query: 'पानी' })).map((s) => s.id)).toEqual([hi.id]);
+    expect((await scripts.list({ query: 'パン' })).map((s) => s.id)).toEqual([ja.id]);
+    expect((await scripts.list({ query: 'สวัสดี' })).map((s) => s.id)).toEqual([th.id]);
+    expect((await scripts.list({ query: 'বাংলা' })).map((s) => s.id)).toEqual([bn.id]);
+    // Half-width katakana and full-width Latin still fold to their usual forms.
+    expect((await scripts.list({ query: 'ﾊﾟﾝ' })).map((s) => s.id)).toEqual([ja.id]);
+    const wide = await scripts.create({ title: 'Ｈｏｏｋ ｉｄｅａｓ', body: '' });
+    expect((await scripts.list({ query: 'hook' })).map((s) => s.id)).toEqual([wide.id]);
+    // Arabic harakat and Latin accents still fold away, in both directions.
+    const ar = await scripts.create({ title: 'كِتَابٌ جَدِيدٌ', body: '' });
+    expect((await scripts.list({ query: 'كتاب' })).map((s) => s.id)).toEqual([ar.id]);
+    const plainAr = await scripts.create({ title: 'مدرسة', body: '' });
+    expect((await scripts.list({ query: 'مَدْرَسَة' })).map((s) => s.id)).toEqual([plainAr.id]);
+    const cafe = await scripts.create({ title: 'Café opening', body: '' });
+    expect((await scripts.list({ query: 'cafe' })).map((s) => s.id)).toEqual([cafe.id]);
+    expect((await scripts.list({ query: 'CAFÉ' })).map((s) => s.id)).toEqual([cafe.id]);
+  });
+
   it('matches apostrophe and quote variants in search (iOS Smart Punctuation, Hebrew geresh)', async () => {
     const { scripts } = await setup();
     const straight = await scripts.create({ title: 'Intro', body: "Here's the plan, the \"big\" one" });
