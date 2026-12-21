@@ -294,6 +294,20 @@ describe('Take screen in the launch build', () => {
     expect(await screen.findByText('HELLO', { includeHiddenElements: true })).toBeTruthy();
   });
 
+  // Bug hunt: deleting every cue and saving stores [], and the take still said "Edit captions".
+  it('labels the button Add captions after every cue was deleted and saved', async () => {
+    mockSupport.burnIn = true;
+    mockSupport.captions = true;
+    const take = await addTake();
+    await mockRepos.recordings.saveCaptions(take.id, [], 'bold');
+    mockParams.id = take.id;
+    const Take = require('../take/[id]').default;
+    await renderScreen(<Take />);
+    expect(await screen.findByTestId('take-captions')).toHaveTextContent(/Add captions/);
+    expect(screen.queryByText('Edit captions')).toBeNull();
+    expect(screen.queryByTestId('take-captions-preview-only')).toBeNull();
+  });
+
   it('hides Add captions and points at Export where captions are unsupported', async () => {
     mockSupport.captions = false;
     const take = await addTake();

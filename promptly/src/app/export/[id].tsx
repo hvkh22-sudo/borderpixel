@@ -98,7 +98,8 @@ export default function ExportScreen() {
       .then(({ x, title }) => {
         setScriptTitle(title);
         setRec(x ?? null);
-        if (x?.cues && burnInAvailable) setBurnIn(true);
+        // Captions saved empty (every cue deleted) are no captions: nothing to burn in.
+        if (x?.cues?.length && burnInAvailable) setBurnIn(true);
       })
       .catch((e: unknown) => {
         logDiagnostic("storage", "export_load_failed", e);
@@ -270,7 +271,7 @@ export default function ExportScreen() {
   };
 
   const shareSrt = async () => {
-    if (!rec.cues || runningRef.current) return;
+    if (!rec.cues?.length || runningRef.current) return;
     runningRef.current = true;
     setRunning(true);
     setPhotosBlocked(false);
@@ -297,7 +298,7 @@ export default function ExportScreen() {
 
   /** B113: the caption text as one paragraph, for the post description. */
   const copyCaptions = async () => {
-    if (!rec.cues) return;
+    if (!rec.cues?.length) return;
     setPhotosBlocked(false);
     try {
       await Clipboard.setStringAsync(captionPlainText(rec.cues));

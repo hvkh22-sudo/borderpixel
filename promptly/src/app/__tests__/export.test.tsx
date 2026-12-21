@@ -189,6 +189,21 @@ describe('Export', () => {
     await waitFor(() => expect(screen.queryByTestId('export-status')).toBeNull());
   });
 
+  // Bug hunt: deleting every cue and saving stores [], which is "no captions", not captions.
+  it('treats captions saved empty as no captions: no SRT, no burn-in', async () => {
+    await mockRepos.recordings.saveCaptions(mockParams.id!, [], 'clean');
+    jest.mocked(require('expo-sharing').shareAsync).mockResolvedValue(undefined);
+    const Export = require('../export/[id]').default;
+    await renderScreen(<Export />);
+    expect(await screen.findByText('Add captions first to export an SRT file.')).toBeTruthy();
+    expect(screen.getByTestId('export-share-srt')).toBeDisabled();
+    expect(screen.queryByTestId('export-copy-captions')).toBeNull();
+    expect(screen.queryByTestId('export-burn-in')).toBeNull();
+    await fireEvent.press(screen.getByTestId('export-share-video'));
+    await waitFor(() => expect(require('expo-sharing').shareAsync).toHaveBeenCalledWith('file:///docs/take.mp4', expect.anything()));
+    expect(mockJob.started).toBe(0);
+  });
+
   it('says the take no longer exists for an unknown id (instead of a blank screen)', async () => {
     mockParams.id = 'gone';
     const Export = require('../export/[id]').default;

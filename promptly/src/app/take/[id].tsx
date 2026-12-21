@@ -130,7 +130,9 @@ export default function Take() {
     );
   }
 
-  const activeCue = rec.cues
+  // Captions saved empty (every cue deleted) are no captions, like none saved at all.
+  const hasCaptions = !!rec.cues?.length;
+  const activeCue = rec.cues?.length
     ? cueAt(rec.cues, time.currentTime * 1000)
     : undefined;
 
@@ -187,7 +189,7 @@ export default function Take() {
             <Button
               testID="take-captions"
               label={
-                rec.cues ? t("preview.editCaptions") : t("preview.addCaptions")
+                hasCaptions ? t("preview.editCaptions") : t("preview.addCaptions")
               }
               icon="text"
               variant="secondary"
@@ -226,7 +228,7 @@ export default function Take() {
               contentFit="contain"
               nativeControls
             />
-            {rec.cues && rec.captionStyle ? (
+            {hasCaptions && rec.captionStyle ? (
               <CaptionPreview
                 text={activeCue?.text ?? null}
                 // A style reaches the video only through burn-in; without it the preview stays neutral.
@@ -247,7 +249,7 @@ export default function Take() {
           </Text>
         )}
       </View>
-      {exists && !!rec.cues?.length && rec.captionStyle && !burnInOk ? (
+      {exists && hasCaptions && rec.captionStyle && !burnInOk ? (
         <Text
           testID="take-captions-preview-only"
           variant="caption"
