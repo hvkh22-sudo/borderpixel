@@ -5,7 +5,7 @@ import {
   useFocusEffect,
   useLocalSearchParams,
 } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   AppState,
@@ -482,6 +482,14 @@ export default function Editor() {
     router.push(`/takes?scriptId=${id}`);
   };
 
+  // Counted once per text, not on every render (each re-render of a long script re-read all of it).
+  const words = useMemo(() => countWords(body), [body]);
+  const blanks = useMemo(() => unfilledBlanks(body).length, [body]);
+  const spokenSec = useMemo(
+    () => estimateSpeakingSeconds(body, wpm),
+    [body, wpm],
+  );
+
   if (loadFailed) {
     return (
       <Screen>
@@ -512,9 +520,6 @@ export default function Editor() {
     );
   }
 
-  const words = countWords(body);
-  const blanks = unfilledBlanks(body).length;
-  const spokenSec = estimateSpeakingSeconds(body, wpm);
   const folderLabel =
     folders.find((f) => f.id === folderId)?.name ?? t("folders.noFolder");
   // Make sure an in-progress edit is part of history before undoing.

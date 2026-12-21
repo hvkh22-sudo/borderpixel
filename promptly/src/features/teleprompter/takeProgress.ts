@@ -10,7 +10,7 @@
  *    tap or nudge the position is unknown, so no estimate is shown until a restart.
  *  - Manual: no estimate (the creator scrolls; there is no pace to use).
  */
-import { countWords } from '../voice-follow/text';
+import { countWords, countWordsFrom, type WordIndex } from '../voice-follow/text';
 
 export interface TimedProgress {
   /** Words scrolled past since the top of the script. */
@@ -38,8 +38,13 @@ export function advanceTimedProgress(p: TimedProgress, dtMs: number, wpm: number
   return { known: true, words: Math.min(Math.max(0, totalWords), p.words + (dtMs * wpm) / 60_000) };
 }
 
-/** Words left after a Voice Follow character offset (the end of the last spoken word). */
-export function voiceRemainingWords(script: string, charOffset: number): number {
+/**
+ * Words left after a Voice Follow character offset (the end of the last spoken word).
+ * With `index` (buildWordIndex(script), built once per script) no text is re-read: the record
+ * screen asks on every render of a take.
+ */
+export function voiceRemainingWords(script: string, charOffset: number, index?: WordIndex): number {
+  if (index && index.text === script) return countWordsFrom(index, charOffset);
   const from = Math.max(0, Math.min(script.length, Number.isFinite(charOffset) ? charOffset : 0));
   return countWords(script.slice(from));
 }
@@ -51,12 +56,12 @@ export function remainingSeconds(remainingWords: number, wpm: number): number | 
 }
 
 export type TakeProgressInput =
-  | { mode: 'voice'; script: string; charOffset: number; wpm: number }
+  | { mode: 'voice'; script: string; charOffset: number; wpm: number; index?: WordIndex }
   | { mode: 'timed'; totalWords: number; progress: TimedProgress; wpm: number }
   | { mode: 'manual' };
 
 export function remainingTakeSeconds(input: TakeProgressInput): number | null {
-  if (input.mode === 'voice') return remainingSeconds(voiceRemainingWords(input.script, input.charOffset), input.wpm);
+  if (input.mode === 'voice') return remainingSeconds(voiceRemainingWords(input.script, input.charOffset, input.index), input.wpm);
   if (input.mode === 'timed') {
     if (!input.progress.known) return null;
     return remainingSeconds(input.totalWords - input.progress.words, input.wpm);

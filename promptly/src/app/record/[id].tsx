@@ -43,7 +43,7 @@ import {
 } from '../../features/teleprompter/takeProgress';
 import { Teleprompter, type TeleprompterHandle } from '../../features/teleprompter/Teleprompter';
 import { DEFAULT_ALIGNER_CONFIG } from '../../features/voice-follow/aligner';
-import { countWords } from '../../features/voice-follow/text';
+import { buildWordIndex, countWordsFrom } from '../../features/voice-follow/text';
 import { useVoiceFollow } from '../../features/voice-follow/useVoiceFollow';
 import { useAnnounce } from '../../hooks/useAnnounce';
 import { USAGE_VF_KEY } from '../../hooks/useBootstrap';
@@ -119,7 +119,9 @@ export default function RecordScreen() {
   const startedAtRef = useRef(0);
   const prompterRef = useRef<TeleprompterHandle>(null);
   const vf = useVoiceFollow(script ?? '');
-  const scriptWords = useMemo(() => countWords(script ?? ''), [script]);
+  // Built once per script: the words left during a Voice Follow take are read on every render.
+  const wordIndex = useMemo(() => buildWordIndex(script ?? ''), [script]);
+  const scriptWords = useMemo(() => countWordsFrom(wordIndex, 0), [wordIndex]);
 
   // Speaking-rate measurement (refs only: nothing here re-renders the camera screen).
   const paceRef = useRef(startPaceTracker());
@@ -520,7 +522,7 @@ export default function RecordScreen() {
     ? null
     : remainingTakeSeconds(
         voice
-          ? { mode: 'voice', script: script ?? '', charOffset: vf.snapshot.charOffset, wpm: paceWpm }
+          ? { mode: 'voice', script: script ?? '', charOffset: vf.snapshot.charOffset, wpm: paceWpm, index: wordIndex }
           : mode === 'timed'
             ? { mode: 'timed', totalWords: scriptWords, progress: timedProgress, wpm }
             : { mode: 'manual' },

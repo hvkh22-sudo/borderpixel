@@ -1515,6 +1515,23 @@ describe('Record: remaining time and text size (B114)', () => {
     await waitFor(() => expect(remaining()).toBeNull());
   });
 
+  it('Voice Follow: re-renders during a take do not recount the rest of the script', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    const text = require('../../features/voice-follow/text');
+    const countWords = jest.spyOn(text, 'countWords');
+    await openRecord('voice');
+    await startTake();
+    await waitFor(() => expect(mockSpeech.start).toHaveBeenCalledTimes(1));
+    expect(remaining()).toHaveTextContent('0:07 left');
+    countWords.mockClear();
+    // Timer ticks and cursor moves re-render the screen; the words left come from a per-script index.
+    await advance(2000);
+    await act(async () => mockSpeech.emit('result', { isFinal: false, results: [{ transcript: 'hello and welcome to the channel today' }] }));
+    await waitFor(() => expect(remaining()).toHaveTextContent('0:04 left'));
+    await advance(1000);
+    expect(countWords).not.toHaveBeenCalled();
+  });
+
   it('Manual: no estimate', async () => {
     await openRecord('manual');
     await startTake();

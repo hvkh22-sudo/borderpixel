@@ -177,27 +177,80 @@ export const DEFAULT_SPEAKING_WPM = 150;
 // Explicit ranges rather than \p{Script=…}, which not every JS engine supports.
 const CJK_CHAR_RE = /[\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]/gu;
 const SOUTHEAST_ASIAN_LETTER_RE = /(?=\p{L})[\u0E00-\u0EFF\u1000-\u109F\u1780-\u17FF]/gu;
-const CJK_WORDS_PER_CHAR = 0.6;
-const SOUTHEAST_ASIAN_LETTERS_PER_WORD = 3.5;
+// Word equivalents are summed in 35ths (0.6 = 21/35, 1/3.5 = 10/35) so a total is an exact integer
+// whatever order or grouping the tokens are added in (countWordsFrom adds precomputed suffix sums).
+const UNITS_PER_WORD = 35;
+const CJK_UNITS_PER_CHAR = 21; // 0.6 words a character
+const SOUTHEAST_ASIAN_UNITS_PER_LETTER = 10; // 3.5 letters a word
+
+/** One token's word equivalents, in 35ths of a word. */
+function tokenWordUnits(raw: string): number {
+  const cjk = raw.match(CJK_CHAR_RE)?.length ?? 0;
+  const sea = raw.match(SOUTHEAST_ASIAN_LETTER_RE)?.length ?? 0;
+  if (cjk === 0 && sea === 0) return UNITS_PER_WORD;
+  const rest = [...raw.replace(CJK_CHAR_RE, '').replace(SOUTHEAST_ASIAN_LETTER_RE, '')].filter((c) => /[\p{L}\p{N}]/u.test(c)).length;
+  return Math.max(UNITS_PER_WORD, cjk * CJK_UNITS_PER_CHAR + sea * SOUTHEAST_ASIAN_UNITS_PER_LETTER + (rest > 0 ? UNITS_PER_WORD : 0));
+}
+
+function wordUnits(text: string): number {
+  let units = 0;
+  for (const token of tokenize(text, { mergeNumbers: false })) units += tokenWordUnits(text.slice(token.start, token.end));
+  return units;
+}
 
 /**
  * Word count used for timing (Timed scroll speed, duration estimates, learned speaking rate).
  * Space-separated scripts count tokens; unspaced scripts count word equivalents.
  */
 export function countWords(text: string): number {
-  let words = 0;
-  for (const token of tokenize(text, { mergeNumbers: false })) {
-    const raw = text.slice(token.start, token.end);
-    const cjk = raw.match(CJK_CHAR_RE)?.length ?? 0;
-    const sea = raw.match(SOUTHEAST_ASIAN_LETTER_RE)?.length ?? 0;
-    if (cjk === 0 && sea === 0) {
-      words += 1;
-      continue;
-    }
-    const rest = [...raw.replace(CJK_CHAR_RE, '').replace(SOUTHEAST_ASIAN_LETTER_RE, '')].filter((c) => /[\p{L}\p{N}]/u.test(c)).length;
-    words += Math.max(1, cjk * CJK_WORDS_PER_CHAR + sea / SOUTHEAST_ASIAN_LETTERS_PER_WORD + (rest > 0 ? 1 : 0));
+  return Math.round(wordUnits(text) / UNITS_PER_WORD);
+}
+
+/** Precomputed word counts for every suffix of one text (see countWordsFrom). */
+export interface WordIndex {
+  readonly text: string;
+  /** Start and end offsets of every word match, including matches that normalize to nothing. */
+  readonly starts: readonly number[];
+  readonly ends: readonly number[];
+  /** suffixUnits[i]: word units of matches i..end; one extra 0 at the end. */
+  readonly suffixUnits: readonly number[];
+}
+
+/** One pass over the text; afterwards countWordsFrom answers in O(log n). */
+export function buildWordIndex(text: string): WordIndex {
+  const starts: number[] = [];
+  const ends: number[] = [];
+  const units: number[] = [];
+  for (const match of text.matchAll(WORD_RE)) {
+    const raw = match[0];
+    const start = match.index ?? 0;
+    starts.push(start);
+    ends.push(start + raw.length);
+    // tokenize drops a match that normalizes to nothing (a lone tatweel): it counts no words.
+    units.push(normalizeWord(raw) ? tokenWordUnits(raw) : 0);
   }
-  return Math.round(words);
+  const suffixUnits = new Array<number>(units.length + 1);
+  suffixUnits[units.length] = 0;
+  for (let i = units.length - 1; i >= 0; i--) suffixUnits[i] = suffixUnits[i + 1]! + units[i]!;
+  return { text, starts, ends, suffixUnits };
+}
+
+/** countWords(index.text.slice(offset)) without re-reading the text (offset clamped to the text). */
+export function countWordsFrom(index: WordIndex, offset: number): number {
+  const { text, starts, ends, suffixUnits } = index;
+  const from = Math.max(0, Math.min(text.length, Number.isFinite(offset) ? offset : 0));
+  // First match starting at or after `from`.
+  let lo = 0;
+  let hi = starts.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (starts[mid]! < from) lo = mid + 1;
+    else hi = mid;
+  }
+  let units = suffixUnits[lo]!;
+  // An offset inside a word: the slice starts mid-word, so count that word's tail as countWords would.
+  if (lo > 0 && ends[lo - 1]! > from) units += wordUnits(text.slice(from, ends[lo - 1]));
+  return Math.round(units / UNITS_PER_WORD);
 }
 
 /** A `//` pause mark (teleprompter/marks.ts) is a beat of silence in duration estimates. */
