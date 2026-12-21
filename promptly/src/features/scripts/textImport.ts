@@ -7,7 +7,7 @@
  * and CSV through: those are rejected by extension, and RTF or HTML markup by its opening even
  * under a .txt name, so the markup is never read aloud as the script. Markdown is reduced to the
  * words: heading marks, emphasis marks, list bullets and link targets are dropped, line breaks
- * are kept.
+ * are kept. A leading YAML front matter block (Obsidian, Jekyll, Hugo) is dropped from Markdown.
  */
 
 /** Teleprompter scripts are short; a larger file is almost certainly the wrong file. */
@@ -111,6 +111,18 @@ export function stripMarkdown(text: string): string {
     .join('\n');
 }
 
+/**
+ * Drops a YAML front matter block: the first line (after an optional BOM) is exactly '---' and a
+ * later line is exactly '---' or '...'. Without the closing line nothing is dropped, so a document
+ * that merely opens with a horizontal rule keeps its text. Expects '\n' line endings.
+ */
+export function stripFrontMatter(text: string): string {
+  const lines = text.replace(/^\uFEFF/, '').split('\n');
+  if (lines[0] !== '---') return text;
+  const close = lines.findIndex((line, i) => i > 0 && (line === '---' || line === '...'));
+  return close === -1 ? text : lines.slice(close + 1).join('\n');
+}
+
 /** Line endings, control characters and runs of blank lines tidied; words untouched. */
 export function normalizeScriptText(text: string): string {
   return (
@@ -148,7 +160,7 @@ export function importTextFile(bytes: Uint8Array, fileName?: string | null): Tex
   const decoded = decodeText(bytes);
   if (decoded == null || decoded.includes('\u0000') || MARKUP_START.test(decoded)) return { ok: false, error: 'notText' };
   const markdown = /\.(md|markdown)$/i.test(fileName ?? '');
-  const body = normalizeScriptText(markdown ? stripMarkdown(decoded.replace(/\r\n?/g, '\n')) : decoded);
+  const body = normalizeScriptText(markdown ? stripMarkdown(stripFrontMatter(decoded.replace(/\r\n?/g, '\n'))) : decoded);
   if (!body) return { ok: false, error: 'empty' };
   return { ok: true, title: titleFromFileName(fileName), body };
 }

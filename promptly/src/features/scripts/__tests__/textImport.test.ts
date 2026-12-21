@@ -234,3 +234,29 @@ describe('Markdown import keeps reading marks and spoken text', () => {
     expect(stripMarkdown('* bullet')).toBe('bullet');
   });
 });
+
+// Bug: YAML front matter in a Markdown note (Obsidian, Jekyll, Hugo) was imported as script text.
+describe('Markdown front matter', () => {
+  it('drops a leading front matter block from an Obsidian-style note', () => {
+    const note = '---\ntitle: My talk\ndate: 2026-12-01\ntags: [a, b]\n---\n# Opening\nHello everyone.\n';
+    expect(importTextFile(utf8(note), 'talk.md')).toEqual({ ok: true, title: 'talk', body: 'Opening\nHello everyone.' });
+  });
+
+  it('accepts "..." as the closing fence, CRLF line endings and a BOM', () => {
+    const note = '\uFEFF---\r\ntitle: x\r\n...\r\nBody line.';
+    expect(importTextFile(utf8(note), 'a.markdown')).toMatchObject({ ok: true, body: 'Body line.' });
+  });
+
+  it('keeps the text of a document that starts with a rule and has no closing fence', () => {
+    expect(importTextFile(utf8('---\nFirst line.\nSecond line.'), 'a.md')).toMatchObject({ ok: true, body: 'First line.\nSecond line.' });
+  });
+
+  it('only treats a fence on the very first line as front matter', () => {
+    expect(importTextFile(utf8('Intro.\n---\ntitle: kept\n---\nEnd.'), 'a.md')).toMatchObject({ ok: true, body: 'Intro.\n\ntitle: kept\n\nEnd.' });
+  });
+
+  it('leaves .txt files unchanged', () => {
+    const note = '---\ntitle: My talk\n---\nHello.';
+    expect(importTextFile(utf8(note), 'a.txt')).toMatchObject({ ok: true, body: note });
+  });
+});
