@@ -100,6 +100,37 @@ describe('Editor autosave', () => {
   });
 });
 
+describe('Editor save when the app leaves the foreground', () => {
+  // iOS reports 'inactive' first (app switcher, Control Center, an incoming call), and the app can be
+  // killed from the switcher with no 'background' event: the edit is written then, not on the debounce.
+  it('saves the body at once when the app becomes inactive, before the autosave debounce', async () => {
+    const { AppState } = require('react-native');
+    const listeners: ((s: string) => void)[] = [];
+    const original = AppState.addEventListener;
+    AppState.addEventListener = (type: string, listener: (s: string) => void) => {
+      listeners.push(listener);
+      return { remove: () => {} };
+    };
+    try {
+      const s = await mockRepos.scripts.create({ title: 'Draft', body: 'Original text' });
+      mockParams.id = s.id;
+      const view = await renderScreen(<Editor />);
+      const input = await screen.findByDisplayValue('Original text');
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate'] });
+      await fireEvent.changeText(input, 'Typed, then app switcher');
+      await act(() => jest.advanceTimersByTimeAsync(100));
+      expect((await mockRepos.scripts.get(s.id))?.body).toBe('Original text'); // the 600 ms debounce has not fired
+      await act(async () => listeners.forEach((l) => l('inactive')));
+      await act(() => jest.advanceTimersByTimeAsync(100)); // 200 ms in all: still before the debounce
+      expect((await mockRepos.scripts.get(s.id))?.body).toBe('Typed, then app switcher');
+      view.unmount();
+    } finally {
+      jest.useRealTimers();
+      AppState.addEventListener = original;
+    }
+  });
+});
+
 describe('Editor auto title', () => {
   it('keeps deriving the title from the first line until the user edits the title', async () => {
     const s = await mockRepos.scripts.create({ title: 'Untitled script', body: '' });
@@ -372,9 +403,13 @@ describe('Delete all my data', () => {
     expect(await mockRepos.scripts.list()).toEqual([]);
   });
 
-  it('resets the in-memory first-run flags, test overrides and error log with their KV rows', async () => {
+  it('resets the in-memory first-run flags, test overrides, speaking rate and error log with their KV rows', async () => {
     jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     const { useFirstRun } = require('../../state/firstRun');
+    const { useSpeakingRate, SPEAKING_RATE_KEY } = require('../../state/speakingRate');
+    const { EMPTY_RATE_HISTORY } = require('../../features/teleprompter/speakingRate');
+    await useSpeakingRate.getState().record({ wpm: 168, at: 1, source: 'voice' });
+    expect(useSpeakingRate.getState().history).not.toEqual(EMPTY_RATE_HISTORY);
     const { INITIAL_FIRST_RUN, completeMilestone } = require('../../features/onboarding/firstRun');
     const { useDiagnosticsOverrides, DEFAULT_OVERRIDES } = require('../../services/diagnosticsOverrides');
     const { diagnosticsLog } = require('../../services/diagnosticsLog');
@@ -393,6 +428,9 @@ describe('Delete all my data', () => {
     const o = useDiagnosticsOverrides.getState();
     expect({ iosVoiceFollowAudio: o.iosVoiceFollowAudio, burnIn: o.burnIn, integrityHeaders: o.integrityHeaders }).toEqual(DEFAULT_OVERRIDES);
     expect(diagnosticsLog.entries()).toEqual([]);
+    // The learned pace is forgotten too, so later takes do not write it back.
+    expect(useSpeakingRate.getState().history).toEqual(EMPTY_RATE_HISTORY);
+    expect(await mockRepos.kv.get(SPEAKING_RATE_KEY, null)).toBeNull();
     // A later change does not resurrect the deleted rows.
     useFirstRun.getState().complete('firstScriptCreated');
     await waitFor(async () => expect(await mockRepos.kv.get('firstRun.firstScriptCreated', false)).toBe(true));

@@ -30,7 +30,9 @@ function load(): PurchasesModule {
   return mod;
 }
 
-const rcInfo = (opts: { active?: boolean; product?: string; nonSub?: string[] } = {}) => ({
+const rcInfo = (
+  opts: { active?: boolean; product?: string; nonSub?: string[]; willRenew?: boolean; billingIssueDetectedAt?: string | null } = {},
+) => ({
   entitlements: {
     active: opts.active
       ? {
@@ -38,8 +40,8 @@ const rcInfo = (opts: { active?: boolean; product?: string; nonSub?: string[] } 
             isActive: true,
             productIdentifier: opts.product ?? PRODUCT_IDS.monthly,
             expirationDate: '2030-01-01T00:00:00Z',
-            willRenew: true,
-            billingIssueDetectedAt: null,
+            willRenew: opts.willRenew ?? true,
+            billingIssueDetectedAt: opts.billingIssueDetectedAt ?? null,
             // Fields the app does not read are dropped by the mapping.
             periodType: 'NORMAL',
           },
@@ -71,6 +73,25 @@ describe('purchases', () => {
     expect(info?.nonSubscriptionProductIds).toEqual([PRODUCT_IDS.lifetime]);
     expect(Object.keys(info!.entitlements.active.pro!)).not.toContain('periodType');
     expect(deriveAccess(info).source).toBe('lifetime');
+  });
+
+  it.each([
+    { willRenew: true, billingIssueDetectedAt: null },
+    { willRenew: false, billingIssueDetectedAt: null },
+    { willRenew: true, billingIssueDetectedAt: '2026-12-01T10:00:00Z' },
+    { willRenew: false, billingIssueDetectedAt: '2026-12-01T10:00:00Z' },
+  ])('carries renewal and billing issue of a subscription through (%o)', async ({ willRenew, billingIssueDetectedAt }) => {
+    const p = load();
+    mockPurchases.getCustomerInfo.mockResolvedValue(rcInfo({ active: true, product: PRODUCT_IDS.annual, willRenew, billingIssueDetectedAt }));
+    const info = await p.fetchCustomerInfo();
+    expect(info!.entitlements.active.pro).toMatchObject({ willRenew, billingIssueDetectedAt });
+    expect(deriveAccess(info)).toMatchObject({
+      isPro: true,
+      source: 'subscription',
+      productId: PRODUCT_IDS.annual,
+      willRenew,
+      billingIssue: billingIssueDetectedAt != null,
+    });
   });
 
   it('reports a purchase as purchased with the new access', async () => {

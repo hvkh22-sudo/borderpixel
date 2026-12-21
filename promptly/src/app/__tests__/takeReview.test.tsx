@@ -2,7 +2,7 @@
  * @jest-environment node
  */
 /* Take review: best take (one per script) and a private note, shown in the Takes list. */
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { TakeReview } from '../../features/recording/TakeReview';
 import { createRepos, renderScreen } from './testUtils';
@@ -110,6 +110,33 @@ it('saves the note when the app goes to the background', async () => {
     await waitFor(async () => expect((await mockRepos.recordings.get(a.id))?.note).toBe('typed, then home button'));
     view.unmount();
   } finally {
+    AppState.addEventListener = original;
+  }
+});
+
+// iOS reports 'inactive' first (app switcher, Control Center, an incoming call), and the app can be
+// killed from the switcher with no 'background' event: the note is written then, not on the debounce.
+it('saves the note at once when the app becomes inactive, before the typing debounce', async () => {
+  const { AppState } = require('react-native');
+  const listeners: ((s: string) => void)[] = [];
+  const original = AppState.addEventListener;
+  AppState.addEventListener = (type: string, listener: (s: string) => void) => {
+    listeners.push(listener);
+    return { remove: () => {} };
+  };
+  jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate'] });
+  try {
+    const a = await take('s1', 'a.mp4');
+    const view = await renderScreen(<TakeReview id={a.id} isBest={false} note={null} onChanged={() => {}} />);
+    await fireEvent.changeText(screen.getByTestId('take-note'), 'typed, then app switcher');
+    await act(() => jest.advanceTimersByTimeAsync(100));
+    expect((await mockRepos.recordings.get(a.id))?.note).toBeNull(); // the 600 ms debounce has not fired
+    await act(async () => listeners.forEach((l) => l('inactive')));
+    await act(() => jest.advanceTimersByTimeAsync(100)); // 200 ms in all: still before the debounce
+    expect((await mockRepos.recordings.get(a.id))?.note).toBe('typed, then app switcher');
+    view.unmount();
+  } finally {
+    jest.useRealTimers();
     AppState.addEventListener = original;
   }
 });
