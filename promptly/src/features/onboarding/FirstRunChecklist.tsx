@@ -83,7 +83,7 @@ export function FirstRunChecklist({ view, focused, onAction, onHide }: Props) {
               accessible
               accessibilityLabel={[t('firstRun.stepOf', { n: i + 1, step: label }), state].filter(Boolean).join(', ')}
               accessibilityState={{ checked: done, selected: current }}
-              style={[styles.step, stacked && styles.stepStacked, current && { backgroundColor: colors.primarySoft }]}
+              style={[styles.step, stacked ? styles.stepStacked : styles.stepColumn, current && { backgroundColor: colors.primarySoft }]}
             >
               <View
                 {...decorative}
@@ -95,13 +95,18 @@ export function FirstRunChecklist({ view, focused, onAction, onHide }: Props) {
                 {done ? (
                   <Ionicons name="checkmark" size={14} color={colors.onPrimary} />
                 ) : (
-                  // The digit sits in a fixed circle; the step label beside it carries the large text.
+                  // The digit sits in a fixed circle; the step label carries the large text.
                   <Text variant="caption" maxFontSizeMultiplier={1.2} color={current ? colors.primaryText : colors.textMuted}>
                     {i + 1}
                   </Text>
                 )}
               </View>
-              <Text variant="caption" color={current ? colors.text : colors.textMuted} style={[styles.flex, current && styles.currentLabel]} numberOfLines={stacked ? undefined : 2}>
+              <Text
+                variant="caption"
+                color={current ? colors.text : colors.textMuted}
+                style={[stacked ? styles.flex : styles.columnLabel, current && styles.currentLabel]}
+                numberOfLines={stacked ? undefined : 2}
+              >
                 {label}
               </Text>
             </View>
@@ -119,9 +124,16 @@ const styles = StyleSheet.create({
   hide: { paddingHorizontal: spacing.md },
   steps: { flexDirection: 'row', gap: spacing.xs },
   stepsStacked: { gap: spacing.xs },
-  step: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, padding: spacing.xs, borderRadius: 10 },
-  // flex: 1 in a column with auto height would collapse the row.
-  stepStacked: { flex: 0 },
+  step: { alignItems: 'center', gap: spacing.xs, padding: spacing.xs, borderRadius: 10 },
+  // Three steps share one row: a badge beside the label left it about 62 px on a 360 dp phone, so
+  // longer labels (German 'Schreiben oder einfügen') broke mid-word. The badge sits above instead and
+  // the label gets the full step width.
+  stepColumn: { flex: 1, flexDirection: 'column' },
+  // Stacked steps are full-width rows (badge beside the label); flex: 1 in a column with auto height
+  // would collapse the row.
+  stepStacked: { flex: 0, flexDirection: 'row' },
+  // flex: 1 in a column would grow the label vertically; stretch gives it the step's full width.
+  columnLabel: { alignSelf: 'stretch', textAlign: 'center' },
   currentLabel: { fontWeight: '700' },
   badge: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
 });
