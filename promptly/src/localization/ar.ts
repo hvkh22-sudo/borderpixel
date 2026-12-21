@@ -652,6 +652,7 @@ export const ar: Strings = {
     importHint: 'إضافة نصوص من ملف نسخة احتياطية من Promptly. لا يُستبدل أي شيء.',
     importDone: 'اكتمل الاستيراد. النصوص: {scripts} · المجلدات: {folders}',
     importNothing: 'كل ما في هذا الملف موجود بالفعل في Promptly.',
+    importVersionsOnly: 'اكتمل الاستيراد. أُضيفت نسخة محفوظة واحدة إلى نص موجود مسبقًا.||اكتمل الاستيراد. النسخ المحفوظة المضافة إلى نصوص موجودة مسبقًا: {n}',
     importInvalid: 'هذا الملف ليس نسخة احتياطية لنصوص Promptly.',
     importTooLarge: 'هذا الملف أكبر من أن يكون نسخة احتياطية لنصوص Promptly.',
     purchaseId: 'معرّف الشراء مجهول الهوية',

@@ -638,6 +638,7 @@ export const en = {
     importHint: 'Add scripts from a Promptly backup file. Nothing is overwritten.',
     importDone: 'Import finished. Scripts: {scripts} · Folders: {folders}',
     importNothing: 'Everything in this file is already in Promptly.',
+    importVersionsOnly: 'Import finished. Added 1 saved version to a script you already had.||Import finished. Added {n} saved versions to scripts you already had.',
     importInvalid: 'This file isn’t a Promptly scripts backup.',
     importTooLarge: 'This file is too large to be a Promptly scripts backup.',
     purchaseId: 'Anonymous purchase ID',

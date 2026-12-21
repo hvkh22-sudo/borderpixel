@@ -85,3 +85,52 @@ it('ignores a second tap while the picker is open', async () => {
   await fireEvent.press(screen.getByLabelText('Import scripts'));
   await waitFor(() => expect(mockPick).toHaveBeenCalledTimes(2));
 });
+
+// Bug hunt 2026-12-21: versions written for scripts that were already present (skipped as
+// identical) were not counted, so the alert said nothing was imported although versions were added.
+describe('import result message', () => {
+  const backup = require('../../storage/backup') as typeof import('../../storage/backup');
+  const result = (r: Partial<import('../../storage/backup').ImportResult>) => ({
+    scriptsAdded: 0,
+    foldersAdded: 0,
+    versionsAdded: 0,
+    skippedScripts: 0,
+    ...r,
+  });
+  const runImport = async () => {
+    mockPick.mockResolvedValue('{}');
+    (Alert.alert as jest.Mock).mockClear();
+    const Privacy = require('../settings/privacy').default;
+    await renderScreen(<Privacy />);
+    await fireEvent.press(screen.getByLabelText('Import scripts'));
+  };
+  afterEach(() => jest.restoreAllMocks());
+
+  it('says saved versions were added when only versions were imported', async () => {
+    jest.spyOn(backup, 'importBackup').mockResolvedValue(result({ versionsAdded: 3, skippedScripts: 2 }));
+    await runImport();
+    await waitFor(() =>
+      expect(Alert.alert).toHaveBeenCalledWith('Import finished. Added 3 saved versions to scripts you already had.'),
+    );
+  });
+
+  it('uses the singular form for one added version', async () => {
+    jest.spyOn(backup, 'importBackup').mockResolvedValue(result({ versionsAdded: 1, skippedScripts: 1 }));
+    await runImport();
+    await waitFor(() =>
+      expect(Alert.alert).toHaveBeenCalledWith('Import finished. Added 1 saved version to a script you already had.'),
+    );
+  });
+
+  it('says nothing was new only when no scripts, folders or versions were added', async () => {
+    jest.spyOn(backup, 'importBackup').mockResolvedValue(result({ skippedScripts: 2 }));
+    await runImport();
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Everything in this file is already in Promptly.'));
+  });
+
+  it('keeps the scripts and folders summary when scripts were added', async () => {
+    jest.spyOn(backup, 'importBackup').mockResolvedValue(result({ scriptsAdded: 2, foldersAdded: 1, versionsAdded: 4 }));
+    await runImport();
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Import finished. Scripts: 2 · Folders: 1'));
+  });
+});

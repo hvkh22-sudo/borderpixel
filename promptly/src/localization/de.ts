@@ -650,6 +650,7 @@ export const de: Strings = {
     importHint: 'Füge Skripte aus einer Promptly-Backup-Datei hinzu. Nichts wird überschrieben.',
     importDone: 'Import abgeschlossen. Skripte: {scripts} · Ordner: {folders}',
     importNothing: 'Alles aus dieser Datei ist schon in Promptly.',
+    importVersionsOnly: 'Import abgeschlossen. 1 gespeicherte Version zu einem vorhandenen Skript hinzugefügt.||Import abgeschlossen. {n} gespeicherte Versionen zu vorhandenen Skripten hinzugefügt.',
     importInvalid: 'Diese Datei ist kein Promptly-Skript-Backup.',
     importTooLarge: 'Diese Datei ist zu groß für ein Promptly-Skript-Backup.',
     purchaseId: 'Anonyme Kauf-ID',

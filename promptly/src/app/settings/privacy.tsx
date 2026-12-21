@@ -101,7 +101,14 @@ export default function Privacy() {
       const text = await pickBackupText();
       if (text == null) return;
       const r = await importBackup(await getRepositories(), text, randomUUID);
-      Alert.alert(r.scriptsAdded + r.foldersAdded === 0 ? t('privacy.importNothing') : t('privacy.importDone', { scripts: r.scriptsAdded, folders: r.foldersAdded }));
+      // Versions can be added to scripts that were skipped as already present: that is not "nothing".
+      Alert.alert(
+        r.scriptsAdded + r.foldersAdded > 0
+          ? t('privacy.importDone', { scripts: r.scriptsAdded, folders: r.foldersAdded })
+          : r.versionsAdded > 0
+            ? t('privacy.importVersionsOnly', { n: r.versionsAdded })
+            : t('privacy.importNothing'),
+      );
     } catch (e) {
       if (!(e instanceof BackupError)) logDiagnostic('storage', 'backup_import_failed', e);
       Alert.alert(e instanceof BackupError ? t(e.code === 'too_large' ? 'privacy.importTooLarge' : 'privacy.importInvalid') : t('errors.generic'));

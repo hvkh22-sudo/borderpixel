@@ -650,6 +650,7 @@ export const es: Strings = {
     importHint: 'Agrega guiones desde una copia de seguridad de Promptly. No se sobrescribe nada.',
     importDone: 'Importación terminada. Guiones: {scripts} · Carpetas: {folders}',
     importNothing: 'Todo lo de este archivo ya está en Promptly.',
+    importVersionsOnly: 'Importación terminada. Se añadió 1 versión guardada a un guion que ya tenías.||Importación terminada. Se añadieron {n} versiones guardadas a guiones que ya tenías.',
     importInvalid: 'Este archivo no es una copia de seguridad de guiones de Promptly.',
     importTooLarge: 'Este archivo es demasiado grande para ser una copia de seguridad de guiones de Promptly.',
     purchaseId: 'ID de compra anónimo',

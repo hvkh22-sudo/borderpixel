@@ -648,6 +648,7 @@ export const pt: Strings = {
     importHint: 'Adicione roteiros de um arquivo de backup do Promptly. Nada é substituído.',
     importDone: 'Importação concluída. Roteiros: {scripts} · Pastas: {folders}',
     importNothing: 'Tudo neste arquivo já está no Promptly.',
+    importVersionsOnly: 'Importação concluída. 1 versão salva foi adicionada a um roteiro que você já tinha.||Importação concluída. {n} versões salvas foram adicionadas a roteiros que você já tinha.',
     importInvalid: 'Este arquivo não é um backup de roteiros do Promptly.',
     importTooLarge: 'Este arquivo é grande demais para ser um backup de roteiros do Promptly.',
     purchaseId: 'ID de compra anônimo',

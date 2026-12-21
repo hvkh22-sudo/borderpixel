@@ -651,6 +651,7 @@ export const he: Strings = {
     importHint: 'הוספת תסריטים מקובץ גיבוי של Promptly. שום דבר לא נדרס.',
     importDone: 'הייבוא הסתיים. תסריטים: {scripts} · תיקיות: {folders}',
     importNothing: 'כל מה שבקובץ כבר קיים ב-Promptly.',
+    importVersionsOnly: 'הייבוא הסתיים. נוספה גרסה שמורה אחת לתסריט שכבר קיים.||הייבוא הסתיים. נוספו {n} גרסאות שמורות לתסריטים שכבר קיימים.',
     importInvalid: 'הקובץ הזה אינו גיבוי תסריטים של Promptly.',
     importTooLarge: 'הקובץ הזה גדול מדי בשביל גיבוי תסריטים של Promptly.',
     purchaseId: 'מזהה רכישה אנונימי',

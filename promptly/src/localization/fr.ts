@@ -652,6 +652,7 @@ export const fr: Strings = {
     importHint: 'Ajoutez des scripts depuis un fichier de sauvegarde Promptly. Rien n’est écrasé.',
     importDone: 'Importation terminée. Scripts : {scripts} · Dossiers : {folders}',
     importNothing: 'Tout le contenu de ce fichier est déjà dans Promptly.',
+    importVersionsOnly: 'Importation terminée. 1 version enregistrée ajoutée à un script que vous aviez déjà.||Importation terminée. {n} versions enregistrées ajoutées à des scripts que vous aviez déjà.',
     importInvalid: 'Ce fichier n’est pas une sauvegarde de scripts Promptly.',
     importTooLarge: 'Ce fichier est trop volumineux pour être une sauvegarde de scripts Promptly.',
     purchaseId: 'Identifiant d’achat anonyme',
