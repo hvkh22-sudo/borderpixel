@@ -680,7 +680,7 @@ export default function Editor() {
         title={
           folderSheet === "new"
             ? t("folders.newFolder")
-            : t("folders.moveTitle", { title: title || t("common.untitled") })
+            : t("folders.moveTitle", { title: title || deriveTitle(body, t("common.untitled")) })
         }
       >
         {folderSheet === "new" ? (

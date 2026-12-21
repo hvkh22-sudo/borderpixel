@@ -35,6 +35,8 @@ describe('speechLocaleOptions', () => {
     expect(canonicalSpeechLocale('zh-Hans')).toBe('zh-CN');
     expect(canonicalSpeechLocale('zh-Hant')).toBe('zh-TW');
     expect(canonicalSpeechLocale('sr-Latn-RS')).toBe('sr-RS');
+    expect(canonicalSpeechLocale('zh-Hans-CN-u-ca-chinese')).toBe('zh-CN');
+    expect(canonicalSpeechLocale('zh-Hant-u-ca-chinese')).toBe('zh-TW');
     expect(canonicalSpeechLocale('es-419')).toBe('es-419');
     expect(canonicalSpeechLocale('he-IL')).toBe('he-IL');
   });

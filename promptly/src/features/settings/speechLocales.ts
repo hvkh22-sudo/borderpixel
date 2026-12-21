@@ -26,7 +26,9 @@ export function canonicalSpeechLocale(tag: string): string {
   const code = lang.toLowerCase() === 'iw' ? 'he' : lang.toLowerCase();
   const first = rest[0] ?? '';
   const script = /^[a-z]{4}$/i.test(first) ? first.toUpperCase() : '';
-  const subtags = script ? rest.slice(1).filter((p) => /^([a-z]{2}|\d{3})$/i.test(p)) : rest;
+  // After a script only the subtag right behind it can be a region; extensions ("-u-ca-chinese") are dropped.
+  const next = rest[1] ?? '';
+  const subtags = script ? (/^([a-z]{2}|\d{3})$/i.test(next) ? [next] : []) : rest;
   const fallback = (code === 'zh' && SCRIPT_REGION[script]) || DEFAULT_REGION[code];
   const region = subtags.length ? subtags.map((p) => p.toUpperCase()) : fallback ? [fallback] : [];
   return [code, ...region].join('-');
