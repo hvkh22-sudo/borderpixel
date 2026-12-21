@@ -1084,7 +1084,8 @@ export function countMatches(cues: Cue[], find: string): number {
 
 /**
  * Replace every match of `find` (plain text, any case) with `replacement` (inserted literally).
- * Changed cues lose their word timing and have their spaces collapsed; a cue the replacement makes
+ * Changed cues lose their word timing and have their breaking spaces collapsed (no-break and
+ * ideographic spaces are kept, as on save: 'prêts\u00A0?' must not wrap the '?' alone); a cue the replacement makes
  * longer than two lines is split (capCueLines) within its own span. Unchanged cues are kept as is.
  */
 export function replaceInCues(cues: Cue[], find: string, replacement: string): { cues: Cue[]; count: number } {
@@ -1102,7 +1103,7 @@ export function replaceInCues(cues: Cue[], find: string, replacement: string): {
     count += hits;
     changed.add(c.id);
     const { words: _w, ...rest } = c;
-    return { ...rest, text: text.replace(/\s+/g, ' ').trim() };
+    return { ...rest, text: text.replace(SAVED_SPACE_RUN, ' ').trim() };
   });
   if (count === 0) return { cues, count: 0 };
   return { cues: capCueLines(out, changed), count };

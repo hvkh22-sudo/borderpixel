@@ -180,6 +180,17 @@ describe('find and replace', () => {
     expect(replaceInCues(rtl, 'بالعالم', 'يا عالم').cues[1]!.text).toBe('مرحبا يا عالم');
   });
 
+  // Bug hunt: the replace collapsed every whitespace run, no-break spaces included, so French
+  // 'prêts\u00A0?' became 'prêts ?' and the '?' could wrap onto a line of its own.
+  it('keeps no-break and ideographic spaces in the cues it changes, collapsing only breaking spaces', () => {
+    const fr = [cue('a', 0, 2000, 'Alors, vous êtes  tous prêts\u00A0?'), cue('b', 2000, 4000, 'dit-il\u202F: \u00AB\u202Fon y va\u202F\u00BB'), cue('c', 4000, 5000, 'vous\u3000aussi')];
+    const { cues: out } = replaceInCues(fr, 'vous êtes', 'êtes-vous');
+    expect(out[0]!.text).toBe('Alors, êtes-vous tous prêts\u00A0?');
+    expect(wrapCueLines(out[0]!.text)).toEqual(['Alors, êtes-vous tous', 'prêts\u00A0?']);
+    expect(replaceInCues(fr, 'on y va', 'allons-y').cues[1]!.text).toBe('dit-il\u202F: \u00AB\u202Fallons-y\u202F\u00BB');
+    expect(replaceInCues(fr, 'aussi', 'encore').cues[2]!.text).toBe('vous\u3000encore');
+  });
+
   it('splits a caption that the replacement makes longer than two lines, keeping its span', () => {
     const short = [cue('a', 0, 4000, 'say QQ now'), cue('b', 4000, 5000, 'next')];
     const { cues: out } = replaceInCues(short, 'QQ', 'something much longer than one caption line can hold for sure');

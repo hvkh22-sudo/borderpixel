@@ -1220,6 +1220,26 @@ describe('Captions editor: editing tools (B115)', () => {
     await fireEvent.press(undo());
     expect(screen.getByDisplayValue('Promptly is great')).toBeTruthy();
     expect(screen.getByDisplayValue('use promptly daily')).toBeTruthy();
+    // Bug hunt: 'Replaced 2' outlived the Undo while both matches were back and Replace all was enabled.
+    expect(screen.queryByText('Replaced 2')).toBeNull();
+    expect(screen.getByText('2 matches')).toBeTruthy();
+    expect(screen.getByLabelText('Replace all').props.accessibilityState).toMatchObject({ disabled: false });
+  });
+
+  it('shows the replaced count only until the captions change again', async () => {
+    await openSaved([
+      { id: 'c1', startMs: 0, endMs: 1000, text: 'Promptly is great' },
+      { id: 'c2', startMs: 1000, endMs: 2000, text: 'use promptly daily' },
+    ]);
+    await fireEvent.press(screen.getByLabelText('Find and replace'));
+    await fireEvent.changeText(screen.getByLabelText('Find'), 'promptly');
+    await fireEvent.changeText(screen.getByLabelText('Replace with'), 'Cue');
+    await fireEvent.press(screen.getByLabelText('Replace all'));
+    expect(screen.getByText('Replaced 2')).toBeTruthy();
+    // A later edit brings a match back: the status counts it.
+    await fireEvent.changeText(screen.getByDisplayValue('use Cue daily'), 'use promptly daily');
+    expect(screen.queryByText('Replaced 2')).toBeNull();
+    expect(screen.getByText('1 match')).toBeTruthy();
   });
 
   // Bug hunt: clearing every caption's text (instead of the trash icon) saved cues with text '',

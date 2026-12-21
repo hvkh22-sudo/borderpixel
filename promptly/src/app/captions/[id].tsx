@@ -167,7 +167,11 @@ export default function CaptionsEditor() {
   const [findOpen, setFindOpen] = useState(false);
   const [findText, setFindText] = useState('');
   const [replaceText, setReplaceText] = useState('');
-  const [replacedCount, setReplacedCount] = useState<number | null>(null);
+  /**
+   * The last Replace all's count and the cues it produced: shown only while those cues are on screen,
+   * so Undo, a later edit or a new Generate brings back the live match count.
+   */
+  const [replaced, setReplaced] = useState<{ n: number; cues: Cue[] } | null>(null);
   const [phase, setPhase] = useState<Phase>('idle');
   const [errorKey, setErrorKey] = useState<string | null>(null);
   // Back from Settings with another speech language: the language error no longer applies, so the
@@ -409,10 +413,12 @@ export default function CaptionsEditor() {
   };
   const matchCount = useMemo(() => countMatches(cues, findText), [cues, findText]);
   const replaceAll = () => {
-    setReplacedCount(matchCount);
     forgetCursors();
-    editCues((c) => replaceInCues(c, findText, replaceText).cues);
+    const out = replaceInCues(cues, findText, replaceText);
+    setReplaced({ n: out.count, cues: out.cues });
+    editCues(() => out.cues);
   };
+  const replacedCount = replaced && replaced.cues === cues ? replaced.n : null;
   const findStatus = replacedCount !== null ? t('captions.replaced', { n: replacedCount }) : t('captions.matches', { n: matchCount });
   useAnnounce(replacedCount !== null ? findStatus : null);
   const shiftMs = history.present.shiftMs;
@@ -639,7 +645,7 @@ export default function CaptionsEditor() {
                 value={findText}
                 onChangeText={(v) => {
                   setFindText(v);
-                  setReplacedCount(null);
+                  setReplaced(null);
                 }}
                 placeholder={t('captions.find')}
                 placeholderTextColor={colors.textMuted}
@@ -654,7 +660,7 @@ export default function CaptionsEditor() {
                 value={replaceText}
                 onChangeText={(v) => {
                   setReplaceText(v);
-                  setReplacedCount(null);
+                  setReplaced(null);
                 }}
                 placeholder={t('captions.replaceWith')}
                 placeholderTextColor={colors.textMuted}
