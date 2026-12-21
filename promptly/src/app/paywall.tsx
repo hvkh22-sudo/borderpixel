@@ -21,6 +21,7 @@ import { fetchPackages, purchase, restore, type PaywallPackages } from '../servi
 import { useAccess } from '../state/access';
 import { useTheme } from '../theme/ThemeProvider';
 import { radius, readable, spacing } from '../theme/tokens';
+import { recognizerSettled, useRecheckUntil } from '../hooks/useRecheckUntil';
 
 type PlanKey = 'monthly' | 'annual' | 'lifetime';
 
@@ -35,7 +36,11 @@ const isKnownTrigger = (v: string | undefined): v is (typeof KNOWN_TRIGGERS)[num
 const INLINE_PURCHASE_FONT_SCALE = 1.3;
 const INLINE_PURCHASE_MAX_HEIGHT = 500;
 
+/** Re-read while the screen is open: the recognizer can report unavailable for a while (useRecheckUntil). */
+const voiceFollowSettled = () => recognizerSettled(support.voiceFollow());
+
 export default function Paywall() {
+  useRecheckUntil(voiceFollowSettled);
   const { trigger } = useLocalSearchParams<{ trigger?: string }>();
   const { colors } = useTheme();
   const { fontScale, height } = useWindowDimensions();

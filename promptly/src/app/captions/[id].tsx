@@ -61,6 +61,7 @@ import { useSettings } from '../../state/settings';
 import type { Recording } from '../../storage/repositories';
 import { useTheme } from '../../theme/ThemeProvider';
 import { MAX_FONT_SCALE, radius, readable, spacing, touchTarget } from '../../theme/tokens';
+import { recognizerSettled, useRecheckUntil } from '../../hooks/useRecheckUntil';
 
 type Phase = 'idle' | 'working' | 'ready' | 'error';
 
@@ -78,7 +79,11 @@ function formatSeconds(ms: number): string {
   return formatDecimal(Math.abs(ms) / 1000, { min: 1, max: 2 });
 }
 
+/** Re-read while the screen is open: the recognizer can report unavailable for a while (useRecheckUntil). */
+const captionsSettled = () => recognizerSettled(support.captions());
+
 export default function CaptionsEditor() {
+  useRecheckUntil(captionsSettled);
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors } = useTheme();
   const speechLocale = useSettings((s) => s.speechLocale);

@@ -12,6 +12,7 @@ import { support } from '../services/deviceSupport';
 import { useSettings } from '../state/settings';
 import { useTheme } from '../theme/ThemeProvider';
 import { radius, readable, spacing } from '../theme/tokens';
+import { recognizerSettled, useRecheckUntil } from '../hooks/useRecheckUntil';
 
 /**
  * The promises on the welcome screen, limited to what this build and device do: Voice Follow and
@@ -28,8 +29,12 @@ function welcomeCopy() {
   return { points, subtitle };
 }
 
+/** Re-read while the screen is open: the recognizer can report unavailable for a while (useRecheckUntil). */
+const recognizerFeaturesSettled = () => recognizerSettled(support.captions()) && recognizerSettled(support.voiceFollow());
+
 /** One screen, no account, no paywall: get the user to their first take. */
 export default function Onboarding() {
+  useRecheckUntil(recognizerFeaturesSettled);
   const { colors } = useTheme();
   const { points, subtitle } = welcomeCopy();
   const finish = () => {

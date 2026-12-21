@@ -30,8 +30,13 @@ import { useAccess } from "../../state/access";
 import { useFirstRun } from "../../state/firstRun";
 import { useSettings } from "../../state/settings";
 import { radius, spacing } from "../../theme/tokens";
+import { recognizerSettled, useRecheckUntil } from "../../hooks/useRecheckUntil";
+
+/** Re-read while the screen is open: the recognizer can report unavailable for a while (useRecheckUntil). */
+const captionsSettled = () => recognizerSettled(support.captions());
 
 export default function Take() {
+  useRecheckUntil(captionsSettled);
   const { id, audioIssue, notice } = useLocalSearchParams<{
     id: string;
     audioIssue?: string;

@@ -1,6 +1,6 @@
 /* B33: Settings › Subscription offers Restore without opening the paywall, and free users see how many
  * free Voice Follow takes are left. B35: a failed restore reaches the local diagnostics log. */
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { renderScreen } from './testUtils';
 import { FREE_ACCESS } from '../../features/monetization/entitlements';
@@ -137,5 +137,24 @@ describe('Subscription screen', () => {
     mockAiOn = true;
     await renderScreen(<Subscription />);
     expect(screen.getByTestId('subscription-upgrade')).toBeTruthy();
+  });
+
+  it('shows Upgrade and the free-take count once the recognizer comes back, without reopening', async () => {
+    // iOS reports the recognizer unavailable for a while after a language change (CI: Hebrew 06 on 070d8a6).
+    jest.useFakeTimers();
+    try {
+      mockVoiceFollowOk = false;
+      await renderScreen(<Subscription />);
+      expect(screen.queryByTestId('subscription-upgrade')).toBeNull();
+      expect(screen.queryByTestId('subscription-free-takes')).toBeNull();
+      mockVoiceFollowOk = true;
+      await act(async () => {
+        jest.advanceTimersByTime(3000);
+      });
+      expect(screen.getByTestId('subscription-upgrade')).toBeTruthy();
+      expect(screen.getByTestId('subscription-free-takes')).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

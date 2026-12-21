@@ -37,6 +37,7 @@ import { useSettings } from "../../state/settings";
 import type { Recording } from "../../storage/repositories";
 import { useTheme } from "../../theme/ThemeProvider";
 import { spacing } from "../../theme/tokens";
+import { recognizerSettled, useRecheckUntil } from "../../hooks/useRecheckUntil";
 
 type Status =
   | { kind: "idle" }
@@ -44,7 +45,11 @@ type Status =
   | { kind: "done"; message: string }
   | { kind: "error"; message: string };
 
+/** Re-read while the screen is open: the recognizer can report unavailable for a while (useRecheckUntil). */
+const voiceFollowSettled = () => recognizerSettled(support.voiceFollow());
+
 export default function ExportScreen() {
+  useRecheckUntil(voiceFollowSettled);
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors } = useTheme();
   // undefined while loading, null when the take does not exist (deleted, or a stale link).

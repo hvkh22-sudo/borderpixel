@@ -15,9 +15,14 @@ import { logDiagnostic } from '../../services/diagnosticsLog';
 import { openManageSubscriptions, restore } from '../../services/purchases';
 import { useAccess } from '../../state/access';
 import { useTheme } from '../../theme/ThemeProvider';
+import { recognizerSettled, useRecheckUntil } from '../../hooks/useRecheckUntil';
+
+/** Re-read while the screen is open: the recognizer can report unavailable for a while (useRecheckUntil). */
+const voiceFollowSettled = () => recognizerSettled(support.voiceFollow());
 
 export default function Subscription() {
   const { colors } = useTheme();
+  useRecheckUntil(voiceFollowSettled);
   const access = useAccess((s) => s.access);
   const used = useAccess((s) => s.usage.voiceFollowSessionsUsed);
   const loaded = useAccess((s) => s.loaded);

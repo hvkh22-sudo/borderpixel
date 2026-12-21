@@ -44,6 +44,7 @@ import { useLearnedWpm, useSpeakingRate } from '../../state/speakingRate';
 import type { Script } from '../../storage/repositories';
 import { useTheme } from '../../theme/ThemeProvider';
 import { radius, spacing, touchTarget } from '../../theme/tokens';
+import { recognizerSettled, useRecheckUntil } from '../../hooks/useRecheckUntil';
 
 const MIC_KIND_LABEL: Record<MicInputKind, TKey> = {
   builtIn: 'micCheck.kindBuiltIn',
@@ -53,7 +54,11 @@ const MIC_KIND_LABEL: Record<MicInputKind, TKey> = {
   other: 'micCheck.kindOther',
 };
 
+/** Re-read while the screen is open: the recognizer can report unavailable for a while (useRecheckUntil). */
+const voiceFollowSettled = () => recognizerSettled(support.voiceFollow());
+
 export default function Prepare() {
+  useRecheckUntil(voiceFollowSettled);
   const { id } = useLocalSearchParams<{ id: string }>();
   const [script, setScript] = useState<Script | null>(null);
   const prompter = useSettings((s) => s.prompter);
