@@ -4,6 +4,7 @@ import {
   adoptRecording,
   availableBytes,
   cleanExports,
+  cleanScratch,
   deleteRecordingFile,
   fileSizeAt,
   fileTimeMs,
@@ -248,6 +249,67 @@ test('a backup shared in this session is kept: its share sheet may still be read
   mockMtime.set(exp + 'promptly-scripts-2026-12-14.json', Date.now());
   cleanExports(DAY);
   expect(mockFs.has(exp + 'promptly-scripts-2026-12-14.json')).toBe(true);
+});
+
+const scr = 'file:///cache/scratch/';
+const MIN = 60_000;
+
+test('cleanScratch removes partial mux outputs left by an earlier launch and never touches recordings', () => {
+  // App killed mid-mux in the previous session: the partial output was last written an hour ago.
+  mockFs.set(scr + 'take_1_av.mp4', 5_000);
+  mockMtime.set(scr + 'take_1_av.mp4', NOW - 60 * MIN);
+  // Recordings, their WAVs and timing file stay, however old (Restore sound needs them).
+  for (const n of ['take_1.mp4', 'take_1_audio_0.wav', 'take_1_audio.json']) {
+    mockFs.set(dir + n, 100);
+    mockMtime.set(dir + n, 0);
+  }
+  // Exports are cleanExports' business.
+  mockFs.set(exp + 'old.mp4', 10);
+  mockMtime.set(exp + 'old.mp4', 0);
+  cleanScratch(10 * MIN, () => false, NOW, NOW - 30_000);
+  expect([...mockFs.keys()].sort()).toEqual(
+    [exp + 'old.mp4', dir + 'take_1.mp4', dir + 'take_1_audio.json', dir + 'take_1_audio_0.wav'].sort(),
+  );
+});
+
+test('cleanScratch keeps what this session may still be writing or moving', () => {
+  const sessionStart = NOW - 30 * MIN;
+  // Written in this session (a mux running now, or done and about to be moved into place).
+  mockFs.set(scr + 'take_2_av.mp4', 10);
+  mockMtime.set(scr + 'take_2_av.mp4', NOW - 20 * MIN);
+  cleanScratch(10 * MIN, () => false, NOW, sessionStart);
+  expect(mockFs.has(scr + 'take_2_av.mp4')).toBe(true);
+  // Before this session but only just (a clock set back could make a new file look older than the launch).
+  mockFs.set(scr + 'take_3_av.mp4', 10);
+  mockMtime.set(scr + 'take_3_av.mp4', NOW - 2 * MIN);
+  cleanScratch(10 * MIN, () => false, NOW, NOW - MIN);
+  expect(mockFs.has(scr + 'take_3_av.mp4')).toBe(true);
+  // A file with no readable time is kept: its age is unknown.
+  mockFs.set(scr + 'no-mtime_av.mp4', 10);
+  // An old file of a take being recorded or finalized right now is kept too.
+  mockFs.set(scr + 'take_4_av.mp4', 10);
+  mockMtime.set(scr + 'take_4_av.mp4', NOW - DAY);
+  // A launch starting now: take_2 (20 minutes old) is from an earlier session and goes; take_3 is too recent.
+  cleanScratch(10 * MIN, (name) => name.startsWith('take_4'), NOW, NOW);
+  expect([...mockFs.keys()].sort()).toEqual([scr + 'no-mtime_av.mp4', scr + 'take_3_av.mp4', scr + 'take_4_av.mp4']);
+});
+
+test('cleanScratch goes on past a file it cannot read or delete', () => {
+  for (const n of ['a_av.mp4', 'b_av.mp4', 'c_av.mp4']) {
+    mockFs.set(scr + n, 10);
+    mockMtime.set(scr + n, NOW - DAY);
+  }
+  mockInfoThrows.add(scr + 'a_av.mp4');
+  mockDeleteThrows.add(scr + 'b_av.mp4');
+  expect(() => cleanScratch(10 * MIN, () => false, NOW, NOW)).not.toThrow();
+  expect([...mockFs.keys()].sort()).toEqual([scr + 'a_av.mp4', scr + 'b_av.mp4']);
+});
+
+test('cleanScratch with the defaults keeps a file written in this session', () => {
+  mockFs.set(scr + 'take_5_av.mp4', 10);
+  mockMtime.set(scr + 'take_5_av.mp4', Date.now());
+  cleanScratch(0);
+  expect(mockFs.has(scr + 'take_5_av.mp4')).toBe(true);
 });
 
 test('adoptRecording moves a finished take into the recordings folder', async () => {

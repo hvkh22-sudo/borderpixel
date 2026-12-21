@@ -65,9 +65,13 @@ export function fileSizeAt(path: string): number {
  * by orphan recovery; moved into place only once complete.
  */
 export function scratchFile(fileName: string): File {
-  const dir = new Directory(Paths.cache, 'scratch');
+  const dir = scratchDir();
   if (!dir.exists) dir.create({ intermediates: true });
   return new File(dir, fileName);
+}
+
+function scratchDir(): Directory {
+  return new Directory(Paths.cache, 'scratch');
 }
 
 /** VisionCamera wants a plain filesystem path, not a file:// URI. */
@@ -215,7 +219,7 @@ export function fileTimeMs(uri: string): number | null {
  */
 export function wipeLocalFiles(): number {
   let failed = 0;
-  const dirs = [recordingsDir(), exportsDir(), new Directory(Paths.cache, 'scratch'), new Directory(Paths.cache, 'DocumentPicker')];
+  const dirs = [recordingsDir(), exportsDir(), scratchDir(), new Directory(Paths.cache, 'DocumentPicker')];
   for (const dir of dirs) {
     if (!dir.exists) continue;
     for (const entry of dir.list()) {
@@ -256,6 +260,35 @@ export function cleanExports(olderThanMs: number, now = Date.now(), sessionStart
       const mod = entry.info().modificationTime ?? now;
       const stale = now - mod > olderThanMs || (SCRIPTS_BACKUP_NAME.test(entry.name) && mod < sessionStart);
       if (stale) entry.delete();
+    } catch {
+      // Left for the next launch.
+    }
+  }
+}
+
+/**
+ * Launch clean-up of scratch (muxed outputs before they are moved into place): a partial output left
+ * by an app killed mid-mux is never needed, as its take keeps the video-only original and the WAVs
+ * (in the recordings directory, which this never touches). Only files last written before this
+ * session started and older than `olderThanMs` go: a mux or Restore sound running now writes its
+ * output after the session started, and the age guards against a changed clock. Files of a take
+ * `isActive` reports as being recorded or finalized are kept, as are files with no readable time.
+ * Best effort per file: an unreadable or locked one is left for the next launch.
+ */
+export function cleanScratch(
+  olderThanMs: number,
+  isActive: (name: string) => boolean = () => false,
+  now = Date.now(),
+  sessionStart = SESSION_START,
+): void {
+  const dir = scratchDir();
+  if (!dir.exists) return;
+  for (const entry of dir.list()) {
+    if (!(entry instanceof File) || isActive(entry.name)) continue;
+    try {
+      const mod = entry.info().modificationTime;
+      if (typeof mod !== 'number' || !(mod > 0)) continue;
+      if (mod < sessionStart && now - mod > olderThanMs) entry.delete();
     } catch {
       // Left for the next launch.
     }

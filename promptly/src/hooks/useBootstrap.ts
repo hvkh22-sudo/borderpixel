@@ -14,7 +14,7 @@ import { AppState, Platform } from 'react-native';
 import { deriveAccess, FREE_ACCESS } from '../features/monetization/entitlements';
 import { loadFirstRun } from '../features/onboarding/firstRun';
 import { canonicalSpeechLocale } from '../features/settings/speechLocales';
-import { recoverOrphanRecordings } from '../features/recording/orphanRecovery';
+import { isRecordingActive, recoverOrphanRecordings } from '../features/recording/orphanRecovery';
 import { preferredUiLanguage, setLanguage } from '../localization/i18n';
 import { syncLayoutDirection } from '../localization/layoutDirection';
 import { setAnalyticsEnabled, setAnalyticsSink, track } from '../services/analytics';
@@ -22,7 +22,7 @@ import { installAnalyticsTransport } from '../services/analyticsTransport';
 import { getRepositories } from '../services/db';
 import { diagnosticsLog, logDiagnostic } from '../services/diagnosticsLog';
 import { OVERRIDES_KEY, useDiagnosticsOverrides } from '../services/diagnosticsOverrides';
-import { cleanExports, fileTimeMs, findOrphanRecordings } from '../services/files';
+import { cleanExports, cleanScratch, fileTimeMs, findOrphanRecordings } from '../services/files';
 import { PromptlyMedia } from '../services/nativeMedia';
 import { fetchCustomerInfo, subscribeCustomerInfo } from '../services/purchases';
 import { useAccess } from '../state/access';
@@ -180,6 +180,14 @@ export function useBootstrap(): { ready: boolean; recovered: number } {
         } catch (e) {
           if (__DEV__) console.warn('export cleanup failed', e);
           logDiagnostic('storage', 'export_cleanup_failed', e);
+        }
+        // Partial mux outputs left by an app killed mid-mux (the take keeps its original and WAVs in
+        // the recordings directory). Files a mux or Restore sound of this session writes are kept.
+        try {
+          cleanScratch(10 * 60 * 1000, isRecordingActive);
+        } catch (e) {
+          if (__DEV__) console.warn('scratch cleanup failed', e);
+          logDiagnostic('storage', 'scratch_cleanup_failed', e);
         }
       }
 

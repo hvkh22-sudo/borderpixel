@@ -5,6 +5,7 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react-native
 import { AppState, Platform } from 'react-native';
 
 import { FREE_ACCESS, PRODUCT_IDS, type CustomerInfoLike } from '../../features/monetization/entitlements';
+import { isRecordingActive } from '../../features/recording/orphanRecovery';
 import { currentLanguage, setLanguage } from '../../localization/i18n';
 import { useAccess } from '../../state/access';
 import { useSession } from '../../state/session';
@@ -28,6 +29,7 @@ const mockState: {
   orphans: { name: string; uri: string }[];
   findOrphans: () => { name: string; uri: string }[];
   cleanExports: jest.Mock;
+  cleanScratch: jest.Mock;
   logged: [string, string, unknown][];
   subscribe: (cb: (info: CustomerInfoLike) => void) => () => void;
   videoInfo: ((uri: string) => Promise<{ durationMs: number; width: number; height: number }>) | null;
@@ -39,6 +41,7 @@ const mockState: {
   orphans: [],
   findOrphans: () => mockState.orphans,
   cleanExports: jest.fn(),
+  cleanScratch: jest.fn(),
   logged: [],
   subscribe: (cb) => {
     mockState.listener = cb;
@@ -60,6 +63,7 @@ jest.mock('../../services/purchases', () => ({
 jest.mock('../../services/files', () => ({
   findOrphanRecordings: () => mockState.findOrphans(),
   cleanExports: (...args: unknown[]) => mockState.cleanExports(...args),
+  cleanScratch: (...args: unknown[]) => mockState.cleanScratch(...args),
 }));
 jest.mock('../../services/nativeMedia', () => ({
   PromptlyMedia: {
@@ -118,6 +122,7 @@ beforeEach(() => {
   mockState.orphans = [];
   mockState.findOrphans = () => mockState.orphans;
   mockState.cleanExports = jest.fn();
+  mockState.cleanScratch = jest.fn();
   mockState.logged = [];
   mockState.subscribe = (cb) => {
     mockState.listener = cb;
@@ -301,6 +306,22 @@ describe('useBootstrap', () => {
     await renderHook(() => useBootstrap());
     await waitFor(() => expect(mockState.logged).toContainEqual(['storage', 'export_cleanup_failed', err]));
     expect(mockState.cleanExports).toHaveBeenCalledWith(24 * 60 * 60 * 1000);
+  });
+
+  // A partial mux output left by an app killed mid-mux would otherwise stay in the cache for good.
+  it('cleans stale scratch files at launch, keeping those of a take in progress', async () => {
+    await renderHook(() => useBootstrap());
+    await waitFor(() => expect(mockState.cleanScratch).toHaveBeenCalledWith(10 * 60 * 1000, isRecordingActive));
+  });
+
+  it('logs a scratch clean-up that throws and still cleans exports', async () => {
+    const err = new Error('EACCES');
+    mockState.cleanScratch = jest.fn(() => {
+      throw err;
+    });
+    await renderHook(() => useBootstrap());
+    await waitFor(() => expect(mockState.logged).toContainEqual(['storage', 'scratch_cleanup_failed', err]));
+    expect(mockState.cleanExports).toHaveBeenCalled();
   });
 
   it('logs nothing when every start-up step succeeds', async () => {
