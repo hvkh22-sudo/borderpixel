@@ -3,7 +3,7 @@
  */
 /* Library search with the keyboard up, and the bottom safe area on Home, Takes and the Library.
  * With the search field focused, the first tap on a result (or its "...") only dismissed the keyboard,
- * and the last results stayed under the keyboard (iOS, Android 15+ edge-to-edge). On edge-to-edge
+ * and the last results stayed under the keyboard (iOS, and Android 11+ where the edge-to-edge window is not resized). On edge-to-edge
  * Android with 3-button navigation (iPhone: home indicator), the last rows of Home and Takes and the
  * Library's Undo button sat under the navigation bar. */
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
@@ -106,8 +106,8 @@ describe('Library', () => {
     expect(paddingBottom('library-list')).toBe(base);
   });
 
-  it('adds the keyboard on edge-to-edge Android 15+, where the window no longer resizes', async () => {
-    setPlatform('android', 35);
+  it.each([34, 35])('adds the keyboard on edge-to-edge Android (API %i), where the window no longer resizes', async (api) => {
+    setPlatform('android', api);
     await mockRepos.scripts.create({ title: 'Hook ideas', body: 'stop scrolling now' });
     await renderWithInsets(<Library />);
     await screen.findByTestId('library-script-item');
@@ -116,8 +116,8 @@ describe('Library', () => {
     expect(paddingBottom('library-list')).toBe(120 + 300 + BOTTOM);
   });
 
-  it('does not add the keyboard on Android 14 and below, where the window resizes itself', async () => {
-    setPlatform('android', 34);
+  it('does not add the keyboard on Android 10 and below (API 29), where the window resizes itself', async () => {
+    setPlatform('android', 29);
     await mockRepos.scripts.create({ title: 'Hook ideas', body: 'stop scrolling now' });
     await renderWithInsets(<Library />);
     await screen.findByTestId('library-script-item');

@@ -692,7 +692,8 @@ export default function CaptionsEditor() {
   return (
     // Like Screen: the bottom inset keeps the footer off the home indicator / Android navigation bar
     // (edge-to-edge), and the list plus the pinned footer avoid the keyboard together, so the footer
-    // rides on top of it and the cue being edited (even the last one) can scroll above it.
+    // rides on top of it and the cue being edited (even the last one) can scroll above it. 'padding' on
+    // iOS and edge-to-edge Android 11+, where the window is not resized (see keyboardAvoidBehavior).
     <SafeAreaView edges={['bottom', 'left', 'right']} style={[styles.flex, { backgroundColor: colors.background }]}>
       <KeyboardAvoidingView
         testID="captions-keyboard"

@@ -1,7 +1,8 @@
-/* Sheets and keyboard screens lift their content above the soft keyboard on iOS and on Android 15+.
-   Android 15+ windows are edge-to-edge (Expo SDK 58, targetSdk 36), so SOFT_INPUT_ADJUST_RESIZE no longer
-   shrinks the window: without behavior="padding" the inputs and bottom buttons end up under the keyboard.
-   Android 14 and below still resize the window, so padding there would lift the content twice. */
+/* Sheets and keyboard screens lift their content above the soft keyboard on iOS and on Android 11+.
+   The app window is edge-to-edge on every Android version (Expo SDK 58 forces edgeToEdgeEnabled=true, and
+   React Native then calls enableEdgeToEdge()), and from Android 11 (API 30) SOFT_INPUT_ADJUST_RESIZE no
+   longer shrinks such a window: without behavior="padding" the inputs and bottom buttons end up under the
+   keyboard. Android 10 and below keep the legacy resize, so padding there would lift the content twice. */
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { Keyboard, Platform, StyleSheet, Text } from 'react-native';
 
@@ -60,6 +61,8 @@ async function showKeyboard(childId: string) {
 }
 
 describe.each([
+  ['android 11', 'android', 30],
+  ['android 14', 'android', 34],
   ['android 15', 'android', 35],
   ['android 16', 'android', 36],
   ['ios', 'ios', '18.0'],
@@ -85,8 +88,8 @@ describe.each([
   });
 });
 
-describe('on android 14 and below', () => {
-  beforeEach(() => setOS('android', 34));
+describe('on android 10 and below', () => {
+  beforeEach(() => setOS('android', 29));
 
   it('leaves the resize to the OS in sheets and keyboard screens', async () => {
     await renderScreen(

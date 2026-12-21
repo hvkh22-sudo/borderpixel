@@ -17,17 +17,19 @@ describe('keyboardAvoidBehavior', () => {
     expect(keyboardAvoidBehavior()).toBe('padding');
   });
 
-  it('pads on edge-to-edge Android (API 35 and later)', () => {
-    set('android', 35);
-    expect(keyboardAvoidBehavior()).toBe('padding');
-    set('android', 36);
-    expect(keyboardAvoidBehavior()).toBe('padding');
+  // Edge-to-edge is always on in this app (Expo SDK 58 forces edgeToEdgeEnabled=true), and from
+  // Android 11 (API 30) an edge-to-edge window is no longer resized under adjustResize.
+  it('pads on Android 11 and later (API 30+), where the edge-to-edge window is not resized', () => {
+    for (const version of [30, 33, 34, 35, 36]) {
+      set('android', version);
+      expect(keyboardAvoidBehavior()).toBe('padding');
+    }
   });
 
-  it('leaves the resize to the OS on Android 14 and below', () => {
-    set('android', 34);
-    expect(keyboardAvoidBehavior()).toBeUndefined();
+  it('leaves the resize to the OS on Android 10 and below (API 29-)', () => {
     set('android', 29);
+    expect(keyboardAvoidBehavior()).toBeUndefined();
+    set('android', 24);
     expect(keyboardAvoidBehavior()).toBeUndefined();
   });
 });

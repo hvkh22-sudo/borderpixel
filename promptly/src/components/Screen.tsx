@@ -44,7 +44,7 @@ export function Screen({ children, scroll = true, edges = ['bottom'], footer, co
   return (
     <SafeAreaView edges={edges} style={[styles.flex, { backgroundColor: colors.background }]}>
       {keyboard ? (
-        // See keyboardAvoidBehavior: on edge-to-edge Android (15+) adjustResize no longer shrinks the window.
+        // See keyboardAvoidBehavior: on edge-to-edge Android 11+ adjustResize no longer shrinks the window.
         <KeyboardAvoidingView style={styles.flex} behavior={keyboardAvoidBehavior()} keyboardVerticalOffset={headerHeight}>
           {inner}
         </KeyboardAvoidingView>

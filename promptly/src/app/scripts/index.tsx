@@ -126,8 +126,8 @@ export default function Library() {
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const paceWpm = useDurationWpm();
   const insets = useSafeAreaInsets();
-  // The keyboard covers the list's bottom wherever the window is not resized for it (see
-  // keyboardAvoidBehavior); elsewhere the OS already shrinks the window.
+  // The keyboard covers the list's bottom wherever the window is not resized for it (iOS and
+  // edge-to-edge Android 11+, see keyboardAvoidBehavior); on Android 10 and below the OS shrinks the window.
   const keyboardHeight = useKeyboardHeight();
   const keyboardCover = keyboardAvoidBehavior() === 'padding' ? keyboardHeight : 0;
   // iOS reports the keyboard's full height, which already covers the home indicator. Android's

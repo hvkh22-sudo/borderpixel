@@ -35,7 +35,7 @@ export function Sheet({ visible, onClose, title, children }: Props) {
   };
   return (
     <Modal visible={visible} transparent animationType={reducedMotion ? 'fade' : 'slide'} onRequestClose={onClose} onShow={focusTitle} statusBarTranslucent>
-      {/* See keyboardAvoidBehavior: 'padding' on iOS and on edge-to-edge Android (15+), where the
+      {/* See keyboardAvoidBehavior: 'padding' on iOS and on edge-to-edge Android 11+, where the
           OS no longer resizes this Modal's window for the keyboard. */}
       <KeyboardAvoidingView style={styles.flex} behavior={keyboardAvoidBehavior()}>
         {/* Tap-outside-to-close for touch users only: every sheet has its own Cancel/Done control,
