@@ -14,7 +14,7 @@ import {
 import { LlmError, type LlmUsage } from './llm';
 import { SYSTEM_PROMPT, buildUserPrompt } from './prompts';
 import type { QuotaStore } from './quota';
-import type { Entitlement, LlmClient, StudioResponse } from './types';
+import type { Entitlement, LlmClient, LlmResult, StudioResponse } from './types';
 import { LIMITS, isValidAppUserId, parseStudioRequest } from './validate';
 
 export interface HandlerConfig {
@@ -261,7 +261,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       key = q.credits.key;
       r = await deps.store.consume(scope, q.credits.key, q.credits.limit);
     }
-    return { q, chargedKey: key, allowed: r.allowed };
+    return { q, chargedKey: key, allowed: r.allowed, used: r.used };
   };
   let charge = await consumeFor(ent);
   if (!charge.allowed && deps.now() - entFetchedAt > ENTITLEMENT_RECHECK_MS) {
@@ -274,7 +274,13 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     }
   }
   if (!charge.allowed) return json(402, { error: 'quota_exceeded', remaining: 0 });
-  const { q, chargedKey } = charge;
+  const { q, chargedKey, used } = charge;
+  /**
+   * Remaining allowance from what the charge already showed, for when the store can't be read.
+   * Charged to credits: the base was exhausted, so this is exact. Charged to the base: its rest only
+   * (the credit counter is unknown), so it never reports more than the user has.
+   */
+  const knownRemaining = Math.max(0, (chargedKey === q.credits.key ? q.credits.limit : q.base.limit) - used);
 
   const { prompt, wantsAlternatives } = buildUserPrompt(parsed);
   const maxTokens = parsed.tool === 'hook' ? Math.min(HOOK_MAX_TOKENS, deps.config.maxOutputTokens) : deps.config.maxOutputTokens;
@@ -286,14 +292,25 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   const budgetKeys = [{ key: `spend:${day}`, limit: deps.config.dailyBudgetUsd * MICRO }];
   if (ent.plan === 'free') budgetKeys.unshift({ key: `spend_free:${day}`, limit: deps.config.dailyBudgetUsd * deps.config.freeBudgetShare * MICRO });
   const held: string[] = [];
-  for (const b of budgetKeys) {
-    if (!(await deps.store.reserve('global', b.key, reserved, b.limit))) {
-      for (const k of held) await deps.store.add('global', k, -reserved);
-      await deps.store.refund(scope, chargedKey);
-      deps.log({ event: 'budget_exhausted', day, plan: ent.plan });
-      return json(503, { error: 'temporarily_unavailable' });
+  /** Releases the reservations held so far and refunds the user's unit (nothing was sent to the model). */
+  const rollback = async () => {
+    for (const k of held) await deps.store.add('global', k, -reserved).catch(() => {});
+    await deps.store.refund(scope, chargedKey).catch(() => {});
+  };
+  try {
+    for (const b of budgetKeys) {
+      if (!(await deps.store.reserve('global', b.key, reserved, b.limit))) {
+        await rollback();
+        deps.log({ event: 'budget_exhausted', day, plan: ent.plan });
+        return json(503, { error: 'temporarily_unavailable' });
+      }
+      held.push(b.key);
     }
-    held.push(b.key);
+  } catch {
+    // The counter store failed after the unit was consumed: undo it rather than escape as a bare 500.
+    await rollback();
+    deps.log({ event: 'store_error', stage: 'reserve', plan: ent.plan });
+    return json(503, { error: 'temporarily_unavailable' });
   }
   /** Moves the reservation to the billed amount (worst case stays when the bill is unknown). */
   const settle = async (billedMicro: number) => {
@@ -301,16 +318,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   };
 
   const started = deps.now();
+  let out: LlmResult;
   try {
-    const out = await deps.llm.complete(SYSTEM_PROMPT, prompt, wantsAlternatives, maxTokens, req.signal);
-    await settle(costMicro(out));
-    deps.log({ event: 'studio_ok', tool: parsed.tool, plan: ent.plan, in: out.inputTokens, out: out.outputTokens, ms: deps.now() - started });
-    const response: StudioResponse = {
-      text: out.text,
-      alternatives: wantsAlternatives ? out.alternatives : undefined,
-      remaining: await remainingFor(deps.store, scope, q),
-    };
-    return json(200, response);
+    out = await deps.llm.complete(SYSTEM_PROMPT, prompt, wantsAlternatives, maxTokens, req.signal);
   } catch (e) {
     const kind = e instanceof LlmError ? e.kind : 'upstream';
     // Whatever the provider billed counts toward the daily budget. Rejected before generation
@@ -332,4 +342,25 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     if (kind === 'refused') return json(422, { error: 'refused' });
     return json(502, { error: 'upstream_error' });
   }
+  // The completion was billed and is delivered: bookkeeping failures after it must not discard it.
+  try {
+    await settle(costMicro(out));
+  } catch {
+    // The worst-case reservation stays counted (over-, never under-counts the budget).
+    deps.log({ event: 'store_error', stage: 'settle', plan: ent.plan });
+  }
+  deps.log({ event: 'studio_ok', tool: parsed.tool, plan: ent.plan, in: out.inputTokens, out: out.outputTokens, ms: deps.now() - started });
+  let remaining: number;
+  try {
+    remaining = await remainingFor(deps.store, scope, q);
+  } catch {
+    deps.log({ event: 'store_error', stage: 'remaining', plan: ent.plan });
+    remaining = knownRemaining;
+  }
+  const response: StudioResponse = {
+    text: out.text,
+    alternatives: wantsAlternatives ? out.alternatives : undefined,
+    remaining,
+  };
+  return json(200, response);
 }

@@ -301,6 +301,68 @@ describe('handler', () => {
     expect((await handle(req(IMPROVE, { 'x-app-user-id': '$RCAnonymousID:paid0123456789' }), paid.deps)).status).toBe(200);
   });
 
+  it('answers 503 JSON and refunds the unit when the budget store fails before the model call', async () => {
+    // Free plan reserves two keys (free share, then the whole budget): fail on the second, so the
+    // first reservation is held and must be released as well.
+    let llmCalls = 0;
+    const { deps, logs } = setup({
+      llm: {
+        async complete() {
+          llmCalls++;
+          return { text: 'never', inputTokens: 1, outputTokens: 1 };
+        },
+      },
+    });
+    const store = deps.store as MemoryQuotaStore;
+    const realReserve = store.reserve.bind(store);
+    store.reserve = async (scope, key, amount, limit) => {
+      if (key.startsWith('spend:')) throw new Error('durable object reset');
+      return realReserve(scope, key, amount, limit);
+    };
+    const r = await handle(req(IMPROVE), deps);
+    expect(r.status).toBe(503);
+    expect(await r.json()).toEqual({ error: 'temporarily_unavailable' });
+    expect(llmCalls).toBe(0);
+    expect(await store.get(`user:${USER}`, 'm:2026-10')).toBe(0);
+    expect(await store.get('global', 'spend_free:2026-10-20')).toBe(0);
+    expect(JSON.stringify(logs)).not.toContain('cats');
+  });
+
+  it('still returns the generated text when settling spend fails after a completion', async () => {
+    const { deps, logs } = setup();
+    const store = deps.store as MemoryQuotaStore;
+    store.add = async () => {
+      throw new Error('durable object reset');
+    };
+    const r = await handle(req(IMPROVE), deps);
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ text: 'Rewritten script.', remaining: 1 });
+    // Billed and delivered: the charge stays.
+    expect(await store.get(`user:${USER}`, 'm:2026-10')).toBe(1);
+    expect(JSON.stringify(logs)).not.toContain('cats');
+  });
+
+  it('still returns the generated text when reading the remaining balance fails', async () => {
+    const { deps } = setup({ ent: { plan: 'free', creditPacks: 1 }, config: { creditPackSize: 2 } });
+    const store = deps.store as MemoryQuotaStore;
+    const realGet = store.get.bind(store);
+    const ok = await handle(req(IMPROVE), deps);
+    expect(await ok.json()).toEqual({ text: 'Rewritten script.', remaining: 3 });
+    store.get = async () => {
+      throw new Error('durable object reset');
+    };
+    // Charged to the base allowance: at least its rest is reported (never more than the truth).
+    const base = await handle(req(IMPROVE), deps);
+    expect(base.status).toBe(200);
+    expect(await base.json()).toEqual({ text: 'Rewritten script.', remaining: 0 });
+    // Charged to the credit pack (base exhausted): its rest is exact.
+    const credit = await handle(req(IMPROVE), deps);
+    expect(credit.status).toBe(200);
+    expect(await credit.json()).toEqual({ text: 'Rewritten script.', remaining: 1 });
+    store.get = realGet;
+    expect(await store.get(`user:${USER}`, 'credits_total')).toBe(1);
+  });
+
   it('keys the IP limit on the IPv6 /64, and caps a chunked body without content-length', async () => {
     expect(ipKey('2001:db8:1:2:aaaa::1')).toBe(ipKey('2001:db8:1:2:bbbb:cccc:dddd:eeee'));
     expect(ipKey('2001:db8:1:2::1')).not.toBe(ipKey('2001:db8:1:3::1'));
