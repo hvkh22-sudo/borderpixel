@@ -98,10 +98,24 @@ export function styledPieces(text: string, spoken: number): StyledPiece[] {
 /**
  * Inserts a `//` pause at the cursor (replacing a selection), spaced as a word of its own.
  * Returns the new text and the cursor position after the mark.
+ *
+ * A caret or selection inside an `*emphasis*` mark puts the pause beside the mark instead: before
+ * the opening `*` from the first half of its words, after the closing `*` from the second half (a
+ * tie goes after, as iOS leaves the caret at the end of a tapped word). At the edges the spacing
+ * would put whitespace just inside an asterisk, which ends the mark and shows both asterisks raw;
+ * in the middle a `//` is shown as plain text by design (see markSpans), so moving it out keeps the
+ * mark intact and makes the pause a real one. A selected word inside the mark is kept, not
+ * replaced: the pause lands beside the mark, away from the selection, and must not cost the words.
  */
 export function insertPause(text: string, start: number, end = start): { text: string; cursor: number } {
-  const a = Math.max(0, Math.min(start, end, text.length));
-  const b = Math.min(text.length, Math.max(start, end));
+  let a = Math.max(0, Math.min(start, end, text.length));
+  let b = Math.min(text.length, Math.max(start, end));
+  // A selection reaching past the mark edits the mark itself, so it is replaced as usual.
+  const words = markSpans(text).find((s) => s.kind === 'emphasis' && a >= s.start && b <= s.end);
+  if (words) {
+    const firstHalf = a + b < words.start + words.end;
+    a = b = firstHalf ? words.start - 1 : words.end + 1;
+  }
   const before = text.slice(0, a);
   const after = text.slice(b);
   const lead = before === '' || /\s$/.test(before) ? '' : ' ';

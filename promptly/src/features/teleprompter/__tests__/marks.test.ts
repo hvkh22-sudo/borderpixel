@@ -150,3 +150,54 @@ describe('escaped asterisks', () => {
     ]);
   });
 });
+
+// Bug: a pause inserted at the edge of an emphasis mark ('*the key point //*', iOS leaves the caret
+// at the end of a tapped word) put a space just inside an asterisk, so the mark was lost and both
+// asterisks showed raw. The pause now goes beside the mark.
+describe('pause next to an emphasis mark', () => {
+  const text = 'Remember *the key point* today';
+  const open = text.indexOf('*');
+  const close = text.lastIndexOf('*');
+  const pauses = (t: string) => markSpans(t).filter((s) => s.kind === 'pause').length;
+  const emphasis = (t: string) => kinds(t).filter(([k]) => k === 'emphasis').map(([, s]) => s);
+
+  it('goes after the mark when the caret is just before the closing asterisk', () => {
+    const out = insertPause(text, close);
+    expect(out.text).toBe('Remember *the key point* // today');
+    expect(out.text.slice(0, out.cursor)).toBe('Remember *the key point* //');
+    expect(emphasis(out.text)).toEqual(['the key point']);
+    expect(pauses(out.text)).toBe(1);
+  });
+
+  it('goes before the mark when the caret is just after the opening asterisk', () => {
+    const out = insertPause(text, open + 1);
+    expect(out.text).toBe('Remember // *the key point* today');
+    expect(out.text.slice(0, out.cursor)).toBe('Remember // ');
+    expect(emphasis(out.text)).toEqual(['the key point']);
+    expect(pauses(out.text)).toBe(1);
+  });
+
+  it('follows the half the caret is in when it is in the middle of the mark', () => {
+    expect(insertPause(text, text.indexOf('the') + 2).text).toBe('Remember // *the key point* today');
+    expect(insertPause(text, text.indexOf('point') + 2).text).toBe('Remember *the key point* // today');
+  });
+
+  it('keeps a selection inside the mark and puts the pause beside it', () => {
+    const p = text.indexOf('point');
+    const after = insertPause(text, p, p + 5);
+    expect(after).toEqual({ text: 'Remember *the key point* // today', cursor: 'Remember *the key point* //'.length });
+    const t = text.indexOf('the');
+    expect(insertPause(text, t, t + 3).text).toBe('Remember // *the key point* today');
+    expect(insertPause(text, open + 1, close).text).toBe('Remember *the key point* // today');
+  });
+
+  it('leaves carets on the asterisks themselves and text without marks as before', () => {
+    expect(insertPause(text, open).text).toBe('Remember // *the key point* today');
+    expect(insertPause(text, close + 1).text).toBe('Remember *the key point* // today');
+    expect(insertPause('Remember the key point today', close - 1)).toEqual({
+      text: 'Remember the key point // today',
+      cursor: 'Remember the key point //'.length,
+    });
+    expect(insertPause('a * b * c', 4).text).toBe('a * // b * c');
+  });
+});
