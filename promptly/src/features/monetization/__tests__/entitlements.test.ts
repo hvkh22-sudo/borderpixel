@@ -11,6 +11,10 @@ import {
   paywallPlan,
 } from '../entitlements';
 
+// What RevenueCat reports on the "pro" entitlement for a Lifetime owner: when Lifetime and a
+// subscription both unlock it, the entitlement names the never-expiring product.
+const LIFETIME_ENTITLEMENT = { productIdentifier: PRODUCT_IDS.lifetime, expirationDate: null };
+
 function info(partial: Partial<CustomerInfoLike> & { pro?: Partial<NonNullable<CustomerInfoLike['entitlements']['active']['pro']>> }): CustomerInfoLike {
   return {
     entitlements: {
@@ -53,8 +57,33 @@ describe('deriveAccess', () => {
   });
 
   it('lifetime wins over an active subscription', () => {
-    const a = deriveAccess(info({ pro: {}, nonSubscriptionProductIds: [PRODUCT_IDS.lifetime] }));
-    expect(a).toMatchObject({ isPro: true, source: 'lifetime', expiresAt: null });
+    // A subscription that also unlocks "pro" is still renewing, but RevenueCat reports the lifetime
+    // product (no expiry) on the entitlement.
+    const a = deriveAccess(info({ pro: LIFETIME_ENTITLEMENT, nonSubscriptionProductIds: [PRODUCT_IDS.lifetime], renewingSubscriptionIds: [PRODUCT_IDS.monthly] }));
+    expect(a).toMatchObject({ isPro: true, source: 'lifetime', expiresAt: null, subscriptionStillRenews: true });
+  });
+
+  // Bug hunt 2026-12-21: the purchase history keeps a refunded Lifetime (the SDK has no refund field),
+  // so a refunded Lifetime owner who then subscribed was shown as owning Lifetime.
+  it('a refunded lifetime in the history does not turn an active subscription into lifetime', () => {
+    const a = deriveAccess(
+      info({ pro: { productIdentifier: PRODUCT_IDS.monthly }, nonSubscriptionProductIds: [PRODUCT_IDS.lifetime], renewingSubscriptionIds: [PRODUCT_IDS.monthly] }),
+    );
+    expect(a).toEqual({
+      isPro: true,
+      source: 'subscription',
+      productId: PRODUCT_IDS.monthly,
+      expiresAt: '2026-11-20T00:00:00Z',
+      willRenew: true,
+      billingIssue: false,
+    });
+    expect(a.subscriptionStillRenews).toBeUndefined();
+    expect(paywallPlan(a).noticeKey).toBe('paywall.notice.cancelSubAfterLifetime');
+  });
+
+  it('an entitlement without an expiry is lifetime (a lifetime grant), with the history as a hint', () => {
+    expect(deriveAccess(info({ pro: { productIdentifier: 'rc_promo_pro_lifetime', expirationDate: null } })).source).toBe('lifetime');
+    expect(deriveAccess(info({ pro: { expirationDate: null }, nonSubscriptionProductIds: [PRODUCT_IDS.lifetime] })).source).toBe('lifetime');
   });
 
   it('a refunded lifetime purchase still in the history does not grant Pro', () => {
@@ -139,13 +168,13 @@ describe('entitlement details', () => {
   });
 
   it('lifetime never renews and never reports a billing problem, whatever the store says', () => {
-    const a = deriveAccess(info({ pro: { willRenew: true, billingIssueDetectedAt: '2026-10-01T00:00:00Z' }, nonSubscriptionProductIds: [PRODUCT_IDS.lifetime] }));
+    const a = deriveAccess(info({ pro: { ...LIFETIME_ENTITLEMENT, willRenew: true, billingIssueDetectedAt: '2026-10-01T00:00:00Z' }, nonSubscriptionProductIds: [PRODUCT_IDS.lifetime] }));
     expect(a).toEqual({ isPro: true, source: 'lifetime', productId: PRODUCT_IDS.lifetime, expiresAt: null, willRenew: false, billingIssue: false, subscriptionStillRenews: false });
   });
 
   // Bug hunt 2026-12-20: buying Lifetime does not cancel a running subscription, and the app hid Manage.
   it('a Lifetime owner whose earlier subscription still renews is told so', () => {
-    const owns = { pro: {}, nonSubscriptionProductIds: [PRODUCT_IDS.lifetime] };
+    const owns = { pro: LIFETIME_ENTITLEMENT, nonSubscriptionProductIds: [PRODUCT_IDS.lifetime] };
     expect(deriveAccess(info({ ...owns, renewingSubscriptionIds: [PRODUCT_IDS.monthly] })).subscriptionStillRenews).toBe(true);
     expect(deriveAccess(info({ ...owns, renewingSubscriptionIds: [] })).subscriptionStillRenews).toBe(false);
     expect(deriveAccess(info({ ...owns, renewingSubscriptionIds: [PRODUCT_IDS.lifetime] })).subscriptionStillRenews).toBe(false);
@@ -168,7 +197,7 @@ describe('entitlement details', () => {
   it('explains on the paywall why options are hidden', () => {
     expect(paywallPlan(FREE_ACCESS)).toEqual({ showSubscriptions: true, showLifetime: true, noticeKey: null });
     expect(paywallPlan(deriveAccess(info({ pro: {} })))).toEqual({ showSubscriptions: false, showLifetime: true, noticeKey: 'paywall.notice.cancelSubAfterLifetime' });
-    expect(paywallPlan(deriveAccess(info({ pro: {}, nonSubscriptionProductIds: [PRODUCT_IDS.lifetime] })))).toEqual({
+    expect(paywallPlan(deriveAccess(info({ pro: LIFETIME_ENTITLEMENT, nonSubscriptionProductIds: [PRODUCT_IDS.lifetime] })))).toEqual({
       showSubscriptions: false,
       showLifetime: false,
       noticeKey: 'paywall.notice.ownsLifetime',
@@ -176,7 +205,7 @@ describe('entitlement details', () => {
   });
 
   it('lifetime has no monthly AI allowance (it uses its one-time grant and packs)', () => {
-    expect(monthlyAiAllowance(deriveAccess(info({ pro: {}, nonSubscriptionProductIds: [PRODUCT_IDS.lifetime] })))).toBe(0);
+    expect(monthlyAiAllowance(deriveAccess(info({ pro: LIFETIME_ENTITLEMENT, nonSubscriptionProductIds: [PRODUCT_IDS.lifetime] })))).toBe(0);
   });
 
   it('mentions savings from exactly 5 % up to, but not including, 100 %', () => {

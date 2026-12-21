@@ -67,14 +67,25 @@ export interface CustomerInfoLike {
   renewingSubscriptionIds?: string[];
 }
 
+const SUBSCRIPTION_PRODUCT_IDS: readonly string[] = [PRODUCT_IDS.monthly, PRODUCT_IDS.annual];
+
+function isLifetimeEntitlement(pro: EntitlementInfoLike, nonSubscriptionProductIds: string[]): boolean {
+  if (pro.productIdentifier === PRODUCT_IDS.lifetime) return true;
+  if (pro.expirationDate != null) return false;
+  // No expiry: a lifetime (or promotional lifetime) grant. A subscription product always reports an
+  // expiry, so for one without it only the history can say Lifetime is owned.
+  return !SUBSCRIPTION_PRODUCT_IDS.includes(pro.productIdentifier) || nonSubscriptionProductIds.includes(PRODUCT_IDS.lifetime);
+}
+
 export function deriveAccess(info: CustomerInfoLike | null): AccessState {
   if (!info) return FREE_ACCESS;
   const pro = info.entitlements.active[ENTITLEMENT_PRO];
-  const ownsLifetime = info.nonSubscriptionProductIds.includes(PRODUCT_IDS.lifetime);
-  // Pro needs the active entitlement: the purchase history alone may still list a refunded lifetime
-  // purchase. With it active, owning lifetime wins over a concurrent subscription (it never expires).
-  // The lifetime product must be attached to the "pro" entitlement in RevenueCat.
-  if (pro?.isActive && (ownsLifetime || pro.productIdentifier === PRODUCT_IDS.lifetime)) {
+  // Lifetime is decided by the active entitlement itself, as the server does. When Lifetime and a
+  // subscription both unlock "pro", RevenueCat reports the never-expiring product on the entitlement.
+  // The purchase history is only a hint for an entitlement without an expiry: it keeps refunded
+  // purchases (the SDK has no refund field), so it never overrides an entitlement that reports a
+  // subscription with an expiry date. The lifetime product must be attached to "pro" in RevenueCat.
+  if (pro?.isActive && isLifetimeEntitlement(pro, info.nonSubscriptionProductIds)) {
     return {
       isPro: true,
       source: 'lifetime',
