@@ -39,6 +39,32 @@ describe('reading marks', () => {
     expect(markSpans('')).toEqual([{ start: 0, end: 0, kind: 'text' }]);
   });
 
+  it('finds emphasis in scripts written without spaces (Chinese, Japanese, Thai)', () => {
+    for (const [text, before, word, after] of [
+      ['这是*重要*的', '这是', '重要', '的'],
+      ['これは*大事*です', 'これは', '大事', 'です'],
+      ['นี่คือ*สำคัญ*มาก', 'นี่คือ', 'สำคัญ', 'มาก'],
+    ] as const) {
+      expect(kinds(text)).toEqual([
+        ['text', before],
+        ['markup', '*'],
+        ['emphasis', word],
+        ['markup', '*'],
+        ['text', after],
+      ]);
+      expect(hasMarks(text)).toBe(true);
+      // The stars render as markup (dimmed) like in Latin text, and the word is stressed.
+      expect(styledPieces(text, 0).map((p) => p.kind)).toEqual(['text', 'markup', 'emphasis', 'markup', 'text']);
+    }
+  });
+
+  it('keeps asterisks between Latin letters or digits plain, next to an unspaced script too', () => {
+    for (const text of ['a*b*c', '2*3*4', '字*b*c', 'a*字*b', '๒*๓*๔', '这是2*3*4']) {
+      expect(kinds(text)).toEqual([['text', text]]);
+      expect(hasMarks(text)).toBe(false);
+    }
+  });
+
   it('splits pieces at the spoken boundary, inside a mark too', () => {
     const text = 'a *big* deal';
     expect(styledPieces(text, 4)).toEqual([

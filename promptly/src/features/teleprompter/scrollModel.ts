@@ -7,6 +7,8 @@
  * numbers and keeps every rule testable without a device.
  */
 
+import { EMPHASIS_RE } from './marks';
+
 export interface LayoutLine {
   /** Text content of the rendered line (as reported by onTextLayout). */
   text: string;
@@ -82,7 +84,6 @@ const RENDER_CHUNK_MIN_CHARS = RENDER_CHUNK_MAX_CHARS / 2;
 /** Sentence end followed by space, or a full-width terminator (Chinese/Japanese use no spaces). */
 const SENTENCE_BREAK_RE = /[.!?…]["'”’»)\]]*\s+|[。！？]["'”’」』）]*\s*/gu;
 const SPACE_BREAK_RE = /\s+/gu;
-const EMPHASIS_SPAN_RE = /(?<![*\p{L}\p{N}])\*(?![\s*])([^*\n]{1,120}?)(?<![\s*])\*(?![*\p{L}\p{N}])/gu;
 /** A combining mark (niqqud, harakat, accents) or the second half of a surrogate pair. */
 const CONTINUATION_RE = /[\p{M}\uDC00-\uDFFF]/u;
 /** Characters reading marks are made of (`*emphasis*`, `//` pause). */
@@ -99,7 +100,7 @@ function splitLongLine(line: string, base: number, out: ScriptChunk[]): void {
     out.push({ start: base, end: base + line.length, text: line });
     return;
   }
-  const emphasis = [...line.matchAll(EMPHASIS_SPAN_RE)].map((m) => [m.index, m.index + m[0].length] as const);
+  const emphasis = [...line.matchAll(EMPHASIS_RE)].map((m) => [m.index, m.index + m[0].length] as const);
   const insideMark = (cut: number) => emphasis.some(([s, e]) => cut > s && cut < e);
   const ends = (re: RegExp) => [...line.matchAll(re)].map((m) => m.index + m[0].length);
   const sentenceCuts = ends(SENTENCE_BREAK_RE);

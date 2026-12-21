@@ -7,6 +7,8 @@
  * only), so Voice Follow, word counts and caption correction are unaffected.
  */
 
+import { UNSPACED_LETTER } from '../voice-follow/unspacedScript';
+
 export type MarkKind = 'text' | 'pause' | 'emphasis' | 'markup';
 
 export interface MarkSpan {
@@ -17,8 +19,17 @@ export interface MarkSpan {
 
 /** `//` not part of a URL (`https://`) or a longer run of slashes. */
 const PAUSE_RE = /(?<![:/])\/\/(?!\/)/g;
-/** `*words*` on one line: no space just inside the asterisks, no `**` (left alone). */
-const EMPHASIS_RE = /(?<![*\p{L}\p{N}])\*(?![\s*])([^*\n]{1,120}?)(?<![\s*])\*(?![*\p{L}\p{N}])/gu;
+/**
+ * Outside an `*emphasis*` mark: no `*`, and no letter or digit (so `a*b*c` and `2*3*4` stay plain),
+ * except a letter of a script written without spaces, where a word always touches its neighbours
+ * (`这是*重要*的`).
+ */
+const EMPHASIS_EDGE = `(?:\\*|(?!${UNSPACED_LETTER})[\\p{L}\\p{N}])`;
+/**
+ * `*words*` on one line: no space just inside the asterisks, no `**` (left alone). Shared with the
+ * render chunker so both agree on where a mark is; use it with matchAll/search only (it is global).
+ */
+export const EMPHASIS_RE = new RegExp(`(?<!${EMPHASIS_EDGE})\\*(?![\\s*])([^*\\n]{1,120}?)(?<![\\s*])\\*(?!${EMPHASIS_EDGE})`, 'gu');
 
 export function hasMarks(text: string): boolean {
   // search() ignores lastIndex, so the shared global regexes keep no state between calls.

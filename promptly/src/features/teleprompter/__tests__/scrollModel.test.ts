@@ -230,6 +230,18 @@ describe('scrollModel', () => {
       }
     });
 
+    it('never cuts inside an emphasis mark in text without spaces (Chinese)', () => {
+      // 19 characters a unit: the hard cut at MAX falls between 非 and 常, inside the stars.
+      const unit = '这是一个很长的句子*非常重要*没有空格';
+      const line = unit.repeat(80);
+      const emphasisCount = (text: string) => markSpans(text).filter((s) => s.kind === 'emphasis').length;
+      expect(emphasisCount(line)).toBe(80);
+      const chunks = contiguous(line);
+      expect(chunks.length).toBeGreaterThan(1);
+      for (const c of chunks) expect((c.text.match(/\*/g) ?? []).length % 2).toBe(0);
+      expect(chunks.reduce((n, c) => n + emphasisCount(c.text), 0)).toBe(80);
+    });
+
     it('never splits a surrogate pair or a combining mark from its letter', () => {
       const emoji = '😀'.repeat(MAX);
       for (const c of contiguous(emoji)) expect(c.text.length % 2).toBe(0);

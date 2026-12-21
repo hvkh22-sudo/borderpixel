@@ -7,6 +7,7 @@
  */
 
 import { countPauses } from '../teleprompter/marks';
+import { CJK_CHAR, SOUTHEAST_ASIAN_LETTER, UNSPACED_LETTER } from './unspacedScript';
 
 export interface Token {
   /** Normalized form used for matching. */
@@ -126,11 +127,10 @@ export interface TokenizeOptions {
 // Scripts written without spaces between words: a word match there is a whole phrase or sentence,
 // which a recognizer's transcript would never reproduce as one token. Matching splits it into one
 // token per Han or kana character, and one per Thai, Lao, Khmer or Burmese letter together with its
-// marks (and a subscript consonant after a Khmer coeng or Burmese virama). The ranges are the ones
-// CJK_CHAR_RE and SOUTHEAST_ASIAN_LETTER_RE count for timing.
-const UNSPACED_RE = /[\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]|(?=\p{L})[\u0E00-\u0EFF\u1000-\u109F\u1780-\u17FF]/u;
-const UNSPACED_UNIT_RE =
-  /(?:[\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]|(?=\p{L})[\u0E00-\u0EFF\u1000-\u109F\u1780-\u17FF])(?:[\u17D2\u1039]\p{L}|\p{M}|[\u00AD\u200C\u200D\u2060\uFEFF](?=\p{M}))*/gu;
+// marks (and a subscript consonant after a Khmer coeng or Burmese virama). The ranges (shared with
+// CJK_CHAR_RE and SOUTHEAST_ASIAN_LETTER_RE for timing, and with reading marks) are in unspacedScript.ts.
+const UNSPACED_RE = new RegExp(UNSPACED_LETTER, 'u');
+const UNSPACED_UNIT_RE = new RegExp(`${UNSPACED_LETTER}(?:[\\u17D2\\u1039]\\p{L}|\\p{M}|[\\u00AD\\u200C\\u200D\\u2060\\uFEFF](?=\\p{M}))*`, 'gu');
 
 /** One word match, with a run of an unspaced script split into one piece per character. */
 function* matchPieces(raw: string, start: number): Generator<{ raw: string; start: number }> {
@@ -226,9 +226,9 @@ export const DEFAULT_SPEAKING_WPM = 150;
 // Scripts written without spaces between words: a token there is a whole phrase or sentence.
 // Han/kana are counted per character (about 250 characters a minute ≈ 150 words a minute);
 // Thai, Lao, Khmer and Burmese letters per average word length (marks are not letters).
-// Explicit ranges rather than \p{Script=…}, which not every JS engine supports.
-const CJK_CHAR_RE = /[\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]/gu;
-const SOUTHEAST_ASIAN_LETTER_RE = /(?=\p{L})[\u0E00-\u0EFF\u1000-\u109F\u1780-\u17FF]/gu;
+// The ranges live in unspacedScript.ts.
+const CJK_CHAR_RE = new RegExp(CJK_CHAR, 'gu');
+const SOUTHEAST_ASIAN_LETTER_RE = new RegExp(SOUTHEAST_ASIAN_LETTER, 'gu');
 // Word equivalents are summed in 35ths (0.6 = 21/35, 1/3.5 = 10/35) so a total is an exact integer
 // whatever order or grouping the tokens are added in (countWordsFrom adds precomputed suffix sums).
 const UNITS_PER_WORD = 35;
