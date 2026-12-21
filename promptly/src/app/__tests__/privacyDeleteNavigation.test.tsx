@@ -17,6 +17,7 @@ const mockRepos = {
   scripts: { list: jest.fn(async () => []), remove: jest.fn(async () => {}), purgeDeleted: jest.fn(async () => {}) },
   folders: { clearAll: jest.fn(async () => {}) },
   kv: { clearAllExcept: jest.fn(async () => {}), get: jest.fn(async (_k: string, d: unknown) => d), set: jest.fn(async () => {}) },
+  compact: jest.fn(async () => {}),
 };
 jest.mock('../../services/db', () => ({ getRepositories: () => Promise.resolve(mockRepos) }));
 jest.mock('../../services/files', () => ({ wipeLocalFiles: () => 0, deleteRecordingFile: jest.fn() }));

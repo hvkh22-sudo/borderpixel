@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import { render, screen } from '@testing-library/react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { compactDatabase } from '../../storage/maintenance';
 import { migrate } from '../../storage/migrations';
 import { FolderRepository, KeyValueStore, RecordingRepository, ScriptRepository } from '../../storage/repositories';
 import { createTestDb } from '../../storage/__tests__/nodeSqlite';
@@ -13,7 +14,13 @@ export async function createRepos() {
   await migrate(db);
   let n = 0;
   const deps = { db, newId: () => `id${++n}`, now: () => Date.UTC(2026, 9, 20) + n };
-  return { scripts: new ScriptRepository(deps), folders: new FolderRepository(deps), recordings: new RecordingRepository(deps), kv: new KeyValueStore(db) };
+  return {
+    scripts: new ScriptRepository(deps),
+    folders: new FolderRepository(deps),
+    recordings: new RecordingRepository(deps),
+    kv: new KeyValueStore(db),
+    compact: () => compactDatabase(db),
+  };
 }
 
 export function renderScreen(ui: ReactElement) {

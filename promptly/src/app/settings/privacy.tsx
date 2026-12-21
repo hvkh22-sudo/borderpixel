@@ -168,7 +168,15 @@ export default function Privacy() {
     await diagnosticsLog.clear();
     // Files without a row (export copies, imported backups, leftovers of an interrupted take)
     // are personal data too; a leftover take would otherwise come back as "recovered".
-    if (wipeLocalFiles() > 0) throw new Error('some files could not be deleted');
+    const filesLeft = wipeLocalFiles();
+    // The rows are gone, but their text can still be read in freed pages and old WAL frames of
+    // promptly.db until it is compacted. Best effort: the deletion itself already succeeded.
+    try {
+      await repos.compact();
+    } catch (e) {
+      logDiagnostic('storage', 'db_compact_failed', e);
+    }
+    if (filesLeft > 0) throw new Error('some files could not be deleted');
   };
 
   return (

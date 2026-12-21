@@ -34,7 +34,7 @@ beforeEach(() => {
 });
 
 describe('getRepositories', () => {
-  it('opens the database once, enables WAL and foreign keys, and migrates once', async () => {
+  it('opens the database once, enables WAL, foreign keys and secure_delete, and migrates once', async () => {
     const db = fakeDb();
     mockOpen.mockResolvedValue(db);
     const { getRepositories } = load();
@@ -43,9 +43,9 @@ describe('getRepositories', () => {
     expect(await getRepositories()).toBe(a);
     expect(mockOpen).toHaveBeenCalledTimes(1);
     expect(mockOpen).toHaveBeenCalledWith('promptly.db');
-    expect(db.execAsync).toHaveBeenCalledWith('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+    expect(db.execAsync).toHaveBeenCalledWith('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON;');
     expect(mockMigrate).toHaveBeenCalledTimes(1);
-    expect(Object.keys(a).sort()).toEqual(['folders', 'kv', 'recordings', 'scripts', 'transaction']);
+    expect(Object.keys(a).sort()).toEqual(['compact', 'folders', 'kv', 'recordings', 'scripts', 'transaction']);
   });
 
   it('runs a transaction on the exclusive connection and returns its result', async () => {
@@ -64,6 +64,18 @@ describe('getRepositories', () => {
     // Writes inside the transaction go to the transaction's connection, not the shared one.
     expect(txn.runAsync).toHaveBeenCalled();
     expect(db.runAsync).not.toHaveBeenCalled();
+  });
+
+  it('compacts on the shared connection, outside any transaction: checkpoint, VACUUM, checkpoint', async () => {
+    const db = fakeDb();
+    const withTxn = jest.fn();
+    mockOpen.mockResolvedValue({ ...db, withExclusiveTransactionAsync: withTxn });
+    const { getRepositories } = load();
+    const repos = await getRepositories();
+    db.execAsync.mockClear();
+    await repos.compact();
+    expect(db.execAsync.mock.calls.map((c) => c[0])).toEqual(['PRAGMA wal_checkpoint(TRUNCATE)', 'VACUUM', 'PRAGMA wal_checkpoint(TRUNCATE)']);
+    expect(withTxn).not.toHaveBeenCalled();
   });
 
   it('propagates a failure from inside the transaction', async () => {

@@ -1,6 +1,7 @@
 import { randomUUID } from 'expo-crypto';
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 
+import { CONNECTION_PRAGMAS, compactDatabase } from '../storage/maintenance';
 import { migrate } from '../storage/migrations';
 import { FolderRepository, KeyValueStore, RecordingRepository, ScriptRepository } from '../storage/repositories';
 import type { SqlExecutor } from '../storage/sql';
@@ -16,10 +17,17 @@ export interface Repositories {
    * rolled back if it throws. Other writes wait or fail with "database is locked" meanwhile, so keep
    * it short. Used by the backup import.
    */
-  transaction<T>(fn: (repos: Omit<Repositories, 'transaction'>) => Promise<T>): Promise<T>;
+  transaction<T>(fn: (repos: Omit<Repositories, 'transaction' | 'compact'>) => Promise<T>): Promise<T>;
+  /**
+   * Checkpoints the WAL and VACUUMs promptly.db on the shared connection (never inside
+   * `transaction`), so deleted rows leave nothing readable on disk. Used by "Delete all my data".
+   */
+  compact(): Promise<void>;
 }
 
-function bind(exec: SqlExecutor): Omit<Repositories, 'transaction'> {
+type BoundRepositories = Omit<Repositories, 'transaction' | 'compact'>;
+
+function bind(exec: SqlExecutor): BoundRepositories {
   const deps = { db: exec, newId: randomUUID, now: Date.now };
   return {
     scripts: new ScriptRepository(deps),
@@ -47,18 +55,19 @@ export function getRepositories(): Promise<Repositories> {
   if (!repos) {
     repos = (async () => {
       const db = await openDatabaseAsync('promptly.db');
-      await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+      await db.execAsync(CONNECTION_PRAGMAS);
       const exec = adapt(db);
       await migrate(exec);
       return {
         ...bind(exec),
-        transaction: async <T,>(fn: (r: Omit<Repositories, 'transaction'>) => Promise<T>): Promise<T> => {
+        transaction: async <T,>(fn: (r: BoundRepositories) => Promise<T>): Promise<T> => {
           let out: T | undefined;
           await db.withExclusiveTransactionAsync(async (txn) => {
             out = await fn(bind(adapt(txn)));
           });
           return out as T;
         },
+        compact: () => compactDatabase(exec),
       };
     })();
     repos.catch(() => {

@@ -4,6 +4,7 @@ import type { SqlExecutor, SqlValue } from '../sql';
 const { DatabaseSync } = require('node:sqlite') as {
   DatabaseSync: new (path: string) => {
     exec(sql: string): void;
+    close(): void;
     prepare(sql: string): {
       run(...p: SqlValue[]): { changes: number | bigint };
       all(...p: SqlValue[]): unknown[];
@@ -13,7 +14,16 @@ const { DatabaseSync } = require('node:sqlite') as {
 };
 
 export function createTestDb(): SqlExecutor {
-  const db = new DatabaseSync(':memory:');
+  return createFileTestDb(':memory:').db;
+}
+
+/** A file-backed test database, for tests that inspect the bytes SQLite leaves on disk. */
+export function createFileTestDb(path: string): { db: SqlExecutor; close: () => void } {
+  const db = new DatabaseSync(path);
+  return { db: executor(db), close: () => db.close() };
+}
+
+function executor(db: InstanceType<typeof DatabaseSync>): SqlExecutor {
   return {
     async execAsync(sql) {
       db.exec(sql);
