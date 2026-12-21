@@ -44,15 +44,27 @@ export async function signServiceAccountJwt(sa: ServiceAccount, scope: string, n
 
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 
+/**
+ * A hanging Google call (token exchange or decode) is abandoned after this long, so it cannot hold the
+ * Worker request; the throw maps to `verifier_unavailable` in verifyRequestIntegrity.
+ */
+export const PLAY_INTEGRITY_TIMEOUT_MS = 5000;
+
 let tokenCache: { email: string; token: string; expiresAt: number } | null = null;
 
-export async function googleAccessToken(sa: ServiceAccount, nowMs: number, fetcher: Fetch = fetch): Promise<string> {
+export async function googleAccessToken(
+  sa: ServiceAccount,
+  nowMs: number,
+  fetcher: Fetch = fetch,
+  timeoutMs = PLAY_INTEGRITY_TIMEOUT_MS,
+): Promise<string> {
   if (tokenCache && tokenCache.email === sa.client_email && tokenCache.expiresAt > nowMs + 60_000) return tokenCache.token;
   const assertion = await signServiceAccountJwt(sa, PLAY_INTEGRITY_SCOPE, nowMs);
   const res = await fetcher(sa.token_uri ?? 'https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: `grant_type=${encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer')}&assertion=${assertion}`,
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) throw new Error(`google token ${res.status}`);
   const body = (await res.json()) as { access_token?: string; expires_in?: number };
@@ -79,12 +91,14 @@ export async function decodeIntegrityToken(
   sa: ServiceAccount,
   nowMs: number,
   fetcher: Fetch = fetch,
+  timeoutMs = PLAY_INTEGRITY_TIMEOUT_MS,
 ): Promise<PlayIntegrityPayload> {
-  const access = await googleAccessToken(sa, nowMs, fetcher);
+  const access = await googleAccessToken(sa, nowMs, fetcher, timeoutMs);
   const res = await fetcher(`https://playintegrity.googleapis.com/v1/${encodeURIComponent(packageName)}:decodeIntegrityToken`, {
     method: 'POST',
     headers: { authorization: `Bearer ${access}`, 'content-type': 'application/json' },
     body: JSON.stringify({ integrity_token: token }),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) throw new Error(`play integrity ${res.status}`);
   const body = (await res.json()) as { tokenPayloadExternal?: PlayIntegrityPayload };

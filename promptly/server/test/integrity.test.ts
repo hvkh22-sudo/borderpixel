@@ -11,6 +11,7 @@ import {
   type IntegrityMode,
 } from '../src/integrity';
 import {
+  PLAY_INTEGRITY_TIMEOUT_MS,
   decodeIntegrityToken,
   evaluatePlayVerdict,
   resetGoogleTokenCache,
@@ -392,5 +393,47 @@ describe('Google service-account auth (RS256 via WebCrypto)', () => {
     expect(String(calls[0]!.init.body)).toContain('grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer');
     expect(calls[1]!.init.headers).toMatchObject({ authorization: 'Bearer ya29.test' });
     expect(JSON.parse(String(calls[1]!.init.body))).toEqual({ integrity_token: 'tok' });
+  });
+
+  /** Never answers; only the abort signal (if any) ends the call. */
+  function hangingAfter(answered: (url: string) => Response | null) {
+    const calls: { url: string; init: RequestInit }[] = [];
+    const fetcher = (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      const res = answered(url);
+      if (res) return Promise.resolve(res);
+      return new Promise<Response>((_resolve, reject) => {
+        const signal = init.signal;
+        if (!signal) return; // without a signal this would hang forever (the bug being guarded)
+        signal.addEventListener('abort', () => reject(signal.reason));
+      });
+    };
+    return { calls, fetcher };
+  }
+
+  it('aborts a hanging Google token exchange instead of holding the request', async () => {
+    const { sa } = await fakeServiceAccount();
+    const f = hangingAfter(() => null);
+    const started = Date.now();
+    await expect(decodeIntegrityToken('tok', PKG, sa, NOW, f.fetcher, 30)).rejects.toThrow();
+    expect(Date.now() - started).toBeLessThan(2000);
+    expect(f.calls).toHaveLength(1);
+    expect(f.calls[0]!.init.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('aborts a hanging decodeIntegrityToken call instead of holding the request', async () => {
+    const { sa } = await fakeServiceAccount();
+    const f = hangingAfter((url) => (url.includes('oauth2') ? Response.json({ access_token: 'ya29.test', expires_in: 3600 }) : null));
+    const started = Date.now();
+    await expect(decodeIntegrityToken('tok', PKG, sa, NOW, f.fetcher, 30)).rejects.toThrow();
+    expect(Date.now() - started).toBeLessThan(2000);
+    expect(f.calls.map((c) => c.url)).toEqual(['https://oauth2.googleapis.com/token', `https://playintegrity.googleapis.com/v1/${PKG}:decodeIntegrityToken`]);
+    expect(f.calls[0]!.init.signal).toBeInstanceOf(AbortSignal);
+    expect(f.calls[1]!.init.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('has a default Google timeout of a few seconds', () => {
+    expect(PLAY_INTEGRITY_TIMEOUT_MS).toBeGreaterThanOrEqual(2000);
+    expect(PLAY_INTEGRITY_TIMEOUT_MS).toBeLessThanOrEqual(10_000);
   });
 });
