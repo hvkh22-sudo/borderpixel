@@ -25,10 +25,23 @@ function unquote(v: string): string {
   return v.trim().replace(/\s+#.*$/, '').replace(/^["']|["']$/g, '');
 }
 
-/** `id: "(a|b)"` is a regex alternation in Maestro; expand it to its plain ids. */
-function expandIds(value: string): string[] {
-  const m = /^\(([^()]+)\)$/.exec(value);
-  return m ? m[1]!.split('|') : [value];
+/**
+ * Maestro ids are regexes. Expand `(a|b)` and `(x)?` groups, anywhere in the id, into every plain
+ * id they stand for, so each side of an "either screen" wait must still exist
+ * (`selftest-(pass|fail)` → selftest-pass, selftest-fail).
+ */
+export function expandIds(value: string): string[] {
+  let out = [value];
+  for (let round = 0; round < 8 && out.some((s) => s.includes('(')); round++) {
+    out = out.flatMap((s) => {
+      const m = /\(([\w|-]*)\)(\?)?/.exec(s);
+      if (!m) return [s];
+      const alts = m[1]!.split('|');
+      if (m[2]) alts.push('');
+      return alts.map((a) => s.slice(0, m.index) + a + s.slice(m.index + m[0].length));
+    });
+  }
+  return out;
 }
 
 const flowFiles = walk(MAESTRO, '.yaml');
@@ -75,6 +88,13 @@ describe('Maestro flows', () => {
     expect(refs.length).toBeGreaterThan(20);
     const missing = refs.filter(({ id }) => !exact.has(id) && !prefixes.some((p) => p && id.startsWith(p) && id.length > p.length));
     expect(missing).toEqual([]);
+  });
+
+  it('expands each side of a regex group, so a removed alternative is caught', () => {
+    expect(expandIds('(captions-save|captions-error)')).toEqual(['captions-save', 'captions-error']);
+    expect(expandIds('selftest-(pass|fail)')).toEqual(['selftest-pass', 'selftest-fail']);
+    expect(expandIds('onboarding-point3(Srt)?')).toEqual(['onboarding-point3Srt', 'onboarding-point3']);
+    expect(expandIds('home-create')).toEqual(['home-create']);
   });
 
   it('only runFlow files that exist', () => {

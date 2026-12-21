@@ -76,11 +76,11 @@ Earlier next actions now done: native code compiles in CI (2026-10-21); screen t
 emulator and simulator (2026-10-23); device attestation in the AI proxy (implemented and unit-tested,
 mode `report`, QUALITY_CHECKLIST "Known issues / risks").
 
-## December 2026 summary (2026-12-06 → 12-20)
+## December 2026 summary (2026-12-06 → 12-21)
 Details per night are in the QUALITY_CHECKLIST rows "Night 2026-12-06/07 additions" through "Day
-2026-12-20 additions". Current totals: 2562 app tests (`npx jest`, 178 suites) and 150 server tests
-(Vitest), all local, 2026-12-20. The latest fully green promptly-ci run is 50653195381 on e25aa95
-(every job, including android-upgrade and the first gating iOS run of 06-paywall-links). All of this is Jest, CI
+2026-12-21 additions". Current totals: 2619 app tests (`npx jest`, 181 suites) and 150 server tests
+(Vitest), all local, 2026-12-21. The latest fully green promptly-ci run is 50686338395 on 0af33ba
+(every job, including android-upgrade, ios-e2e with gating 06-paywall-links, and frame-play). All of this is Jest, CI
 emulator or CI simulator evidence; none of it was run on a phone.
 
 ## Code review of recording → export (2026-10-28)
