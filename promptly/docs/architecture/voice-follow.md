@@ -21,6 +21,11 @@
   - nothing nearby: search the rest of the script with a stricter threshold (skipped paragraphs),
     skipped outright when fewer than 4 tail words occur anywhere in the script.
   - "newly spoken words" only counts growth of the hypothesis; a revision to fewer words counts as 1.
+- Words a speaker usually skips — one-line `(…)` and `[…]` spans up to 120 characters (stage
+  directions, shot-list lines, unfilled blanks), bare links and emails — stay matchable (a spoken
+  parenthetical is still followed word by word), but skipping them is free: the alignment's gap over
+  them costs 0 and step sizes count only the other words. The script is finished at its last word
+  outside such spans.
 - Cost: script words are interned into a vocabulary; each spoken word's similarity to a vocabulary
   word is computed lazily once and cached (64 spoken words), and the DP keeps two rolling rows
   (see performance.md).
@@ -30,7 +35,8 @@
 Exact reading (≤ 2 words lag, monotonic), first word, recognition errors, silence, repeated phrase
 (no backward move), skipped sentence (jump after confirmation), coincidental far match ignored,
 restart from earlier passage, repeated phrase in script (nearest wins), empty inputs, Hebrew text,
-noisy simulation with utterance resets, final-only bulk results, long-script performance.
+noisy simulation with utterance resets, final-only bulk results, long-script performance, unread
+stage directions / shot lists / links with a final result per sentence, a spoken parenthetical.
 
 ## Not yet measured (device)
 Recognition-to-scroll latency, accuracy by accent/noise/mic, battery, thermal, long sessions,

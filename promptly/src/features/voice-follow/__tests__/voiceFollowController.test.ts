@@ -153,3 +153,70 @@ Thanks for watching and don't forget to like and subscribe.`;
     expect(c.snapshot().cursor).toBeLessThanOrEqual(29);
   });
 });
+
+describe('VoiceFollowController with stage directions the speaker does not read', () => {
+  /** Says each sentence word by word (partials), with a final result at the end of each, as iOS 18 and Android do at a pause. */
+  function readAloud(c: VoiceFollowController, sentences: string[]): number[] {
+    const cursors: number[] = [];
+    let t = 0;
+    for (const sentence of sentences) {
+      const words = sentence.split(' ');
+      words.forEach((_, k) => {
+        t += 300;
+        c.handleResult({ transcript: words.slice(0, k + 1).join(' '), isFinal: k === words.length - 1 }, t);
+        cursors.push(c.snapshot().cursor);
+      });
+    }
+    return cursors;
+  }
+
+  it('follows short lines past (parenthetical) directions', () => {
+    const script =
+      'Welcome back. (smile) (lean in) Today: three tips. (hold up three fingers) (beat) First tip: light. (point at the window) Second: sound. (tap the mic) Third: script.';
+    const c = new VoiceFollowController(script);
+    c.markStarted(0);
+    readAloud(c, ['welcome back', 'today three tips', 'first tip light', 'second sound', 'third script']);
+    expect(c.snapshot().cursor).toBe(c.aligner.wordCount - 1);
+    expect(c.snapshot().status).toBe('finished');
+  });
+
+  it('follows a shot list whose [SHOT …] lines are not read', () => {
+    const script = `[SHOT 1: wide shot, smile] Hi, I'm Dana.
+[SHOT 2: cut to the screen recording] This is how I plan a week of videos.
+[SHOT 3: close-up on the notebook] One page, four columns.
+[SHOT 4: back to the wide shot, smile] Link in bio.`;
+    const c = new VoiceFollowController(script);
+    c.markStarted(0);
+    readAloud(c, ["hi i'm dana", 'this is how i plan a week of videos', 'one page four columns', 'link in bio']);
+    expect(c.snapshot().cursor).toBe(c.aligner.wordCount - 1);
+    expect(c.snapshot().status).toBe('finished');
+  });
+
+  it('follows past a link that is not read out, and finishes on a closing direction', () => {
+    const script = 'Grab the free checklist at https://example.com/checklists/morning-routine-2026?ref=bio today. Then come back and tell me. (wave)';
+    const c = new VoiceFollowController(script);
+    c.markStarted(0);
+    readAloud(c, ['grab the free checklist at', 'today', 'then come back and tell me']);
+    expect(c.aligner.tokens[c.snapshot().cursor]!.norm).toBe('me');
+    expect(c.snapshot().status).toBe('finished');
+  });
+
+  it('still follows a parenthetical word by word when the speaker reads it', () => {
+    const script = 'The app (which is free) works great on every phone.';
+    const c = new VoiceFollowController(script);
+    c.markStarted(0);
+    const cursors = readAloud(c, ['the app which is free works great on every phone']);
+    expect(cursors).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  });
+
+  it('follows a direction skipped in the middle of an utterance, without a pause', () => {
+    const script = 'Hi, I am Dana. [SHOT 2: cut to the screen recording] This is how I plan my week.';
+    const c = new VoiceFollowController(script);
+    c.markStarted(0);
+    const cursors = readAloud(c, ['hi i am dana this is how i plan my week']);
+    const at = (w: string) => c.aligner.tokens.findIndex((tk) => tk.norm === w);
+    // "this" is reached as soon as it is said, not one word late.
+    expect(cursors[4]).toBe(at('this'));
+    expect(c.snapshot().cursor).toBe(c.aligner.wordCount - 1);
+  });
+});

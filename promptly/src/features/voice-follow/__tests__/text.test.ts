@@ -1,5 +1,5 @@
 import { countPauses } from '../../teleprompter/marks';
-import { countWords, estimateSpeakingSeconds, normalizeWord, speakingSecondsFromWords, tokenize, wordSimilarity } from '../text';
+import { countWords, estimateSpeakingSeconds, normalizeWord, speakingSecondsFromWords, tokenize, unspokenTokenMask, wordSimilarity } from '../text';
 
 const norms = (t: string) => tokenize(t).map((x) => x.norm);
 
@@ -104,5 +104,31 @@ describe('speakingSecondsFromWords', () => {
 
   it('is zero with no words, even with pause marks', () => {
     expect(speakingSecondsFromWords(0, 3, 150)).toBe(0);
+  });
+});
+
+describe('unspokenTokenMask', () => {
+  const skipped = (text: string) => {
+    const tokens = tokenize(text);
+    const mask = unspokenTokenMask(text, tokens);
+    return tokens.filter((_, i) => mask[i]).map((t) => text.slice(t.start, t.end));
+  };
+
+  it('marks one-line (…) and […] spans, links and emails', () => {
+    expect(skipped('Hi (smile) there [SHOT 2: cut] and www.example.com/a or https://x.io/b?c=1 or me@mail.example.org.')).toEqual([
+      'smile', 'SHOT', '2', 'cut', 'www', 'example', 'com', 'a', 'https', 'x', 'io', 'b', 'c', '1', 'me', 'mail', 'example', 'org',
+    ]);
+    expect(skipped('שלום (חיוך) לכולם')).toEqual(['חיוך']);
+  });
+
+  it('leaves plain text, multi-line and very long brackets alone', () => {
+    expect(skipped('No brackets here.')).toEqual([]);
+    expect(skipped('Open (across\nlines) here')).toEqual([]);
+    expect(skipped(`A (${'word '.repeat(30)}) b`)).toEqual([]);
+  });
+
+  it('does not change the tokens or their offsets', () => {
+    const text = 'The app (which is free) works.';
+    expect(tokenize(text).map((t) => [t.start, t.end])).toEqual([[0, 3], [4, 7], [9, 14], [15, 17], [18, 22], [24, 29]]);
   });
 });

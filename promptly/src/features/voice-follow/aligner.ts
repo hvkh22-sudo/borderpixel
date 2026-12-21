@@ -15,7 +15,7 @@
  * scrolling. That keeps it fully unit-testable.
  */
 
-import { Token, tokenize, wordSimilarity } from './text';
+import { Token, tokenize, unspokenTokenMask, wordSimilarity } from './text';
 
 export interface AlignerConfig {
   /** Number of most recent spoken words used for matching. */
@@ -111,6 +111,16 @@ export class ScriptAligner {
   /** spoken norm → similarity (0 when below the threshold) against each vocabulary word. */
   private readonly simCache = new Map<string, Float32Array>();
   private readonly spokenOf = new WeakMap<Float32Array, string>();
+  /**
+   * 1 for script words a speaker usually skips (stage directions in () or [], links, emails; see
+   * unspokenTokenMask). They still match when said, but stepping over them costs nothing: a move's
+   * size (forwardDistance) and the alignment's gaps count only the other words.
+   */
+  private readonly unspoken: Uint8Array;
+  /** spokenBefore[i]: words before token i that are not in `unspoken`. */
+  private readonly spokenBefore: Int32Array;
+  /** The last word a speaker is expected to read (trailing directions are not waited for). */
+  private readonly lastSpoken: number;
 
   constructor(script: string, config: Partial<AlignerConfig> = {}) {
     this.tokens = tokenize(script);
@@ -126,6 +136,25 @@ export class ScriptAligner {
       }
       this.tokenIds[i] = id;
     });
+    this.unspoken = unspokenTokenMask(script, this.tokens);
+    this.spokenBefore = new Int32Array(this.tokens.length + 1);
+    let last = -1;
+    for (let i = 0; i < this.tokens.length; i++) {
+      this.spokenBefore[i + 1] = this.spokenBefore[i]! + (this.unspoken[i] ? 0 : 1);
+      if (!this.unspoken[i]) last = i;
+    }
+    // A script that is all directions is followed to its last word.
+    this.lastSpoken = last >= 0 ? last : this.tokens.length - 1;
+  }
+
+  /**
+   * Size of a forward move from the cursor to `end`, the way decide() measures steps: `end - from`
+   * with the skipped words a speaker usually does not read (unspoken) left out. The destination word
+   * itself always counts. Equal to `end - from` in a script without such words.
+   */
+  private forwardDistance(from: number, end: number): number {
+    if (end <= from) return end - from;
+    return 1 + this.spokenBefore[end]! - this.spokenBefore[from + 1]!;
   }
 
   get cursor(): number {
@@ -137,7 +166,7 @@ export class ScriptAligner {
   }
 
   get isComplete(): boolean {
-    return this.tokens.length > 0 && this.cursorIndex >= this.tokens.length - 1;
+    return this.tokens.length > 0 && this.cursorIndex >= this.lastSpoken;
   }
 
   /** Manual override (user dragged the script, tapped a section, restarted). */
@@ -277,24 +306,26 @@ export class ScriptAligner {
       return this.confirm(c.end, 'back', confidence);
     }
 
-    // Forward. The first words of a script are accepted with a single strong
+    // Forward. Directions, links and emails the speaker skipped are not part of the step.
+    const step = this.forwardDistance(this.cursorIndex, c.end);
+    // The first words of a script are accepted with a single strong
     // match so the prompter reacts as soon as the speaker starts.
-    const starting = this.cursorIndex < 0 && c.end <= 2;
+    const starting = this.cursorIndex < 0 && step <= 3;
     const minSmallStepMatches = starting ? 1 : Math.min(2, c.tailLen);
     const stepLimit = cfg.jumpThreshold + Math.max(0, newWords - 1);
-    if (delta <= stepLimit) {
-      const needed = delta > cfg.jumpThreshold ? cfg.jumpMinMatches : minSmallStepMatches;
+    if (step <= stepLimit) {
+      const needed = step > cfg.jumpThreshold ? cfg.jumpMinMatches : minSmallStepMatches;
       if (c.matches < needed) return this.result('hold', confidence);
       // A step further than the words just spoken (one missed word allowed) must rest on two new
       // words: words already behind the cursor are part of the tail and would otherwise let one
       // coincidental word in off-script talk pull the prompter up to a line ahead. The last word of
       // the script is exempt: after it no further word can confirm the step.
-      const lastWord = c.end >= this.tokens.length - 1;
+      const lastWord = c.end >= this.lastSpoken;
       // Two even after a reset, when the tail is one word long: one coincidental word is not enough.
       // The first word of an utterance may follow two missed ones (recognizers often drop the words
       // right after a restart), so it may step one word further.
       const missedAllowed = c.tailLen === 1 ? 2 : 1;
-      if (!starting && !lastWord && delta > newWords + missedAllowed && c.newMatches < 2) return this.result('hold', confidence);
+      if (!starting && !lastWord && step > newWords + missedAllowed && c.newMatches < 2) return this.result('hold', confidence);
       this.cursorIndex = c.end;
       this.pendingJump = null;
       return this.result('advance', confidence);
@@ -418,7 +449,8 @@ export class ScriptAligner {
         const isMatch = sim > 0;
         const diag = prevScore[j - 1]! + (isMatch ? MATCH_WEIGHT * sim : MISMATCH);
         const up = prevScore[j]! + GAP;
-        const left = score[j - 1]! + GAP;
+        // Leaving out a script word the speaker usually skips (a stage direction) is free.
+        const left = score[j - 1]! + (this.unspoken[from + j - 1] ? 0 : GAP);
         let v = 0;
         let mc = 0;
         let nc = 0;
