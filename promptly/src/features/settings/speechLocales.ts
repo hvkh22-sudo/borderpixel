@@ -1,8 +1,9 @@
 /**
  * Speech-recognition locales offered in Settings. The current choice (by default the device
- * locale, e.g. he-IL on a Hebrew phone) is always listed so it shows as selected and can be
- * picked again; Hebrew is offered alongside English, and the speech locale of the UI language
- * (e.g. fr-FR for a French UI) is listed right after the current one.
+ * locale, e.g. he-IL on a Hebrew phone) is always listed so it shows as selected; the device
+ * locale (e.g. es-MX, ru-RU) comes right after it so it can be picked again after switching away;
+ * then the speech locale of the UI language (e.g. fr-FR for a French UI); Hebrew is offered
+ * alongside English.
  */
 import { getLocales } from 'expo-localization';
 
@@ -59,10 +60,11 @@ export function deviceSpeechLocale(): string {
   return canonicalSpeechLocale(getLocales()[0]?.languageTag ?? 'en-US');
 }
 
-export function speechLocaleOptions(current: string, uiLanguage: string): string[] {
+/** `device` defaults to the device locale; pass a tag to override it (tests). */
+export function speechLocaleOptions(current: string, uiLanguage: string, device: string = deviceSpeechLocale()): string[] {
   const preferred = uiLanguage && uiLanguage !== 'en' ? [canonicalSpeechLocale(uiLanguage)] : [];
   const out: string[] = [];
-  for (const tag of [canonicalSpeechLocale(current), ...preferred, ...BASE_LOCALES]) {
+  for (const tag of [canonicalSpeechLocale(current), canonicalSpeechLocale(device), ...preferred, ...BASE_LOCALES]) {
     if (tag && !out.includes(tag)) out.push(tag);
   }
   return out;

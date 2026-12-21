@@ -53,6 +53,39 @@ describe('speechLocaleOptions', () => {
     expect(speechLocaleOptions('en-US', 'ar').slice(0, 2)).toEqual(['en-US', 'ar-SA']);
     expect(speechLocaleOptions('en-US', 'en').slice(0, 2)).toEqual(['en-US', 'en-GB']);
   });
+
+  // The device's regional locale (es-MX, ru-RU, ...) is the default speech locale; it has to stay
+  // in the list after the user picks another entry, or it can never be chosen again.
+  describe('device locale', () => {
+    const localization = jest.requireMock<typeof import('expo-localization')>('expo-localization');
+    const mockDevice = (languageTag: string) =>
+      jest.spyOn(localization, 'getLocales').mockReturnValue([{ languageTag } as ReturnType<typeof localization.getLocales>[number]]);
+
+    afterEach(() => jest.restoreAllMocks());
+
+    it('keeps the device locale listed after another entry is picked', () => {
+      mockDevice('es-MX');
+      expect(speechLocaleOptions('es-ES', 'es')).toContain('es-MX');
+      expect(speechLocaleOptions('es-ES', 'es').slice(0, 2)).toEqual(['es-ES', 'es-MX']);
+    });
+
+    it('lists the device locale right after the current one with an English UI', () => {
+      mockDevice('ru_RU');
+      expect(speechLocaleOptions('en-US', 'en').slice(0, 3)).toEqual(['en-US', 'ru-RU', 'en-GB']);
+    });
+
+    it('does not repeat the device locale when it is the current choice', () => {
+      mockDevice('es-MX');
+      const opts = speechLocaleOptions('es-MX', 'es');
+      expect(opts.filter((l) => l === 'es-MX')).toHaveLength(1);
+      expect(new Set(opts).size).toBe(opts.length);
+    });
+
+    it('accepts the device tag as a parameter', () => {
+      expect(speechLocaleOptions('en-US', 'en', 'fr_CA').slice(0, 2)).toEqual(['en-US', 'fr-CA']);
+      expect(speechLocaleOptions('ar-SA', 'ar', 'ar-EG').slice(0, 2)).toEqual(['ar-SA', 'ar-EG']);
+    });
+  });
 });
 
 // iOS appends the device region to a language without regional variants ("he-US", "en-IL"), and
