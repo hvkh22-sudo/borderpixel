@@ -366,9 +366,18 @@ export function countWordsFrom(index: WordIndex, offset: number): number {
 /** A `//` pause mark (teleprompter/marks.ts) is a beat of silence in duration estimates. */
 export const PAUSE_MARK_SECONDS = 0.7;
 
+/**
+ * estimateSpeakingSeconds from an already known countWords and countPauses of the text, so a caller
+ * that shows the word count too (the editor) does not read the whole text a second time.
+ */
+export function speakingSecondsFromWords(words: number, pauses: number, wpm = DEFAULT_SPEAKING_WPM): number {
+  if (words === 0) return 0;
+  return Math.max(1, Math.round((words / wpm) * 60 + pauses * PAUSE_MARK_SECONDS));
+}
+
 /** Display estimate (editor, library, Home, Prepare). Pause marks add a beat each. */
 export function estimateSpeakingSeconds(text: string, wpm = DEFAULT_SPEAKING_WPM): number {
   const words = countWords(text);
   if (words === 0) return 0;
-  return Math.max(1, Math.round((words / wpm) * 60 + countPauses(text) * PAUSE_MARK_SECONDS));
+  return speakingSecondsFromWords(words, countPauses(text), wpm);
 }

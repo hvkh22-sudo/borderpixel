@@ -1,4 +1,5 @@
-import { countWords, normalizeWord, tokenize, wordSimilarity } from '../text';
+import { countPauses } from '../../teleprompter/marks';
+import { countWords, estimateSpeakingSeconds, normalizeWord, speakingSecondsFromWords, tokenize, wordSimilarity } from '../text';
 
 const norms = (t: string) => tokenize(t).map((x) => x.norm);
 
@@ -71,5 +72,37 @@ describe('apostrophe look-alikes and Eastern Arabic digits', () => {
     expect(normalizeWord('۳۰')).toBe('30');
     expect(norms('٣٠ يوما و ۱۵ دقيقة')).toEqual(['30', 'يوما', 'و', '15', 'دقيقة']);
     expect(norms('١٬٠٠٠ and 1,000')).toEqual(['1000', 'and', '1000']);
+  });
+});
+
+describe('speakingSecondsFromWords', () => {
+  // The editor counts words once and derives the duration from that count; the result must stay
+  // exactly what estimateSpeakingSeconds gives for the same text.
+  const texts = [
+    '',
+    '   ',
+    'Hello',
+    'Hello there, creators. This is a short script for a quick video.',
+    'Pause here // and again // then finish.',
+    '// // //',
+    'שלום לכולם, זה תסריט קצר // עם הפסקה אחת.',
+    '大家好，今天我们来谈谈如何录制视频。// 然后继续。',
+    'Mixed English and 中文 text with עברית // inside.',
+    Array.from({ length: 500 }, (_, i) => (i % 40 === 0 ? '//' : `word${i}`)).join(' '),
+  ];
+
+  it.each([60, 130, 150, 200])('equals estimateSpeakingSeconds at %i wpm', (wpm) => {
+    for (const text of texts) {
+      expect(speakingSecondsFromWords(countWords(text), countPauses(text), wpm)).toBe(estimateSpeakingSeconds(text, wpm));
+    }
+  });
+
+  it('uses the default rate when none is given', () => {
+    const text = texts[3]!;
+    expect(speakingSecondsFromWords(countWords(text), countPauses(text))).toBe(estimateSpeakingSeconds(text));
+  });
+
+  it('is zero with no words, even with pause marks', () => {
+    expect(speakingSecondsFromWords(0, 3, 150)).toBe(0);
   });
 });

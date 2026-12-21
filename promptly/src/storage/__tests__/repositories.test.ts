@@ -171,6 +171,20 @@ describe('ScriptRepository', () => {
     expect(deriveTitle('x'.repeat(80), 'U').length).toBe(48);
   });
 
+  it('derives the same titles from long bodies, blank-only lines and other line endings', () => {
+    const tail = '\n' + 'More lines of the script follow here.\n'.repeat(20000);
+    expect(deriveTitle(`Opening line${tail}`, 'Untitled')).toBe('Opening line');
+    expect(deriveTitle(`\n \t\n\u00A0\n  Second  ${tail}`, 'Untitled')).toBe('Second');
+    expect(deriveTitle(`${'y'.repeat(60)}${tail}`, 'U')).toBe(`${'y'.repeat(47)}…`);
+    expect(deriveTitle('\n   \n\t\n', 'Untitled')).toBe('Untitled');
+    expect(deriveTitle('only line', 'Untitled')).toBe('only line');
+    expect(deriveTitle('\n\nlast line', 'Untitled')).toBe('last line');
+    // Only \n splits lines: a \r stays inside the line and is trimmed as whitespace.
+    expect(deriveTitle('  Windows line\r\nsecond', 'Untitled')).toBe('Windows line');
+    expect(deriveTitle('\r\n\r\nAfter blanks\r\n', 'Untitled')).toBe('After blanks');
+    expect(deriveTitle('Hello\u2028world\nnext', 'Untitled')).toBe('Hello\u2028world');
+  });
+
   it('never cuts an emoji in half when shortening a title, folder name or take note', () => {
     // A lone surrogate becomes U+FFFD in SQLite, so the stored title would stop matching deriveTitle.
     const lone = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;

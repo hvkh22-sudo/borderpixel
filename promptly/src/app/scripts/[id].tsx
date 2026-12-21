@@ -5,7 +5,7 @@ import {
   useFocusEffect,
   useLocalSearchParams,
 } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import {
   AppState,
   StyleSheet,
@@ -35,10 +35,10 @@ import {
 import { isAutoTitle } from "../../features/scripts/content";
 import { FitMeter } from "../../features/scripts/FitMeter";
 import { unfilledBlanks } from "../../features/scripts/templates";
-import { insertPause } from "../../features/teleprompter/marks";
+import { countPauses, insertPause } from "../../features/teleprompter/marks";
 import {
   countWords,
-  estimateSpeakingSeconds,
+  speakingSecondsFromWords,
 } from "../../features/voice-follow/text";
 import { announce, useAnnounce } from "../../hooks/useAnnounce";
 import { useKeyboardVisible } from "../../hooks/useKeyboardVisible";
@@ -508,11 +508,16 @@ export default function Editor() {
   const openTakes = () => goForward(`/takes?scriptId=${id}`);
 
   // Counted once per text, not on every render (each re-render of a long script re-read all of it).
-  const words = useMemo(() => countWords(body), [body]);
-  const blanks = useMemo(() => unfilledBlanks(body).length, [body]);
+  // The stats read a deferred copy of the body, so on a long script a keystroke updates the text box
+  // first and the counts catch up in a render React can interrupt. The duration reuses the word count
+  // (estimateSpeakingSeconds would count the words a second time).
+  const statsBody = useDeferredValue(body);
+  const words = useMemo(() => countWords(statsBody), [statsBody]);
+  const pauses = useMemo(() => countPauses(statsBody), [statsBody]);
+  const blanks = useMemo(() => unfilledBlanks(statsBody).length, [statsBody]);
   const spokenSec = useMemo(
-    () => estimateSpeakingSeconds(body, wpm),
-    [body, wpm],
+    () => speakingSecondsFromWords(words, pauses, wpm),
+    [words, pauses, wpm],
   );
 
   if (loadFailed) {

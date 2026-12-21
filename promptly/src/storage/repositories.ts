@@ -64,7 +64,20 @@ export function sliceUnits(s: string, max: number): string {
 
 /** Derive a title from the first line when the user has not named the script. */
 export function deriveTitle(body: string, fallback: string): string {
-  const first = body.split('\n').find((l) => l.trim().length > 0)?.trim() ?? '';
+  // Called on every keystroke: read line by line up to the first non-blank one instead of splitting
+  // the whole body (same result as body.split('\n').find((l) => l.trim().length > 0)?.trim()).
+  let first = '';
+  for (let start = 0; start <= body.length; ) {
+    const nl = body.indexOf('\n', start);
+    const end = nl === -1 ? body.length : nl;
+    const line = body.slice(start, end).trim();
+    if (line) {
+      first = line;
+      break;
+    }
+    if (nl === -1) break;
+    start = nl + 1;
+  }
   if (!first) return fallback;
   return first.length > 48 ? `${sliceUnits(first, 47).trimEnd()}…` : first;
 }

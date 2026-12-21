@@ -134,6 +134,27 @@ describe('Editor', () => {
     await screen.findByDisplayValue('Hello');
     expect(screen.getByTestId('editor-stats')).toHaveTextContent(/^1 word · ~/);
   });
+
+  it('keeps the word count and duration current while typing (stats are computed from a deferred copy)', async () => {
+    const s = await mockRepos.scripts.create({ title: 'Draft', body: 'Hello' });
+    mockParams.id = s.id;
+    const Editor = require('../scripts/[id]').default;
+    await renderScreen(<Editor />);
+    const input = await screen.findByDisplayValue('Hello');
+    const stats = () => screen.getByTestId('editor-stats');
+    expect(stats()).toHaveTextContent(/^1 word · ~1s/);
+    const long = Array.from({ length: 300 }, (_, i) => `word${i}`).join(' ');
+    await fireEvent.changeText(input, long);
+    // The text box shows the new text at once; the stats follow once React renders the deferred value.
+    expect(screen.getByTestId('editor-body').props.value).toBe(long);
+    await waitFor(() => expect(stats()).toHaveTextContent(/^300 words · ~2m 0s/));
+    expect(screen.getByTestId('editor-fit')).toBeTruthy();
+    await fireEvent.changeText(input, `${long} // done`);
+    await waitFor(() => expect(stats()).toHaveTextContent(/^301 words · ~2m 1s/));
+    await fireEvent.changeText(input, '');
+    await waitFor(() => expect(stats()).toHaveTextContent(/^0 words · ~0s/));
+    expect(screen.queryByTestId('editor-fit')).toBeNull();
+  });
 });
 
 describe('Paywall', () => {
