@@ -348,20 +348,34 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     out = await deps.llm.complete(SYSTEM_PROMPT, prompt, wantsAlternatives, maxTokens, req.signal);
   } catch (e) {
     const kind = e instanceof LlmError ? e.kind : 'upstream';
-    // Whatever the provider billed counts toward the daily budget. Rejected before generation
-    // (429/overloaded): nothing billed. Otherwise unknown (timeout, disconnect): the worst case stays.
-    if (e instanceof LlmError && e.usage) await settle(costMicro(e.usage));
-    else if (kind === 'rate_limited' || kind === 'overloaded') await settle(0);
+    // Store failures below are logged, never thrown: the mapped error JSON is always returned, and
+    // the user's refund runs first so a failing budget counter cannot keep the user charged.
     // The user's request is refunded only when the provider certainly did not bill it: rejected
     // before generation (429/overloaded) or an HTTP error response. A refused or unusable answer, an
     // abandoned request, and a timeout or lost connection (bill unknown) keep their charge; otherwise
     // they could be repeated for free while the budget pays (security review 2026-11-30).
     const providerRejected =
       kind === 'rate_limited' || kind === 'overloaded' || (kind === 'upstream' && e instanceof LlmError && e.message.startsWith('status '));
-    if (providerRejected) await deps.store.refund(scope, chargedKey);
-    // An HTTP error response was not billed either: release the reservation, or a persistent 400/401
-    // (bad model or key) would let refunded retries drain the daily budget.
-    if (kind === 'upstream' && providerRejected) await settle(0);
+    if (providerRejected) {
+      try {
+        await deps.store.refund(scope, chargedKey);
+      } catch {
+        deps.log({ event: 'store_error', stage: 'error_refund', plan: ent.plan });
+      }
+    }
+    // Whatever the provider billed counts toward the daily budget. Rejected before generation
+    // (429/overloaded) or an HTTP error response: nothing billed, so the reservation is released
+    // (otherwise a persistent 400/401 from a bad model or key would let refunded retries drain the
+    // daily budget). Otherwise unknown (timeout, disconnect): the worst case stays.
+    const billedMicro = e instanceof LlmError && e.usage ? costMicro(e.usage) : providerRejected ? 0 : null;
+    if (billedMicro !== null) {
+      try {
+        await settle(billedMicro);
+      } catch {
+        // The worst-case reservation stays counted (over-, never under-counts the budget).
+        deps.log({ event: 'store_error', stage: 'error_settle', plan: ent.plan });
+      }
+    }
     deps.log({ event: 'studio_error', tool: parsed.tool, plan: ent.plan, kind, ms: deps.now() - started });
     if (kind === 'rate_limited') return json(429, { error: 'rate_limited' });
     if (kind === 'refused') return json(422, { error: 'refused' });

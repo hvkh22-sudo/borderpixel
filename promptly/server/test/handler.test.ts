@@ -408,6 +408,55 @@ describe('handler', () => {
     expect(JSON.stringify(logs)).not.toContain('cats');
   });
 
+  it('refunds the user and returns the mapped error when settling spend fails after a provider rejection', async () => {
+    const { deps, logs } = setup({
+      llm: {
+        async complete() {
+          throw new LlmError('rate_limited');
+        },
+      },
+    });
+    const store = deps.store as MemoryQuotaStore;
+    const realAdd = store.add.bind(store);
+    let failed = false;
+    store.add = async (scope, key, delta) => {
+      if (scope === 'global' && !failed) {
+        failed = true;
+        throw new Error('durable object reset');
+      }
+      return realAdd(scope, key, delta);
+    };
+    const r = await handle(req(IMPROVE), deps);
+    expect(r.status).toBe(429);
+    expect(await r.json()).toEqual({ error: 'rate_limited' });
+    expect(failed).toBe(true);
+    // The provider rejected the request: the user's unit is given back despite the store error.
+    expect(await store.get(`user:${USER}`, 'm:2026-10')).toBe(0);
+    expect(logs.some((l) => l.event === 'store_error' && l.stage === 'error_settle')).toBe(true);
+    expect(JSON.stringify(logs)).not.toContain('cats');
+  });
+
+  it('returns the mapped error and still releases the reservation when the refund fails', async () => {
+    const { deps, logs } = setup({
+      llm: {
+        async complete() {
+          throw new LlmError('overloaded');
+        },
+      },
+    });
+    const store = deps.store as MemoryQuotaStore;
+    store.refund = async () => {
+      throw new Error('durable object reset');
+    };
+    const r = await handle(req(IMPROVE), deps);
+    expect(r.status).toBe(502);
+    expect(await r.json()).toEqual({ error: 'upstream_error' });
+    // Rejected before generation: nothing billed, so the reservation is released.
+    expect(await store.get('global', 'spend:2026-10-20')).toBe(0);
+    expect(await store.get('global', 'spend_free:2026-10-20')).toBe(0);
+    expect(logs.some((l) => l.event === 'store_error' && l.stage === 'error_refund')).toBe(true);
+  });
+
   it('still returns the generated text when reading the remaining balance fails', async () => {
     const { deps } = setup({ ent: { plan: 'free', creditPacks: 1 }, config: { creditPackSize: 2 } });
     const store = deps.store as MemoryQuotaStore;
