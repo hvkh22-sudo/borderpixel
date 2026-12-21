@@ -470,6 +470,18 @@ describe('segmentWords keeps a cue on screen for its last word', () => {
     // Min-duration padding is cut there too.
     expect(segmentWords([{ text: 'hi', startMs: 0, endMs: 200, confidence: -1 }], VERTICAL_SEGMENTATION, 400)[0]!.endMs).toBe(400);
   });
+
+  // Review follow-up: the padding pushed a cue whose last word started near the limit past maxDurationMs.
+  it('does not pad a cue past the longest a cue may last', () => {
+    const max = VERTICAL_SEGMENTATION.maxDurationMs;
+    const nearLimit: TimedWord[] = [
+      { text: 'we', startMs: 0, endMs: max - 150, confidence: -1 },
+      { text: 'ship', startMs: max - 100, endMs: max - 100, confidence: -1 },
+    ];
+    const [cue] = segmentWords(nearLimit);
+    expect(cue!.text).toBe('we ship');
+    expect(cue!.endMs).toBe(max);
+  });
 });
 
 describe('fixOverlaps ordering and gaps', () => {

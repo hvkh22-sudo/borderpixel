@@ -165,6 +165,9 @@ export function segmentWords(words: TimedWord[], opts: SegmentationOptions = VER
     const first = current[0]!;
     const last = current[current.length - 1]!;
     let endMs = Math.max(last.endMs, last.startMs + MIN_LAST_WORD_MS, first.startMs + opts.minDurationMs);
+    // The padding does not stretch a cue past the longest a cue may last (words the engine timed past it,
+    // which the break rule allows for a single long word, keep their end).
+    endMs = Math.min(endMs, Math.max(last.endMs, first.startMs + opts.maxDurationMs));
     // Padding never runs past the end of the take (a cue keeps at least 1 ms).
     if (takeDurationMs !== undefined && takeDurationMs > 0 && endMs > takeDurationMs) endMs = Math.max(first.startMs + 1, takeDurationMs);
     const cue: Cue = {
