@@ -221,6 +221,7 @@ export const en = {
       activating: 'Your Pro plan is activating. Try again in a moment.',
       rate_limited: 'Too many requests. Please wait a moment.',
       daily_limit: 'Daily AI limit reached. It resets tomorrow.',
+      busy_today: 'AI Studio is at capacity today. Try again tomorrow.',
       unauthorized: 'Couldn’t verify this device. Please try again later.',
       offline: 'You appear to be offline.',
       timeout: 'The AI took too long to respond. Please try again.',

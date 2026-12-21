@@ -237,6 +237,7 @@ export const de: Strings = {
       activating: 'Dein Pro-Tarif wird gerade aktiviert. Versuch es gleich noch einmal.',
       rate_limited: 'Zu viele Anfragen. Bitte warte einen Moment.',
       daily_limit: 'Tägliches KI-Limit erreicht. Es wird morgen zurückgesetzt.',
+      busy_today: 'AI Studio ist heute ausgelastet. Bitte versuch es morgen nochmal.',
       unauthorized: 'Dieses Gerät konnte nicht verifiziert werden. Bitte versuch es später nochmal.',
       offline: 'Du scheinst offline zu sein.',
       timeout: 'Die KI hat zu lange gebraucht. Bitte versuch es nochmal.',

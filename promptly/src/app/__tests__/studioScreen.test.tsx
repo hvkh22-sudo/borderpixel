@@ -294,6 +294,18 @@ describe('Studio results and quota (bug hunt round 3)', () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
+  it('a spent daily AI budget says try again tomorrow (not "something went wrong"), with no paywall', async () => {
+    const { AiError } = jest.requireActual('../../services/ai');
+    mockRunStudio.mockRejectedValue(new AiError('busy_today'));
+    const Studio = require('../studio').default;
+    await renderScreen(<Studio />);
+    await fireEvent.changeText(screen.getByLabelText('What is the video about?'), 'Something');
+    await fireEvent.press(screen.getByLabelText('Generate'));
+    expect(await screen.findByText('AI Studio is at capacity today. Try again tomorrow.')).toBeTruthy();
+    expect(screen.queryByText('Something went wrong on our side. Please try again.')).toBeNull();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
   it('a short-lived rate limit still asks to wait a moment', async () => {
     const { AiError } = jest.requireActual('../../services/ai');
     mockRunStudio.mockRejectedValue(new AiError('rate_limited'));

@@ -263,10 +263,27 @@ describe('handler', () => {
     const { deps, logs } = setup({ ent: { plan: 'subscription', creditPacks: 0 }, config: { dailyBudgetUsd: budget, proPerMonth: 100 } });
     expect((await handle(req(IMPROVE), deps)).status).toBe(200);
     expect((await handle(req(IMPROVE), deps)).status).toBe(200);
-    expect((await handle(req(IMPROVE), deps)).status).toBe(503);
+    const r = await handle(req(IMPROVE), deps);
+    expect(r.status).toBe(503);
+    // Not the generic store failure: the app says "at capacity today, try again tomorrow".
+    expect(await r.json()).toEqual({ error: 'busy_today' });
     expect(logs.some((l) => l.event === 'budget_exhausted')).toBe(true);
     // The refused request kept no quota.
     expect(await deps.store.get(`user:${USER}`, 'm:2026-10')).toBe(2);
+  });
+
+  it('a spent budget refuses before the per-IP cap and the entitlement lookup are spent', async () => {
+    const budget = (worstCase(IMPROVE) - 1) / 1e6; // not even one reservation fits
+    const s = setup({ config: { dailyBudgetUsd: budget, ipPerDay: 2 } });
+    for (let i = 0; i < 3; i++) {
+      const r = await handle(req(IMPROVE), s.deps);
+      expect(r.status).toBe(503);
+      expect(await r.json()).toEqual({ error: 'busy_today' });
+    }
+    expect(await s.deps.store.get(ipKey('1.2.3.4'), 'd:2026-10-20')).toBe(0);
+    expect(await s.deps.store.get(`user:${USER}`, 'm:2026-10')).toBe(0);
+    expect(s.entitlementCalls()).toBe(0);
+    expect(s.logs.filter((l) => l.event === 'budget_exhausted')).toHaveLength(3);
   });
 
   it('reserves the worst case up front, so concurrent requests cannot overshoot the budget', async () => {
@@ -295,7 +312,10 @@ describe('handler', () => {
     const store = free.deps.store;
     expect((await handle(req(IMPROVE), free.deps)).status).toBe(200);
     await store.add('global', 'spend_free:2026-10-20', worstCase(IMPROVE)); // another free user's spend
-    expect((await handle(req(IMPROVE), free.deps)).status).toBe(503);
+    const refused = await handle(req(IMPROVE), free.deps);
+    expect(refused.status).toBe(503);
+    expect(await refused.json()).toEqual({ error: 'busy_today' });
+    expect(await store.get(`user:${USER}`, 'm:2026-10')).toBe(1);
     const paid = setup({ ent: { plan: 'subscription', creditPacks: 0 }, config: { dailyBudgetUsd: budget, proPerMonth: 100 } });
     paid.deps.store = store;
     expect((await handle(req(IMPROVE, { 'x-app-user-id': '$RCAnonymousID:paid0123456789' }), paid.deps)).status).toBe(200);

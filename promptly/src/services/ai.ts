@@ -19,6 +19,7 @@ export type AiErrorCode =
   | 'quota_exceeded'
   | 'rate_limited'
   | 'daily_limit'
+  | 'busy_today'
   | 'unauthorized'
   | 'offline'
   | 'timeout'
@@ -120,6 +121,10 @@ export async function runStudio(req: StudioRequest, signal?: AbortSignal): Promi
     case 422:
       // The model declined. The request was still charged, so retrying the same text won't help.
       if (err.error === 'refused') throw new AiError('refused');
+      throw new AiError('server_error', err.error);
+    case 503:
+      // The day's AI budget is spent: lasts until the next UTC day, so retrying now won't help.
+      if (err.error === 'busy_today') throw new AiError('busy_today');
       throw new AiError('server_error', err.error);
     default:
       throw new AiError('server_error', err.error);

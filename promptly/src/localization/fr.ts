@@ -239,6 +239,7 @@ export const fr: Strings = {
       activating: 'Votre formule Pro est en cours d’activation. Réessayez dans un instant.',
       rate_limited: 'Trop de requêtes. Patientez un instant.',
       daily_limit: 'Limite IA quotidienne atteinte. Elle sera réinitialisée demain.',
+      busy_today: 'AI Studio a atteint sa capacité maximale aujourd’hui. Réessayez demain.',
       unauthorized: 'Impossible de vérifier cet appareil. Réessayez plus tard.',
       offline: 'Vous semblez être hors ligne.',
       timeout: 'L’IA a mis trop de temps à répondre. Réessayez.',

@@ -220,6 +220,24 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   const parsed = parseStudioRequest(body);
   if ('error' in parsed) return json(400, { error: parsed.error });
 
+  const { prompt, wantsAlternatives } = buildUserPrompt(parsed);
+  const maxTokens = parsed.tool === 'hook' ? Math.min(HOOK_MAX_TOKENS, deps.config.maxOutputTokens) : deps.config.maxOutputTokens;
+  const costMicro = (u: LlmUsage) => Math.ceil(u.inputTokens * deps.config.inputUsdPerMTok + u.outputTokens * deps.config.outputUsdPerMTok);
+  // Worst case is reserved before the call (atomic, so concurrent requests can't overshoot the cap).
+  // Input tokens: up to ~3 per character for emoji and rare scripts, plus the structured-output schema.
+  // Settled to the billed usage afterwards.
+  const reserved = costMicro({ inputTokens: 3 * (SYSTEM_PROMPT.length + prompt.length) + SCHEMA_TOKEN_ALLOWANCE, outputTokens: maxTokens });
+  const dailyBudgetMicro = deps.config.dailyBudgetUsd * MICRO;
+  /** The day's budget (or its free share) is spent: lasts until the next UTC day, so the app says "try again tomorrow". */
+  const busyToday = (plan: Entitlement['plan'] | '') => {
+    deps.log({ event: 'budget_exhausted', day, plan });
+    return json(503, { error: 'busy_today' });
+  };
+  // Checked before anything is consumed: a spent budget costs the caller no per-IP or per-device daily
+  // unit and costs no entitlement lookup. A read error falls through; the reservation below decides.
+  const spentToday = await deps.store.get('global', `spend:${day}`).catch(() => 0);
+  if (spentToday + reserved > dailyBudgetMicro) return busyToday('');
+
   const ipCheck = await deps.store.consume(ip, `d:${day}`, deps.config.ipPerDay);
   // Daily caps answer 'daily_limit' (lasts until the next UTC day); 'rate_limited' is the provider's
   // short-lived 429. Both are 429, so an older app still treats them as a rate limit.
@@ -234,6 +252,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   }
   const scope = `user:${userId}`;
 
+  /** The unverified-paid daily counter this request consumed, if any (given back when nothing is sent). */
+  let unverifiedKey: string | null = null;
   if (integrity.config.mode !== 'off') {
     const outcome = await verifyRequestIntegrity(ctx, userId, req.headers, raw);
     const decision = decideIntegrity(integrity.config.mode, outcome, ent, integrity.config.paidRequiresIntegrity);
@@ -250,6 +270,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     if (decision === 'limit') {
       const cap = await deps.store.consume(scope, `unverified:${day}`, integrity.config.unverifiedPaidPerDay);
       if (!cap.allowed) return json(429, { error: 'daily_limit' });
+      unverifiedKey = `unverified:${day}`;
     }
   }
 
@@ -282,27 +303,24 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
    */
   const knownRemaining = Math.max(0, (chargedKey === q.credits.key ? q.credits.limit : q.base.limit) - used);
 
-  const { prompt, wantsAlternatives } = buildUserPrompt(parsed);
-  const maxTokens = parsed.tool === 'hook' ? Math.min(HOOK_MAX_TOKENS, deps.config.maxOutputTokens) : deps.config.maxOutputTokens;
-  const costMicro = (u: LlmUsage) => Math.ceil(u.inputTokens * deps.config.inputUsdPerMTok + u.outputTokens * deps.config.outputUsdPerMTok);
-  // Worst case is reserved before the call (atomic, so concurrent requests can't overshoot the cap).
-  // Input tokens: up to ~3 per character for emoji and rare scripts, plus the structured-output schema.
-  // Settled to the billed usage afterwards.
-  const reserved = costMicro({ inputTokens: 3 * (SYSTEM_PROMPT.length + prompt.length) + SCHEMA_TOKEN_ALLOWANCE, outputTokens: maxTokens });
-  const budgetKeys = [{ key: `spend:${day}`, limit: deps.config.dailyBudgetUsd * MICRO }];
-  if (ent.plan === 'free') budgetKeys.unshift({ key: `spend_free:${day}`, limit: deps.config.dailyBudgetUsd * deps.config.freeBudgetShare * MICRO });
+  const budgetKeys = [{ key: `spend:${day}`, limit: dailyBudgetMicro }];
+  if (ent.plan === 'free') budgetKeys.unshift({ key: `spend_free:${day}`, limit: dailyBudgetMicro * deps.config.freeBudgetShare });
   const held: string[] = [];
-  /** Releases the reservations held so far and refunds the user's unit (nothing was sent to the model). */
+  /**
+   * Releases the reservations held so far and refunds the user's units (nothing was sent to the
+   * model): the quota unit and the unverified-paid daily unit. The per-IP unit stays spent: it paid for
+   * the entitlement lookup, and refunding it would let rotated user ids look up RevenueCat without bound.
+   */
   const rollback = async () => {
     for (const k of held) await deps.store.add('global', k, -reserved).catch(() => {});
     await deps.store.refund(scope, chargedKey).catch(() => {});
+    if (unverifiedKey) await deps.store.refund(scope, unverifiedKey).catch(() => {});
   };
   try {
     for (const b of budgetKeys) {
       if (!(await deps.store.reserve('global', b.key, reserved, b.limit))) {
         await rollback();
-        deps.log({ event: 'budget_exhausted', day, plan: ent.plan });
-        return json(503, { error: 'temporarily_unavailable' });
+        return busyToday(ent.plan);
       }
       held.push(b.key);
     }

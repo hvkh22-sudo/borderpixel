@@ -62,6 +62,8 @@ describe('runStudio HTTP status mapping', () => {
     [429, { error: 'rate_limited' }, 'rate_limited'],
     [429, { error: 'daily_limit' }, 'daily_limit'],
     [503, { error: 'ai_disabled' }, 'server_error'],
+    [503, { error: 'temporarily_unavailable' }, 'server_error'],
+    [503, { error: 'busy_today' }, 'busy_today'],
     [500, {}, 'server_error'],
     [422, { error: 'unprocessable' }, 'server_error'],
     [400, { error: 'topic' }, 'invalid_request'],

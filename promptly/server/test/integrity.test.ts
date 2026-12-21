@@ -315,6 +315,24 @@ describe('enforcement policy', () => {
     expect((await handle(post('/v1/studio', BODY, await ios.headers(BODY, await challenge(ctx.deps))), ctx.deps)).status).toBe(200);
   });
 
+  it('a budget refusal gives back the unverified-paid daily unit it consumed', async () => {
+    const ctx = setup({ mode: 'enforce', ent: PRO });
+    // The budget fills between the up-front check and the reservation (a concurrent request).
+    const realReserve = ctx.store.reserve.bind(ctx.store);
+    let full = true;
+    ctx.store.reserve = async (scope, key, amount, limit) => (full ? false : realReserve(scope, key, amount, limit));
+    const r = await handle(post('/v1/studio', BODY), ctx.deps);
+    expect(r.status).toBe(503);
+    expect(await r.json()).toEqual({ error: 'busy_today' });
+    expect(await ctx.store.get(`user:${USER}`, 'unverified:2026-10-20')).toBe(0);
+    expect(await ctx.store.get(`user:${USER}`, 'm:2026-10')).toBe(0);
+    // Both of the day's unverified requests are still available once there is room again.
+    full = false;
+    expect((await handle(post('/v1/studio', BODY), ctx.deps)).status).toBe(200);
+    expect((await handle(post('/v1/studio', BODY), ctx.deps)).status).toBe(200);
+    expect((await handle(post('/v1/studio', BODY), ctx.deps)).status).toBe(429);
+  });
+
   it('with PAID_REQUIRES_INTEGRITY, a copied paid user id spends nothing and reads no balance', async () => {
     const ctx = setup({ mode: 'enforce', ent: PRO });
     ctx.deps.integrity!.config.paidRequiresIntegrity = true;

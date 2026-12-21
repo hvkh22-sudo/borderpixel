@@ -3,7 +3,8 @@
 Cloudflare Worker, `POST /v1/studio`, `GET /v1/balance`, `POST /v1/integrity/challenge`, `POST /v1/integrity/attest`. Header `x-app-user-id` = RevenueCat app user ID.
 
 Pipeline: validate (body ≤ 64 KB read with a byte cap — chunked bodies too; field limits, enums, language tag) →
-per-IP daily limit (IPv6 keyed on its /64) → entitlement (RevenueCat REST, cached 10 min) → device integrity (see below) →
+daily budget check (the whole day's budget can't fit this request's worst case: 503 `busy_today` before any daily
+unit or entitlement lookup is spent) → per-IP daily limit (IPv6 keyed on its /64) → entitlement (RevenueCat REST, cached 10 min) → device integrity (see below) →
 atomic quota consume (Durable Object) → **budget reservation**: the request's worst-case cost (input bounded by
 characters, output by `max_tokens`) is atomically reserved against the daily cap before the call, and for free-tier
 requests also against the free share (`FREE_BUDGET_SHARE`, default 50 %), so concurrent requests can't overshoot and
@@ -15,7 +16,10 @@ answer, or a request the client abandoned, keeps its charge. `/v1/balance` and `
 
 Quotas (env, provisional): free 5/month, subscription 150/month, lifetime 300 total, +100 per credit pack.
 Errors: 400 invalid, 401 bad id, 402 quota, 403 integrity required (enforce, free tier), 413 too large, 429 `daily_limit` (`/v1/studio` per-IP daily cap or unverified-paid daily cap; resets at the next UTC day) or `rate_limited` (provider rate limit, and the `/v1/balance` / `/v1/integrity/*` IP limits; short-lived), 422 refused, 502 upstream,
-503 budget exhausted / disabled / entitlement lookup failed.
+503 `busy_today` (daily AI budget, or the free share of it, is spent; lasts until the next UTC day; refused up front,
+nothing is spent; refused at the reservation, the quota unit and any unverified-paid daily unit are refunded and the
+per-IP unit stays spent, since it paid for the entitlement lookup) /
+`temporarily_unavailable` (AI disabled, or the counter store failed; retry later) / `entitlement_unavailable`.
 
 Prompt-injection hardening: creator text wrapped in `<creator_input>` tags (a tag inside the text is neutralized so it
 can't close the data block) and declared as data in the system prompt; output is plain text shown as an editable draft (no tools, no actions).

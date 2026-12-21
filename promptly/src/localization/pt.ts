@@ -235,6 +235,7 @@ export const pt: Strings = {
       activating: 'Seu plano Pro está sendo ativado. Tente de novo em instantes.',
       rate_limited: 'Solicitações demais. Aguarde um momento.',
       daily_limit: 'Limite diário de IA atingido. Ele será renovado amanhã.',
+      busy_today: 'O AI Studio está no limite da capacidade hoje. Tente de novo amanhã.',
       unauthorized: 'Não foi possível verificar este aparelho. Tente de novo mais tarde.',
       offline: 'Parece que você está sem conexão.',
       timeout: 'A IA demorou demais para responder. Tente de novo.',
