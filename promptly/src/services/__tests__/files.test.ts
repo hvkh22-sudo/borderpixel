@@ -22,7 +22,7 @@ const mockMtime = new Map<string, number>(); // uri -> modificationTime
 const mockInfoThrows = new Set<string>();
 const mockDeleteThrows = new Set<string>();
 const mockCopy: { size: number | null } = { size: null }; // null = copy keeps the source size
-const mockDisk: { free: number | (() => number) } = { free: 0 };
+const mockDisk: { free: number | null | undefined | (() => number) } = { free: 0 };
 
 jest.mock('expo-file-system', () => {
   const join = (base: string, name: string) => `${base.replace(/\/$/, '')}/${name}`;
@@ -293,4 +293,23 @@ test('paths, scratch files and free space helpers', () => {
     throw new Error('unsupported');
   };
   expect(availableBytes()).toBe(Number.POSITIVE_INFINITY);
+});
+
+// iOS: Paths.availableDiskSpace is Int64? and comes back null when the query fails; any
+// non-number or nonsense value must read as unknown (Infinity), not as a full disk.
+test.each([
+  ['null', null],
+  ['undefined', undefined],
+  ['NaN', Number.NaN],
+  ['negative', -1],
+])('availableBytes treats free space reported as %s as unknown (Infinity)', (_label, value) => {
+  mockDisk.free = value;
+  expect(availableBytes()).toBe(Number.POSITIVE_INFINITY);
+});
+
+test('availableBytes passes a real free-space number through, including 0', () => {
+  mockDisk.free = 5_000_000_000;
+  expect(availableBytes()).toBe(5_000_000_000);
+  mockDisk.free = 0;
+  expect(availableBytes()).toBe(0);
 });

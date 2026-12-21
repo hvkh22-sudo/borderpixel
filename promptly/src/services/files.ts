@@ -76,9 +76,15 @@ export function toFileUri(path: string): string {
   return path.startsWith('file://') ? path : `file://${path}`;
 }
 
+/**
+ * Free bytes on the app's volume, or Infinity when unknown. iOS types availableDiskSpace as
+ * Int64? and returns nil (null here) when the query fails; callers compare the result with
+ * numbers, so anything but a finite non-negative number must read as unknown, not as 0.
+ */
 export function availableBytes(): number {
   try {
-    return Paths.availableDiskSpace;
+    const v: unknown = Paths.availableDiskSpace;
+    return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : Number.POSITIVE_INFINITY;
   } catch {
     return Number.POSITIVE_INFINITY;
   }
