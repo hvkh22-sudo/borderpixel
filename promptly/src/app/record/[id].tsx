@@ -7,6 +7,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useKeepAwake } from 'expo-keep-awake';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, BackHandler, Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -509,6 +510,13 @@ export default function RecordScreen() {
     if (!remoteEnabled || !appActive || !focused) return;
     return PromptlyMedia.listenRemoteKeys((e) => remoteHandlerRef.current(e.key, e.repeat));
   }, [remoteEnabled, appActive, focused]);
+  // Every state of this screen is black (camera, permission gate, not-found), but the root layout's
+  // status bar follows the app theme: in Light appearance its dark clock and battery vanished here.
+  // React Native's StatusBar keeps a stack in mount order (the latest wins) and pops this entry on
+  // unmount, so the theme style comes back on leaving. Only while focused: the screen stays mounted
+  // under the paywall, which needs the theme style. (Not the Stack's statusBarStyle option: that needs
+  // view-controller-based status bar appearance on iOS, which the root expo-status-bar does not use.)
+  const lightStatusBar = focused ? <StatusBar style="light" /> : null;
 
   const close = () => {
     // Nothing is recorded yet: leaving cancels the countdown (the stop alert's Stop did nothing here,
@@ -550,6 +558,7 @@ export default function RecordScreen() {
   if (missing) {
     return (
       <SafeAreaView style={styles.permission}>
+        {lightStatusBar}
         <Text color="#fff" center accessibilityLiveRegion="polite">
           {t('errors.notFound')}
         </Text>
@@ -567,6 +576,7 @@ export default function RecordScreen() {
     const missingPerm = camPerm.hasPermission ? 'Mic' : micPerm.hasPermission ? 'Camera' : '';
     return (
       <SafeAreaView style={styles.permission}>
+        {lightStatusBar}
         <Ionicons {...decorative} name="videocam-outline" size={44} color={palette.violet300} />
         <Text variant="title" color="#fff" center accessibilityRole="header">
           {t(`record.permissionTitle${missingPerm}`)}
@@ -650,6 +660,7 @@ export default function RecordScreen() {
 
   return (
     <View style={styles.root}>
+      {lightStatusBar}
       <Camera
         key={cameraKey}
         style={StyleSheet.absoluteFill}

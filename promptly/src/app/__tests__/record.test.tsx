@@ -138,6 +138,13 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => {
   return { __esModule: true, default: () => mockDims ?? actual() };
 });
 jest.mock('expo-keep-awake', () => ({ useKeepAwake: jest.fn() }));
+// A host stand-in that exposes the style each mounted StatusBar asks for (the real one only talks to
+// the native module, so a test could not see which style Record requests).
+jest.mock('expo-status-bar', () => {
+  const React = jest.requireActual('react');
+  const { View } = jest.requireActual('react-native');
+  return { StatusBar: (props: { style?: string }) => React.createElement(View, { testID: 'status-bar', barStyle: props.style } as object) };
+});
 jest.mock('expo-crypto', () => ({ randomUUID: () => `uuid${++mockUuid}` }));
 
 jest.mock('expo-file-system', () => {
@@ -445,6 +452,43 @@ describe('Record: script not found', () => {
     expect(screen.getByTestId('record-not-found-back')).toBeTruthy();
     const { diagnosticsLog } = require('../../services/diagnosticsLog');
     expect(diagnosticsLog.entries().at(-1)).toMatchObject({ source: 'storage', code: 'record_script_load_failed', message: 'SQLITE_IOERR' });
+  });
+});
+
+describe('Record: status bar', () => {
+  // The screen is always black (camera, permission gate, not-found), but the root layout's status bar
+  // follows the app theme: in Light appearance its dark icons (clock, battery) vanished on black.
+  const barStyles = () => screen.queryAllByTestId('status-bar').map((n) => n.props.barStyle as string | undefined);
+
+  beforeEach(() => useSettings.getState().set({ appearance: 'light' }));
+
+  it('asks for light status bar icons on the camera in Light appearance', async () => {
+    await openRecord();
+    expect(barStyles()).toEqual(['light']);
+  });
+
+  it('keeps light icons on the black permission gate', async () => {
+    mockCam.perms = { camera: { has: false, canRequest: true }, mic: { has: false, canRequest: true } };
+    mockParams.id = (await mockRepos.scripts.create({ title: 'T', body: SCRIPT })).id;
+    await renderScreen(<RecordWithScript />);
+    expect(screen.getByText('Camera and microphone')).toBeTruthy();
+    expect(barStyles()).toEqual(['light']);
+  });
+
+  it('keeps light icons on the black not-found screen', async () => {
+    mockParams.id = 'deleted-script';
+    await renderScreen(<RecordWithScript />);
+    expect(await screen.findByText('This item no longer exists.')).toBeTruthy();
+    expect(barStyles()).toEqual(['light']);
+  });
+
+  it('gives the status bar back while another screen (the paywall) is on top', async () => {
+    await openRecord();
+    expect(barStyles()).toEqual(['light']);
+    mockFocused.value = false;
+    // useIsFocused re-renders on blur; here any re-render of the screen picks up the new value.
+    await act(() => useSettings.getState().setCamera({ safeZoneGuide: !useSettings.getState().camera.safeZoneGuide }));
+    expect(barStyles()).toEqual([]);
   });
 });
 
