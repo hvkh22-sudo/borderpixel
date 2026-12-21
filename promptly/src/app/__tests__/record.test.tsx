@@ -64,7 +64,7 @@ const mockCam = {
   perms: { camera: { has: true, canRequest: true } as Perm, mic: { has: true, canRequest: true } as Perm },
   listeners: new Set<() => void>(),
   requests: [] as string[],
-  outputOptions: [] as { enableAudio?: boolean }[],
+  outputOptions: [] as { enableAudio?: boolean; targetResolution?: { width: number; height: number } }[],
   recorders: [] as MockRecorder[],
   startGate: null as Promise<void> | null,
   autoFinish: true,
@@ -216,12 +216,18 @@ jest.mock('react-native-vision-camera', () => {
     };
   };
   return {
-    Camera: (props: { isActive: boolean; device?: string; onStarted?: () => void }) => {
+    Camera: (props: { isActive: boolean; device?: string; outputs?: unknown[]; constraints?: unknown[]; onStarted?: () => void }) => {
       mockCam.isActive.push(props.isActive);
       const onStarted = React.useRef(props.onStarted);
       React.useEffect(() => onStarted.current?.(), []);
-      // `device` is passed through so tests can read which side the screen opened.
-      return React.createElement(View, { testID: 'camera', device: props.device } as object);
+      // `device`, `outputs` and `constraints` are passed through so tests can read which side the
+      // screen opened and how it asks VisionCamera to pick a format.
+      return React.createElement(View, {
+        testID: 'camera',
+        device: props.device,
+        outputs: props.outputs,
+        constraints: props.constraints,
+      } as object);
     },
     useCameraPermission: () => usePerm('camera'),
     useMicrophonePermission: () => usePerm('mic'),
@@ -1329,6 +1335,35 @@ describe('Record: small UX fixes (B99)', () => {
     await press('record-flip');
     expect(screen.getByTestId('camera').props.device).toBe('front');
     expect(useSettings.getState().camera.position).toBe('front');
+  });
+});
+
+describe('Record: the Quality setting picks the camera format (iOS resolution bias)', () => {
+  // VisionCamera's <Camera> adds its own preview output before ours and appends one resolution
+  // bias per output after the screen's constraints. On iOS the preview's "at least the screen"
+  // bias then outranked the video's, so 720p recorded 1080p (and 1080p recorded 4K on a 13-inch
+  // iPad Pro). The video's bias has to be the first constraint.
+  it.each([
+    ['720p', 30],
+    ['1080p', 60],
+  ] as const)('%s at %i fps: the video output resolution bias comes first, then the frame rate', async (resolution, fps) => {
+    useSettings.getState().setCamera({ resolution, fps });
+    await openRecord('timed');
+    const camera = screen.getByTestId('camera');
+    const outputs = camera.props.outputs as unknown[];
+    const constraints = camera.props.constraints as Record<string, unknown>[];
+    expect(outputs).toHaveLength(1);
+    expect(constraints).toEqual([{ resolutionBias: outputs[0] }, { fps }]);
+    expect(constraints[0]!.resolutionBias).toBe(outputs[0]);
+    const size = resolution === '720p' ? { width: 720, height: 1280 } : { width: 1080, height: 1920 };
+    expect(mockCam.outputOptions[mockCam.outputOptions.length - 1]).toMatchObject({ targetResolution: size });
+  });
+
+  it('keeps the same constraints array across re-renders (no camera reconfiguration)', async () => {
+    await openRecord('timed');
+    const before = screen.getByTestId('camera').props.constraints;
+    await fireEvent.press(screen.getByLabelText('Scroll faster'));
+    expect(screen.getByTestId('camera').props.constraints).toBe(before);
   });
 });
 

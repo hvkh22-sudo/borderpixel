@@ -12,6 +12,7 @@ import { Alert, AppState, BackHandler, Linking, Pressable, StyleSheet, useWindow
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Camera,
+  type Constraint,
   useCameraPermission,
   useMicrophonePermission,
   useVideoOutput,
@@ -130,8 +131,20 @@ export default function RecordScreen() {
     fileType: 'mp4',
   });
 
-  // 60 fps is a constraint: VisionCamera falls back to the closest supported rate.
-  const constraints = useMemo(() => [{ fps: cameraSettings.fps }], [cameraSettings.fps]);
+  // Constraints are listed by priority. <Camera> adds its own preview output before ours and appends
+  // one resolution bias per output AFTER these, so without an explicit bias the preview's ("at least
+  // the screen size") outranked the video's on iOS: 720p recorded 1080p on most iPhones and 1080p
+  // recorded 4K on a 13-inch iPad Pro. The video's bias comes first so the Quality setting decides
+  // the format. Then the frame rate: iPhone 720p and 1080p formats run at 60 fps, and the fps penalty
+  // (in frames per second) outweighs the resolution one (a log of the pixel ratio), so a device whose
+  // 60 fps format has another size still records 60 fps rather than silently dropping to 30; where
+  // no format reaches 60, VisionCamera falls back to the closest supported rate. Android (CameraX)
+  // resolves the frame rate separately and sizes outputs from their targetResolution, so the order
+  // does not change its selection.
+  const constraints = useMemo<Constraint[]>(
+    () => [{ resolutionBias: videoOutput }, { fps: cameraSettings.fps }],
+    [videoOutput, cameraSettings.fps],
+  );
 
   const startedAtRef = useRef(0);
   const prompterRef = useRef<TeleprompterHandle>(null);
