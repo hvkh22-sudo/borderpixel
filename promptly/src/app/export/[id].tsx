@@ -5,7 +5,7 @@ import * as MediaLibrary from "expo-media-library";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Sharing from "expo-sharing";
 import { useEffect, useRef, useState } from "react";
-import { Linking, Platform, StyleSheet, View } from "react-native";
+import { AppState, Linking, Platform, StyleSheet, View } from "react-native";
 
 import { decorative } from "../../components/a11y";
 import { DelayedLoading } from "../../components/DelayedLoading";
@@ -72,6 +72,11 @@ export default function ExportScreen() {
   const jobRef = useRef<Job<string> | null>(null);
   /** Set when the user cancels a burn-in, whose job then rejects; that is not a failure. */
   const cancelledRef = useRef(false);
+  /**
+   * Set when the app leaves the foreground while captions render: iOS stops the render then
+   * (AVError.operationInterrupted), so its failure gets a message that says why.
+   */
+  const leftDuringRenderRef = useRef(false);
   /** One export at a time: a quick double tap must not save two copies to Photos. */
   const runningRef = useRef(false);
   const [running, setRunning] = useState(false);
@@ -129,6 +134,16 @@ export default function ExportScreen() {
     status.kind === "done" || status.kind === "error" ? status.message : null,
   );
 
+  // Only remembered, never cancelled: Android can finish the render in the background.
+  const rendering = status.kind === "rendering";
+  useEffect(() => {
+    if (!rendering) return;
+    const sub = AppState.addEventListener("change", (next) => {
+      if (next !== "active") leftDuringRenderRef.current = true;
+    });
+    return () => sub.remove();
+  }, [rendering]);
+
   // Own title instead of the native sheet header: on iOS the header covered the top of this sheet
   // (the first line was hidden under it, CI flow 14), as it did on the Create sheet.
   const title = (
@@ -172,6 +187,7 @@ export default function ExportScreen() {
       rec.captionPosition,
       highlightOn,
     );
+    leftDuringRenderRef.current = false;
     setStatus({ kind: "rendering", progress: 0 });
     const job = PromptlyMedia.burnInCaptions(
       source.uri,
@@ -213,8 +229,11 @@ export default function ExportScreen() {
     // A captioned copy is a full-size temporary file: removed once saved to Photos or abandoned.
     // A shared copy is kept (the receiving app may still be reading it) until launch cleanup.
     let keepCopy = false;
+    // A failure past the burn-in (Photos, share sheet) is not a stopped render.
+    let inRender = true;
     try {
       uri = await prepareVideo();
+      inRender = false;
       // The burn-in can finish just as Cancel is tapped; the user asked for nothing to be saved.
       if (cancelledRef.current) {
         setStatus({ kind: "idle" });
@@ -267,7 +286,11 @@ export default function ExportScreen() {
         burnIn && hasCaptions ? `video_burn_in_${action}` : `video_${action}`,
         e,
       );
-      setStatus({ kind: "error", message: t("export.failed") });
+      const interrupted = inRender && (isInterrupted(e) || leftDuringRenderRef.current);
+      setStatus({
+        kind: "error",
+        message: t(interrupted ? "export.interrupted" : "export.failed"),
+      });
     } finally {
       if (uri && uri !== source.uri && !keepCopy) {
         try {
@@ -487,6 +510,12 @@ export default function ExportScreen() {
 function isCancelled(e: unknown): boolean {
   const code = (e as { code?: unknown } | null)?.code;
   return code === "Cancelled" || code === "ERR_CANCELLED";
+}
+
+/** iOS rejects a render that the system stopped when the app left the screen with "Interrupted". */
+function isInterrupted(e: unknown): boolean {
+  const code = (e as { code?: unknown } | null)?.code;
+  return code === "Interrupted" || code === "ERR_INTERRUPTED";
 }
 
 const styles = StyleSheet.create({

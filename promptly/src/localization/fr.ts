@@ -518,6 +518,7 @@ export const fr: Strings = {
     rendering: 'Préparation de la vidéo… {p} %',
     saved: 'Vidéo enregistrée dans Photos',
     failed: 'L’exportation a échoué. Votre prise d’origine est intacte. Réessayez.',
+    interrupted: 'Le rendu s’est arrêté quand Promptly a quitté l’écran. Votre prise d’origine est intacte. Gardez Promptly ouvert pendant le rendu des sous-titres, puis réessayez.',
     noCaptions: 'Ajoutez d’abord des sous-titres pour exporter un fichier SRT.',
     photosPermission: 'Autorisez l’accès à Photos pour enregistrer votre vidéo.',
     originalSafe: 'Votre prise d’origine n’est jamais modifiée.',

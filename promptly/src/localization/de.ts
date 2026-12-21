@@ -516,6 +516,7 @@ export const de: Strings = {
     rendering: 'Video wird vorbereitet… {p} %',
     saved: 'In deinen Fotos gespeichert',
     failed: 'Export fehlgeschlagen. Dein Original-Take ist sicher. Versuch es nochmal.',
+    interrupted: 'Das Rendern wurde gestoppt, als Promptly den Bildschirm verlassen hat. Dein Original-Take ist sicher. Lass Promptly geöffnet, während die Untertitel gerendert werden, und versuch es dann nochmal.',
     noCaptions: 'Füge zuerst Untertitel hinzu, um eine SRT-Datei zu exportieren.',
     photosPermission: 'Erlaube den Zugriff auf Fotos, um dein Video zu speichern.',
     originalSafe: 'Dein Original-Take wird nie verändert.',

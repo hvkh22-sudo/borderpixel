@@ -335,6 +335,12 @@ public final class PromptlyMediaModule: Module {
       throw Exception(name: "Cancelled", description: "Export cancelled")
     default:
       try? FileManager.default.removeItem(at: output)
+      // Leaving the app during an export stops it with AVError.operationInterrupted (-11847);
+      // the JS side reports that as "keep Promptly open" instead of a generic failure.
+      let error = session.error as NSError?
+      if error?.domain == AVFoundationErrorDomain && error?.code == AVError.Code.operationInterrupted.rawValue {
+        throw Exception(name: "Interrupted", description: error?.localizedDescription ?? "Export interrupted")
+      }
       throw Exception(name: "ExportFailed", description: session.error?.localizedDescription ?? "Unknown export error")
     }
   }

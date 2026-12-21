@@ -100,6 +100,62 @@ describe('Export', () => {
     await waitFor(() => expect(screen.getByTestId('export-status')).toBeTruthy());
   });
 
+  describe('a burn-in interrupted by leaving the app', () => {
+    const interrupted = 'Rendering stopped when Promptly left the screen. Your original take is safe. Keep Promptly open while captions are rendered, then try again.';
+    const failed = 'Export failed. Your original take is safe. Try again.';
+    let appState: ReturnType<typeof captureAppState>;
+    beforeEach(() => (appState = captureAppState()));
+    afterEach(() => appState.restore());
+
+    it.each(['Interrupted', 'ERR_INTERRUPTED'])('says rendering stopped when the job reports %s', async (code) => {
+      const Export = require('../export/[id]').default;
+      await renderScreen(<Export />);
+      await fireEvent.press(await screen.findByTestId('export-share-video'));
+      await screen.findByTestId('export-progress');
+      await act(async () => mockJob.reject!(Object.assign(new Error('Export interrupted'), { code })));
+      expect((await screen.findByTestId('export-status')).props.children).toBe(interrupted);
+    });
+
+    it('says rendering stopped when the app left the screen during the render, then the job failed', async () => {
+      const Export = require('../export/[id]').default;
+      await renderScreen(<Export />);
+      await fireEvent.press(await screen.findByTestId('export-share-video'));
+      await screen.findByTestId('export-progress');
+      await appState.background();
+      // Not cancelled: Android can finish the render in the background.
+      expect(mockJob.cancel).not.toHaveBeenCalled();
+      await appState.active();
+      await act(async () => mockJob.reject!(Object.assign(new Error('boom'), { code: 'ERR_EXPORT_FAILED' })));
+      expect((await screen.findByTestId('export-status')).props.children).toBe(interrupted);
+      // The listener is gone once the render ended.
+      expect(appState.count()).toBe(0);
+    });
+
+    it('keeps the generic failure when the app stayed open', async () => {
+      const Export = require('../export/[id]').default;
+      await renderScreen(<Export />);
+      await fireEvent.press(await screen.findByTestId('export-share-video'));
+      await screen.findByTestId('export-progress');
+      await act(async () => mockJob.reject!(Object.assign(new Error('boom'), { code: 'ERR_EXPORT_FAILED' })));
+      expect((await screen.findByTestId('export-status')).props.children).toBe(failed);
+    });
+
+    it('does not carry a background from an earlier render into the next one', async () => {
+      const Export = require('../export/[id]').default;
+      await renderScreen(<Export />);
+      await fireEvent.press(await screen.findByTestId('export-share-video'));
+      await screen.findByTestId('export-progress');
+      await appState.background();
+      await appState.active();
+      await act(async () => mockJob.reject!(Object.assign(new Error('boom'), { code: 'ERR_EXPORT_FAILED' })));
+      await screen.findByTestId('export-status');
+      await fireEvent.press(await screen.findByTestId('export-share-video'));
+      await screen.findByTestId('export-progress');
+      await act(async () => mockJob.reject!(Object.assign(new Error('boom'), { code: 'ERR_EXPORT_FAILED' })));
+      expect((await screen.findByTestId('export-status')).props.children).toBe(failed);
+    });
+  });
+
   it('shares nothing when the burn-in finishes just as the user cancels', async () => {
     const Export = require('../export/[id]').default;
     await renderScreen(<Export />);
@@ -544,3 +600,21 @@ describe('Export: copy caption text', () => {
     }
   });
 });
+
+/** Captures AppState listeners so a test can send the app to the background. */
+function captureAppState() {
+  const { AppState } = require('react-native');
+  const listeners = new Set<(s: string) => void>();
+  const original = AppState.addEventListener;
+  AppState.addEventListener = (e: string, h: (s: string) => void) => {
+    if (e === 'change') listeners.add(h);
+    return { remove: () => listeners.delete(h) };
+  };
+  const send = (s: string) => act(async () => [...listeners].forEach((l) => l(s)));
+  return {
+    background: () => send('background'),
+    active: () => send('active'),
+    count: () => listeners.size,
+    restore: () => (AppState.addEventListener = original),
+  };
+}

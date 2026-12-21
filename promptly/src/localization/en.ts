@@ -504,6 +504,7 @@ export const en = {
     rendering: 'Preparing video… {p}%',
     saved: 'Saved to your Photos',
     failed: 'Export failed. Your original take is safe. Try again.',
+    interrupted: 'Rendering stopped when Promptly left the screen. Your original take is safe. Keep Promptly open while captions are rendered, then try again.',
     noCaptions: 'Add captions first to export an SRT file.',
     photosPermission: 'Allow Photos access to save your video.',
     originalSafe: 'Your original take is never modified.',

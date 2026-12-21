@@ -516,6 +516,7 @@ export const es: Strings = {
     rendering: 'Preparando el video… {p} %',
     saved: 'Guardado en Fotos',
     failed: 'No se pudo exportar. Tu toma original está a salvo. Inténtalo de nuevo.',
+    interrupted: 'El renderizado se detuvo al salir Promptly de la pantalla. Tu toma original está a salvo. Mantén Promptly abierta mientras se renderizan los subtítulos e inténtalo de nuevo.',
     noCaptions: 'Primero agrega subtítulos para exportar un archivo SRT.',
     photosPermission: 'Permite el acceso a Fotos para guardar tu video.',
     originalSafe: 'Tu toma original nunca se modifica.',

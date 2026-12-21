@@ -514,6 +514,7 @@ export const pt: Strings = {
     rendering: 'Preparando vídeo… {p}%',
     saved: 'Salvo em Fotos',
     failed: 'A exportação falhou. Sua tomada original está segura. Tente de novo.',
+    interrupted: 'A renderização parou quando o Promptly saiu da tela. Sua tomada original está segura. Mantenha o Promptly aberto enquanto as legendas são renderizadas e tente de novo.',
     noCaptions: 'Adicione legendas primeiro para exportar um arquivo SRT.',
     photosPermission: 'Permita o acesso a Fotos para salvar seu vídeo.',
     originalSafe: 'Sua tomada original nunca é alterada.',
