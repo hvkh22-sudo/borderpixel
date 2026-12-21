@@ -506,15 +506,32 @@ export default function Editor() {
     onBody(next.text);
   };
 
+  // Both are called fire-and-forget from the chip and the sheet, so a storage error must be caught
+  // here: otherwise the tap does nothing and the chip silently keeps the old folder.
   const openFolderPicker = async () => {
-    setFolders(await (await getRepositories()).folders.list());
-    setFolderSheet("pick");
+    try {
+      setFolders(await (await getRepositories()).folders.list());
+      setFolderSheet("pick");
+    } catch (e) {
+      logDiagnostic("storage", "folder_list_failed", e);
+      notify(t("errors.generic"));
+    }
+  };
+
+  /** Files the script and updates the chip once stored; throws on a storage error. */
+  const writeFolder = async (next: string | null) => {
+    await (await getRepositories()).scripts.moveToFolder(id, next);
+    setFolderId(next);
   };
 
   const moveTo = async (next: string | null) => {
     setFolderSheet(null);
-    await (await getRepositories()).scripts.moveToFolder(id, next);
-    setFolderId(next);
+    try {
+      await writeFolder(next);
+    } catch (e) {
+      logDiagnostic("storage", "folder_move_failed", e);
+      notify(t("errors.generic"));
+    }
   };
 
   const createFolderAndMove = async (name: string) => {
@@ -525,7 +542,8 @@ export default function Editor() {
       const repos = await getRepositories();
       const f = await repos.folders.create(name);
       setFolders(await repos.folders.list());
-      await moveTo(f.id);
+      // writeFolder, not moveTo: a failed move lands in the catch below, so it is told only once.
+      await writeFolder(f.id);
     } catch (e) {
       // The form already refuses taken names; this covers a list that changed meanwhile and storage errors.
       setFolderSheet(null);

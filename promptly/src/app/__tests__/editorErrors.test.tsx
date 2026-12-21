@@ -129,3 +129,61 @@ describe('Editor autosave failure', () => {
     }
   });
 });
+
+// Bug hunt: the folder chip's list and move had no catch, so a failed read or write was dropped:
+// no message, no diagnostic, and the chip kept the old folder with no hint the move had failed.
+describe('Editor folder chip failures', () => {
+  const GENERIC = 'Something went wrong. Please try again.';
+  const messages = (alert: jest.SpyInstance) => alert.mock.calls.map(([m]) => m);
+
+  it('says so and logs it when moving into a folder fails, and the chip keeps the old folder', async () => {
+    const { Alert } = require('react-native');
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await mockRepos.folders.create('Ideas');
+    const s = await mockRepos.scripts.create({ title: 'Draft', body: 'Hello there' });
+    mockParams.id = s.id;
+    await renderScreen(<Editor />);
+    jest.spyOn(mockRepos.scripts, 'moveToFolder').mockRejectedValueOnce(new Error('SQLITE_FULL'));
+
+    await fireEvent.press(await screen.findByTestId('editor-folder-chip'));
+    await fireEvent.press(await screen.findByTestId('folder-choice'));
+    await waitFor(() => expect(messages(alert)).toEqual([GENERIC]));
+    expect(codes()).toContain('folder_move_failed');
+    expect(screen.getByTestId('editor-folder-chip')).toHaveTextContent(/No folder$/);
+    expect((await mockRepos.scripts.get(s.id))?.folderId).toBeNull();
+  });
+
+  it('says so and logs it when the folder list cannot be read, and opens no sheet', async () => {
+    const { Alert } = require('react-native');
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const s = await mockRepos.scripts.create({ title: 'Draft', body: 'Hello there' });
+    mockParams.id = s.id;
+    await renderScreen(<Editor />);
+    jest.spyOn(mockRepos.folders, 'list').mockRejectedValueOnce(new Error('SQLITE_BUSY'));
+
+    await fireEvent.press(await screen.findByTestId('editor-folder-chip'));
+    await waitFor(() => expect(messages(alert)).toEqual([GENERIC]));
+    expect(codes()).toContain('folder_list_failed');
+    expect(screen.queryByTestId('folder-choice-none')).toBeNull();
+  });
+
+  it('says so once when a new folder is made but moving the script into it fails', async () => {
+    const { Alert } = require('react-native');
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const s = await mockRepos.scripts.create({ title: 'Draft', body: 'Hello there' });
+    mockParams.id = s.id;
+    await renderScreen(<Editor />);
+    jest.spyOn(mockRepos.scripts, 'moveToFolder').mockRejectedValueOnce(new Error('SQLITE_FULL'));
+
+    await fireEvent.press(await screen.findByTestId('editor-folder-chip'));
+    await fireEvent.press(await screen.findByTestId('folder-choice-new'));
+    await fireEvent.changeText(await screen.findByTestId('name-form-input'), 'Ideas');
+    await fireEvent.press(screen.getByTestId('name-form-submit'));
+    await waitFor(() => expect(messages(alert)).toEqual([GENERIC]));
+    // Let any second notice arrive before counting.
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+    expect(messages(alert)).toEqual([GENERIC]);
+    expect(screen.getByTestId('editor-folder-chip')).toHaveTextContent(/No folder$/);
+    expect((await mockRepos.scripts.get(s.id))?.folderId).toBeNull();
+  });
+});
