@@ -4,6 +4,7 @@ import {
   adoptRecording,
   availableBytes,
   cleanExports,
+  cleanImportInbox,
   cleanScratch,
   deleteRecordingFile,
   fileSizeAt,
@@ -28,6 +29,15 @@ const mockCopy: { size: number | null } = { size: null }; // null = copy keeps t
 const mockDisk: { free: number | null | undefined | (() => number) } = { free: 0 };
 // The local PromptlyMedia module: null = not in this build; the iOS function may be absent (Android, old build).
 const mockNative: { module: { availableCapacityForImportantUsage?: () => unknown } | null } = { module: null };
+const mockPlatform = { OS: 'ios' };
+
+jest.mock('react-native', () => ({
+  Platform: {
+    get OS() {
+      return mockPlatform.OS;
+    },
+  },
+}));
 
 jest.mock('expo', () => ({
   requireOptionalNativeModule: (name: string) => (name === 'PromptlyMedia' ? mockNative.module : null),
@@ -67,10 +77,25 @@ jest.mock('expo-file-system', () => {
     }
     exists = true;
     create() {}
+    get name() {
+      return this.uri.replace(/\/$/, '').split('/').pop() ?? '';
+    }
+    get parentDirectory() {
+      const u = this.uri.replace(/\/$/, '');
+      return new Directory(u.slice(0, u.lastIndexOf('/') + 1));
+    }
+    delete() {
+      for (const u of [...mockFs.keys()]) if (u.startsWith(this.uri)) mockFs.delete(u);
+    }
     list() {
-      return [...mockFs.keys()]
-        .filter((u) => u.startsWith(this.uri) && !u.slice(this.uri.length).includes('/'))
-        .map((u) => new File(u));
+      const children = new Set<string>();
+      for (const u of mockFs.keys()) {
+        if (!u.startsWith(this.uri)) continue;
+        const rest = u.slice(this.uri.length);
+        const slash = rest.indexOf('/');
+        children.add(slash < 0 ? rest : rest.slice(0, slash + 1));
+      }
+      return [...children].map((c) => (c.endsWith('/') ? new Directory(this.uri + c) : new File(this.uri + c)));
     }
   }
   const Paths = {
@@ -95,6 +120,7 @@ beforeEach(() => {
   mockCopy.size = null;
   mockDisk.free = 0;
   mockNative.module = null;
+  mockPlatform.OS = 'ios';
 });
 
 test('isInsideRecordings covers the folder and everything under it, with or without the file:// scheme', () => {
@@ -349,6 +375,43 @@ test('wipeLocalFiles deletes every kept file and counts the ones it could not de
   mockDeleteThrows.add(exp + 'a.mp4');
   expect(wipeLocalFiles()).toBe(2);
   expect([...mockFs.keys()].sort()).toEqual([exp + 'a.mp4', 'file:///cache/other/keep.bin', dir + 'take_2.mp4'].sort());
+});
+
+// iOS: the document picker (asCopy) leaves its own copy of every imported script or backup in
+// tmp/<bundle-id>-Inbox, next to Documents. Only those Inbox folders are emptied.
+const tmp = 'file:///tmp/';
+test('wipeLocalFiles empties the iOS picker Inbox in tmp and leaves other tmp entries', () => {
+  mockFs.set(tmp + 'com.example.promptly-Inbox/backup.json', 10);
+  mockFs.set(tmp + 'com.example.promptly-Inbox/sub/notes.txt', 10);
+  mockFs.set(tmp + 'take_1.mp4', 10);
+  mockFs.set(tmp + 'Inbox-not/keep.txt', 10);
+  mockFs.set(dir + 'take_1.mp4', 100);
+  expect(wipeLocalFiles()).toBe(0);
+  expect([...mockFs.keys()].sort()).toEqual([tmp + 'Inbox-not/keep.txt', tmp + 'take_1.mp4']);
+});
+
+test('cleanImportInbox empties only the Inbox folders and never touches recordings', () => {
+  mockFs.set(tmp + 'com.example.promptly-Inbox/a.txt', 10);
+  mockFs.set(tmp + 'keep.bin', 10);
+  mockFs.set(dir + 'take_1.mp4', 100);
+  expect(cleanImportInbox()).toBe(0);
+  expect([...mockFs.keys()].sort()).toEqual([dir + 'take_1.mp4', tmp + 'keep.bin']);
+});
+
+test('cleanImportInbox counts an Inbox entry it could not delete', () => {
+  mockFs.set(tmp + 'com.example.promptly-Inbox/a.txt', 10);
+  mockFs.set(tmp + 'com.example.promptly-Inbox/b.txt', 10);
+  mockDeleteThrows.add(tmp + 'com.example.promptly-Inbox/a.txt');
+  expect(cleanImportInbox()).toBe(1);
+  expect([...mockFs.keys()]).toEqual([tmp + 'com.example.promptly-Inbox/a.txt']);
+});
+
+test('cleanImportInbox is a no-op on Android', () => {
+  mockPlatform.OS = 'android';
+  mockFs.set(tmp + 'com.example.promptly-Inbox/a.txt', 10);
+  expect(cleanImportInbox()).toBe(0);
+  expect(wipeLocalFiles()).toBe(0);
+  expect([...mockFs.keys()]).toEqual([tmp + 'com.example.promptly-Inbox/a.txt']);
 });
 
 test('recordingNameIfInside returns only names directly inside the recordings folder', () => {

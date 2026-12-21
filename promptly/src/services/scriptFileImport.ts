@@ -2,6 +2,7 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { File, FileMode } from 'expo-file-system';
 
+import { cleanImportInbox } from './files';
 import { importTextFile, MAX_IMPORT_BYTES, type TextImportResult } from '../features/scripts/textImport';
 
 /** Null when the user cancelled the picker. */
@@ -25,6 +26,11 @@ export async function pickScriptFile(): Promise<TextImportResult | null> {
       file.delete(); // the picker's cache copy, not the user's file
     } catch {
       // A leftover copy in the cache is harmless.
+    }
+    try {
+      cleanImportInbox(); // iOS: the system's own copy of the picked file in tmp/<bundle-id>-Inbox
+    } catch {
+      // Best effort: "Delete all my data" retries it.
     }
   }
 }

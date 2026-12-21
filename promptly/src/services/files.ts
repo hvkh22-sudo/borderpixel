@@ -5,6 +5,7 @@
  */
 import { requireOptionalNativeModule } from 'expo';
 import { Directory, File, Paths } from 'expo-file-system';
+import { Platform } from 'react-native';
 
 import type { PromptlyMediaNativeModule } from '../../modules/promptly-media';
 
@@ -213,12 +214,43 @@ export function fileTimeMs(uri: string): number | null {
 }
 
 /**
+ * iOS: the document picker opens files "as a copy", so the system puts its own copy of every
+ * imported script or backup in tmp/<bundle-id>-Inbox before expo-document-picker copies it again
+ * into Caches/DocumentPicker (the only uri it returns). That first copy holds the file in plain
+ * text and is never removed by the picker. tmp is the sibling of Documents in the app container.
+ * Empties only folders named `*-Inbox` (they only ever hold picker copies), never anything else
+ * in tmp. Android has no such copy: no-op. Best effort per entry; returns how many could not be
+ * deleted. Never throws.
+ */
+export function cleanImportInbox(): number {
+  if (Platform.OS !== 'ios') return 0;
+  let failed = 0;
+  try {
+    const tmp = new Directory(Paths.document.parentDirectory, 'tmp');
+    if (!tmp.exists) return 0;
+    for (const inbox of tmp.list()) {
+      if (!(inbox instanceof Directory) || !inbox.name.endsWith('-Inbox')) continue;
+      for (const entry of inbox.list()) {
+        try {
+          entry.delete();
+        } catch {
+          failed++;
+        }
+      }
+    }
+  } catch {
+    failed++; // tmp could not be listed: report it, the next import or wipe retries
+  }
+  return failed;
+}
+
+/**
  * "Delete all my data" (user-initiated): every file the app keeps — recordings and their sidecars,
- * export copies, scratch files and imported-backup copies. Best effort per file; returns how many
- * could not be deleted.
+ * export copies, scratch files and imported-backup copies (the picker's cache copy and, on iOS,
+ * the system's Inbox copy). Best effort per file; returns how many could not be deleted.
  */
 export function wipeLocalFiles(): number {
-  let failed = 0;
+  let failed = cleanImportInbox();
   const dirs = [recordingsDir(), exportsDir(), scratchDir(), new Directory(Paths.cache, 'DocumentPicker')];
   for (const dir of dirs) {
     if (!dir.exists) continue;

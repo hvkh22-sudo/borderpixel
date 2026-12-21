@@ -3,6 +3,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 
 import { BackupError } from '../storage/backup';
+import { cleanImportInbox } from './files';
 
 /**
  * Far above any real backup (thousands of scripts with their version history), low enough that a
@@ -24,6 +25,11 @@ export async function pickBackupText(): Promise<string | null> {
       file.delete(); // the picker's cache copy (it holds every script in plain text), not the user's file
     } catch {
       // A leftover copy in the cache is harmless and the system clears it.
+    }
+    try {
+      cleanImportInbox(); // iOS: the system's own copy of the picked file in tmp/<bundle-id>-Inbox
+    } catch {
+      // Best effort: "Delete all my data" retries it.
     }
   }
 }
