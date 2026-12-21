@@ -96,3 +96,56 @@ it('keeps the iOS 18 leading space out of a transcript heard without word timing
   expect(r.transcript).toBe('hello there how are you');
   expect(r.segments).toEqual([]);
 });
+
+describe('an error after part of a long take was recognized', () => {
+  const final = (t: string, start: number, end: number) => ({
+    isFinal: true,
+    results: [{ transcript: t, segments: [{ segment: t, startTimeMillis: start, endTimeMillis: end, confidence: 0.9 }] }],
+  });
+  const run = async (error: string, finals: [string, number, number][]) => {
+    mockOnDevice = true;
+    const p = transcribeRecording('file:///docs/take.mp4', 'en-US', { durationMs: 300_000 });
+    await new Promise((r) => setTimeout(r, 0));
+    for (const [t, s, e] of finals) emit('result', final(t, s, e));
+    emit('error', { error, message: `${error} error` });
+    emit('end'); // iOS ends the session after the error
+    return p;
+  };
+
+  it('keeps the text heard so far and reports the rest of the take as a failed gap (e.g. network)', async () => {
+    const r = await run('network', [
+      ['hello there', 0, 1200],
+      ['how are you', 90_000, 121_500],
+    ]);
+    expect(r.transcript).toBe('hello there how are you');
+    expect(r.segments.map((s) => [s.text, s.startMs, s.endMs])).toEqual([
+      ['hello there', 0, 1200],
+      ['how are you', 90_000, 121_500],
+    ]);
+    expect(r.gaps).toEqual([{ startMs: 121_500, endMs: 300_000, reason: 'failed' }]);
+    expect(r).not.toHaveProperty('partial');
+  });
+
+  it('keeps the text heard so far after an audio capture error', async () => {
+    const r = await run('audio-capture', [['hello there', 0, 1200]]);
+    expect(r.segments).toHaveLength(1);
+    expect(r.gaps).toEqual([{ startMs: 1200, endMs: 300_000, reason: 'failed' }]);
+  });
+
+  it('still fails when the error comes before any final result', async () => {
+    const err = await run('network', []).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(TranscriptionError);
+    expect((err as TranscriptionError).code).toBe('failed');
+  });
+
+  it.each([
+    ['not-allowed', 'permission_denied'],
+    ['service-not-allowed', 'failed'],
+    ['language-not-supported', 'language_not_supported'],
+    ['aborted', 'cancelled'],
+  ])('still rejects %s (recognition cannot run at all) even after final results', async (error, code) => {
+    const err = await run(error, [['hello there', 0, 1200]]).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(TranscriptionError);
+    expect((err as TranscriptionError).code).toBe(code);
+  });
+});

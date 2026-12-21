@@ -602,6 +602,39 @@ describe('Captions editor', () => {
     expect(await screen.findByText('Part of the take couldn’t be transcribed (0:49–1:39). Captions are missing there.')).toBeTruthy();
     expect(screen.getByText(/^Captions stop at 2:00\./)).toBeTruthy();
   });
+
+  it('shows the captions heard before an iOS recognizer error, with the rest of the take as a gap (not the error)', async () => {
+    await setupTake(); // 4 s take
+    const { Platform } = require('react-native');
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    // The real iOS transcription path, driven through the speech recognition module.
+    const speech = (require('expo-speech-recognition') as typeof import('expo-speech-recognition')).ExpoSpeechRecognitionModule;
+    const listeners: Record<string, ((e: unknown) => void)[]> = {};
+    const emit = (name: string, e: unknown = {}) => (listeners[name] ?? []).slice().forEach((cb) => cb(e));
+    jest.spyOn(speech, 'addListener').mockImplementation(((name: string, cb: (e: unknown) => void) => {
+      (listeners[name] ??= []).push(cb);
+      return { remove: () => listeners[name]!.splice(listeners[name]!.indexOf(cb), 1) };
+    }) as unknown as typeof speech.addListener);
+    const word = (w: string, start: number) => ({ segment: w, startTimeMillis: start, endTimeMillis: start + 350, confidence: 0.9 });
+    (speech as unknown as { start: () => void }).start = () =>
+      setTimeout(() => {
+        emit('result', { isFinal: true, results: [{ transcript: 'write your', segments: [word('write', 0), word('your', 400)] }] });
+        emit('result', { isFinal: true, results: [{ transcript: 'script', segments: [word('script', 800)] }] });
+        emit('error', { error: 'network', message: 'connection to the speech process was lost' });
+        emit('end');
+      }, 0);
+    mockTranscribe.mockImplementation(jest.requireActual('../../services/transcription').transcribeRecording);
+    try {
+      const Captions = require('../captions/[id]').default;
+      await renderScreen(<Captions />);
+      await fireEvent.press(await screen.findByLabelText('Generate captions'));
+      expect(await screen.findByText('Part of the take couldn’t be transcribed (0:01–0:04). Captions are missing there.')).toBeTruthy();
+      expect(screen.getAllByDisplayValue(/script/).length).toBeGreaterThan(0);
+      expect(screen.queryByText('Captions couldn’t be created. Please try again.')).toBeNull();
+    } finally {
+      delete (speech as unknown as { start?: () => void }).start;
+    }
+  });
 });
 
 describe('Captions editor: keeps the screen awake while generating', () => {

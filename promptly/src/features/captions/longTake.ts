@@ -113,7 +113,7 @@ export function mergeChunkResults(chunks: ChunkResult[]): RecognizedSegment[] {
 export interface TranscriptGap {
   startMs: number;
   endMs: number;
-  /** stopped_early: engine ended before the take did (iOS); failed: a part errored (Android). */
+  /** stopped_early: engine ended before the take did (iOS); failed: a part errored (Android) or the run errored after some text (iOS). */
   reason: 'stopped_early' | 'failed';
 }
 

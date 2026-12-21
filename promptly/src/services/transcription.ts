@@ -13,7 +13,9 @@
  * JS and recognized one after another, then merged on the take's timeline
  * (see features/captions/longTake.ts). A chunk that fails is reported as a
  * gap, never filled in. On iOS a single request is kept; if it ends well
- * before the take does, the uncovered tail is reported as a gap.
+ * before the take does, the uncovered tail is reported as a gap, and if it
+ * errors after some text was recognized, that text is kept and the rest of the
+ * take is reported as a failed gap.
  *
  * No audio leaves the device unless requiresOnDevice is false AND the user
  * explicitly opted in to cloud recognition (not offered in v1).
@@ -79,9 +81,14 @@ export async function transcribeRecording(videoUri: string, locale: string, opts
       throw new TranscriptionError('language_not_supported', 'no on-device recognizer for this language');
     }
     onProgress?.(1, 1);
-    const result = await recognize({ uri: videoUri }, locale, signal);
-    // Short takes often end in silence; only long ones risk the engine giving up.
-    const gap = durationMs > IOS_PREMATURE_CHECK_MIN_MS ? detectPrematureEnd(result.segments, durationMs) : null;
+    const { partial, ...result } = await recognize({ uri: videoUri }, locale, signal, true);
+    // An error cut the run short: the rest of the take failed, whatever its length.
+    // Otherwise short takes often end in silence; only long ones risk the engine giving up.
+    const gap = partial
+      ? failedTail(result.segments, durationMs)
+      : durationMs > IOS_PREMATURE_CHECK_MIN_MS
+        ? detectPrematureEnd(result.segments, durationMs)
+        : null;
     return gap ? { ...result, gaps: [gap] } : result;
   }
   if (!PromptlyMedia.isAvailable()) throw new TranscriptionError('unsupported_device', 'promptly-media module missing');
@@ -157,6 +164,13 @@ export async function transcribeRecording(videoUri: string, locale: string, opts
     handle.close();
     safeDelete(wavFile);
   }
+}
+
+/** The part of the take after the last recognized word, when a run errored there (iOS). */
+function failedTail(segments: RecognizedSegment[], durationMs: number): TranscriptGap | null {
+  if (segments.length === 0) return null;
+  const lastEnd = Math.max(...segments.map((s) => s.endMs));
+  return lastEnd < durationMs ? { startMs: Math.round(lastEnd), endMs: Math.round(durationMs), reason: 'failed' } : null;
 }
 
 /**
@@ -254,12 +268,26 @@ function awaitSessionEnd(): Promise<void> {
   return p;
 }
 
-/** One recognizer session over one audio source. */
-async function recognize(audioSource: AudioSourceOptions, locale: string, signal?: AbortSignal): Promise<TranscriptionResult> {
+/** Errors that mean recognition cannot run at all (or was stopped on purpose): never a partial result. */
+const HARD_ERRORS: ReadonlySet<string> = new Set(['aborted', 'not-allowed', 'service-not-allowed', 'language-not-supported']);
+
+/** `partial`: an error ended the session after some words were recognized; the rest is missing. */
+type RecognizeResult = TranscriptionResult & { partial?: true };
+
+/**
+ * One recognizer session over one audio source. With `keepPartialOnError` (iOS, one session per
+ * take), an error after some timed words resolves with them, flagged partial, instead of rejecting.
+ */
+async function recognize(
+  audioSource: AudioSourceOptions,
+  locale: string,
+  signal?: AbortSignal,
+  keepPartialOnError = false,
+): Promise<RecognizeResult> {
   if (previousSessionEnd) await previousSessionEnd;
   if (signal?.aborted) throw new TranscriptionError('cancelled');
 
-  return new Promise<TranscriptionResult>((resolve, reject) => {
+  return new Promise<RecognizeResult>((resolve, reject) => {
     const segments: RecognizedSegment[] = [];
     const transcripts: string[] = [];
     let settled = false;
@@ -316,6 +344,12 @@ async function recognize(audioSource: AudioSourceOptions, locale: string, signal
               ? resolve({ segments, transcript: transcripts.join(' ') })
               : reject(new TranscriptionError('no_speech')),
           );
+          return;
+        }
+        // A long take can lose minutes of recognized text to a late error (audio capture, the speech
+        // process dropped while the app was away): keep what was heard; the caller reports the rest.
+        if (keepPartialOnError && segments.length && !HARD_ERRORS.has(e.error)) {
+          finish(() => resolve({ segments, transcript: transcripts.join(' '), partial: true }));
           return;
         }
         const code: TranscriptionErrorCode =
