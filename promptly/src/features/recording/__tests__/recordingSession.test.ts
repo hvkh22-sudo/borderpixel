@@ -62,7 +62,14 @@ function fakeVoiceFollow(over: Partial<VoiceFollowLike> = {}) {
   } satisfies VoiceFollowLike;
 }
 
-function setup(opts: { manualCreate?: boolean; free?: number; finalize?: (i: FinalizeInput) => Promise<FinalizeResult> } = {}) {
+function setup(
+  opts: {
+    manualCreate?: boolean;
+    free?: number;
+    finalize?: (i: FinalizeInput) => Promise<FinalizeResult>;
+    interruptionFinishesFile?: boolean;
+  } = {},
+) {
   let clock = 1_000;
   let n = 0;
   const recorders: FakeRecorder[] = [];
@@ -83,6 +90,7 @@ function setup(opts: { manualCreate?: boolean; free?: number; finalize?: (i: Fin
     availableBytes: () => opts.free ?? 10 * 1024 ** 3,
     fileSize: (p: string) => files.get(p) ?? 0,
     now: () => clock,
+    ...(opts.interruptionFinishesFile === undefined ? {} : { interruptionFinishesFile: opts.interruptionFinishesFile }),
     onRecordingStarted: jest.fn(),
     onVoiceFollowStarted: jest.fn(),
     onTakeSaved: jest.fn(),
@@ -749,6 +757,19 @@ describe('RecordingSession: recorder error reported for an interrupted take (iOS
     expect(h.finalize).not.toHaveBeenCalled();
     expect(h.deps.onFailure).toHaveBeenCalledWith('recorder_error');
     expect(h.session.getState()).toMatchObject({ status: 'recoverableFailure', partialFilePath: null });
+  });
+
+  it('where the platform does not finish the file on an interruption, the take is still salvaged as recovered', async () => {
+    const h = setup({ interruptionFinishesFile: false });
+    const rec = await startRecording(h);
+    h.files.set(rec.filePath, 4_000_000);
+    h.session.interrupt();
+    await flush();
+    rec.onError?.(new Error('camera closed'));
+    await flush();
+    expect(h.finalize).toHaveBeenCalledWith(expect.objectContaining({ status: 'recovered' }));
+    expect(h.deps.onTakeSaved).toHaveBeenCalledWith(expect.objectContaining({ salvaged: true }));
+    expect(h.deps.onFailure).toHaveBeenCalledWith('recorder_error');
   });
 
   it('a recorder error long after the interruption is salvaged as recovered', async () => {

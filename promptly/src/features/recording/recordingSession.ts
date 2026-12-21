@@ -79,6 +79,13 @@ export interface RecordingSessionDeps {
   /** Size of a file on disk, 0 when missing. */
   fileSize(path: string): number;
   now(): number;
+  /**
+   * Whether the platform finishes the file when an interruption ends the capture session, so a
+   * recorder error right after interrupt() means a complete take (iOS: AVError.sessionWasInterrupted
+   * with AVErrorRecordingSuccessfullyFinishedKey). Default true; production passes true only on iOS,
+   * so elsewhere such a take is still salvaged as 'recovered'.
+   */
+  interruptionFinishesFile?: boolean;
   /** UI hooks; not called after dispose(). */
   onRecordingStarted?(at: number): void;
   onVoiceFollowStarted?(): void | Promise<void>;
@@ -424,6 +431,7 @@ export class RecordingSession {
   }
 
   private endedByInterruption(take: Take): boolean {
+    if (this.deps.interruptionFinishesFile === false) return false;
     return take.interruptedAt != null && this.deps.now() - take.interruptedAt <= INTERRUPTION_ERROR_WINDOW_MS;
   }
 
