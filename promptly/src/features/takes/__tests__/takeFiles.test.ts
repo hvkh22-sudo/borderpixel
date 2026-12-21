@@ -52,6 +52,30 @@ describe('captionPlainText', () => {
     ).toBe('Hello there שלום לכולם');
     expect(captionPlainText([])).toBe('');
   });
+
+  const cues = (...texts: string[]) => texts.map((text, i) => ({ id: `c${i}`, startMs: i, endMs: i + 1, text }));
+
+  it('puts no space between two Chinese cues', () => {
+    expect(captionPlainText(cues('我们今天讲', '这个问题'))).toBe('我们今天讲这个问题');
+    expect(captionPlainText(cues(' 我们今天讲。 ', '这个问题'))).toBe('我们今天讲。这个问题');
+  });
+
+  it('puts no space between two Japanese cues', () => {
+    expect(captionPlainText(cues('今日はいい', 'てんきですね'))).toBe('今日はいいてんきですね');
+    expect(captionPlainText(cues('カメラの', 'まえで話す'))).toBe('カメラのまえで話す');
+  });
+
+  it('keeps a space between Latin or Hebrew cues', () => {
+    expect(captionPlainText(cues('Hello there', 'everyone'))).toBe('Hello there everyone');
+    expect(captionPlainText(cues('שלום', 'לכולם'))).toBe('שלום לכולם');
+  });
+
+  it('keeps a space where Latin meets CJK, as the cue merge does', () => {
+    expect(captionPlainText(cues('We use', 'React 框架'))).toBe('We use React 框架');
+    expect(captionPlainText(cues('我们用', 'React'))).toBe('我们用 React');
+    expect(captionPlainText(cues('React', '框架很好'))).toBe('React 框架很好');
+    expect(captionPlainText(cues('我们', '', '今天'))).toBe('我们今天');
+  });
 });
 
 describe('sizeParts / totalBytes', () => {

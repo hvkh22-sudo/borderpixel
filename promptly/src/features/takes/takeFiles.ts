@@ -1,7 +1,7 @@
 /**
  * Takes and export helpers (B113). Pure: no file system, no UI text.
  */
-import type { Cue } from '../captions/captions';
+import { joinCueTextList, type Cue } from '../captions/captions';
 
 const TITLE_PART_MAX = 40;
 
@@ -29,12 +29,12 @@ export function srtFileName(title: string | null, createdAt: number): string {
   return `${base}_${stamp}.srt`;
 }
 
-/** The caption text as one paragraph, for a post description (timing dropped). */
+/**
+ * The caption text as one paragraph, for a post description (timing dropped). Cues join as a cue
+ * merge joins them: no space between two of a no-space script (Chinese, Japanese, Thai).
+ */
 export function captionPlainText(cues: readonly Cue[]): string {
-  return cues
-    .map((c) => c.text.replace(/\s+/g, ' ').trim())
-    .filter(Boolean)
-    .join(' ');
+  return joinCueTextList(cues.map((c) => c.text.replace(/\s+/g, ' ').trim()).filter(Boolean));
 }
 
 export type SizeUnit = 'kb' | 'mb' | 'gb';

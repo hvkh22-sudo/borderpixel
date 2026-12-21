@@ -881,6 +881,11 @@ function joinCueTexts(a: string, b: string): string {
   return a + wordSeparator(a, b) + b;
 }
 
+/** Cue texts as one paragraph, each pair joined as a cue merge joins them ('我们今天讲这个问题', 'Hello there'). */
+export function joinCueTextList(texts: readonly string[]): string {
+  return texts.reduce((out, t, i) => (i === 0 ? t : joinCueTexts(out, t)), '');
+}
+
 export function mergeWithNext(cues: Cue[], id: string): Cue[] {
   if (!canMergeWithNext(cues, id)) return cues;
   const i = cues.findIndex((c) => c.id === id);
