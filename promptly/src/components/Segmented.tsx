@@ -37,12 +37,14 @@ export function Segmented<T extends string | number>({ options, value, onChange,
             hitSlop={4}
             style={[styles.item, selected && { backgroundColor: colors.primary }]}
           >
-            {/* A one-word label shrinks rather than breaking mid-word at large text sizes ("Syste/m"). */}
+            {/* A one-word label shrinks rather than breaking mid-word at large text sizes ("Syste/m").
+                A space or a hyphen is a real break point, so "Stimm-Tracking" wraps at its hyphen
+                instead of shrinking: RN Android ignores minimumFontScale and floors the shrink at 4dp. */}
             <Text
               variant="callout"
               color={selected ? colors.onPrimary : colors.text}
               style={styles.label}
-              numberOfLines={/\s/.test(o.label.trim()) ? 2 : 1}
+              numberOfLines={hasBreakPoint(o.label) ? 2 : 1}
               adjustsFontSizeToFit
               minimumFontScale={0.6}
             >
@@ -60,8 +62,13 @@ export function Segmented<T extends string | number>({ options, value, onChange,
   );
 }
 
+/** True when the label has a space or an in-word hyphen the line breaker may wrap at. */
+const hasBreakPoint = (label: string) => /\s|\S-\S/.test(label.trim());
+
 const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', borderRadius: radius.pill, padding: 4, borderWidth: StyleSheet.hairlineWidth, gap: 4 },
-  item: { flex: 1, minHeight: 44, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.sm, flexDirection: 'row', gap: 4 },
-  label: { fontWeight: '600', textAlign: 'center', flexShrink: 1 },
+  // A badge stacks under the label (column) so it never takes width from the label: three segments
+  // on a 360dp phone leave ~77pt each, and a ~25pt badge beside the label left too little for it.
+  item: { flex: 1, minHeight: 44, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.sm, paddingVertical: 2, flexDirection: 'column' },
+  label: { fontWeight: '600', textAlign: 'center', maxWidth: '100%' },
 });
