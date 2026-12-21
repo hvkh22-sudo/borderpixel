@@ -1124,6 +1124,24 @@ describe('Record: small UX fixes (B99)', () => {
     await stopTakeAndSave();
     expect(useSettings.getState().prompter.wpm).toBe(170);
   });
+
+  it('keeps a speed changed before any take when leaving with Close', async () => {
+    useSettings.getState().setPrompter({ wpm: 150, countdownSec: 0 });
+    await openRecord('timed');
+    await fireEvent.press(screen.getByLabelText('Scroll faster'));
+    await fireEvent.press(screen.getByLabelText('Scroll faster'));
+    await fireEvent.press(screen.getByTestId('record-close'));
+    expect(mockRouter.back).toHaveBeenCalled();
+    expect(useSettings.getState().prompter.wpm).toBe(170);
+  });
+
+  it('keeps a speed changed before any take when the screen unmounts', async () => {
+    useSettings.getState().setPrompter({ wpm: 150, countdownSec: 0 });
+    await openRecord('timed');
+    await fireEvent.press(screen.getByLabelText('Scroll slower'));
+    screen.unmount();
+    expect(useSettings.getState().prompter.wpm).toBe(140);
+  });
 });
 
 describe('Record: failures and interruptions', () => {

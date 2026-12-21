@@ -62,6 +62,11 @@ import { useSettings, type ScrollMode } from '../../state/settings';
 import { useDurationWpm, useSpeakingRate } from '../../state/speakingRate';
 import { palette, radius, spacing } from '../../theme/tokens';
 
+/** Keeps the Timed speed in settings for Prepare and the next Record (no write when unchanged). */
+function persistWpm(wpm: number) {
+  if (useSettings.getState().prompter.wpm !== wpm) useSettings.getState().setPrompter({ wpm });
+}
+
 export default function RecordScreen() {
   useKeepAwake();
   const { id, mode: modeParam } = useLocalSearchParams<{ id: string; mode?: ScrollMode }>();
@@ -219,8 +224,19 @@ export default function RecordScreen() {
     }
     if (!wasRecordingRef.current) return;
     wasRecordingRef.current = false;
-    if (useSettings.getState().prompter.wpm !== wpm) useSettings.getState().setPrompter({ wpm });
+    persistWpm(wpm);
   }, [isRecording, wpm]);
+  // Outside a take a speed change is kept right away: leaving with Close / Back before any take
+  // otherwise lost it (Prepare and the next Record showed the old speed). The latest value is also
+  // kept when the screen unmounts.
+  const wpmRef = useRef(wpm);
+  const changeWpm = (delta: number) => {
+    const next = clampWpm(wpmRef.current + delta);
+    wpmRef.current = next;
+    setWpm(next);
+    if (!isRecording) persistWpm(next);
+  };
+  useEffect(() => () => persistWpm(wpmRef.current), []);
 
   // Timed: time actually spent scrolling (pauses excluded).
   useEffect(() => {
@@ -754,11 +770,11 @@ export default function RecordScreen() {
           <View style={styles.sideControls}>
             {mode === 'timed' ? (
               <>
-                <IconButton icon="remove" label={t('record.slower')} color="#fff" background="rgba(0,0,0,0.35)" onPress={() => setWpm((w) => clampWpm(w - 10))} />
+                <IconButton icon="remove" label={t('record.slower')} color="#fff" background="rgba(0,0,0,0.35)" onPress={() => changeWpm(-10)} />
                 <Text variant="caption" color="#fff" style={styles.tabular} accessibilityLabel={t('prepare.wpm', { n: wpm })}>
                   {wpm}
                 </Text>
-                <IconButton icon="add" label={t('record.faster')} color="#fff" background="rgba(0,0,0,0.35)" onPress={() => setWpm((w) => clampWpm(w + 10))} />
+                <IconButton icon="add" label={t('record.faster')} color="#fff" background="rgba(0,0,0,0.35)" onPress={() => changeWpm(10)} />
               </>
             ) : null}
           </View>
