@@ -69,7 +69,7 @@ Founder-owned items are listed with their backlog ID (`docs/launch/autonomous-ba
    counted, headline wording). F4 and F7 (Pro contents, caption styles when burn-in returns) were decided
    on 2026-12-13: only Voice Follow is Pro, everything else is free (`DECISIONS.md` D9).
 6. **Native-speaker review (F15)** of es, pt-BR, fr, de, ar and the Hebrew copy.
-7. **AI stays off (F10):** API key, the approved `server/eval` run (≤ $1.46), `INTEGRITY_MODE=enforce`
+7. **AI stays off (F10, F21):** API key, the approved `server/eval` run (≤ $1.46), `INTEGRITY_MODE=enforce`
    and the model choice come last, after the founder turns AI on.
 
 Earlier next actions now done: native code compiles in CI (2026-10-21); screen tours green on the
@@ -78,7 +78,7 @@ mode `report`, QUALITY_CHECKLIST "Known issues / risks").
 
 ## December 2026 summary (2026-12-06 → 12-21)
 Details per night are in the QUALITY_CHECKLIST rows "Night 2026-12-06/07 additions" through "Day
-2026-12-21 additions". Current totals: 2684 app tests (`npx jest`, 184 suites) and 150 server tests
+2026-12-21 additions". Current totals: 2699 app tests (`npx jest`, 185 suites) and 153 server tests
 (Vitest), all local, 2026-12-21. The latest fully green promptly-ci run is 50714982567 on 313c442
 (every job, including android-upgrade, ios-e2e with gating 06-paywall-links, and frame-play). All of this is Jest, CI
 emulator or CI simulator evidence; none of it was run on a phone.
