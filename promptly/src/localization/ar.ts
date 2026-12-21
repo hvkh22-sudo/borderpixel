@@ -6,8 +6,9 @@
  *   imperatives or -كَ/-كِ possessives: "your" becomes the definite article or "هذا الجهاز". First-person
  *   singular ("أوافق", "بياناتي") is not gendered in Arabic and is kept where the English says "I"/"my".
  * Plurals: the app supports only two forms (exactly 1 || everything else); Arabic dual and 3–10 forms are approximated.
- *   The "everything else" form uses either the counted-singular ("{n} كلمة", correct for 11+ and common for 0)
- *   or a "label: {n}" pattern that reads correctly for any number.
+ *   The "everything else" form uses a "label: {n}" pattern ("عدد الكلمات: {n}") that reads correctly for any number.
+ *   The counted singular ("{n} كلمة") is wrong for 2–10, so it is kept only where the number is always 11+
+ *   (reading pace in words per minute, fit targets in seconds) or after a unit abbreviation ("{n} ث").
  * Glossary: script = النص (pl. النصوص; plain "text" is rendered as كلام/محتوى where it would clash)
  *   · take = لقطة (pl. لقطات) · record/recording = تسجيل · teleprompter = الملقّن
  *   · Voice Follow = المتابعة الصوتية (feature name) · captions = التسميات التوضيحية (sg. تسمية توضيحية)
@@ -44,7 +45,7 @@ export const ar: Strings = {
     off: 'معطّل',
     seconds: '{n} ث',
     minutesSeconds: '{m} د {s} ث',
-    words: 'كلمة واحدة||{n} كلمة',
+    words: 'كلمة واحدة||عدد الكلمات: {n}',
     unavailable: 'غير متاح على هذا الجهاز',
   },
   onboarding: {

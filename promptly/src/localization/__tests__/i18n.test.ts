@@ -229,6 +229,16 @@ describe("plural forms (singular||plural)", () => {
     expect(t("common.words", { n: 3 })).toBe("3 מילים");
   });
 
+  it("reads correctly in Arabic for 2-10, where the counted singular is ungrammatical", () => {
+    setLanguage("ar");
+    expect(t("common.words", { n: 1 })).toBe("كلمة واحدة");
+    for (const n of [2, 3, 4]) {
+      const words = t("common.words", { n });
+      expect(words).toContain(String(n));
+      expect(words).not.toMatch(`${n} كلمة`);
+    }
+  });
+
   it("never shows the separator, whatever the parameters", () => {
     const walk = (node: unknown, path: string[]): string[] =>
       typeof node === "string"
