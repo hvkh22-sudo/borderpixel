@@ -680,14 +680,23 @@ export class RecordingRepository {
     ]);
   }
 
-  /** The take now lives in `fileName` with its sound merged (Restore sound). False if the take is gone. */
+  /**
+   * The take now lives in `fileName` with its sound merged (Restore sound), not yet saved to Photos.
+   * False if the take is gone.
+   */
   async replaceWithMerged(id: string, fileName: string): Promise<boolean> {
     if (!(await this.deps.db.getFirstAsync<{ id: string }>('SELECT id FROM recordings WHERE id = ?', [id]))) return false;
     // file_name is UNIQUE. A row already naming this take's merged file was registered by orphan
     // recovery after an interrupted earlier merge of this same take; the file now belongs to this
     // take, so only that duplicate row goes (the file is kept).
     await this.deps.db.runAsync('DELETE FROM recordings WHERE file_name = ? AND id != ?', [fileName, id]);
-    const r = await this.deps.db.runAsync('UPDATE recordings SET file_name = ?, audio_missing = 0 WHERE id = ?', [fileName, id]);
+    // saved_to_library described the replaced (silent) file: the copy in Photos has no sound, and
+    // the merged file was never saved there (a leftover row's mark is not kept either: the merge
+    // rewrote that file). Otherwise Export says "Already saved to Photos" for a take that is not.
+    const r = await this.deps.db.runAsync('UPDATE recordings SET file_name = ?, audio_missing = 0, saved_to_library = 0 WHERE id = ?', [
+      fileName,
+      id,
+    ]);
     return r.changes > 0;
   }
 

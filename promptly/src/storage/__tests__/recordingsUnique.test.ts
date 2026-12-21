@@ -207,6 +207,18 @@ describe('RecordingRepository.replaceWithMerged with the merged file already reg
     expect(await r.get('leftover')).toBeNull();
   });
 
+  it('does not carry over a saved-to-Photos mark from the leftover row (its file is rewritten by this merge)', async () => {
+    const db = createTestDb();
+    await migrate(db);
+    const r = repo(db);
+    await r.add({ id: 'take', scriptId: 's1', fileName: 'take_1.mp4', durationMs: 900, width: null, height: null, status: 'ready', audioMissing: true });
+    await r.add({ id: 'leftover', scriptId: null, fileName: 'take_1_av.mp4', durationMs: 900, width: null, height: null, status: 'recovered' });
+    await r.markSavedToLibrary('take');
+    await r.markSavedToLibrary('leftover');
+    expect(await r.replaceWithMerged('take', 'take_1_av.mp4')).toBe(true);
+    expect(await r.get('take')).toMatchObject({ fileName: 'take_1_av.mp4', savedToLibrary: false });
+  });
+
   it('changes nothing when the take itself is gone', async () => {
     const db = createTestDb();
     await migrate(db);

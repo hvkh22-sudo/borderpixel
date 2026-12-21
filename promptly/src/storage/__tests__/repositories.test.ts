@@ -665,6 +665,21 @@ describe('RecordingRepository row mapping and updates', () => {
     expect(await recordings.get(other.id)).toMatchObject({ fileName: 'other.mp4', audioMissing: true });
   });
 
+  it('clears saved-to-Photos when the merged file replaces a take saved to Photos without sound', async () => {
+    const { recordings } = await setup();
+    const silent = await recordings.add({ ...input, fileName: 'silent.mp4', audioMissing: true });
+    const other = await recordings.add({ ...input, fileName: 'other.mp4', audioMissing: true });
+    await recordings.markSavedToLibrary(silent.id);
+    await recordings.markSavedToLibrary(other.id);
+
+    expect(await recordings.replaceWithMerged(silent.id, 'silent_av.mp4')).toBe(true);
+    // The copy in Photos is the silent file; the take's file (with sound) was never saved there.
+    expect(await recordings.get(silent.id)).toMatchObject({ fileName: 'silent_av.mp4', audioMissing: false, savedToLibrary: false });
+    expect((await recordings.listSummaries()).find((r) => r.id === silent.id)?.savedToLibrary).toBe(false);
+    // Only that take changes.
+    expect(await recordings.get(other.id)).toMatchObject({ savedToLibrary: true });
+  });
+
   it('unmarking a take leaves the best mark of the other takes alone', async () => {
     const { recordings } = await setup();
     const a1 = await recordings.add({ ...input, fileName: 'a1.mp4' });

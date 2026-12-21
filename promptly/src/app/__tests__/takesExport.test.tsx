@@ -100,6 +100,16 @@ describe('Takes rows', () => {
     expect(labels.filter((l) => l.includes('Saved to Photos'))).toHaveLength(1);
   });
 
+  it('do not say Saved to Photos after Restore sound replaced the silent file that was saved', async () => {
+    const r = await mockRepos.recordings.add({ scriptId: null, fileName: 'take.mp4', durationMs: 4000, width: null, height: null, status: 'ready', audioMissing: true });
+    await mockRepos.recordings.markSavedToLibrary(r.id);
+    await mockRepos.recordings.replaceWithMerged(r.id, 'take_av.mp4');
+    await renderScreen(<Takes />);
+    await waitFor(() => expect(screen.getAllByTestId('takes-item')).toHaveLength(1));
+    expect(screen.queryByTestId('takes-item-saved')).toBeNull();
+    expect(screen.getByTestId('takes-item').props.accessibilityLabel).not.toContain('Saved to Photos');
+  });
+
   it('with a script id, list only that script’s takes under its title', async () => {
     const s = await mockRepos.scripts.create({ title: 'Launch', body: 'Hi' });
     await take(s.id, 'a.mp4');
@@ -356,6 +366,16 @@ describe('Export additions', () => {
     // Read as one element; the check mark is decorative.
     expect(badge.props.accessibilityLabel).toBe('Already saved to Photos');
     expect(screen.queryByTestId('export-copy-captions')).toBeNull();
+  });
+
+  it('drops the saved badge once Restore sound replaces the silent file that was saved to Photos', async () => {
+    const r = await mockRepos.recordings.add({ scriptId: null, fileName: 'take.mp4', durationMs: 4000, width: null, height: null, status: 'ready', audioMissing: true });
+    await mockRepos.recordings.markSavedToLibrary(r.id);
+    await mockRepos.recordings.replaceWithMerged(r.id, 'take_av.mp4');
+    mockParams.id = r.id;
+    await renderScreen(<Export />);
+    await screen.findByTestId('export-save-photos');
+    expect(screen.queryByTestId('export-saved-before')).toBeNull();
   });
 
   // Chosen behaviour: the badge describes the take as it is now, so a save in this visit shows it
