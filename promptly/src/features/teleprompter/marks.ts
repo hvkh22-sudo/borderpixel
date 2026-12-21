@@ -4,7 +4,8 @@
  * Marks are display-only. Every character stays in the rendered text (the marks themselves are
  * dimmed), so character offsets, line layout, tap-to-jump and Voice Follow positions are the
  * same as without marks. The tokenizer never sees them as words (it matches letters and digits
- * only), so Voice Follow, word counts and caption correction are unaffected.
+ * only), so Voice Follow and word counts are unaffected. Caption correction blanks the marks in a
+ * same-length copy of the script, so the punctuation next to a mark is still read as the word's own.
  */
 
 import { UNSPACED_LETTER } from '../voice-follow/unspacedScript';

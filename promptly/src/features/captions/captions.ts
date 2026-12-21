@@ -9,6 +9,7 @@
 
 import { normalizeWord, tokenize, wordSimilarity } from '../voice-follow/text';
 import { RLM, textNeedsRlm } from '../teleprompter/textDirection';
+import { hasMarks, markSpans } from '../teleprompter/marks';
 
 export interface TimedWord {
   text: string;
@@ -216,6 +217,9 @@ export function fixOverlaps(cues: Cue[]): Cue[] {
  * we never invent dialogue that was not spoken.
  */
 export function correctWithScript(words: TimedWord[], script: string, minSimilarity = 0.6): TimedWord[] {
+  // Reading marks (`*emphasis*`, `//` pause) are blanked first, keeping every offset, so the
+  // punctuation just outside a mark is read as the word's own.
+  script = blankReadingMarks(script);
   // One script token per written word: recognized words are matched one to one, so a two-word number
   // ("twenty five") must stay two tokens here (Voice Follow merges it; see tokenize).
   const scriptTokens = tokenize(script, { mergeNumbers: false });
@@ -361,6 +365,38 @@ function alignRange(
   }
 }
 
+/**
+ * Stands in for a reading mark's character in the script used for correction: neither a word nor a
+ * space, skipped when reading the punctuation around a word, and never copied into caption text.
+ */
+const MARK_BLANK = '\u0000';
+const MARK_BLANKS = /\u0000/g;
+/**
+ * Punctuation that only closes, in every language (quotes and guillemets open in some): a pause right
+ * before it does not part it from the word before ('Wait//.').
+ */
+const CLOSING_ONLY = new Set('.,!?;:…؟،؛。！？、，；)]」』');
+
+/**
+ * The script with its reading marks blanked, the same length (offsets map one to one): each emphasis
+ * `*` becomes MARK_BLANK, and a `//` pause becomes spaces, a word boundary ('key//Now', 'said//"go"',
+ * 'Ya//¡Vamos!'), except right before closing-only punctuation, which stays the preceding word's.
+ */
+function blankReadingMarks(script: string): string {
+  if (!hasMarks(script)) return script;
+  const spans = markSpans(script);
+  const chars = script.split('');
+  for (const s of spans) if (s.kind === 'markup') chars[s.start] = MARK_BLANK;
+  for (const s of spans) {
+    if (s.kind !== 'pause') continue;
+    let next = s.end;
+    while (chars[next] === MARK_BLANK) next++;
+    const fill = next < chars.length && CLOSING_ONLY.has(chars[next]!) ? MARK_BLANK : ' ';
+    for (let i = s.start; i < s.end; i++) chars[i] = fill;
+  }
+  return chars.join('');
+}
+
 /** Opening marks kept before a word: Spanish ¿ ¡, quotes, brackets (only after a space or the start). */
 const OPENING_MARKS = '¿¡«‹"“„‘\'([「『';
 /** French guillemets, which may be followed by a space before the word ('« Bonjour »'). */
@@ -376,7 +412,8 @@ const FRENCH_SPACE = /[ \u00A0\u202F]/;
  * follows it (in German »Hallo« it opens the next word).
  */
 const SPACED_CLOSER = '(?:[?!:;]|[»›](?![\\p{L}\\p{N}]))';
-const TRAILING_PUNCT = new RegExp(`(?:${TRAILING_PUNCT_CHAR}|[ \\u00A0\\u202F]+(?=${SPACED_CLOSER}))+`, 'uy');
+/** Blanked reading marks are skipped: '*word*.' ends in '.', 'prêts *?*' in ' ?'. */
+const TRAILING_PUNCT = new RegExp(`(?:${TRAILING_PUNCT_CHAR}|\\u0000|[ \\u00A0\\u202F]+(?=\\u0000*${SPACED_CLOSER}))+`, 'uy');
 const RECOGNIZED_TRAILING_PUNCT = new RegExp(TRAILING_PUNCT_CLASS + '$', 'u');
 
 /**
@@ -386,7 +423,8 @@ const RECOGNIZED_TRAILING_PUNCT = new RegExp(TRAILING_PUNCT_CLASS + '$', 'u');
 function preservePunctuation(recognized: string, scriptWord: string, script: string, startOffset: number, endOffset: number): string {
   let from = startOffset;
   for (;;) {
-    if (from > 0 && OPENING_MARKS.includes(script[from - 1]!)) {
+    // A blanked reading mark is skipped: '¿*Listo*?' opens with ¿.
+    if (from > 0 && (OPENING_MARKS.includes(script[from - 1]!) || script[from - 1] === MARK_BLANK)) {
       from--;
       continue;
     }
@@ -399,10 +437,11 @@ function preservePunctuation(recognized: string, scriptWord: string, script: str
     }
     break;
   }
-  const scriptLeading = from < startOffset && (from === 0 || /\s/.test(script[from - 1]!)) ? script.slice(from, startOffset) : '';
+  const scriptLeading = from < startOffset && (from === 0 || /\s/.test(script[from - 1]!)) ? script.slice(from, startOffset).replace(MARK_BLANKS, '') : '';
   const leading = scriptLeading || RECOGNIZED_LEADING_PUNCT.exec(recognized)?.[0] || '';
   TRAILING_PUNCT.lastIndex = endOffset;
-  const trailing = TRAILING_PUNCT.exec(script)?.[0] || RECOGNIZED_TRAILING_PUNCT.exec(recognized)?.[0] || '';
+  const scriptTrailing = (TRAILING_PUNCT.exec(script)?.[0] ?? '').replace(MARK_BLANKS, '');
+  const trailing = scriptTrailing || RECOGNIZED_TRAILING_PUNCT.exec(recognized)?.[0] || '';
   // The word stays one token: a normal space before a mark is dropped, the script's no-break spaces are kept.
   return (leading + scriptWord + trailing).replace(/ /g, '');
 }
