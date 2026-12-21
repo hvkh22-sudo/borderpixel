@@ -78,10 +78,12 @@ interface Props {
   onUserScroll?: (charAtReadingLine: number | null) => void;
   /** Reached the end of the script in timed mode. */
   onEnd?: () => void;
+  /** Timed: playing started with the prompter at the end of the script, so it went back to the top first. */
+  onRestartFromEnd?: () => void;
 }
 
 export const Teleprompter = forwardRef<TeleprompterHandle, Props>(function Teleprompter(
-  { script, settings, mode, playing, followCharOffset, highlightCharOffset = 0, onTapChar, onUserScroll, onEnd },
+  { script, settings, mode, playing, followCharOffset, highlightCharOffset = 0, onTapChar, onUserScroll, onEnd, onRestartFromEnd },
   ref,
 ) {
   const reducedMotion = useReducedMotion();
@@ -204,12 +206,33 @@ export const Teleprompter = forwardRef<TeleprompterHandle, Props>(function Telep
     pps.value = pixelsPerSecond(contentHeight, wordCount, settings.wpm);
   }, [contentHeight, wordCount, settings.wpm, maxOffset, pps]);
 
+  /** Glide back to the top (Restart button, or Timed play from the end of the script). */
+  const restart = useCallback(() => {
+    cancelAnimation(offset);
+    endNotified.value = false;
+    animateTo(0, reducedMotion ? 0 : 300);
+  }, [offset, endNotified, reducedMotion, animateTo]);
+
+  // Read through a ref: the running effect below must only re-run when playing or the mode changes.
+  const onRestartFromEndRef = useRef(onRestartFromEnd);
+  useLayoutEffect(() => {
+    onRestartFromEndRef.current = onRestartFromEnd;
+  }, [onRestartFromEnd]);
+
   useEffect(() => {
     running.value = mode === 'timed' && playing;
     // Start or resume: the first frame starts the clock instead of integrating the pause.
     lastFrameTs.value = null;
-    if (running.value) endNotified.value = false;
-  }, [mode, playing, running, endNotified, lastFrameTs]);
+    if (!running.value) return;
+    endNotified.value = false;
+    // Play (button, key, remote) or a take start with the prompter at the end of the script: the
+    // first frame would report the end again and stop playing. Start over from the top instead.
+    // One place for every way playing starts.
+    if (maxOffset.value > 0 && offset.value >= maxOffset.value - 1 && !animating.value) {
+      restart();
+      onRestartFromEndRef.current?.();
+    }
+  }, [mode, playing, running, endNotified, lastFrameTs, maxOffset, offset, animating, restart]);
 
   // Read through a ref so the frame callback keeps one identity when the parent passes a new onEnd.
   const onEndRef = useRef(onEnd);
@@ -283,11 +306,7 @@ export const Teleprompter = forwardRef<TeleprompterHandle, Props>(function Telep
   useImperativeHandle(
     ref,
     () => ({
-      restart: () => {
-        cancelAnimation(offset);
-        endNotified.value = false;
-        animateTo(0, reducedMotion ? 0 : 300);
-      },
+      restart,
       jumpToChar,
       nudgeLines: (lines: number) => {
         const lh = settings.fontSize * settings.lineHeight;
@@ -295,7 +314,7 @@ export const Teleprompter = forwardRef<TeleprompterHandle, Props>(function Telep
         animateTo(Math.max(0, Math.min(maxOffset.value, offset.value + lines * lh)), 200);
       },
     }),
-    [jumpToChar, offset, endNotified, reducedMotion, settings.fontSize, settings.lineHeight, maxOffset, animateTo],
+    [restart, jumpToChar, offset, settings.fontSize, settings.lineHeight, maxOffset, animateTo],
   );
 
   const handleTap = useCallback(

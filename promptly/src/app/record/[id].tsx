@@ -224,6 +224,14 @@ export default function RecordScreen() {
     // The prompter's position is no longer known: the remaining-time readout stops guessing.
     setTimedProgress(unknownTimedProgress());
   };
+  /** The prompter went back to the top: Restart, or Timed play from the end of the script. */
+  const markRestarted = () => {
+    markManualJump();
+    // Back at the top: the remaining time is known again.
+    setTimedProgress(startTimedProgress(true));
+    // Back at the top only if it stays there: a restart does not stop a playing preview.
+    if (!isRecording && !(playing && !isBusy(state.status))) movedBeforeTakeRef.current = false;
+  };
 
   // Voice Follow: the snapshot only changes when the cursor/status changes, so this is cheap.
   const vfCursor = vf.snapshot.cursor;
@@ -795,6 +803,18 @@ export default function RecordScreen() {
                   if (isRecording) setTimedProgress(timedProgressAtEnd(scriptWords));
                   setPlaying(false);
                 }}
+                onRestartFromEnd={() => {
+                  // Called as playing starts, before this screen's own effects: nothing of the
+                  // take has scrolled yet only when the take itself just started. That take
+                  // starts from the top after all, so it is a whole take (time left, pace).
+                  if (isRecording && playedNow() === 0) {
+                    timedEndMsRef.current = null;
+                    manualScrollRef.current = false;
+                    setTimedProgress(startTimedProgress(true));
+                  } else {
+                    markRestarted();
+                  }
+                }}
               />
             ) : null}
             {script != null ? <FirstTakeTip /> : null}
@@ -906,12 +926,8 @@ export default function RecordScreen() {
               />
             ) : null}
             <IconButton icon="play-skip-back" label={t('record.restart')} color="#fff" background="rgba(0,0,0,0.35)" onPress={() => {
-              markManualJump();
               prompterRef.current?.restart();
-              // Back at the top: the remaining time is known again.
-              setTimedProgress(startTimedProgress(true));
-              // Back at the top only if it stays there: Restart does not stop a playing preview.
-              if (!isRecording && !(playing && !isBusy(state.status))) movedBeforeTakeRef.current = false;
+              markRestarted();
               if (voice) vf.resync(0);
             }} />
           </View>

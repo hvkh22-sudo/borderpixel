@@ -107,9 +107,12 @@ interface MockPrompterProps {
   onTapChar(c: number): void;
   onEnd?(): void;
   onUserScroll?(charAtReadingLine?: number | null): void;
+  onRestartFromEnd?(): void;
 }
 const mockPrompter = {
   props: null as MockPrompterProps | null,
+  /** Timed: the stand-in sits at the end of the script (set by reachEnd). */
+  atEnd: false,
   handle: { restart: jest.fn(), jumpToChar: jest.fn(), nudgeLines: jest.fn() },
   capture(props: MockPrompterProps) {
     mockPrompter.props = props;
@@ -319,6 +322,13 @@ jest.mock('../../features/teleprompter/Teleprompter', () => {
     Teleprompter: React.forwardRef(function MockTeleprompter(props: MockPrompterProps, ref: unknown) {
       mockPrompter.capture(props);
       React.useImperativeHandle(ref, () => mockPrompter.handle);
+      // Like the real prompter: Timed play from the end of the script starts over from the top.
+      React.useEffect(() => {
+        if (props.mode !== 'timed' || !props.playing || !mockPrompter.atEnd) return;
+        mockPrompter.atEnd = false;
+        props.onRestartFromEnd?.();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [props.mode, props.playing]);
       return React.createElement(Text, { testID: 'prompter' }, `follow:${props.followCharOffset} playing:${props.playing}`);
     }),
   };
@@ -356,6 +366,7 @@ beforeEach(async () => {
   mockMedia.muxAudio.mockClear();
   mockMedia.bluetoothChecks = 0;
   mockPrompter.props = null;
+  mockPrompter.atEnd = false;
   Object.values(mockPrompter.handle).forEach((f) => f.mockClear());
   mockUuid = 0;
   events = [];
@@ -2000,6 +2011,53 @@ describe('Record: remaining time and text size (B114)', () => {
     await act(async () => mockPrompter.props!.onEnd?.());
     expect(remaining()).toHaveTextContent('0:00 left');
     await stopTakeAndSave();
+  });
+
+  /** The Timed prompter scrolled to the end of the script (it reports it and stays there). */
+  const reachEnd = () =>
+    act(async () => {
+      mockPrompter.atEnd = true;
+      mockPrompter.props!.onEnd?.();
+    });
+
+  it('Timed: a take started after the preview ran to the end starts from the top, with the time left', async () => {
+    useSettings.getState().setPrompter({ wpm: 60, countdownSec: 0 });
+    await openRecord('timed');
+    await fireEvent.press(screen.getByLabelText('Start scrolling'));
+    await advance(2000);
+    await reachEnd();
+    expect(mockPrompter.props!.playing).toBe(false);
+    await startTake();
+    expect(mockPrompter.props!.playing).toBe(true);
+    // Back at the top: a whole take is left, not 0:00 and not unknown.
+    expect(remaining()).toHaveTextContent('0:16 left');
+    await advance(4000);
+    expect(remaining()).toHaveTextContent('0:12 left');
+    expect(mockPrompter.props!.playing).toBe(true);
+    // Read from the top to the end: the take teaches the speaking rate.
+    await advance(12_000);
+    await reachEnd();
+    expect(remaining()).toHaveTextContent('0:00 left');
+    await stopTakeAndSave();
+    expect(useSpeakingRate.getState().history.samples).toHaveLength(1);
+  });
+
+  it('Timed: Play after the end of a take starts over from the top, like Restart', async () => {
+    useSettings.getState().setPrompter({ wpm: 60, countdownSec: 0 });
+    await openRecord('timed');
+    await startTake();
+    await advance(2000);
+    await reachEnd();
+    expect(remaining()).toHaveTextContent('0:00 left');
+    expect(mockPrompter.props!.playing).toBe(false);
+    await fireEvent.press(screen.getByLabelText('Start scrolling'));
+    expect(mockPrompter.props!.playing).toBe(true);
+    expect(remaining()).toHaveTextContent('0:16 left');
+    await advance(4000);
+    expect(remaining()).toHaveTextContent('0:12 left');
+    await stopTakeAndSave();
+    // Read twice from the top: no speaking rate is learned from it (same as Restart mid-take).
+    expect(useSpeakingRate.getState().history.samples).toHaveLength(0);
   });
 
   it('Timed: no estimate when the prompter was moved before the take', async () => {

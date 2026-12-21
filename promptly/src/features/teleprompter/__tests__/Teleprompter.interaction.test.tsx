@@ -58,6 +58,7 @@ interface Opts {
   onTapChar?: (c: number) => void;
   onUserScroll?: (c: number | null) => void;
   onEnd?: () => void;
+  onRestartFromEnd?: () => void;
 }
 
 function chunkTexts() {
@@ -103,6 +104,7 @@ async function mount(opts: Opts = {}) {
         onTapChar={o.onTapChar}
         onUserScroll={o.onUserScroll}
         onEnd={o.onEnd}
+        onRestartFromEnd={o.onRestartFromEnd}
       />
     </GestureHandlerRootView>
   );
@@ -350,6 +352,50 @@ describe('Teleprompter timed mode', () => {
     expect(onEnd).toHaveBeenCalledTimes(1);
     await settle(200);
     expect(onEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it('Play at the end of the script starts over from the top and keeps playing', async () => {
+    const onEnd = jest.fn();
+    const onRestartFromEnd = jest.fn();
+    const { rerender } = await mount({ mode: 'timed', playing: true, onEnd, onRestartFromEnd, settings: { wpm: 600 } });
+    await settle(2500);
+    expect(offset()).toBeCloseTo(160);
+    expect(onEnd).toHaveBeenCalledTimes(1);
+    // The parent stops playing at the end (record screen onEnd), then Play (button, key or take start).
+    await rerender({ playing: false });
+    await rerender({ playing: true });
+    expect(onRestartFromEnd).toHaveBeenCalledTimes(1);
+    // The first frames must not report the end again: the prompter glides to the top and scrolls on.
+    await settle(350);
+    expect(onEnd).toHaveBeenCalledTimes(1);
+    expect(offset()).toBeLessThan(80);
+    await settle(200);
+    expect(offset()).toBeGreaterThan(0);
+    expect(offset()).toBeLessThan(160);
+    expect(onEnd).toHaveBeenCalledTimes(1);
+    // It reaches the end again and says so once.
+    await settle(2000);
+    expect(offset()).toBeCloseTo(160);
+    expect(onEnd).toHaveBeenCalledTimes(2);
+    expect(onRestartFromEnd).toHaveBeenCalledTimes(1);
+  }, 10_000);
+
+  it('Play away from the end, or the end outside Timed mode, does not restart', async () => {
+    const onRestartFromEnd = jest.fn();
+    const { ref, rerender } = await mount({ mode: 'timed', playing: false, onRestartFromEnd, settings: { wpm: 60 } });
+    await run(() => ref.current!.jumpToChar(SHORT.indexOf('Five')));
+    await settle();
+    await rerender({ playing: true });
+    await rerender({ playing: false });
+    expect(onRestartFromEnd).not.toHaveBeenCalled();
+    expect(offset()).toBeGreaterThan(130);
+    // Manual mode at the end: playing is ignored and nothing moves.
+    await run(() => ref.current!.nudgeLines(100));
+    await settle();
+    await rerender({ mode: 'manual', playing: true });
+    await settle(400);
+    expect(onRestartFromEnd).not.toHaveBeenCalled();
+    expect(offset()).toBeCloseTo(160);
   });
 
   it('keeps one frame callback across re-renders, so the scroll speed is not re-timed each render', async () => {
