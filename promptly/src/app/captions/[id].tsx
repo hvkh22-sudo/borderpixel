@@ -313,9 +313,10 @@ export default function CaptionsEditor() {
       forgetCursors();
       setSaved(null);
       setPhase('ready');
-      // Finished in the background: no 'background' event is coming to save it, so it is saved on
-      // the next render (backgroundSave). Generate again already asked before replacing stored captions.
-      if (AppState.currentState === 'background') saveWhenReadyRef.current = true;
+      // Finished while away (background, or 'inactive' in the iOS app switcher, where a swipe kills the
+      // app with no further event): nothing is coming to save it, so it is saved on the next render
+      // (backgroundSave). Generate again already asked before replacing stored captions.
+      if (AppState.currentState !== 'active') saveWhenReadyRef.current = true;
       // Once per Generate (later edits change the count but are not announced).
       announce(t('a11y.captionsReady', { n: generated.length }), 'all');
       track({ name: 'captions_generated', words: words.length, durationSec: Math.round((Date.now() - started) / 1000) });
@@ -419,10 +420,11 @@ export default function CaptionsEditor() {
     const cue = cues.find((c) => c.id === timingTap.cueId);
     if (cue) announce(edgeLabel(cue, timingTap.edge));
   });
-  // Generated captions can take minutes and live only in this screen until saved: if the app goes to
-  // the background (where the OS may close it), save them so the work is not lost.
+  // Generated captions can take minutes and live only in this screen until saved: if the app leaves the
+  // foreground (background, where the OS may close it, or 'inactive' in the iOS app switcher, where a
+  // swipe kills it with no 'background' event), save them so the work is not lost.
   const backgroundSave = useRef<() => void>(() => {});
-  /** A background save is writing: a second 'background' event in the meantime does not write again. */
+  /** A background save is writing: a later event in the meantime ('inactive' then 'background') does not write again. */
   const backgroundSavingRef = useRef(false);
   useEffect(() => {
     backgroundSave.current = () => {
@@ -440,7 +442,7 @@ export default function CaptionsEditor() {
   });
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next) => {
-      if (next === 'background') backgroundSave.current();
+      if (next !== 'active') backgroundSave.current();
     });
     return () => sub.remove();
   }, []);

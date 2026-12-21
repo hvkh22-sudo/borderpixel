@@ -76,7 +76,14 @@ jest.mock('expo-keep-awake', () => ({
 }));
 const keepAwake = () => jest.mocked(require('expo-keep-awake') as typeof import('expo-keep-awake'));
 
+// The screen is open: the jest preset leaves AppState.currentState a mock function, not a state.
+const presetAppState: unknown = require('react-native').AppState.currentState;
+afterAll(() => {
+  require('react-native').AppState.currentState = presetAppState;
+});
+
 beforeEach(async () => {
+  require('react-native').AppState.currentState = 'active';
   mockRepos = await createRepos();
   mockPush.mockClear();
   mockTranscribe.mockReset();
@@ -841,6 +848,8 @@ function captureAppState() {
   };
   return {
     background: () => act(async () => listeners.forEach((l) => l('background'))),
+    /** The iOS app switcher: swiping the app away from there kills it with no 'background' event. */
+    inactive: () => act(async () => listeners.forEach((l) => l('inactive'))),
     restore: () => (AppState.addEventListener = original),
   };
 }
@@ -911,6 +920,13 @@ describe('Captions editor: Generate again over stored captions', () => {
     await appState.background();
     await waitFor(async () => expect(await storedTexts(r.id)).toEqual(['edited again']));
   });
+
+  it('saves hand edits when the app becomes inactive (the app switcher can kill it with no background event)', async () => {
+    const r = await openStored();
+    await fireEvent.changeText(screen.getByDisplayValue('my hand-edited words'), 'edited in the switcher');
+    await appState.inactive();
+    await waitFor(async () => expect(await storedTexts(r.id)).toEqual(['edited in the switcher']));
+  });
 });
 
 describe('Captions editor: captions that finish while the app is in the background', () => {
@@ -967,6 +983,42 @@ describe('Captions editor: captions that finish while the app is in the backgrou
     await appState.background();
     await act(async () => release());
     await waitFor(async () => expect((await mockRepos.recordings.get(r.id))?.cues?.length).toBeGreaterThan(0));
+    await appState.background();
+    await act(async () => {});
+    expect(saveCaptions).toHaveBeenCalledTimes(1);
+    saveCaptions.mockRestore();
+  });
+
+  it('saves them when they finish while the app is inactive (the app switcher), with no event after', async () => {
+    const { r, saveCaptions, finish } = await generateDeferred();
+    require('react-native').AppState.currentState = 'inactive';
+    await appState.inactive();
+    await finish(timedResult);
+    await waitFor(async () => expect((await mockRepos.recordings.get(r.id))?.cues?.map((c) => c.text)).toEqual(['Write your script']));
+    await act(async () => {});
+    expect(saveCaptions).toHaveBeenCalledTimes(1);
+    saveCaptions.mockRestore();
+  });
+
+  it('writes once when the app goes inactive and then to the background', async () => {
+    const { r, saveCaptions, realSave, finish } = await generateDeferred();
+    await finish(timedResult);
+    await screen.findByDisplayValue('Write your script');
+    expect(saveCaptions).not.toHaveBeenCalled();
+    let release!: () => void;
+    saveCaptions.mockImplementation(async (...a) => {
+      await new Promise<void>((resolve) => (release = resolve));
+      return realSave(...a);
+    });
+    require('react-native').AppState.currentState = 'inactive';
+    await appState.inactive();
+    await waitFor(() => expect(saveCaptions).toHaveBeenCalledTimes(1));
+    // iOS follows 'inactive' with 'background' while the first write is still going.
+    require('react-native').AppState.currentState = 'background';
+    await appState.background();
+    await act(async () => release());
+    await waitFor(async () => expect((await mockRepos.recordings.get(r.id))?.cues?.length).toBeGreaterThan(0));
+    // And once it is written, the screen is no longer dirty: a later event writes nothing.
     await appState.background();
     await act(async () => {});
     expect(saveCaptions).toHaveBeenCalledTimes(1);
