@@ -3,11 +3,13 @@
 # Pauses use an optional wait on the id "maestro-wait-never-present", which never exists.
 appId: app.promptly.placeholder
 ---
-# The first-visit setup tip can push the mode selector below the fold.
+# The first-visit setup tip can push the mode selector below the fold. Centered: on iOS a row clipped
+# under the Open camera footer still counts as visible (scripts/__tests__/prepareModeScroll.test.js).
 - scrollUntilVisible:
     element:
       id: mode-timed
     direction: DOWN
+    centerElement: true
 - tapOn:
     id: mode-timed
 # 3 s is the default. On the emulator the selected segment's id is sometimes missing from the

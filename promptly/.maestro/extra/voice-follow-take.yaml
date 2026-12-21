@@ -32,6 +32,7 @@ appId: app.promptly.placeholder
     element:
       id: mode-timed
     direction: DOWN
+    centerElement: true
 - runFlow:
     when:
       notVisible:

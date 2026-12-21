@@ -21,10 +21,14 @@ tags:
 - runFlow: shared/new-script-to-prepare.yaml
 
 # --- Voice Follow mode visibility (both platforms) ---
+# centerElement: on iOS the mode row clipped under the Open camera footer still counts as visible, so
+# a plain scroll did not swipe and the tap on mode-voice missed (ios-e2e job 156590586334;
+# scripts/__tests__/prepareModeScroll.test.js).
 - scrollUntilVisible:
     element:
       id: mode-timed
     direction: DOWN
+    centerElement: true
 - takeScreenshot: screenshots/13t-1-modes
 - runFlow:
     when:
@@ -83,6 +87,7 @@ tags:
           element:
             id: mode-timed
           direction: UP
+          centerElement: true
           timeout: 10000
           optional: true
       - runFlow:

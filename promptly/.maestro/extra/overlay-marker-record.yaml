@@ -34,6 +34,7 @@ appId: app.promptly.placeholder
     element:
       id: mode-timed
     direction: DOWN
+    centerElement: true
 - tapOn:
     id: mode-timed
 - scrollUntilVisible:

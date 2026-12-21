@@ -34,6 +34,7 @@ tags:
     element:
       id: mode-timed
     direction: DOWN
+    centerElement: true
 - assertVisible:
     id: mode-manual
 - takeScreenshot: screenshots/01-3-setup
