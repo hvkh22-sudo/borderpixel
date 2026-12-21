@@ -11,6 +11,7 @@ import { StyleSheet, Text, type LayoutChangeEvent, type TextLayoutEvent, type Te
 
 import { palette } from '../../theme/tokens';
 import { hasMarks, styledPieces, type MarkKind } from './marks';
+import { RLM, lineNeedsRlm } from './textDirection';
 
 export interface ScriptChunkProps {
   index: number;
@@ -18,11 +19,19 @@ export interface ScriptChunkProps {
   /** Characters of this chunk already spoken (0..text.length). */
   spoken: number;
   style: TextStyle;
+  /**
+   * Prefix an RLM so the line's base direction is right-to-left (Android, where `writingDirection`
+   * is ignored, for a Latin-first line of a right-to-left script; see lineNeedsRlm). It is a separate
+   * character before the script text, so offsets are unchanged; the chunk tells onChunkTextLayout it
+   * was rendered, and the teleprompter drops it from the first reported layout line (stripChunkRlm).
+   */
+  rtlMark?: boolean;
   onChunkLayout: (index: number, y: number) => void;
-  onChunkTextLayout: (index: number, e: TextLayoutEvent) => void;
+  /** `hasRlm`: this render prefixed an RLM, so the first reported line holds one extra character. */
+  onChunkTextLayout: (index: number, e: TextLayoutEvent, hasRlm: boolean) => void;
 }
 
-export function ScriptChunkBody({ index, text, spoken, style, onChunkLayout, onChunkTextLayout }: ScriptChunkProps) {
+export function ScriptChunkBody({ index, text, spoken, style, rtlMark, onChunkLayout, onChunkTextLayout }: ScriptChunkProps) {
   // An empty line still takes one line of height, as inside a single <Text>.
   const content = text.length ? text : ' ';
   return (
@@ -30,8 +39,9 @@ export function ScriptChunkBody({ index, text, spoken, style, onChunkLayout, onC
       style={style}
       maxFontSizeMultiplier={1}
       onLayout={(e: LayoutChangeEvent) => onChunkLayout(index, e.nativeEvent.layout.y)}
-      onTextLayout={(e: TextLayoutEvent) => onChunkTextLayout(index, e)}
+      onTextLayout={(e: TextLayoutEvent) => onChunkTextLayout(index, e, !!rtlMark)}
     >
+      {rtlMark ? RLM : null}
       {hasMarks(content) ? (
         // Reading marks (marks.ts): styled in place, every character kept so offsets and layout do not move.
         styledPieces(content, spoken).map((p, i) => (
@@ -60,15 +70,28 @@ interface BlockProps {
   /** Script offset spoken, clamped to this block's range so other blocks keep equal props. */
   spokenEnd: number;
   style: TextStyle;
+  /** Mark Latin-first lines with an RLM (Android, right-to-left script; see ScriptChunkProps.rtlMark). */
+  rtlLines?: boolean;
   onChunkLayout: (index: number, y: number) => void;
-  onChunkTextLayout: (index: number, e: TextLayoutEvent) => void;
+  onChunkTextLayout: (index: number, e: TextLayoutEvent, hasRlm: boolean) => void;
+}
+
+/** Whether chunk text gets an RLM prefix: the one rule ScriptChunk and the layout index share. */
+export function chunkHasRlm(text: string, rtlLines: boolean | undefined): boolean {
+  return !!rtlLines && lineNeedsRlm(text, 'rtl');
+}
+
+/** Drops the RLM chunkHasRlm added from the first layout line, so line text lengths match script offsets. */
+export function stripChunkRlm<T extends { text: string }>(lines: T[], hasRlm: boolean): T[] {
+  if (!hasRlm || !lines.length || !lines[0]!.text.startsWith(RLM)) return lines;
+  return [{ ...lines[0]!, text: lines[0]!.text.slice(RLM.length) }, ...lines.slice(1)];
 }
 
 /**
  * Renders chunks [first, first + BLOCK_SIZE) as siblings (a fragment, so the
  * native view tree is the same as rendering the chunks directly).
  */
-function ChunkBlockBody({ first, chunks, spokenEnd, style, onChunkLayout, onChunkTextLayout }: BlockProps) {
+function ChunkBlockBody({ first, chunks, spokenEnd, style, rtlLines, onChunkLayout, onChunkTextLayout }: BlockProps) {
   const out = [];
   const last = Math.min(chunks.length, first + BLOCK_SIZE);
   for (let i = first; i < last; i++) {
@@ -81,6 +104,7 @@ function ChunkBlockBody({ first, chunks, spokenEnd, style, onChunkLayout, onChun
         // Chunks fully before/after the boundary keep the same value (text.length or 0).
         spoken={Math.max(0, Math.min(spokenEnd - c.start, c.text.length))}
         style={style}
+        rtlMark={chunkHasRlm(c.text, rtlLines)}
         onChunkLayout={onChunkLayout}
         onChunkTextLayout={onChunkTextLayout}
       />,

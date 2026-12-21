@@ -1,7 +1,7 @@
 /** In-app caption rendering that mirrors the native burn-in styles. */
 import { StyleSheet, Text, View } from 'react-native';
 
-import { majorityDirection } from '../teleprompter/textDirection';
+import { RLM, majorityDirection, textNeedsRlm } from '../teleprompter/textDirection';
 import { CAPTION_POSITION_Y, CAPTION_STYLES, type CaptionPosition, type CaptionStyleId } from './captionStyles';
 
 interface Props {
@@ -41,6 +41,9 @@ export function CaptionPreview({ text, styleId, position, frameWidth, activeWord
             textShadowRadius: s.strokeColor ? frameWidth * s.strokeWidthRatio * 2 : 0,
           }}
         >
+          {/* Android ignores writingDirection: a Latin-first RTL cue needs the RLM the burn-in and SRT
+              add, or the preview lays it out LTR. A separate child, so word indices do not move. */}
+          {textNeedsRlm(text) ? RLM : null}
           {highlight
             ? shown.split(' ').map((w, i, all) => (
                 <Text key={i} testID={i === activeWord ? 'caption-active-word' : undefined} style={i === activeWord ? { color: highlight } : null}>

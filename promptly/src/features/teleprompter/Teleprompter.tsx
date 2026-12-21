@@ -16,7 +16,7 @@
  * charOffset → scroll offset contract is unchanged.
  */
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { I18nManager, StyleSheet, View, type LayoutChangeEvent, type TextLayoutEvent } from 'react-native';
+import { I18nManager, Platform, StyleSheet, View, type LayoutChangeEvent, type TextLayoutEvent } from 'react-native';
 import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
@@ -32,7 +32,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import type { PrompterSettings, ScrollMode } from '../../state/settings';
 import { countWords } from '../voice-follow/text';
 import { majorityDirection, scriptTextAlign } from './textDirection';
-import { BLOCK_SIZE, ChunkBlock, blockSpokenEnd } from './ScriptChunk';
+import { BLOCK_SIZE, ChunkBlock, blockSpokenEnd, stripChunkRlm } from './ScriptChunk';
 import {
   type ChunkLayout,
   type LineIndex,
@@ -105,6 +105,9 @@ export const Teleprompter = forwardRef<TeleprompterHandle, Props>(function Telep
   // Direction follows the script's content, not the UI language: the dominant script, so a
   // Hebrew script that opens with a Latin title still reads right-to-left (same rule as the editor).
   const direction = useMemo(() => majorityDirection(script), [script]);
+  // Android ignores writingDirection and takes each line's base direction from its first strong
+  // letter, so Latin-first lines of a right-to-left script get an RLM (iOS honours writingDirection).
+  const rtlLines = Platform.OS === 'android' && direction === 'rtl';
 
   const rebuildIndex = useCallback(() => {
     rebuildTimer.current = null;
@@ -149,8 +152,12 @@ export const Teleprompter = forwardRef<TeleprompterHandle, Props>(function Telep
   );
 
   const onChunkTextLayout = useCallback(
-    (index: number, e: TextLayoutEvent) => {
-      const lines = e.nativeEvent.lines.map((l) => ({ text: l.text, y: l.y, height: l.height }));
+    (index: number, e: TextLayoutEvent, hasRlm: boolean) => {
+      // hasRlm comes from the render that produced this layout, so it cannot disagree with it.
+      const lines = stripChunkRlm(
+        e.nativeEvent.lines.map((l) => ({ text: l.text, y: l.y, height: l.height })),
+        hasRlm,
+      );
       chunkLayouts.current[index] = { ...chunkLayouts.current[index], lines };
       scheduleRebuild();
     },
@@ -342,6 +349,7 @@ export const Teleprompter = forwardRef<TeleprompterHandle, Props>(function Telep
               chunks={chunks}
               spokenEnd={blockSpokenEnd(chunks, first, spokenEnd)}
               style={textStyle}
+              rtlLines={rtlLines}
               onChunkLayout={onChunkLayout}
               onChunkTextLayout={onChunkTextLayout}
             />

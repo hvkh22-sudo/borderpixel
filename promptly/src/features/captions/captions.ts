@@ -8,7 +8,7 @@
  */
 
 import { normalizeWord, tokenize, wordSimilarity } from '../voice-follow/text';
-import { RLM, detectDirection, majorityDirection } from '../teleprompter/textDirection';
+import { RLM, textNeedsRlm } from '../teleprompter/textDirection';
 
 export interface TimedWord {
   text: string;
@@ -853,7 +853,7 @@ export function formatSrtTime(ms: number): string {
 
 /** A right-to-left line whose first strong letter is Latin gets an RLM, or players lay it out LTR. */
 function srtLine(text: string): string {
-  return majorityDirection(text) === 'rtl' && detectDirection(text) === 'ltr' ? RLM + text : text;
+  return textNeedsRlm(text) ? RLM + text : text;
 }
 
 export function toSrt(cues: Cue[]): string {

@@ -57,6 +57,25 @@ export function majorityDirection(text: string, fallback: TextDirection = 'ltr')
 export const RLM = '\u200F';
 
 /**
+ * A line of a right-to-left script whose first strong letter is Latin ("iPhone ..." in a Hebrew
+ * script). Where the platform takes the base direction from the text itself (Android ignores
+ * `writingDirection`), such a line needs a leading RLM or it is laid out left-to-right. Lines with
+ * no letters (empty, digits, punctuation) do not need one.
+ */
+export function lineNeedsRlm(line: string, scriptDirection: TextDirection): boolean {
+  return scriptDirection === 'rtl' && detectDirection(line, 'rtl') === 'ltr';
+}
+
+/**
+ * A standalone right-to-left text (a caption cue) whose first strong letter is Latin: SRT players,
+ * the burn-in renderer and Android text all take the base direction from the first strong letter,
+ * so it needs a leading RLM. The text's own majority decides, as for captions everywhere.
+ */
+export function textNeedsRlm(text: string): boolean {
+  return majorityDirection(text) === 'rtl' && detectDirection(text) === 'ltr';
+}
+
+/**
  * React Native `textAlign` for script text. The prompter's 'left' setting
  * means "start of line" in the script's direction.
  *
