@@ -1019,6 +1019,76 @@ describe('Record: Voice Follow (iOS)', () => {
     expect(await mockRepos.kv.get(USAGE_VF_KEY, 0)).toBe(0);
   });
 
+  describe('free take given back when the recognizer fails before hearing anything', () => {
+    const usedNow = () => mockRepos.kv.get(USAGE_VF_KEY, 0);
+
+    it('a language without a recognizer right after the start: the counter returns to its value before the take', async () => {
+      useAccess.setState({ usage: { voiceFollowSessionsUsed: 2 } });
+      await mockRepos.kv.set(USAGE_VF_KEY, 2);
+      await openRecord('voice');
+      await startTake();
+      await waitFor(() => expect(useAccess.getState().usage.voiceFollowSessionsUsed).toBe(3));
+      expect(await usedNow()).toBe(3);
+
+      await act(async () => mockSpeech.emit('error', { error: 'language-not-supported', message: 'no model' }));
+      await waitFor(() => expect(useAccess.getState().usage.voiceFollowSessionsUsed).toBe(2));
+      expect(await usedNow()).toBe(2);
+      // The take goes on; stopping it does not give back (or count) anything more.
+      expect(screen.getByTestId('record-timer')).toBeTruthy();
+      await press('record-button');
+      await advance(500);
+      await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
+      expect(await usedNow()).toBe(2);
+    });
+
+    it('a failure after the recognizer heard words keeps the take counted', async () => {
+      await openRecord('voice');
+      await startTake();
+      await waitFor(() => expect(useAccess.getState().usage.voiceFollowSessionsUsed).toBe(1));
+      await act(async () => mockSpeech.emit('result', { isFinal: false, results: [{ transcript: 'hello and welcome' }] }));
+      await act(async () => mockSpeech.emit('error', { error: 'network', message: 'offline' }));
+      expect(await screen.findByText('Voice Follow stopped for this take. Scroll by hand to keep going.')).toBeTruthy();
+      await advance(300);
+      expect(await usedNow()).toBe(1);
+      expect(useAccess.getState().usage.voiceFollowSessionsUsed).toBe(1);
+    });
+
+    it('silence and our own stop keep the take counted', async () => {
+      await openRecord('voice');
+      await startTake();
+      await waitFor(() => expect(useAccess.getState().usage.voiceFollowSessionsUsed).toBe(1));
+      await act(async () => mockSpeech.emit('error', { error: 'no-speech', message: '' }));
+      await press('record-button');
+      await act(async () => mockSpeech.emit('error', { error: 'aborted', message: '' }));
+      await advance(500);
+      await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
+      expect(await usedNow()).toBe(1);
+    });
+
+    it('never takes the counter below zero', async () => {
+      await openRecord('voice');
+      await startTake();
+      await waitFor(() => expect(useAccess.getState().usage.voiceFollowSessionsUsed).toBe(1));
+      await mockRepos.kv.set(USAGE_VF_KEY, 0); // e.g. reset by Delete all during the take
+      await act(async () => mockSpeech.emit('error', { error: 'service-not-allowed', message: '' }));
+      await waitFor(() => expect(useAccess.getState().usage.voiceFollowSessionsUsed).toBe(0));
+      expect(await usedNow()).toBe(0);
+    });
+
+    it('Pro takes are never counted nor given back', async () => {
+      useAccess.setState({ access: { ...FREE_ACCESS, isPro: true, source: 'subscription' }, usage: { voiceFollowSessionsUsed: 2 } });
+      await mockRepos.kv.set(USAGE_VF_KEY, 2);
+      await openRecord('voice');
+      await startTake();
+      await waitFor(() => expect(mockSpeech.start).toHaveBeenCalled());
+      await advance(300);
+      await act(async () => mockSpeech.emit('error', { error: 'language-not-supported', message: '' }));
+      await advance(300);
+      expect(await usedNow()).toBe(2);
+      expect(useAccess.getState().usage.voiceFollowSessionsUsed).toBe(2);
+    });
+  });
+
   it('opens the paywall when the free trial is used up', async () => {
     useAccess.setState({ usage: { voiceFollowSessionsUsed: LIMITS.freeVoiceFollowSessions } });
     await openRecord('voice');

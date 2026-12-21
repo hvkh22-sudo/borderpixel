@@ -176,6 +176,14 @@ export default function RecordScreen() {
       const used = await repos.kv.increment(USAGE_VF_KEY);
       useAccess.getState().setUsage({ voiceFollowSessionsUsed: used });
       track({ name: 'voice_follow_trial_used', remaining: Math.max(0, LIMITS.freeVoiceFollowSessions - used) });
+      return true;
+    },
+    onVoiceFollowRefund: async () => {
+      // The recognizer failed before hearing anything (e.g. no model for the speech language): that
+      // start did not work, so its free take is given back. increment() never goes below 0.
+      const repos = await getRepositories();
+      const used = await repos.kv.increment(USAGE_VF_KEY, -1);
+      useAccess.getState().setUsage({ voiceFollowSessionsUsed: used });
     },
     onVoiceFollowFailed: ({ audioStopped: lost }) => {
       // Shared audio: the camera keeps its own sound and the Voice Follow status already says it stopped.
@@ -344,6 +352,7 @@ export default function RecordScreen() {
           stop: vf.stop,
           collectedAudio: vf.collectedAudio,
           stoppedEarly: vf.stoppedEarly,
+          failedBeforeSpeech: vf.failedBeforeSpeech,
         }
       : null,
   });

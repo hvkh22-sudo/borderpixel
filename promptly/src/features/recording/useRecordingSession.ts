@@ -17,7 +17,7 @@ import { RecordingSession, type RecordingSessionDeps } from './recordingSession'
 
 export type RecordingSessionCallbacks = Pick<
   RecordingSessionDeps,
-  'onRecordingStarted' | 'onVoiceFollowStarted' | 'onVoiceFollowFailed' | 'onTakeSaved' | 'onTakeCompleted' | 'onFailure'
+  'onRecordingStarted' | 'onVoiceFollowStarted' | 'onVoiceFollowRefund' | 'onVoiceFollowFailed' | 'onTakeSaved' | 'onTakeCompleted' | 'onFailure'
 >;
 
 function productionDeps(videoOutput: CameraVideoOutput, callbacks: RecordingSessionCallbacks): RecordingSessionDeps {

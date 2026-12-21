@@ -102,3 +102,66 @@ describe('useVoiceFollow.stop', () => {
     expect(audio).toEqual([]);
   });
 });
+
+/*
+ * failedBeforeSpeech(): the recognizer could not work at all in this run (a terminal error before it
+ * produced any words). The record screen gives back a free Voice Follow take counted at start.
+ */
+describe('useVoiceFollow.failedBeforeSpeech', () => {
+  const result = (transcript: string) => ({ isFinal: false, results: [{ transcript }] });
+
+  it.each(['language-not-supported', 'service-not-allowed', 'network', 'audio-capture', 'not-allowed', 'some-new-code'])(
+    "'%s' right after the start is a failed start",
+    async (error) => {
+      const hook = await startedHook();
+      await act(async () => emit('error', { error, message: '' }));
+      expect(hook.current.failedBeforeSpeech()).toBe(true);
+    },
+  );
+
+  it('an empty result is not speech', async () => {
+    const hook = await startedHook();
+    await act(async () => emit('result', result('  ')));
+    await act(async () => emit('error', { error: 'language-not-supported', message: '' }));
+    expect(hook.current.failedBeforeSpeech()).toBe(true);
+  });
+
+  it('a failure after the recognizer heard words is not a failed start', async () => {
+    const hook = await startedHook();
+    await act(async () => emit('result', result('hello')));
+    await act(async () => emit('error', { error: 'network', message: '' }));
+    expect(hook.current.failedBeforeSpeech()).toBe(false);
+  });
+
+  it.each(['interrupted', 'no-speech', 'aborted', 'speech-timeout', 'nomatch'])("'%s' is not a failed start", async (error) => {
+    const hook = await startedHook();
+    await act(async () => emit('error', { error, message: '' }));
+    expect(hook.current.failedBeforeSpeech()).toBe(false);
+  });
+
+  it('transient errors the engine retries are not a failed start', async () => {
+    const hook = await startedHook();
+    await act(async () => emit('error', { error: 'busy', message: '' }));
+    expect(hook.current.failedBeforeSpeech()).toBe(false);
+  });
+
+  it('our own stop is not a failed start, nor is a late error of the stopped recognizer', async () => {
+    const hook = await startedHook();
+    await act(async () => {
+      void hook.current.stop();
+      await jest.advanceTimersByTimeAsync(500);
+    });
+    await act(async () => emit('error', { error: 'language-not-supported', message: '' }));
+    expect(hook.current.failedBeforeSpeech()).toBe(false);
+  });
+
+  it('a new start forgets the previous run', async () => {
+    const hook = await startedHook();
+    await act(async () => emit('error', { error: 'language-not-supported', message: '' }));
+    expect(hook.current.failedBeforeSpeech()).toBe(true);
+    await act(async () => {
+      await hook.current.start({ locale: 'en-US', persistAudio: true });
+    });
+    expect(hook.current.failedBeforeSpeech()).toBe(false);
+  });
+});

@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { track } from '../../services/analytics';
 import { logDiagnostic } from '../../services/diagnosticsLog';
 import { ExpoSpeechEngine, contextualStringsFor, ensureSpeechPermission, wantsOnDeviceRecognition } from '../../services/speechEngine';
-import { PersistedAudio, VoiceFollowController, VoiceFollowSnapshot } from './voiceFollowController';
+import { PersistedAudio, SpeechErrorCode, VoiceFollowController, VoiceFollowSnapshot } from './voiceFollowController';
 
 export interface VoiceFollowApi {
   snapshot: VoiceFollowSnapshot;
@@ -18,6 +18,11 @@ export interface VoiceFollowApi {
   collectedAudio(): PersistedAudio[];
   /** True when the recognizer stopped with an error during the current run (not by stop()). */
   stoppedEarly(): boolean;
+  /**
+   * True when the current run stopped on an error meaning the recognizer could not work (see
+   * FAILED_START_ERRORS) before it produced any words: Voice Follow never worked in this take.
+   */
+  failedBeforeSpeech(): boolean;
   resync(charOffset: number): void;
 }
 
@@ -28,6 +33,23 @@ export interface VoiceFollowApi {
 const STOP_AUDIO_WAIT_MS = 2500;
 /** Longer than stop()'s wait for the last audioend, so an unmount never drops it. */
 const AUDIO_TAIL_MS = 3000;
+
+/**
+ * Errors that reach the hook and mean the recognizer could not work: no model or service for the
+ * language, recognition not allowed, no network for a server recognizer, no microphone, or an
+ * unknown failure (including Android 'busy'/'client' after the engine's retries ran out). Before any
+ * words were heard, such an error is a failed start. 'interrupted' (a call or Siri took the audio
+ * session) is not the recognizer's failure. Silence and our own stop ('no-speech', 'speech-timeout',
+ * 'nomatch', 'aborted') and transient errors still being retried never reach the hook (ExpoSpeechEngine).
+ */
+const FAILED_START_ERRORS: ReadonlySet<SpeechErrorCode> = new Set([
+  'language-not-supported',
+  'service-not-allowed',
+  'not-allowed',
+  'network',
+  'audio-capture',
+  'unknown',
+]);
 
 const IDLE: VoiceFollowSnapshot = { status: 'idle', cursor: -1, charOffset: 0, confidence: 0, error: null, jumped: false };
 
@@ -40,6 +62,10 @@ export function useVoiceFollow(script: string): VoiceFollowApi {
   // Bumped by stop() and unmount: a start() that resolves afterwards must release the mic.
   const generation = useRef(0);
   const failedDuringRun = useRef(false);
+  /** The recognizer produced words during the current run. */
+  const heardDuringRun = useRef(false);
+  /** The current run stopped on a FAILED_START_ERRORS error before any words were heard. */
+  const failedBeforeSpeechRun = useRef(false);
   /** Wake every waiting stop() call when a persisted segment arrives (a second stop() can overlap the first). */
   const audioArrived = useRef(new Set<() => void>());
 
@@ -55,9 +81,15 @@ export function useVoiceFollow(script: string): VoiceFollowApi {
       }
     });
     const subs = [
-      engine.onResult((e) => controller.handleResult(e, Date.now())),
+      engine.onResult((e) => {
+        if (active.current && e.transcript.trim() !== '') heardDuringRun.current = true;
+        controller.handleResult(e, Date.now());
+      }),
       engine.onError((code, message) => {
-        if (active.current) failedDuringRun.current = true;
+        if (active.current) {
+          failedDuringRun.current = true;
+          if (!heardDuringRun.current && FAILED_START_ERRORS.has(code)) failedBeforeSpeechRun.current = true;
+        }
         controller.handleError(code);
         logDiagnostic('speech', code, message);
         track({ name: 'voice_follow_failed', code });
@@ -96,6 +128,8 @@ export function useVoiceFollow(script: string): VoiceFollowApi {
     }) => {
       const gen = ++generation.current;
       failedDuringRun.current = false;
+      heardDuringRun.current = false;
+      failedBeforeSpeechRun.current = false;
       let granted = false;
       try {
         granted = await ensureSpeechPermission();
@@ -164,8 +198,9 @@ export function useVoiceFollow(script: string): VoiceFollowApi {
 
   const collectedAudio = useCallback(() => [...persisted.current], []);
   const stoppedEarly = useCallback(() => failedDuringRun.current, []);
+  const failedBeforeSpeech = useCallback(() => failedBeforeSpeechRun.current, []);
 
   const resync = useCallback((charOffset: number) => controller.resyncToChar(charOffset, Date.now()), [controller]);
 
-  return { snapshot, start, stop, collectedAudio, stoppedEarly, resync };
+  return { snapshot, start, stop, collectedAudio, stoppedEarly, failedBeforeSpeech, resync };
 }

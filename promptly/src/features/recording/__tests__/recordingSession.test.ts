@@ -635,6 +635,119 @@ describe('RecordingSession: Voice Follow fails mid-take', () => {
   });
 });
 
+// A free Voice Follow take is counted when Voice Follow starts. A recognizer that fails right after
+// starting (e.g. Android 'language-not-supported', reported later as an error event) never worked in
+// that take, so the count is given back, once.
+describe('RecordingSession: free take given back when Voice Follow fails before hearing anything', () => {
+  const withVf = (vf: VoiceFollowLike): TakeOptions => ({ scriptId: 's1', voiceFollow: vf, separateAudio: false });
+  function counted(h: ReturnType<typeof setup>, over: Partial<RecordingSessionDeps> = {}) {
+    const onVoiceFollowRefund = jest.fn();
+    const log = jest.fn();
+    h.session.configure({ ...h.deps, onVoiceFollowStarted: jest.fn(async () => true), onVoiceFollowRefund, log, ...over });
+    return { onVoiceFollowRefund, log };
+  }
+
+  it('gives the counted take back once when the recognizer fails before any speech', async () => {
+    const h = setup();
+    const { onVoiceFollowRefund } = counted(h);
+    const rec = await startRecording(h, withVf(fakeVoiceFollow({ failedBeforeSpeech: () => true })));
+    h.session.voiceFollowFailed();
+    h.session.voiceFollowFailed();
+    await flush();
+    expect(onVoiceFollowRefund).toHaveBeenCalledTimes(1);
+    await h.session.stop();
+    rec.finish();
+    await flush();
+    expect(onVoiceFollowRefund).toHaveBeenCalledTimes(1);
+    expect(h.deps.onTakeSaved).toHaveBeenCalled();
+  });
+
+  it('gives it back after the count lands when the failure arrives while the take is still being counted', async () => {
+    const h = setup();
+    const counting = deferred<boolean>();
+    const { onVoiceFollowRefund } = counted(h, { onVoiceFollowStarted: jest.fn(() => counting.promise) });
+    await startRecording(h, withVf(fakeVoiceFollow({ failedBeforeSpeech: () => true })));
+    h.session.voiceFollowFailed();
+    await flush();
+    expect(onVoiceFollowRefund).not.toHaveBeenCalled();
+    counting.resolve(true);
+    await flush();
+    expect(onVoiceFollowRefund).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['the recognizer had heard speech (or the error is recoverable)', { vf: { failedBeforeSpeech: () => false }, startedReturns: true }],
+    ['Voice Follow cannot say why it failed', { vf: {}, startedReturns: true }],
+    ['the take was not counted (Pro)', { vf: { failedBeforeSpeech: () => true }, startedReturns: undefined }],
+  ])('keeps the count when %s', async (_label, { vf, startedReturns }) => {
+    const h = setup();
+    const { onVoiceFollowRefund } = counted(h, { onVoiceFollowStarted: jest.fn(async () => startedReturns) });
+    await startRecording(h, withVf(fakeVoiceFollow(vf)));
+    h.session.voiceFollowFailed();
+    await flush();
+    expect(onVoiceFollowRefund).not.toHaveBeenCalled();
+  });
+
+  it('keeps the count when counting itself failed', async () => {
+    const h = setup();
+    const { onVoiceFollowRefund } = counted(h, { onVoiceFollowStarted: jest.fn(() => Promise.reject(new Error('kv'))) });
+    await startRecording(h, withVf(fakeVoiceFollow({ failedBeforeSpeech: () => true })));
+    h.session.voiceFollowFailed();
+    await flush();
+    expect(onVoiceFollowRefund).not.toHaveBeenCalled();
+  });
+
+  it('ignores failures after the user stopped the take or the screen unmounted', async () => {
+    const h = setup();
+    const { onVoiceFollowRefund } = counted(h);
+    const rec = await startRecording(h, withVf(fakeVoiceFollow({ failedBeforeSpeech: () => true })));
+    await h.session.stop();
+    h.session.voiceFollowFailed(); // our own stop, or a late error of the stopped recognizer
+    rec.finish();
+    await flush();
+
+    await startRecording(h, withVf(fakeVoiceFollow({ failedBeforeSpeech: () => true })));
+    h.session.dispose();
+    h.session.voiceFollowFailed();
+    await flush();
+    expect(onVoiceFollowRefund).not.toHaveBeenCalled();
+  });
+
+  it('a failure in one take never gives back the next take', async () => {
+    const h = setup();
+    const { onVoiceFollowRefund } = counted(h);
+    let failedEarly = true;
+    const vf = fakeVoiceFollow({ failedBeforeSpeech: () => failedEarly });
+    const first = await startRecording(h, withVf(vf));
+    h.session.voiceFollowFailed();
+    await flush();
+    await h.session.stop();
+    first.finish();
+    await flush();
+    expect(onVoiceFollowRefund).toHaveBeenCalledTimes(1);
+
+    failedEarly = false;
+    await startRecording(h, withVf(vf));
+    h.session.voiceFollowFailed();
+    await flush();
+    expect(onVoiceFollowRefund).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failing refund is logged and never affects the take', async () => {
+    const h = setup();
+    const { log } = counted(h, { onVoiceFollowRefund: jest.fn(() => Promise.reject(new Error('disk full'))) });
+    const rec = await startRecording(h, withVf(fakeVoiceFollow({ failedBeforeSpeech: () => true })));
+    h.session.voiceFollowFailed();
+    await flush();
+    expect(log).toHaveBeenCalledWith('voice follow usage refund failed', expect.any(Error));
+    expect(h.status()).toBe('recording');
+    await h.session.stop();
+    rec.finish();
+    await flush();
+    expect(h.deps.onTakeSaved).toHaveBeenCalled();
+  });
+});
+
 describe('RecordingSession: storage, notices and durations at the end of a take', () => {
   it('separate audio (Android Voice Follow): leaves room for the mux to write a second copy of the video', async () => {
     const free = 2 * 1024 ** 3;
