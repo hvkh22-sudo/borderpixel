@@ -1,5 +1,6 @@
 import { sanitizeCue, type Cue } from '../features/captions/captions';
 import { isCaptionStyleId, type CaptionPosition, type CaptionStyleId } from '../features/captions/captionStyles';
+import { boundedMemo } from '../features/scripts/boundedMemo';
 import type { SqlExecutor, SqlValue } from './sql';
 
 export interface Script {
@@ -126,6 +127,12 @@ export function foldForSearch(text: string): string {
     .replace(/\u0131/g, 'i');
 }
 
+/** Distinct script bodies whose search fold is kept between queries. */
+export const SEARCH_FOLD_CACHE_SIZE = 200;
+
+/** foldForSearch of a script body, remembered so each query does not refold every unchanged body. */
+const foldBodyForSearch = boundedMemo(SEARCH_FOLD_CACHE_SIZE, foldForSearch);
+
 /** Version rows kept per script, including the pinned oldest one. */
 export const MAX_STORED_VERSIONS = 30;
 
@@ -181,7 +188,7 @@ export class ScriptRepository {
     // Search and title sort run here, not in SQL: SQLite's LIKE / NOCASE only fold ASCII, so "écrire"
     // missed "Écrire", a pointed Hebrew title missed a plain query, and non-Latin titles sorted last.
     const q = opts.query?.trim() ? foldForSearch(opts.query.trim()) : '';
-    if (q) scripts = scripts.filter((sc) => foldForSearch(sc.title).includes(q) || foldForSearch(sc.body).includes(q));
+    if (q) scripts = scripts.filter((sc) => foldForSearch(sc.title).includes(q) || foldBodyForSearch(sc.body).includes(q));
     if (opts.sort === 'title') scripts.sort((a, b) => TITLE_COLLATOR.compare(a.title, b.title));
     return opts.limit != null ? scripts.slice(0, Math.max(0, opts.limit)) : scripts;
   }

@@ -64,7 +64,7 @@ interface ScriptRowProps {
 
 /** Memoized: typing in search or opening a sheet does not re-render (or re-tokenize) every row. */
 const ScriptRow = memo(function ScriptRow({ item, folderLabel, paceWpm, colors, onOpen, onActions, onA11yAction }: ScriptRowProps) {
-  // Tokenizes the whole body: only redo it when the body or pace changes.
+  // Reads the whole body the first time it is seen (later mounts hit speakingStatsFor's cache).
   const seconds = useMemo(() => estimateSpeakingSeconds(item.body, paceWpm), [item.body, paceWpm]);
   const label = [item.title, item.favorite ? t('a11y.favorited') : null, `~${formatDuration(seconds)}`, formatDate(item.updatedAt), folderLabel]
     .filter(Boolean)

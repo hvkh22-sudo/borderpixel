@@ -6,6 +6,7 @@
  * punctuation, keep letters/digits from any script (Latin, Hebrew, Cyrillic…).
  */
 
+import { boundedMemo } from '../scripts/boundedMemo';
 import { countPauses } from '../teleprompter/marks';
 import { CJK_CHAR, SOUTHEAST_ASIAN_LETTER, UNSPACED_LETTER } from './unspacedScript';
 
@@ -408,9 +409,20 @@ export function speakingSecondsFromWords(words: number, pauses: number, wpm = DE
   return Math.max(1, Math.round((words / wpm) * 60 + pauses * PAUSE_MARK_SECONDS));
 }
 
+/** Distinct texts whose countWords and countPauses are kept (about a Library's worth of script bodies). */
+export const SPEAKING_STATS_CACHE_SIZE = 200;
+
+/**
+ * countWords and countPauses of a text, remembered for the last SPEAKING_STATS_CACHE_SIZE texts, so the
+ * Library and Home do not tokenize every unchanged body again each time they mount or a row scrolls in.
+ */
+export const speakingStatsFor: (text: string) => Readonly<{ words: number; pauses: number }> = boundedMemo(
+  SPEAKING_STATS_CACHE_SIZE,
+  (text) => Object.freeze({ words: countWords(text), pauses: countPauses(text) }),
+);
+
 /** Display estimate (editor, library, Home, Prepare). Pause marks add a beat each. */
 export function estimateSpeakingSeconds(text: string, wpm = DEFAULT_SPEAKING_WPM): number {
-  const words = countWords(text);
-  if (words === 0) return 0;
-  return speakingSecondsFromWords(words, countPauses(text), wpm);
+  const { words, pauses } = speakingStatsFor(text);
+  return speakingSecondsFromWords(words, pauses, wpm);
 }
