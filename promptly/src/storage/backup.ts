@@ -175,18 +175,24 @@ export interface MergePlan extends BackupData {
 }
 
 const folderKey = (name: string) => normalizeFolderName(name).toLocaleLowerCase();
+/**
+ * Ids are put into routes unencoded (`/scripts/${id}`), so an id with '/', '?', '#' or '%' could
+ * never be opened. The app writes UUIDs (hex and hyphens), which always pass.
+ */
+const ROUTE_SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
 /**
  * Plans an import that only adds rows. Rules:
  * - A folder whose name matches an existing folder (case-insensitive) is merged into it.
  * - A script identical to a stored one (same id, title, body, updatedAt) is skipped.
  * - A script whose stored copy is soft-deleted is restored in place with the backup's content.
- * - Any other id that collides gets a fresh id; references are rewritten.
+ * - Any other id that collides, or is not route-safe (a hand-edited file), gets a fresh id;
+ *   references are rewritten.
  */
 export function planMerge(existing: ExistingState, incoming: BackupData, newId: () => string): MergePlan {
   const taken = new Set<string>([...existing.folders.map((f) => f.id), ...existing.scripts.keys(), ...existing.versionIds]);
   const freshId = (id: string) => {
-    if (!taken.has(id)) {
+    if (!taken.has(id) && ROUTE_SAFE_ID.test(id)) {
       taken.add(id);
       return id;
     }

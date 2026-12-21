@@ -266,6 +266,52 @@ describe('import merge', () => {
     expect((await importBackup(repos, file, fresh())).scriptsAdded).toBe(0);
   });
 
+  // Bug hunt 2026-12-21: ids are put in routes unencoded (`/scripts/${id}`), so a hand-edited backup
+  // with an id like 'a/b' imported "successfully" but the script could never be opened.
+  it('gives route-unsafe ids fresh ones, keeping folders and versions attached', async () => {
+    const text = JSON.stringify({
+      format: BACKUP_FORMAT,
+      version: 1,
+      exportedAt: 1,
+      folders: [{ id: 'f?1', name: 'Odd', createdAt: 1, sortOrder: 0 }],
+      scripts: [
+        { id: 'a/b', title: 'Slash', body: 'x', favorite: false, createdAt: 1, updatedAt: 1, lastOpenedAt: null, folderId: 'f?1' },
+        { id: 'q#1', title: 'Hash', body: 'y', favorite: false, createdAt: 1, updatedAt: 2, lastOpenedAt: null, folderId: null },
+        { id: 'a%20b', title: 'Percent', body: 'z', favorite: false, createdAt: 1, updatedAt: 3, lastOpenedAt: null, folderId: null },
+      ],
+      versions: [{ id: 'v 1', scriptId: 'a/b', body: 'older', source: 'manual', createdAt: 1 }],
+    });
+    const target = await setup('t');
+    const result = await importBackup(target, text, fresh());
+    expect(result).toEqual({ scriptsAdded: 3, foldersAdded: 1, versionsAdded: 1, skippedScripts: 0 });
+
+    const routeSafe = /^[A-Za-z0-9_-]{1,128}$/;
+    const stored = await collectBackup(target);
+    for (const row of [...stored.folders, ...stored.scripts, ...stored.versions]) expect(row.id).toMatch(routeSafe);
+    const slash = stored.scripts.find((s) => s.title === 'Slash')!;
+    expect(slash.folderId).toBe(stored.folders[0]!.id);
+    expect((await target.scripts.listVersions(slash.id)).map((v) => v.body)).toEqual(['older']);
+    expect(await target.scripts.get(slash.id)).toMatchObject({ title: 'Slash' });
+  });
+
+  it('keeps the ids of an app-written backup (UUIDs) unchanged', async () => {
+    const uuid = (n: number) => `0b7e5a1c-3f2d-4c8e-9a6b-${String(n).padStart(12, '0')}`;
+    const source = await setup('');
+    let n = 0;
+    const uuidRepos = {
+      scripts: new ScriptRepository({ db: source.db, now: () => 1000 + n, newId: () => uuid(++n) }),
+      folders: new FolderRepository({ db: source.db, now: () => 1000 + n, newId: () => uuid(++n) }),
+    };
+    const folder = await uuidRepos.folders.create('Hooks');
+    const s = await uuidRepos.scripts.create({ title: 'One', body: 'b', folderId: folder.id });
+    await uuidRepos.scripts.addVersion(s.id, 'draft', 'manual');
+    const data = await collectBackup(uuidRepos);
+
+    const target = await setup('t');
+    await importBackup(target, serializeBackup(data, 1), fresh());
+    expect(await collectBackup(target)).toEqual(data);
+  });
+
   it('writes nothing when the file is invalid', async () => {
     const { repos } = await seeded();
     const before = await collectBackup(repos);
