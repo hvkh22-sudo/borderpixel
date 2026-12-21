@@ -964,6 +964,27 @@ describe('Record: Voice Follow without speech permission', () => {
   });
 });
 
+describe('Record: Voice Follow in a speech language the recognizer lacks', () => {
+  const VF_LANGUAGE = 'Voice Follow can’t use this speech language on this device. Choose another in Settings > Speech language, or scroll by hand.';
+  const VF_STOPPED = 'Voice Follow stopped for this take. Scroll by hand to keep going.';
+
+  it('points to Settings > Speech language instead of the generic stop', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    await openRecord('voice');
+    await startTake();
+    await waitFor(() => expect(mockSpeech.start).toHaveBeenCalled());
+    await act(async () => mockSpeech.emit('error', { error: 'language-not-supported', message: 'Locale he-US is not supported' }));
+    expect(await screen.findByText(VF_LANGUAGE)).toBeTruthy();
+    expect(screen.queryByText(VF_STOPPED)).toBeNull();
+    // Not a permission problem: no system Settings action, and the take goes on with manual scrolling.
+    expect(screen.queryByTestId('record-vf-permission-settings')).toBeNull();
+    expect(recorder().stopCalls).toBe(0);
+    await press('record-button');
+    await advance(500);
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
+  });
+});
+
 describe('Record: Voice Follow (Android)', () => {
   beforeEach(() => {
     jest.replaceProperty(Platform, 'OS', 'android');

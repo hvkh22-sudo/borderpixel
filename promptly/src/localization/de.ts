@@ -382,6 +382,7 @@ export const de: Strings = {
     voiceLost: 'Faden verloren? Tippe auf eine Zeile, um dorthin zu springen',
     voiceError: 'Stimm-Tracking ist für diesen Take ausgefallen. Scrolle von Hand weiter.',
     voicePermission: 'Stimm-Tracking braucht Zugriff auf Spracherkennung und Mikrofon. Erlaube beides in den Einstellungen oder scrolle von Hand.',
+    voiceLanguage: 'Stimm-Tracking kann diese Sprache auf diesem Gerät nicht verwenden. Wähle eine andere unter {settings} > {speechLanguage} oder scrolle von Hand.',
     voiceAudioStopped: 'Stimm-Tracking ist ausgefallen, und der Ton wird nicht mehr aufgenommen. Stoppe und nimm neu auf, damit deine Stimme erhalten bleibt.',
     bluetoothHint: 'Bluetooth-Kopfhörer sind verbunden. Wenn Stimm-Tracking hinterherhinkt oder Wörter verpasst, trenne sie und nutze das Handy-Mikro.',
     voiceRetry: 'Stimm-Tracking neu starten',

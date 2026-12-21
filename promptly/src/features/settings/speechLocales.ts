@@ -34,6 +34,26 @@ export function canonicalSpeechLocale(tag: string): string {
   return [code, ...region].join('-');
 }
 
+/**
+ * A speech locale the recognizer accepts. iOS appends the device region to a language without
+ * regional variants ("he-US" on a Hebrew phone set to the US, "en-IL"), and SFSpeechRecognizer
+ * only takes an exact entry of its supported list ("language-not-supported" otherwise). Returns
+ * the tag when it is supported, else the language's default region when supported ("he-US" →
+ * "he-IL"), else the first supported locale of the same language, else the tag unchanged: never
+ * another language. Compared in canonical form (case, "_", "iw"); an empty list (Android before 13,
+ * no on-device recognizer, a failed query) means unknown and keeps the tag.
+ */
+export function supportedSpeechLocale(tag: string, supported: readonly string[]): string {
+  if (!Array.isArray(supported) || supported.length === 0) return tag;
+  const wanted = canonicalSpeechLocale(tag);
+  const list = supported.filter((s) => typeof s === 'string' && s).map(canonicalSpeechLocale);
+  if (list.includes(wanted)) return wanted;
+  const lang = wanted.split('-')[0] ?? '';
+  const region = DEFAULT_REGION[lang];
+  if (region && list.includes(`${lang}-${region}`)) return `${lang}-${region}`;
+  return list.find((s) => s.split('-')[0] === lang) ?? tag;
+}
+
 /** The device's locale as a speech locale: the default before the user picks one. */
 export function deviceSpeechLocale(): string {
   return canonicalSpeechLocale(getLocales()[0]?.languageTag ?? 'en-US');

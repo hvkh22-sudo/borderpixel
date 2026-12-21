@@ -362,9 +362,12 @@ export default function RecordScreen() {
           ? t('record.voiceLost')
           : vfPermissionDenied
             ? t('record.voicePermission')
-            : vf.snapshot.status === 'error'
-              ? t('record.voiceError')
-              : t('record.voiceListening');
+            : vf.snapshot.status === 'error' && vf.snapshot.error === 'language-not-supported'
+              ? // The recognizer has no model for the speech language (iOS: not an exact supported locale).
+                t('record.voiceLanguage', { settings: t('settings.title'), speechLanguage: t('settings.speechLanguage') })
+              : vf.snapshot.status === 'error'
+                ? t('record.voiceError')
+                : t('record.voiceListening');
   const noticeMessage =
     notice || state.status === 'recoverableFailure' || state.status === 'unrecoverableFailure'
       ? state.error === 'low_storage'

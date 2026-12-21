@@ -2,7 +2,7 @@
  * never shown the free tier, settings survive the app going to the background, and orphaned
  * recordings are registered (never deleted). */
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react-native';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { FREE_ACCESS, PRODUCT_IDS, type CustomerInfoLike } from '../../features/monetization/entitlements';
 import { currentLanguage, setLanguage } from '../../localization/i18n';
@@ -351,6 +351,86 @@ describe('useBootstrap', () => {
       spy.mockRestore();
       setLanguage('en');
     }
+  });
+
+  // iOS appends the device region to a language without regional variants ("he-US"), and
+  // SFSpeechRecognizer rejects anything but its exact supported locales.
+  describe('speech locale the recognizer supports (iOS)', () => {
+    const speech = (require('expo-speech-recognition') as {
+      ExpoSpeechRecognitionModule: { getSupportedLocales: () => Promise<{ locales: string[]; installedLocales: string[] }> };
+    }).ExpoSpeechRecognitionModule;
+    const localization = require('expo-localization') as { getLocales: () => unknown };
+    let localesSpy: jest.SpyInstance;
+    const supported = (locales: string[]) =>
+      jest.spyOn(speech, 'getSupportedLocales').mockResolvedValue({ locales, installedLocales: locales });
+
+    beforeEach(() => {
+      jest.replaceProperty(Platform, 'OS', 'ios');
+      localesSpy = jest.spyOn(localization, 'getLocales').mockReturnValue([{ languageCode: 'he', languageTag: 'he-US' }]);
+    });
+    afterEach(() => {
+      localesSpy.mockRestore();
+      if (jest.isMockFunction(speech.getSupportedLocales)) speech.getSupportedLocales.mockRestore();
+      setLanguage('en');
+    });
+
+    it('defaults to the language\'s supported region (he-US -> he-IL) without delaying the first screen', async () => {
+      let answer: (v: { locales: string[]; installedLocales: string[] }) => void = () => {};
+      jest.spyOn(speech, 'getSupportedLocales').mockReturnValue(new Promise((res) => (answer = res)));
+      const { result } = await renderHook(() => useBootstrap());
+      await waitFor(() => expect(result.current.ready).toBe(true));
+      expect(useSettings.getState().speechLocale).toBe('he-US');
+      await act(async () => answer({ locales: ['en-US', 'he-IL'], installedLocales: [] }));
+      await waitFor(() => expect(useSettings.getState().speechLocale).toBe('he-IL'));
+    });
+
+    it('repairs a saved locale the recognizer does not support to the same language (en-IL -> en-US)', async () => {
+      supported(['en-GB', 'en-US', 'he-IL']);
+      const repos = await mockState.repos!;
+      await repos.kv.set('settings.v1', { speechLocale: 'en-IL' });
+      const { result } = await renderHook(() => useBootstrap());
+      await waitFor(() => expect(result.current.ready).toBe(true));
+      await waitFor(() => expect(useSettings.getState().speechLocale).toBe('en-US'));
+    });
+
+    it('never changes a saved pick to another language, and keeps a supported one', async () => {
+      const spy = supported(['en-US', 'he-IL']);
+      const repos = await mockState.repos!;
+      await repos.kv.set('settings.v1', { speechLocale: 'fr-FR' });
+      const { result } = await renderHook(() => useBootstrap());
+      await waitFor(() => expect(result.current.ready).toBe(true));
+      await waitFor(() => expect(spy).toHaveBeenCalled());
+      await act(async () => {});
+      expect(useSettings.getState().speechLocale).toBe('fr-FR');
+    });
+
+    it('does not overwrite a locale the user picked while the list was loading', async () => {
+      let answer: (v: { locales: string[]; installedLocales: string[] }) => void = () => {};
+      jest.spyOn(speech, 'getSupportedLocales').mockReturnValue(new Promise((res) => (answer = res)));
+      const { result } = await renderHook(() => useBootstrap());
+      await waitFor(() => expect(result.current.ready).toBe(true));
+      await act(async () => useSettings.getState().set({ speechLocale: 'en-GB' }));
+      await act(async () => answer({ locales: ['en-US', 'he-IL'], installedLocales: [] }));
+      expect(useSettings.getState().speechLocale).toBe('en-GB');
+    });
+
+    it('keeps the tag and still opens when the list cannot be read', async () => {
+      jest.spyOn(speech, 'getSupportedLocales').mockRejectedValue(new Error('unavailable'));
+      const { result } = await renderHook(() => useBootstrap());
+      await waitFor(() => expect(result.current.ready).toBe(true));
+      await act(async () => {});
+      expect(useSettings.getState().speechLocale).toBe('he-US');
+    });
+
+    it('leaves the tag alone on Android, where the list covers on-device models only', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android');
+      const spy = supported(['en-US', 'he-IL']);
+      const { result } = await renderHook(() => useBootstrap());
+      await waitFor(() => expect(result.current.ready).toBe(true));
+      await act(async () => {});
+      expect(useSettings.getState().speechLocale).toBe('he-US');
+      expect(spy).not.toHaveBeenCalled();
+    });
   });
 
   it('reads a recovered take\'s duration from the native module when it is available', async () => {

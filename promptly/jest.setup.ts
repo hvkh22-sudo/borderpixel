@@ -12,6 +12,7 @@ jest.mock('expo-speech-recognition', () => ({
     supportsRecording: () => true,
     supportsOnDeviceRecognition: () => true,
     getPermissionsAsync: () => Promise.resolve({ granted: true }),
+    getSupportedLocales: () => Promise.resolve({ locales: [], installedLocales: [] }),
     addListener: () => ({ remove() {} }),
   },
   AVAudioSessionCategory: {},

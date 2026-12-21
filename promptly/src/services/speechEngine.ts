@@ -251,6 +251,22 @@ export async function ensureSpeechPermission(): Promise<boolean> {
   return res.granted;
 }
 
+/**
+ * Locales the speech recognizer accepts, or [] when unknown. Asked on iOS only: SFSpeechRecognizer
+ * takes nothing but an exact entry of this list, and the list is complete there. On Android the
+ * recognizer accepts tags it does not list (the list covers on-device models only, and is empty
+ * before Android 13), so it must not be used to rewrite a speech locale.
+ */
+export async function recognizerLocales(os: string = Platform.OS): Promise<string[]> {
+  if (os !== 'ios') return [];
+  try {
+    const res = await ExpoSpeechRecognitionModule.getSupportedLocales({});
+    return Array.isArray(res?.locales) ? res.locales.filter((l): l is string => typeof l === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
 export interface SpeechCapabilities {
   available: boolean;
   onDevice: boolean;

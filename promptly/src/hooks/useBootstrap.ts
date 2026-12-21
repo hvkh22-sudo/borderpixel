@@ -13,7 +13,7 @@ import { AppState, Platform } from 'react-native';
 
 import { deriveAccess, FREE_ACCESS } from '../features/monetization/entitlements';
 import { loadFirstRun } from '../features/onboarding/firstRun';
-import { canonicalSpeechLocale } from '../features/settings/speechLocales';
+import { canonicalSpeechLocale, supportedSpeechLocale } from '../features/settings/speechLocales';
 import { recoverOrphanRecordings } from '../features/recording/orphanRecovery';
 import { preferredUiLanguage, setLanguage } from '../localization/i18n';
 import { syncLayoutDirection } from '../localization/layoutDirection';
@@ -24,6 +24,7 @@ import { diagnosticsLog, logDiagnostic } from '../services/diagnosticsLog';
 import { OVERRIDES_KEY, useDiagnosticsOverrides } from '../services/diagnosticsOverrides';
 import { cleanExports, findOrphanRecordings } from '../services/files';
 import { PromptlyMedia } from '../services/nativeMedia';
+import { recognizerLocales } from '../services/speechEngine';
 import { fetchCustomerInfo, subscribeCustomerInfo } from '../services/purchases';
 import { useAccess } from '../state/access';
 import { useFirstRun } from '../state/firstRun';
@@ -117,6 +118,15 @@ export function useBootstrap(): { ready: boolean; recovered: number } {
       }
       if (alive) setReady(true);
       track({ name: 'app_open' });
+      // After first paint: iOS appends the device region to a language without regional variants
+      // ("he-US"), which SFSpeechRecognizer rejects; switch to a supported locale of the same
+      // language. Only the hydrated value is replaced, never a pick made while the list loaded.
+      const hydratedLocale = useSettings.getState().speechLocale;
+      void recognizerLocales().then((list) => {
+        const next = supportedSpeechLocale(hydratedLocale, list);
+        if (!alive || next === hydratedLocale || useSettings.getState().speechLocale !== hydratedLocale) return;
+        useSettings.getState().set({ speechLocale: next });
+      });
       // Earlier launches' failures for the diagnostics screen (never blocks start-up).
       void diagnosticsLog.load();
       // Purchases (SDK configure + network/cache) overlap orphan recovery

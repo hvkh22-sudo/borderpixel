@@ -1,4 +1,4 @@
-import { canonicalSpeechLocale, speechLocaleOptions } from '../speechLocales';
+import { canonicalSpeechLocale, speechLocaleOptions, supportedSpeechLocale } from '../speechLocales';
 
 describe('speechLocaleOptions', () => {
   it('lists the current locale first so it shows as selected', () => {
@@ -52,5 +52,35 @@ describe('speechLocaleOptions', () => {
     expect(speechLocaleOptions('en-US', 'fr').slice(0, 2)).toEqual(['en-US', 'fr-FR']);
     expect(speechLocaleOptions('en-US', 'ar').slice(0, 2)).toEqual(['en-US', 'ar-SA']);
     expect(speechLocaleOptions('en-US', 'en').slice(0, 2)).toEqual(['en-US', 'en-GB']);
+  });
+});
+
+// iOS appends the device region to a language without regional variants ("he-US", "en-IL"), and
+// SFSpeechRecognizer only takes its exact supported locales ("language-not-supported" otherwise).
+describe('supportedSpeechLocale', () => {
+  it('maps a device-region tag to the language\'s default region when supported (he-US -> he-IL)', () => {
+    expect(supportedSpeechLocale('he-US', ['he-IL', 'en-US'])).toBe('he-IL');
+    expect(supportedSpeechLocale('en-IL', ['en-GB', 'en-US', 'he-IL'])).toBe('en-US');
+  });
+
+  it('falls back to the first supported locale of the same language', () => {
+    expect(supportedSpeechLocale('en-IL', ['en-GB', 'en-IN', 'he-IL'])).toBe('en-GB');
+    expect(supportedSpeechLocale('he-US', ['iw-IL'])).toBe('he-IL');
+  });
+
+  it('keeps a supported tag, in the canonical dash form of the supported list', () => {
+    expect(supportedSpeechLocale('en-IN', ['en-US', 'en-IN'])).toBe('en-IN');
+    expect(supportedSpeechLocale('en-in', ['en_IN', 'en-US'])).toBe('en-IN');
+    expect(supportedSpeechLocale('zh-TW', ['zh-TW', 'zh-CN'])).toBe('zh-TW');
+  });
+
+  it('never switches to another language: an unknown language is kept', () => {
+    expect(supportedSpeechLocale('fr-FR', ['he-IL', 'en-US'])).toBe('fr-FR');
+    expect(supportedSpeechLocale('xx', ['en-US'])).toBe('xx');
+  });
+
+  it('keeps the tag when the supported list is empty or unknown (Android, older OS)', () => {
+    expect(supportedSpeechLocale('he-US', [])).toBe('he-US');
+    expect(supportedSpeechLocale('he-US', undefined as unknown as string[])).toBe('he-US');
   });
 });

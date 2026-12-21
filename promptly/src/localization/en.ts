@@ -367,6 +367,7 @@ export const en = {
     voiceLost: 'Lost your place — tap a line to jump',
     voiceError: 'Voice Follow stopped for this take. Scroll by hand to keep going.',
     voicePermission: 'Voice Follow needs speech recognition and microphone access. Allow them in Settings, or scroll by hand.',
+    voiceLanguage: 'Voice Follow can’t use this speech language on this device. Choose another in {settings} > {speechLanguage}, or scroll by hand.',
     voiceAudioStopped: 'Voice Follow stopped, and sound is no longer being recorded. Stop and record again to keep your voice.',
     bluetoothHint: 'Bluetooth headphones are connected. If Voice Follow lags or misses words, disconnect them and use the phone’s mic.',
     voiceRetry: 'Retry Voice Follow',
