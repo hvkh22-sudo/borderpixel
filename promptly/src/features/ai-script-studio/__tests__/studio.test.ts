@@ -78,4 +78,24 @@ describe('applyHook', () => {
     expect(applyHook('Only one sentence.', 'Hook')).toBe('Hook\n\nOnly one sentence.');
     expect(applyHook('   ', 'Hook')).toBe('Hook');
   });
+
+  it('does not end the opening at a mid-sentence ellipsis or a short abbreviation', () => {
+    expect(applyHook("So... you want to go viral? Here's how.", 'Most creators quit too early.')).toBe(
+      "Most creators quit too early. Here's how.",
+    );
+    expect(applyHook('Dr. Smith says hi. Next.', 'Hook.')).toBe('Hook. Next.');
+    expect(applyHook('Try e.g. this trick. Then more.', 'Hook.')).toBe('Hook. Then more.');
+    expect(applyHook('Me vs. you today. Then more.', 'Hook.')).toBe('Hook. Then more.');
+  });
+
+  it('still ends the opening at an ellipsis followed by a capital or a line break', () => {
+    expect(applyHook('Wait... What happened?', 'Hook.')).toBe('Hook. What happened?');
+    expect(applyHook('Wait… What happened?', 'Hook.')).toBe('Hook. What happened?');
+    expect(applyHook('Hmm...\nBody here.', 'Hook.')).toBe('Hook.\nBody here.');
+  });
+
+  it('keeps an ellipsis inside the opening for scripts without letter case', () => {
+    expect(applyHook('אז... אתם רוצים? הנה.', 'הוק.')).toBe('הוק. הנה.');
+    expect(applyHook('إذن… الهدف هو الانتشار. هكذا.', 'افتتاحية.')).toBe('افتتاحية. هكذا.');
+  });
 });

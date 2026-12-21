@@ -122,8 +122,39 @@ export function currentText(h: VersionHistory): string {
   return h.versions[h.current]?.text ?? '';
 }
 
-/** First line break, or the end of the first sentence (Latin punctuation needs following whitespace; CJK does not). */
-const OPENING_END = /\r?\n|[.!?…]+["'”’)\]]*(?=\s)|[。！？]+/;
+/** Candidate opening ends: a line break, Latin punctuation followed by whitespace, or CJK enders. */
+const OPENING_END = /\r?\n|[.!?…]+["'”’)\]]*(?=\s)|[。！？]+/g;
+const LOWERCASE_ABBREVIATIONS = new Set(['e.g', 'i.e', 'vs']);
+
+/**
+ * Whether a candidate Latin match really ends the first sentence. An ellipsis ends it only before a
+ * capital letter, a line break or the end of the text (never in scripts without letter case, so the
+ * opening keeps more text rather than leaving a fragment). A '.' after a short capitalised word
+ * (Dr., Mr., Mrs., St.) or a common lowercase abbreviation (e.g., i.e., vs.) does not end it.
+ */
+function endsSentence(text: string, index: number, match: string): boolean {
+  const punct = match.replace(/["'”’)\]]+$/, '');
+  if (/[!?]/.test(punct)) return true;
+  if (punct.includes('…') || punct.length > 1) {
+    const after = /^\s*/.exec(text.slice(index + match.length))![0];
+    const next = text.charAt(index + match.length + after.length);
+    if (!next || after.includes('\n')) return true;
+    return next !== next.toLowerCase() && next === next.toUpperCase();
+  }
+  const word = /\S*$/.exec(text.slice(0, index))![0];
+  if (/^\p{Lu}\p{Ll}{0,2}$/u.test(word)) return false;
+  return !LOWERCASE_ABBREVIATIONS.has(word.toLowerCase());
+}
+
+function findOpeningEnd(text: string): RegExpExecArray | null {
+  OPENING_END.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = OPENING_END.exec(text))) {
+    const latin = /^[.!?…]/.test(m[0]);
+    if (!latin || endsSentence(text, m.index, m[0])) return m;
+  }
+  return null;
+}
 
 /**
  * Replace the opening (first line or first sentence) with the chosen hook. When the whole script is a
@@ -132,7 +163,7 @@ const OPENING_END = /\r?\n|[.!?…]+["'”’)\]]*(?=\s)|[。！？]+/;
 export function applyHook(body: string, hook: string): string {
   const text = body.trimStart();
   if (!text.trim()) return hook;
-  const m = OPENING_END.exec(text);
+  const m = findOpeningEnd(text);
   if (m) {
     const end = m[0].includes('\n') ? m.index : m.index + m[0].length;
     const rest = text.slice(end);
