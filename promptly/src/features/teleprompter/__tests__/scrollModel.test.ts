@@ -2,6 +2,7 @@ import {
   buildChunkedLineIndex,
   buildLineIndex,
   lineAtY,
+  lineOnReadingLine,
   splitScript,
   splitRenderChunks,
   RENDER_CHUNK_MAX_CHARS,
@@ -126,6 +127,17 @@ describe('scrollModel', () => {
       expect(lineAtY(idx, 159)).toBe(3);
       expect(lineAtY(idx, 160)).toBe(-1);
       expect(lineAtY(idx, -1)).toBe(-1);
+    });
+
+    it('finds the line on the reading line, also past the end or between lines', () => {
+      const idx = buildChunkedLineIndex(chunks, layouts)!;
+      expect(lineOnReadingLine(idx, 0)).toBe(0);
+      expect(lineOnReadingLine(idx, 79.9)).toBe(1);
+      expect(lineOnReadingLine(idx, 140)).toBe(3);
+      // Dragged to the very end (the offset can reach the content height): the last line.
+      expect(lineOnReadingLine(idx, 160)).toBe(3);
+      expect(lineOnReadingLine(idx, 500)).toBe(3);
+      expect(lineOnReadingLine(idx, -1)).toBe(0);
     });
 
     it('builds a 5,000-line index quickly', () => {

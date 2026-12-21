@@ -783,9 +783,12 @@ export default function RecordScreen() {
                   if (voice) vf.resync(c);
                   prompterRef.current?.jumpToChar(c);
                 }}
-                onUserScroll={() => {
+                onUserScroll={(c) => {
                   // A dragged take does not teach a speaking rate (timedSample drops it).
                   markManualJump();
+                  // Voice Follow: a drag is a manual override like a tap. Without the resync the
+                  // follow target stays the old position and the next re-layout scrolls back to it.
+                  if (voice && c != null) vf.resync(c);
                 }}
                 onEnd={() => {
                   if (isRecording && timedEndMsRef.current == null) timedEndMsRef.current = playedNow();

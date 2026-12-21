@@ -42,6 +42,7 @@ import {
   frameDeltaMs,
   lineAtY,
   lineForChar,
+  lineOnReadingLine,
   pixelsPerSecond,
   remapOffset,
   scrollOffsetForChar,
@@ -70,8 +71,11 @@ interface Props {
   highlightCharOffset?: number;
   /** User tapped a line (Voice mode resync / section jump). */
   onTapChar?: (charOffset: number) => void;
-  /** Timed/manual: user finished dragging. */
-  onUserScroll?: () => void;
+  /**
+   * User finished dragging. Voice mode: the first character of the line left on the reading line
+   * (the caller resyncs Voice Follow there, as for a tap); null in Timed/Manual mode.
+   */
+  onUserScroll?: (charAtReadingLine: number | null) => void;
   /** Reached the end of the script in timed mode. */
   onEnd?: () => void;
 }
@@ -305,7 +309,20 @@ export const Teleprompter = forwardRef<TeleprompterHandle, Props>(function Telep
     [onTapChar, topPad, offset],
   );
 
-  const userScrolled = useCallback(() => onUserScroll?.(), [onUserScroll]);
+  const userScrolled = useCallback(() => {
+    const idx = lineIndexRef.current;
+    if (mode !== 'voice' || !idx) {
+      onUserScroll?.(null);
+      return;
+    }
+    const li = lineOnReadingLine(idx, offset.value);
+    const char = li >= 0 ? idx.starts[li]! : 0;
+    // Like a tap: the follow effect keeps this line until Voice Follow reports text past it.
+    // Without the anchor the next re-layout (recording start, A+, rotation) glides back to the
+    // speaker's old position.
+    jumpAnchorRef.current = char;
+    onUserScroll?.(char);
+  }, [onUserScroll, mode, offset]);
 
   const pan = usePanGesture({
     testID: 'teleprompter-pan',

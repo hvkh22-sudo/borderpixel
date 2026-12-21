@@ -54,8 +54,9 @@ interface Opts {
   mode?: ScrollMode;
   playing?: boolean;
   settings?: Partial<PrompterSettings>;
+  followCharOffset?: number | null;
   onTapChar?: (c: number) => void;
-  onUserScroll?: () => void;
+  onUserScroll?: (c: number | null) => void;
   onEnd?: () => void;
 }
 
@@ -63,10 +64,11 @@ function chunkTexts() {
   return screen.root!.queryAll((n) => typeof n.type === 'string' && typeof n.props.onTextLayout === 'function');
 }
 
-function offset(): number {
+/** Scroll offset in content coordinates (the content is translated by topPad - offset). */
+function offset(viewport = VIEWPORT): number {
   const n = screen.root!.queryAll((x) => x.props.jestAnimatedStyle != null)[0]!;
   const transform = n.props.jestAnimatedStyle.value.transform as { translateY?: number }[];
-  return TOP_PAD - transform.find((t) => 'translateY' in t)!.translateY!;
+  return viewport * DEFAULT_PROMPTER.readingLine - transform.find((t) => 'translateY' in t)!.translateY!;
 }
 
 /** Runs synchronous work (handle calls, gesture events) inside an awaited act scope. */
@@ -97,7 +99,7 @@ async function mount(opts: Opts = {}) {
         settings={{ ...DEFAULT_PROMPTER, ...o.settings }}
         mode={o.mode ?? 'manual'}
         playing={o.playing ?? false}
-        followCharOffset={null}
+        followCharOffset={o.followCharOffset ?? null}
         onTapChar={o.onTapChar}
         onUserScroll={o.onUserScroll}
         onEnd={o.onEnd}
@@ -106,9 +108,22 @@ async function mount(opts: Opts = {}) {
   );
   const r = await render(ui(opts));
   const viewport = screen.root!.queryAll((n) => typeof n.props.onLayout === 'function' && n.props.accessibilityRole === 'text')[0]!;
-  await act(async () => viewport.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 300, height: VIEWPORT } } }));
+  const resize = (height: number) => act(async () => viewport.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 300, height } } }));
+  await resize(VIEWPORT);
   await reportLayout();
-  return { ref, rerender: (o: Opts) => act(async () => r.rerender(ui({ ...opts, ...o }))) };
+  return { ref, resize, rerender: (o: Opts) => act(async () => r.rerender(ui({ ...opts, ...o }))) };
+}
+
+/** Drags the text up by `dy` and lets go without a fling. */
+async function drag(dy: number) {
+  const pan = createGestureController('teleprompter-pan');
+  await run(() => {
+    pan.begin({ translationY: 0 });
+    pan.activate({ translationY: 0 });
+    pan.update({ translationY: -dy });
+    pan.end({ translationY: -dy, velocityY: 0 });
+  });
+  await settle(20);
 }
 
 afterEach(() => {
@@ -239,8 +254,71 @@ describe('Teleprompter drag', () => {
     await run(() => pan.end({ translationY: -1000, velocityY: 0 }));
     await settle(20);
     expect(onUserScroll).toHaveBeenCalledTimes(1);
-    // Timed mode: no fling, the text stays where the finger left it.
+    // Timed mode: no fling, the text stays where the finger left it; no Voice Follow position.
+    expect(onUserScroll).toHaveBeenCalledWith(null);
     expect(offset()).toBeCloseTo(160);
+  });
+
+  it('Timed: a dragged place survives the viewport shrinking and a larger text size', async () => {
+    const onUserScroll = jest.fn();
+    const { resize, rerender } = await mount({ mode: 'timed', onUserScroll });
+    await drag(140);
+    expect(onUserScroll).toHaveBeenLastCalledWith(null);
+    expect(offset()).toBeCloseTo(140);
+    await resize(400);
+    await settle();
+    expect(offset(400)).toBeCloseTo(140);
+    await rerender({ settings: { fontSize: DEFAULT_PROMPTER.fontSize + 8 } });
+    await reportLayout(LAYOUT(2 * LH));
+    await settle();
+    expect(offset(400)).toBeCloseTo(280);
+  });
+});
+
+describe('Teleprompter drag in Voice Follow', () => {
+  // The speaker has read nothing: Voice Follow's position is the top of the script.
+  const FIVE = SHORT.indexOf('Five');
+  /** What Voice Follow reports after a resync to FIVE: the end of the last word before it. */
+  const RESYNCED = SHORT.indexOf('four') + 'four'.length;
+
+  it('reports the line on the reading line when the drag ends', async () => {
+    const onUserScroll = jest.fn();
+    await mount({ mode: 'voice', followCharOffset: 0, onUserScroll });
+    await drag(130); // the reading line is inside 'Five six' (content y 120..160)
+    expect(onUserScroll).toHaveBeenCalledTimes(1);
+    expect(onUserScroll).toHaveBeenCalledWith(FIVE);
+  });
+
+  it('keeps the dragged line when the prompter re-lays out before the take (not back to the top)', async () => {
+    const onUserScroll = jest.fn();
+    const { resize, rerender } = await mount({ mode: 'voice', followCharOffset: 0, onUserScroll });
+    await drag(140);
+    expect(onUserScroll).toHaveBeenCalledWith(FIVE);
+    // The record screen resyncs Voice Follow to the dragged line.
+    await rerender({ followCharOffset: RESYNCED });
+    await settle();
+    expect(offset()).toBeCloseTo(140);
+    // Recording starts: the top bar grows and the prompter gets shorter.
+    await resize(400);
+    await settle();
+    expect(offset(400)).toBeCloseTo(140);
+    // A+ before the take: same text, taller lines ('Five six' centre 280).
+    await rerender({ followCharOffset: RESYNCED, settings: { fontSize: DEFAULT_PROMPTER.fontSize + 8 } });
+    await reportLayout(LAYOUT(2 * LH));
+    await settle();
+    expect(offset(400)).toBeCloseTo(280);
+  });
+
+  it('follows the speaker again once they read past the dragged line', async () => {
+    const onUserScroll = jest.fn();
+    const { rerender } = await mount({ mode: 'voice', followCharOffset: 0, onUserScroll });
+    await drag(140);
+    await rerender({ followCharOffset: RESYNCED });
+    await settle();
+    // The speaker goes back to the first line: the drag no longer holds the view.
+    await rerender({ followCharOffset: SHORT.indexOf('two') });
+    await settle();
+    expect(offset()).toBeCloseTo(20);
   });
 
   it('flings with decay in manual mode, inside the script', async () => {

@@ -106,7 +106,7 @@ interface MockPrompterProps {
   mode: string;
   onTapChar(c: number): void;
   onEnd?(): void;
-  onUserScroll?(): void;
+  onUserScroll?(charAtReadingLine?: number | null): void;
 }
 const mockPrompter = {
   props: null as MockPrompterProps | null,
@@ -976,6 +976,32 @@ describe('Record: Voice Follow (iOS)', () => {
     const after = SCRIPT.slice(target).split(/\s+/).slice(0, 5).join(' ');
     await act(async () => mockSpeech.emit('result', { isFinal: false, results: [{ transcript: after }] }));
     await waitFor(() => expect(mockPrompter.props!.followCharOffset).toBeGreaterThan(target + 10));
+  });
+
+  it('starts the take from a line dragged to before recording, and resyncs on a drag mid-take', async () => {
+    await openRecord('voice');
+    const target = SCRIPT.indexOf('cameras');
+    // The drag ends with 'cameras' on the reading line: Voice Follow resyncs there like a tap.
+    await act(async () => mockPrompter.props!.onUserScroll?.(target));
+    await waitFor(() => expect(mockPrompter.props!.followCharOffset).toBeLessThanOrEqual(target));
+    const before = mockPrompter.props!.followCharOffset!;
+    expect(before).toBeGreaterThan(SCRIPT.lastIndexOf(' ', target - 2));
+    // The drag already moved the text: no extra jump.
+    expect(mockPrompter.handle.jumpToChar).not.toHaveBeenCalled();
+
+    await startTake();
+    await waitFor(() => expect(mockSpeech.start).toHaveBeenCalledTimes(1));
+    expect(mockPrompter.handle.restart).not.toHaveBeenCalled();
+    expect(mockPrompter.props!.followCharOffset).toBe(before);
+    const after = SCRIPT.slice(target).split(/\s+/).slice(0, 5).join(' ');
+    await act(async () => mockSpeech.emit('result', { isFinal: false, results: [{ transcript: after }] }));
+    await waitFor(() => expect(mockPrompter.props!.followCharOffset).toBeGreaterThan(target + 10));
+
+    // Mid-take: dragging back to an earlier line is a manual override, as a tap is.
+    const earlier = SCRIPT.indexOf('Today');
+    await act(async () => mockPrompter.props!.onUserScroll?.(earlier));
+    await waitFor(() => expect(mockPrompter.props!.followCharOffset).toBeLessThanOrEqual(earlier));
+    expect(mockPrompter.props!.followCharOffset).toBeGreaterThan(SCRIPT.lastIndexOf(' ', earlier - 2));
   });
 
   describe('Bluetooth audio hint', () => {

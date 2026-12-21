@@ -203,6 +203,24 @@ export function lineAtY(index: LineIndex, y: number): number {
 }
 
 /**
+ * Line on the reading line at scroll offset `y` (offset === line centre puts that line there):
+ * the last line starting at or above `y`, so a point between lines or past the end (a drag can
+ * reach the content height) still names a line. -1 only for an empty index.
+ */
+export function lineOnReadingLine(index: LineIndex, y: number): number {
+  const { lines } = index;
+  if (lines.length === 0) return -1;
+  let lo = 0;
+  let hi = lines.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (lines[mid]!.y <= y) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
+}
+
+/**
  * Keeps the reading position on the same text when the script reflows (rotation, font size,
  * text width): converts the content `y` on the reading line in the old layout to a character,
  * then returns the `y` of that character in the new layout, clamped to the new content.
@@ -211,13 +229,7 @@ export function remapOffset(from: LineIndex, to: LineIndex, y: number): number {
   const { lines } = from;
   if (lines.length === 0 || to.lines.length === 0) return clamp(y, 0, to.contentHeight);
   // Last line starting at or above y (y may sit in the spacing between chunks).
-  let lo = 0;
-  let hi = lines.length - 1;
-  while (lo < hi) {
-    const mid = (lo + hi + 1) >> 1;
-    if (lines[mid]!.y <= y) lo = mid;
-    else hi = mid - 1;
-  }
+  const lo = lineOnReadingLine(from, y);
   const line = lines[lo]!;
   if (y < line.y) return clamp(y, 0, to.contentHeight);
   const len = Math.max(1, line.text.length);
