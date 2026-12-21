@@ -249,7 +249,7 @@ export default function Paywall() {
       <Text testID="paywall-legal" variant="caption" muted center>
         {legal}
       </Text>
-      <View style={styles.links}>
+      <View testID="paywall-links" style={styles.links}>
         {config.termsUrl ? <Button testID="paywall-terms" label={t('paywall.terms')} variant="ghost" onPress={() => Linking.openURL(config.termsUrl)} /> : null}
         {config.privacyUrl ? <Button testID="paywall-privacy" label={t('paywall.privacy')} variant="ghost" onPress={() => Linking.openURL(config.privacyUrl)} /> : null}
       </View>
@@ -365,7 +365,9 @@ const styles = StyleSheet.create({
   badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.sm },
   // Hairline marks where the plans scroll under the pinned purchase area (normal text, portrait).
   footer: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm, paddingBottom: spacing.md, gap: spacing.xs, borderTopWidth: StyleSheet.hairlineWidth, ...readable },
-  links: { flexDirection: 'row', justifyContent: 'center' },
+  // Long labels (French: 'Conditions d’utilisation', 'Politique de confidentialité') do not fit side by
+  // side on a 360 dp phone: wrap onto a second centered line instead of running off both edges.
+  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', rowGap: spacing.xs },
   // Inside the scroll view: the content's own padding and width apply, and nothing scrolls under it.
   purchaseInline: { gap: spacing.xs, paddingTop: spacing.sm },
 });
