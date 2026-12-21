@@ -107,8 +107,9 @@ export function hasWordLevelTiming(words: TimedWord[]): boolean {
   return words.length > 0 && words.every((w) => !w.estimated);
 }
 
-const SENTENCE_END = /[.!?…]["')\]]?$/;
-const CLAUSE_END = /[,;:—–]$/;
+// Latin, Arabic (؟ ، ؛) and CJK full-width (。！？ 、，；) marks; a closing quote or bracket may follow.
+const SENTENCE_END = /[.!?…؟。！？]["'’”»)\]」』]?$/;
+const CLAUSE_END = /[,;:—–،؛、，；]$/;
 
 export function segmentWords(words: TimedWord[], opts: SegmentationOptions = VERTICAL_SEGMENTATION): Cue[] {
   const cues: Cue[] = [];
@@ -217,7 +218,7 @@ export function correctWithScript(words: TimedWord[], script: string, minSimilar
   const out = words.map((w) => ({ ...w }));
   const apply = (i: number, j: number) => {
     const tok = scriptTokens[j]!;
-    out[i] = { ...out[i]!, text: preservePunctuation(words[i]!.text, script.slice(tok.start, tok.end), script, tok.end) };
+    out[i] = { ...out[i]!, text: preservePunctuation(words[i]!.text, script.slice(tok.start, tok.end), script, tok.start, tok.end) };
   };
 
   if (spoken.length * target.length <= MAX_ALIGN_CELLS) {
@@ -326,12 +327,26 @@ function alignRange(
   }
 }
 
-/** Keep the script's trailing punctuation (it drives segmentation). */
-function preservePunctuation(recognized: string, scriptWord: string, script: string, endOffset: number): string {
-  const trailing = /^[.,!?;:…]+/.exec(script.slice(endOffset))?.[0] ?? '';
-  if (trailing) return scriptWord + trailing;
-  const recognizedTrailing = /[.,!?;:…]+$/.exec(recognized)?.[0] ?? '';
-  return scriptWord + recognizedTrailing;
+/** Opening marks kept before a word: Spanish ¿ ¡, quotes, brackets (only after a space or the start). */
+const OPENING_MARKS = '¿¡«‹"“„‘\'([「『';
+const RECOGNIZED_LEADING_PUNCT = /^[¿¡«‹"“„‘'(\[「『]+/u;
+/** Closing marks kept after a word: Latin, Arabic (؟ ، ؛) and CJK full-width punctuation, closing quotes/brackets. */
+const TRAILING_PUNCT_CLASS = '[.,!?;:…؟،؛。！？、，；»›"”’\')\\]」』]+';
+const TRAILING_PUNCT = new RegExp(TRAILING_PUNCT_CLASS, 'uy');
+const RECOGNIZED_TRAILING_PUNCT = new RegExp(TRAILING_PUNCT_CLASS + '$', 'u');
+
+/**
+ * Keep the script's punctuation around the word (trailing marks drive segmentation); where the script
+ * has none on a side, the recognizer's marks on that side are kept.
+ */
+function preservePunctuation(recognized: string, scriptWord: string, script: string, startOffset: number, endOffset: number): string {
+  let from = startOffset;
+  while (from > 0 && OPENING_MARKS.includes(script[from - 1]!)) from--;
+  const scriptLeading = from < startOffset && (from === 0 || /\s/.test(script[from - 1]!)) ? script.slice(from, startOffset) : '';
+  const leading = scriptLeading || RECOGNIZED_LEADING_PUNCT.exec(recognized)?.[0] || '';
+  TRAILING_PUNCT.lastIndex = endOffset;
+  const trailing = TRAILING_PUNCT.exec(script)?.[0] || RECOGNIZED_TRAILING_PUNCT.exec(recognized)?.[0] || '';
+  return leading + scriptWord + trailing;
 }
 
 // ---------- Editing operations (immutable) ----------
