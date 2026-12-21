@@ -247,7 +247,14 @@ export function stripCaptions(text: string): string | null {
     if (VTT_NON_CUE_BLOCK.test(lines[0]!)) return;
     const timing = lines.findIndex((line) => CUE_TIMING.test(line));
     // Text after the timing line; a block without one keeps its text unless it is a bare cue number.
-    const textLines = timing === -1 ? (lines.length === 1 && /^\s*\d+\s*$/.test(lines[0]!) ? [] : lines) : lines.slice(timing + 1);
+    // Some generators write SRT cues without a blank line between them, so every later timing line,
+    // and the cue number or identifier right before it, is dropped too.
+    const textLines =
+      timing === -1
+        ? lines.length === 1 && /^\s*\d+\s*$/.test(lines[0]!)
+          ? []
+          : lines
+        : lines.slice(timing + 1).filter((line, i, rest) => !CUE_TIMING.test(line) && !(i + 1 < rest.length && CUE_TIMING.test(rest[i + 1]!)));
     for (const raw of textLines) {
       const line = decodeCaptionEntities(raw.replace(CAPTION_TAG, '')).replace(/\s+/g, ' ').trim();
       if (line) pieces.push(line);

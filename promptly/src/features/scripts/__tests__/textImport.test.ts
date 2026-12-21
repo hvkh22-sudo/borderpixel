@@ -415,3 +415,17 @@ describe('Markdown setext headings, code fences and wikilinks', () => {
     expect(importTextFile(utf8('Title\n===\n[[Page]]'), 'a.txt')).toMatchObject({ ok: true, body: 'Title\n===\n[[Page]]' });
   });
 });
+
+// Review follow-up: SRT cues written without a blank line between them leaked the second cue's
+// number and timecode into the script ('Hello 2 00:00:01,000 --> 00:00:02,000 World').
+describe('SRT cues without blank lines between them', () => {
+  it('drops every timing line and the cue number before it', () => {
+    const srt = '1\n00:00:00,000 --> 00:00:01,000\nHello\n2\n00:00:01,000 --> 00:00:02,000\nWorld\n';
+    expect(importTextFile(utf8(srt), 'a.srt')).toMatchObject({ ok: true, body: 'Hello World' });
+  });
+
+  it('keeps a spoken number that is not followed by a timing line', () => {
+    const srt = '1\n00:00:00,000 --> 00:00:01,000\nTop\n3\n\n2\n00:00:01,000 --> 00:00:02,000\nreasons.\n';
+    expect(importTextFile(utf8(srt), 'a.srt')).toMatchObject({ ok: true, body: 'Top 3 reasons.' });
+  });
+});
