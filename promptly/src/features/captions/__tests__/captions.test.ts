@@ -573,16 +573,16 @@ describe('cue editing edges', () => {
     ]);
   });
 
-  it('keeps a timed split strictly inside the cue when the word timing lies outside it', () => {
+  it('splits by characters when the split word does not start strictly inside the cue', () => {
     const late: Cue = { id: 'c1', startMs: 0, endMs: 1000, text: 'a b', words: [{ text: 'a', startMs: 0, endMs: 100 }, { text: 'b', startMs: 1500, endMs: 1600 }] };
     expect(splitCue([late], 'c1', 1).map((c) => [c.startMs, c.endMs])).toEqual([
-      [0, 999],
-      [999, 1000],
+      [0, 500],
+      [500, 1000],
     ]);
     const early: Cue = { id: 'c1', startMs: 500, endMs: 1000, text: 'a b', words: [{ text: 'a', startMs: 400, endMs: 450 }, { text: 'b', startMs: 450, endMs: 600 }] };
     expect(splitCue([early], 'c1', 1).map((c) => [c.startMs, c.endMs])).toEqual([
-      [500, 501],
-      [501, 1000],
+      [500, 750],
+      [750, 1000],
     ]);
   });
 

@@ -12,6 +12,7 @@ import {
   splitCueAt,
   splitCueAtCursor,
   undoCaptionEdit,
+  wordsInSpan,
   wrapCueLines,
   type CaptionHistory,
   type Cue,
@@ -60,12 +61,13 @@ describe('nudgeCue', () => {
     expect(canNudgeCue(tight, 1, 'end', 100)).toBe(true);
   });
 
-  it('keeps word timing inside the cue span', () => {
+  it('keeps the measured word timing and clamps it to the cue span where it is used', () => {
     const timed = [cue('a', 0, 1000, 'hi there', [{ text: 'hi', startMs: 0, endMs: 400 }, { text: 'there', startMs: 500, endMs: 1000 }])];
     const out = nudgeCue(timed, 'a', 'start', 100);
-    expect(out[0]!.words).toEqual([{ text: 'hi', startMs: 100, endMs: 400 }, { text: 'there', startMs: 500, endMs: 1000 }]);
+    expect(out[0]!.words).toEqual(timed[0]!.words);
+    expect(wordsInSpan(out[0] as Cue & { words: NonNullable<Cue['words']> })).toEqual([{ text: 'hi', startMs: 100, endMs: 400 }, { text: 'there', startMs: 500, endMs: 1000 }]);
     const shorter = nudgeCue(timed, 'a', 'end', -100);
-    expect(shorter[0]!.words![1]).toEqual({ text: 'there', startMs: 500, endMs: 900 });
+    expect(wordsInSpan(shorter[0] as Cue & { words: NonNullable<Cue['words']> })[1]).toEqual({ text: 'there', startMs: 500, endMs: 900 });
   });
 
   it('does not make an overlap from an older save worse', () => {

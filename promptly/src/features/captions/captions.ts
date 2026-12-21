@@ -349,9 +349,19 @@ export function updateCueText(cues: Cue[], id: string, text: string): Cue[] {
   });
 }
 
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
 /** True when the cue's word timings still line up 1:1 with its text tokens. */
 export function cueHasWordTiming(cue: Cue): cue is Cue & { words: CueWord[] } {
   return !!cue.words && cue.words.length > 0 && cue.words.length === cue.text.split(' ').length;
+}
+
+/**
+ * The cue's word timing clamped to its span. Nudging an edge keeps the measured times (so a nudge back
+ * restores them); they are clamped only where they are used.
+ */
+export function wordsInSpan(cue: Cue & { words: CueWord[] }): CueWord[] {
+  return cue.words.map((w) => ({ ...w, startMs: clamp(w.startMs, cue.startMs, cue.endMs), endMs: clamp(w.endMs, cue.startMs, cue.endMs) }));
 }
 
 /**
@@ -363,7 +373,7 @@ export function activeWordIndex(cue: Cue, timeMs: number): number {
   if (!cueHasWordTiming(cue)) return -1;
   let idx = -1;
   for (let i = 0; i < cue.words.length; i++) {
-    if (cue.words[i]!.startMs <= timeMs) idx = i;
+    if (clamp(cue.words[i]!.startMs, cue.startMs, cue.endMs) <= timeMs) idx = i;
     else break;
   }
   return idx;
@@ -576,9 +586,11 @@ export function splitCue(cues: Cue[], id: string, atWord: number): Cue[] {
   const left = words.slice(0, atWord).join(' ');
   const right = words.slice(atWord).join(' ');
   const timed = cueHasWordTiming(c);
-  // With measured word timing, split exactly where the right-hand word starts.
-  const splitMs = timed
-    ? Math.min(c.endMs - 1, Math.max(c.startMs + 1, c.words[atWord]!.startMs))
+  // With measured word timing, split exactly where the right-hand word starts, when that is inside the
+  // cue (a nudged edge can leave it outside); otherwise time is divided by characters.
+  const wordStart = timed ? c.words[atWord]!.startMs : NaN;
+  const splitMs = wordStart > c.startMs && wordStart < c.endMs
+    ? wordStart
     : Math.round(c.startMs + ((c.endMs - c.startMs) * left.length) / (left.length + right.length));
   const usedIds = new Set(cues.map((x) => x.id));
   let n = cues.length + 1;
@@ -674,15 +686,9 @@ export const NUDGE_STEP_MS = 100;
 export const MIN_CUE_MS = 100;
 export type CueEdge = 'start' | 'end';
 
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-
-function clampWords(words: CueWord[] | undefined, s: number, e: number): CueWord[] | undefined {
-  return words?.map((w) => ({ ...w, startMs: clamp(w.startMs, s, e), endMs: clamp(w.endMs, s, e) }));
-}
-
+/** Word timing is kept as measured (see wordsInSpan), so a nudge back restores it. */
 function withSpan(c: Cue, s: number, e: number): Cue {
-  const words = clampWords(c.words, s, e);
-  return { ...c, startMs: s, endMs: e, ...(words ? { words } : {}) };
+  return { ...c, startMs: s, endMs: e };
 }
 
 /**
@@ -714,7 +720,7 @@ function nudgeAt(cues: Cue[], i: number, edge: CueEdge, deltaMs: number, maxMs?:
 /**
  * Move one edge of one cue by `deltaMs`. A neighbour that would overlap is trimmed, never below
  * MIN_CUE_MS; nothing starts before 0, and with `maxMs` (the take's length) the last cue does not end
- * after it. Word timing is kept inside the new span. Returns the same array when the edge cannot move.
+ * after it. Word timing is kept as measured and clamped where it is used. Returns the same array when the edge cannot move.
  */
 export function nudgeCue(cues: Cue[], id: string, edge: CueEdge, deltaMs: number, maxMs?: number): Cue[] {
   const i = cues.findIndex((c) => c.id === id);

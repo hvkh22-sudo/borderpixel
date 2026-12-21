@@ -1,6 +1,6 @@
 /** Builds the native burn-in payload (shared contract in modules/promptly-media). */
 import type { NativeCaptionStyle, NativeCue } from '../../../modules/promptly-media';
-import { capCueLines, cueHasWordTiming, type Cue } from './captions';
+import { capCueLines, cueHasWordTiming, wordsInSpan, type Cue } from './captions';
 import { CAPTION_POSITION_Y, CAPTION_STYLES, type CaptionPosition, type CaptionStyleId } from './captionStyles';
 import { RLM, textNeedsRlm } from '../teleprompter/textDirection';
 
@@ -23,7 +23,7 @@ export function burnInPayload(
       // direction from the first strong letter, so an RLM keeps it RTL (as in the preview and SRT).
       text: textNeedsRlm(c.text) ? RLM + c.text : c.text,
       // Only cues whose word timing is still valid (not edited) get a highlight.
-      ...(lit && cueHasWordTiming(c) ? { words: c.words.map(({ startMs, endMs }) => ({ startMs, endMs })) } : {}),
+      ...(lit && cueHasWordTiming(c) ? { words: wordsInSpan(c).map(({ startMs, endMs }) => ({ startMs, endMs })) } : {}),
     })),
     style: {
       fontWeight: s.fontWeight,
