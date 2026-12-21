@@ -1,6 +1,6 @@
 import { HeaderHeightContext } from 'expo-router/react-navigation';
 import { useContext, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 import { useTheme } from '../theme/ThemeProvider';
@@ -43,7 +43,8 @@ export function Screen({ children, scroll = true, edges = ['bottom'], footer, co
   return (
     <SafeAreaView edges={edges} style={[styles.flex, { backgroundColor: colors.background }]}>
       {keyboard ? (
-        <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={headerHeight}>
+        // 'padding' on Android too: the app is edge-to-edge, so adjustResize no longer shrinks the window.
+        <KeyboardAvoidingView style={styles.flex} behavior="padding" keyboardVerticalOffset={headerHeight}>
           {inner}
         </KeyboardAvoidingView>
       ) : (
