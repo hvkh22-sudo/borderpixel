@@ -65,6 +65,9 @@ describe('apostrophe look-alikes and Eastern Arabic digits', () => {
 
   it('reads Arabic-Indic and Persian digits as the same number', () => {
     expect(normalizeWord('٣٠')).toBe('30');
+    // U+066A (Arabic percent sign) is not a digit: it must not turn into '10'.
+    expect(normalizeWord('٪')).not.toBe('10');
+    expect(normalizeWord('٥٠٪')).not.toBe('5010');
     expect(normalizeWord('۳۰')).toBe('30');
     expect(norms('٣٠ يوما و ۱۵ دقيقة')).toEqual(['30', 'يوما', 'و', '15', 'دقيقة']);
     expect(norms('١٬٠٠٠ and 1,000')).toEqual(['1000', 'and', '1000']);

@@ -29,7 +29,7 @@ const WORD_RE =
 /** Apostrophes, their look-alikes, Hebrew geresh/gershayim and quotes: never part of a word's spelling. */
 const APOSTROPHES_RE = /['’\u00B4\u0060\u2018\u02BC\u201B׳״"]/g;
 /** Arabic-Indic (U+0660-0669) and Persian (U+06F0-06F9) digits and the Arabic decimal and thousands separators. */
-const EASTERN_DIGITS_RE = /[\u0660-\u066C\u06F0-\u06F9]/g;
+const EASTERN_DIGITS_RE = /[\u0660-\u0669\u066B\u066C\u06F0-\u06F9]/g;
 const COMBINING_MARKS_RE = /\p{M}/gu;
 /** Arabic tatweel (a stretching letter, \p{Lm}) and invisible format characters: never part of a word's spelling. */
 const INVISIBLE_RE = /[\u0640\u00AD\u200B-\u200D\u2060\uFEFF]/g;
