@@ -264,7 +264,7 @@ export const en = {
     lineHeight: 'Line spacing',
     textWidth: 'Text width',
     readingLine: 'Reading position',
-    readingLineHint: 'Higher is closer to the lens',
+    readingLineHint: 'Lower % = nearer the top, closer to the lens',
     backdrop: 'Background dim',
     mirror: 'Mirror text',
     highContrast: 'High contrast',

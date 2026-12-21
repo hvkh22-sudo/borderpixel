@@ -282,7 +282,7 @@ export const he: Strings = {
     lineHeight: 'ריווח שורות',
     textWidth: 'רוחב טקסט',
     readingLine: 'מיקום הקריאה',
-    readingLineHint: 'גבוה יותר = קרוב יותר לעדשה',
+    readingLineHint: 'אחוז נמוך יותר = קרוב יותר לראש המסך ולעדשה',
     backdrop: 'עמעום רקע',
     mirror: 'היפוך מראה',
     highContrast: 'ניגודיות גבוהה',

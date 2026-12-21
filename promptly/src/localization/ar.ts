@@ -284,7 +284,7 @@ export const ar: Strings = {
     lineHeight: 'تباعد الأسطر',
     textWidth: 'عرض الأسطر',
     readingLine: 'موضع القراءة',
-    readingLineHint: 'كلما ارتفع اقترب من العدسة',
+    readingLineHint: 'كلما قلّت النسبة اقترب السطر من أعلى الشاشة ومن العدسة',
     backdrop: 'تعتيم الخلفية',
     mirror: 'عكس النص',
     highContrast: 'تباين عالٍ',

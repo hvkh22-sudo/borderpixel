@@ -228,6 +228,19 @@ describe('Prepare', () => {
     }
   });
 
+  it('explains the reading position in the direction its % moves (higher % = lower on screen)', async () => {
+    // readingLine is the distance from the top of the viewport, so "+" moves the line down, away from the lens.
+    useSettings.getState().setPrompter({ readingLine: 0.3 });
+    const s = await mockRepos.scripts.create({ title: 'T', body: 'Hello world' });
+    mockParams.id = s.id;
+    const Prepare = require('../prepare/[id]').default;
+    await renderScreen(<Prepare />);
+    expect(await screen.findByText('Lower % = nearer the top, closer to the lens')).toBeTruthy();
+    expect(screen.getByText('30%')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Reading position −'));
+    expect(useSettings.getState().prompter.readingLine).toBe(0.28);
+  });
+
   it('offers Voice Follow as a free trial and opens the camera with the chosen mode', async () => {
     const s = await mockRepos.scripts.create({ title: 'T', body: 'Hello world' });
     mockParams.id = s.id;
