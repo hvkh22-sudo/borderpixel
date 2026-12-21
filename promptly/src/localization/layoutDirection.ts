@@ -11,7 +11,7 @@
  */
 import { I18nManager } from 'react-native';
 
-import { majorityDirection } from '../features/teleprompter/textDirection';
+import { majorityDirection, scriptTextAlign } from '../features/teleprompter/textDirection';
 import { isRtl } from './i18n';
 
 export interface DirectionManager {
@@ -46,7 +46,7 @@ export function flipInRtl(): { transform: { scaleX: number }[] } | undefined {
  *
  * TextInput does not swap 'left'/'right' in an RTL layout the way <Text> does (seen in Hebrew
  * on both the Android emulator and the iOS Simulator: RTL script text sat on the left edge),
- * so for inputs the alignment is the physical edge.
+ * so for inputs the alignment is the physical edge. For <Text>, use contentTextStyle.
  */
 export function contentDirectionStyle(
   text: string,
@@ -54,4 +54,28 @@ export function contentDirectionStyle(
 ): { writingDirection: 'rtl' | 'ltr'; textAlign: 'left' | 'right' } {
   const direction = majorityDirection(text, layoutRtl ? 'rtl' : 'ltr');
   return { writingDirection: direction, textAlign: direction === 'rtl' ? 'right' : 'left' };
+}
+
+/**
+ * Style for user content (script titles) shown in <Text>: direction follows the content's
+ * dominant script, and the text sits on that direction's start edge.
+ *
+ * Unlike TextInput, <Text> swaps 'left'/'right' in an RTL layout, so the physical-edge value from
+ * contentDirectionStyle would put a Hebrew title on the left of a Hebrew UI. Same rule as the
+ * prompter's scriptTextAlign: flip once more for an RTL layout.
+ */
+export function contentTextStyle(
+  text: string,
+  layoutRtl: boolean = I18nManager.isRTL,
+): { writingDirection: 'rtl' | 'ltr'; textAlign: 'left' | 'right' } {
+  const direction = majorityDirection(text, layoutRtl ? 'rtl' : 'ltr');
+  return { writingDirection: direction, textAlign: scriptTextAlign('left', direction, layoutRtl) as 'left' | 'right' };
+}
+
+/**
+ * Wraps user content interpolated into UI copy in FSI ... PDI (first-strong isolate), so it keeps
+ * its own direction without reordering the surrounding sentence ("Takes of “...”").
+ */
+export function bidiIsolate(text: string): string {
+  return `\u2068${text}\u2069`;
 }

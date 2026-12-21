@@ -14,7 +14,7 @@ import { sizeParts, totalBytes } from '../features/takes/takeFiles';
 import { useFocusData } from '../hooks/useAsyncData';
 import { useSingleFlight } from '../hooks/useSingleFlight';
 import { formatClock, formatDateTime, formatDecimal, t } from '../localization/i18n';
-import { contentDirectionStyle, flipInRtl } from '../localization/layoutDirection';
+import { bidiIsolate, contentTextStyle, flipInRtl } from '../localization/layoutDirection';
 import { getRepositories } from '../services/db';
 import { deleteRecordingFile, fileSizeAt, recordingFile } from '../services/files';
 import { logDiagnostic } from '../services/diagnosticsLog';
@@ -105,7 +105,7 @@ const TakeRow = memo(function TakeRow({
         </View>
         <View style={styles.flex}>
           {scriptTitle ? (
-            <Text testID="takes-item-script" variant="callout" numberOfLines={1} style={contentDirectionStyle(scriptTitle)}>
+            <Text testID="takes-item-script" variant="callout" numberOfLines={1} style={contentTextStyle(scriptTitle)}>
               {scriptTitle}
             </Text>
           ) : null}
@@ -182,9 +182,10 @@ export default function Takes() {
   const header =
     list.length > 0 ? (
       <View style={styles.header}>
+        {/* UI copy keeps the UI direction; the title is isolated so its own direction cannot reorder it. */}
         {scriptTitle ? (
-          <Text testID="takes-for-script" variant="headline" accessibilityRole="header" style={contentDirectionStyle(scriptTitle)}>
-            {t('takes.forScript', { title: scriptTitle })}
+          <Text testID="takes-for-script" variant="headline" accessibilityRole="header">
+            {t('takes.forScript', { title: bidiIsolate(scriptTitle) })}
           </Text>
         ) : null}
         <View style={styles.headerRow}>

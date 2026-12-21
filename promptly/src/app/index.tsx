@@ -17,7 +17,7 @@ import { sampleScriptFor } from '../features/scripts/sample';
 import { estimateSpeakingSeconds } from '../features/voice-follow/text';
 import { useFocusData } from '../hooks/useAsyncData';
 import { currentLanguage, formatClock, formatDateTime, formatDuration, t } from '../localization/i18n';
-import { contentDirectionStyle, flipInRtl } from '../localization/layoutDirection';
+import { contentTextStyle, flipInRtl } from '../localization/layoutDirection';
 import { track } from '../services/analytics';
 import { APP_NAME } from '../services/config';
 import { getRepositories } from '../services/db';
@@ -215,7 +215,7 @@ export default function Home() {
                   </View>
                   <View style={styles.flex}>
                     {r.scriptTitle ? (
-                      <Text testID="home-take-script" variant="callout" numberOfLines={1} style={contentDirectionStyle(r.scriptTitle)}>
+                      <Text testID="home-take-script" variant="callout" numberOfLines={1} style={contentTextStyle(r.scriptTitle)}>
                         {r.scriptTitle}
                       </Text>
                     ) : null}

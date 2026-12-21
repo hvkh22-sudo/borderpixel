@@ -5,7 +5,7 @@
  * editor's own takes, a storage view with user-initiated deletes only (always confirmed), a
  * readable SRT file name and copying the caption text. Real storage (node:sqlite). */
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { Alert, type AlertButton } from 'react-native';
+import { Alert, I18nManager, StyleSheet, type AlertButton, type StyleProp, type TextStyle } from 'react-native';
 
 import { createRepos, renderScreen } from './testUtils';
 
@@ -107,7 +107,7 @@ describe('Takes rows', () => {
     mockParams.scriptId = s.id;
     await renderScreen(<Takes />);
     await waitFor(() => expect(screen.getAllByTestId('takes-item')).toHaveLength(2));
-    expect(screen.getByTestId('takes-for-script')).toHaveTextContent('Takes of “Launch”');
+    expect(screen.getByTestId('takes-for-script')).toHaveTextContent('Takes of “\u2068Launch\u2069”');
   });
 });
 
@@ -124,6 +124,64 @@ describe('Home recent takes', () => {
     expect(screen.getAllByTestId('home-take-script').map((n) => n.props.children)).toEqual(['Product launch']);
     const labels = screen.getAllByTestId('home-take-item').map((n) => n.props.accessibilityLabel as string);
     expect(labels.filter((l) => l.startsWith('Product launch, '))).toHaveLength(1);
+  });
+});
+
+describe('Script titles on take lists align for <Text> in an RTL UI', () => {
+  // <Text> swaps 'left'/'right' in an RTL layout, so the physical-edge style for inputs would put
+  // a Hebrew title on the left of a Hebrew UI. Text gets the swapped value instead.
+  const styleOf = (node: { props: Record<string, unknown> }) => StyleSheet.flatten(node.props.style as StyleProp<TextStyle>);
+
+  it('takes rows: a Hebrew title in a Hebrew UI starts on the right; a Latin one on the left', async () => {
+    jest.replaceProperty(I18nManager, 'isRTL', true);
+    const he = await mockRepos.scripts.create({ title: 'השקת מוצר', body: 'Hi' });
+    const en = await mockRepos.scripts.create({ title: 'Product launch', body: 'Hi' });
+    await take(he.id, 'a.mp4');
+    await take(en.id, 'b.mp4');
+    await renderScreen(<Takes />);
+    await waitFor(() => expect(screen.getAllByTestId('takes-item-script')).toHaveLength(2));
+    const byTitle = Object.fromEntries(screen.getAllByTestId('takes-item-script').map((n) => [n.props.children, styleOf(n)]));
+    expect(byTitle['השקת מוצר']).toMatchObject({ writingDirection: 'rtl', textAlign: 'left' });
+    expect(byTitle['Product launch']).toMatchObject({ writingDirection: 'ltr', textAlign: 'right' });
+  });
+
+  it('takes rows in an LTR UI keep the plain values', async () => {
+    jest.replaceProperty(I18nManager, 'isRTL', false);
+    const he = await mockRepos.scripts.create({ title: 'השקת מוצר', body: 'Hi' });
+    await take(he.id, 'a.mp4');
+    await renderScreen(<Takes />);
+    await waitFor(() => expect(screen.getAllByTestId('takes-item-script')).toHaveLength(1));
+    expect(styleOf(screen.getByTestId('takes-item-script'))).toMatchObject({ writingDirection: 'rtl', textAlign: 'right' });
+  });
+
+  it('the single-script header keeps the UI direction and isolates the title', async () => {
+    jest.replaceProperty(I18nManager, 'isRTL', true);
+    const s = await mockRepos.scripts.create({ title: 'Launch', body: 'Hi' });
+    await take(s.id, 'a.mp4');
+    mockParams.scriptId = s.id;
+    await renderScreen(<Takes />);
+    await waitFor(() => expect(screen.getByTestId('takes-for-script')).toBeTruthy());
+    const header = screen.getByTestId('takes-for-script');
+    expect(header).toHaveTextContent('Takes of “\u2068Launch\u2069”');
+    const style = styleOf(header);
+    expect(style?.writingDirection).toBeUndefined();
+    expect(style?.textAlign).toBeUndefined();
+  });
+
+  it('home recent takes: a Hebrew title in a Hebrew UI starts on the right', async () => {
+    jest.replaceProperty(I18nManager, 'isRTL', true);
+    require('../../state/access').useAccess.setState({ loaded: true });
+    require('../../state/settings').useSettings.getState().hydrate({ onboardingDone: true });
+    const he = await mockRepos.scripts.create({ title: 'השקת מוצר', body: 'Hi' });
+    const en = await mockRepos.scripts.create({ title: 'Product launch', body: 'Hi' });
+    await take(he.id, 'a.mp4');
+    await take(en.id, 'b.mp4');
+    const Home = require('../index').default;
+    await renderScreen(<Home />);
+    await waitFor(() => expect(screen.getAllByTestId('home-take-script')).toHaveLength(2));
+    const byTitle = Object.fromEntries(screen.getAllByTestId('home-take-script').map((n) => [n.props.children, styleOf(n)]));
+    expect(byTitle['השקת מוצר']).toMatchObject({ writingDirection: 'rtl', textAlign: 'left' });
+    expect(byTitle['Product launch']).toMatchObject({ writingDirection: 'ltr', textAlign: 'right' });
   });
 });
 

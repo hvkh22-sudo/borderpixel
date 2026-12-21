@@ -1,5 +1,7 @@
+import { I18nManager } from 'react-native';
+
 import { setLanguage } from '../i18n';
-import { contentDirectionStyle, syncLayoutDirection, type DirectionManager } from '../layoutDirection';
+import { bidiIsolate, contentDirectionStyle, contentTextStyle, syncLayoutDirection, type DirectionManager } from '../layoutDirection';
 
 function manager(isRTL: boolean): DirectionManager & { allowRTL: jest.Mock; forceRTL: jest.Mock } {
   return { isRTL, allowRTL: jest.fn(), forceRTL: jest.fn() };
@@ -57,5 +59,35 @@ describe('contentDirectionStyle', () => {
   it('empty text follows the UI direction so the placeholder reads right', () => {
     expect(contentDirectionStyle('', true)).toEqual({ writingDirection: 'rtl', textAlign: 'right' });
     expect(contentDirectionStyle('', false)).toEqual({ writingDirection: 'ltr', textAlign: 'left' });
+  });
+});
+
+describe('contentTextStyle', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('in an LTR layout, puts RTL titles on the right and Latin titles on the left', () => {
+    expect(contentTextStyle('שלום עולם', false)).toEqual({ writingDirection: 'rtl', textAlign: 'right' });
+    expect(contentTextStyle('Product launch', false)).toEqual({ writingDirection: 'ltr', textAlign: 'left' });
+  });
+
+  it('in an RTL layout, flips the value because <Text> swaps left/right (lands on the same physical edge)', () => {
+    // Hebrew title: physical right, which is the start edge in RTL, i.e. 'left' after RN's swap.
+    expect(contentTextStyle('שלום עולם', true)).toEqual({ writingDirection: 'rtl', textAlign: 'left' });
+    // Latin title in a Hebrew UI: physical left, i.e. 'right' after RN's swap.
+    expect(contentTextStyle('Product launch', true)).toEqual({ writingDirection: 'ltr', textAlign: 'right' });
+  });
+
+  it('defaults to the layout direction in effect', () => {
+    jest.replaceProperty(I18nManager, 'isRTL', true);
+    expect(contentTextStyle('Product launch')).toEqual({ writingDirection: 'ltr', textAlign: 'right' });
+    jest.replaceProperty(I18nManager, 'isRTL', false);
+    expect(contentTextStyle('Product launch')).toEqual({ writingDirection: 'ltr', textAlign: 'left' });
+  });
+});
+
+describe('bidiIsolate', () => {
+  it('wraps the text in FSI/PDI so it keeps its own direction inside UI copy', () => {
+    expect(bidiIsolate('שלום')).toBe('\u2068שלום\u2069');
+    expect(bidiIsolate('Launch')).toBe('\u2068Launch\u2069');
   });
 });
