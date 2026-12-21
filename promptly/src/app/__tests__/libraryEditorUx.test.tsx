@@ -327,3 +327,55 @@ describe('Untouched empty scripts (B100)', () => {
     expect(await mockRepos.scripts.get(s.id)).not.toBeNull();
   });
 });
+
+// Bug hunt 2026-12-21: clearing the title stored '' (blank rows on Home and in the Library) and kept
+// a Blank script the user typed a title into and then cleared.
+describe('Clearing the title returns to the automatic title', () => {
+  const UNTITLED = 'Untitled script';
+  const open = async (id: string) => {
+    mockParams.id = id;
+    const view = await renderScreen(<Editor />);
+    await waitFor(() => expect(screen.getByTestId('editor-body').props.editable).toBe(true));
+    return view;
+  };
+  const leave = async (view: { unmount: () => unknown }) => {
+    await view.unmount();
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+  };
+
+  it('a cleared title is stored as the title from the first line, not blank', async () => {
+    const s = await mockRepos.scripts.create({ title: 'My idea', body: 'Hello world\nmore' });
+    const view = await open(s.id);
+    await fireEvent.changeText(screen.getByTestId('editor-title'), '');
+    // The field stays empty (its placeholder shows) while the user is editing it.
+    expect(screen.getByTestId('editor-title').props.value).toBe('');
+    await leave(view);
+    expect(await mockRepos.scripts.get(s.id)).toMatchObject({ title: 'Hello world', body: 'Hello world\nmore' });
+  });
+
+  it('after clearing, the title follows the first line again', async () => {
+    const s = await mockRepos.scripts.create({ title: 'My idea', body: 'Hello world' });
+    const view = await open(s.id);
+    await fireEvent.changeText(screen.getByTestId('editor-title'), '   ');
+    await fireEvent.changeText(screen.getByTestId('editor-body'), 'Second draft');
+    await leave(view);
+    expect(await mockRepos.scripts.get(s.id)).toMatchObject({ title: 'Second draft', body: 'Second draft' });
+  });
+
+  it('Blank script: a title typed and then cleared, then Back, leaves no script', async () => {
+    const s = await mockRepos.scripts.create({ title: UNTITLED, body: '' });
+    const view = await open(s.id);
+    await fireEvent.changeText(screen.getByTestId('editor-title'), 'My idea');
+    await fireEvent.changeText(screen.getByTestId('editor-title'), '');
+    await leave(view);
+    expect(await mockRepos.scripts.get(s.id)).toBeNull();
+  });
+
+  it('a typed title is still stored verbatim', async () => {
+    const s = await mockRepos.scripts.create({ title: 'My idea', body: 'Hello world' });
+    const view = await open(s.id);
+    await fireEvent.changeText(screen.getByTestId('editor-title'), ' Better name ');
+    await leave(view);
+    expect(await mockRepos.scripts.get(s.id)).toMatchObject({ title: ' Better name ', body: 'Hello world' });
+  });
+});

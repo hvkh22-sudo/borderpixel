@@ -592,9 +592,11 @@ export default function Editor() {
         onChangeText={(raw) => {
           // Titles are one line of text but may wrap; a pasted newline becomes a space.
           const v = raw.replace(/\s*\n\s*/g, " ");
-          autoTitle.current = false;
           setTitle(v);
-          schedule(v, body);
+          // A cleared title goes back to the automatic one (stored, never blank); the field keeps
+          // what was typed, so its placeholder shows while the user edits.
+          autoTitle.current = v.trim() === "";
+          schedule(autoTitle.current ? deriveTitle(body, t("common.untitled")) : v, body);
         }}
         placeholder={t("editor.titlePlaceholder")}
         placeholderTextColor={colors.textMuted}
