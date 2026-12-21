@@ -190,7 +190,7 @@ export function tokenize(text: string, { mergeNumbers = true }: TokenizeOptions 
  * stepping over them costs nothing.
  */
 const UNSPOKEN_SPAN_RE =
-  /\([^()\n]{1,118}\)|\[[^[\]\n]{1,118}\]|(?:https?:\/\/|www\.)[^\s()<>[\]]+|[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/giu;
+  /\([^()\n]{1,118}\)|\[[^[\]\n]{1,118}\]|(?:https?:\/\/|www\.)[^\s()<>[\]]+|(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/giu;
 
 /** For each token of tokenize(text): 1 if it lies in text a speaker usually skips (see UNSPOKEN_SPAN_RE). */
 export function unspokenTokenMask(text: string, tokens: readonly Token[]): Uint8Array {

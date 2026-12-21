@@ -127,6 +127,22 @@ describe('unspokenTokenMask', () => {
     expect(skipped(`A (${'word '.repeat(30)}) b`)).toEqual([]);
   });
 
+  it('marks a whole email address that follows other letters only from its start', () => {
+    expect(skipped('Write to me@mail.example.org today')).toEqual(['me', 'mail', 'example', 'org']);
+    expect(skipped('写信给我 a.b@mail.example.org 吧')).toEqual(['a', 'b', 'mail', 'example', 'org']);
+  });
+
+  it('stays linear on a long unpunctuated Chinese run (no rescans from every letter)', () => {
+    // Without an anchor on the email branch, each start position inside the run rescanned it to
+    // the end: 3,000 characters took ~0.9 s and 10,500 ~12 s in V8, run when Record opens.
+    const text = '我们今天讲这个问题'.repeat(2500);
+    const tokens = tokenize(text);
+    const t0 = Date.now();
+    const mask = unspokenTokenMask(text, tokens);
+    expect(Date.now() - t0).toBeLessThan(1000);
+    expect(mask.every((m) => m === 0)).toBe(true);
+  });
+
   it('does not change the tokens or their offsets', () => {
     const text = 'The app (which is free) works.';
     expect(tokenize(text).map((t) => [t.start, t.end])).toEqual([[0, 3], [4, 7], [9, 14], [15, 17], [18, 22], [24, 29]]);
