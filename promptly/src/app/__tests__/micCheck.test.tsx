@@ -3,6 +3,7 @@
  */
 /* Mic check on the setup screen, with expo-audio and expo-file-system mocked. */
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { Platform } from 'react-native';
 
 import { useSettings } from '../../state/settings';
 import { createRepos, renderScreen } from './testUtils';
@@ -227,7 +228,11 @@ describe('Mic check', () => {
         return { remove: () => (listeners = listeners.filter((l) => l !== cb)) };
       });
     });
-    afterEach(() => spy.mockRestore());
+    const os = Platform.OS;
+    afterEach(() => {
+      spy.mockRestore();
+      Platform.OS = os;
+    });
     const emit = (s: string) => act(async () => listeners.forEach((l) => l(s)));
 
     it('re-checks the permission when the app comes back and offers the check again once the mic is allowed', async () => {
@@ -248,6 +253,7 @@ describe('Mic check', () => {
     }, 15000);
 
     it('offers to ask again when the mic is still off after returning, and goes back to Settings if it is truly blocked', async () => {
+      Platform.OS = 'android';
       mockAudio.granted = false;
       mockAudio.canAskAgain = false;
       await openMicCheck();
@@ -267,11 +273,24 @@ describe('Mic check', () => {
       expect(mockCalls).toEqual([]);
     }, 15000);
 
+    it('keeps Open Settings on iOS when the mic is still off after returning (an iOS denial is final)', async () => {
+      Platform.OS = 'ios';
+      mockAudio.granted = false;
+      mockAudio.canAskAgain = false;
+      await openMicCheck();
+      expect(await screen.findByLabelText('Open Settings')).toBeTruthy();
+      await emit('active');
+      await act(async () => {});
+      expect(screen.getByLabelText('Open Settings')).toBeTruthy();
+      expect(screen.queryByLabelText('Check again')).toBeNull();
+    }, 15000);
+
     /*
      * Android: after "Ask every time" in Settings (or an auto-reset) the read still reports the stale
      * block; only a request shows the system dialog again. Jest cannot show the OS dialog itself.
      */
     it('asks again after a stale block instead of sending the user back to Settings', async () => {
+      Platform.OS = 'android';
       mockAudio.granted = false;
       mockAudio.canAskAgain = false;
       await openMicCheck();

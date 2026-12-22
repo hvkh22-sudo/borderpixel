@@ -621,15 +621,19 @@ export default function RecordScreen() {
             // Android: VisionCamera guesses "blocked" from shouldShowRequestPermissionRationale and caches
             // it, which is also true after "Ask every time" in Settings or a dismissed first dialog
             // (Android 11+), when the OS would still show the dialog. Ask first; Settings only if still denied.
+            // A request that throws (no Activity) counts as not granted, so a blocked gate still opens Settings.
+            const ask = (p: typeof camPerm) => p.requestPermission().catch(() => null);
             let cam = camPerm.hasPermission;
             if (!cam) {
-              cam = await camPerm.requestPermission();
-              track({ name: 'permission_result', permission: 'camera', granted: cam });
+              const r = await ask(camPerm);
+              cam = r === true;
+              if (r !== null) track({ name: 'permission_result', permission: 'camera', granted: cam });
             }
             let mic = micPerm.hasPermission;
             if (cam && !mic) {
-              mic = await micPerm.requestPermission();
-              track({ name: 'permission_result', permission: 'microphone', granted: mic });
+              const r = await ask(micPerm);
+              mic = r === true;
+              if (r !== null) track({ name: 'permission_result', permission: 'microphone', granted: mic });
             }
             if (blocked && !(cam && mic)) void Linking.openSettings();
           }}

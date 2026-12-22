@@ -67,6 +67,7 @@ const mockCam = {
   requests: [] as string[],
   /** What the OS answers to requestPermission(); false = the user denied (or no dialog was shown). */
   grantOnRequest: { camera: true, mic: true },
+  throwOnRequest: false,
   outputOptions: [] as { enableAudio?: boolean; targetResolution?: { width: number; height: number } }[],
   recorders: [] as MockRecorder[],
   startGate: null as Promise<void> | null,
@@ -226,6 +227,7 @@ jest.mock('react-native-vision-camera', () => {
       canRequestPermission: p.canRequest,
       requestPermission: async () => {
         mockCam.requests.push(kind);
+        if (mockCam.throwOnRequest) throw new Error('No Activity!');
         const granted = mockCam.grantOnRequest[kind];
         mockCam.setPerm(kind, granted ? { has: true } : { has: false, canRequest: false });
         return granted;
@@ -362,6 +364,7 @@ beforeEach(async () => {
   mockCam.perms = { camera: { has: true, canRequest: true }, mic: { has: true, canRequest: true } };
   mockCam.requests = [];
   mockCam.grantOnRequest = { camera: true, mic: true };
+  mockCam.throwOnRequest = false;
   mockCam.outputOptions = [];
   mockCam.recorders = [];
   mockCam.startGate = null;
@@ -492,6 +495,16 @@ describe('Record: permission gate', () => {
       await waitFor(() => expect(openSettings).toHaveBeenCalledTimes(1));
       expect(mockCam.requests).toEqual(['mic']);
       expect(screen.queryByTestId('camera')).toBeNull();
+    });
+
+    it('still opens Settings when the request itself throws', async () => {
+      mockCam.perms = { camera: { has: false, canRequest: false }, mic: { has: true, canRequest: false } };
+      mockCam.throwOnRequest = true;
+      mockParams.id = (await mockRepos.scripts.create({ title: 'T', body: SCRIPT })).id;
+      await renderScreen(<RecordWithScript />);
+      await press('record-permission-allow');
+      await waitFor(() => expect(openSettings).toHaveBeenCalledTimes(1));
+      expect(mockCam.requests).toEqual(['camera']);
     });
 
     it('does not ask for the microphone when the camera is still denied: Settings instead', async () => {
