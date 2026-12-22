@@ -126,6 +126,16 @@ describe('ScriptRepository', () => {
     expect((await scripts.list({ sort: 'title' })).map((s) => s.title)).toEqual(['Camera tips', 'Morning routine']);
   });
 
+  // expo-sqlite on iOS binds text as a C string (length -1), so a U+0000 cut the stored script there.
+  it('drops U+0000 from titles and bodies on create and update, so nothing after it is lost on iOS', async () => {
+    const { scripts } = await setup();
+    const a = await scripts.create({ title: 'a\u0000b', body: 'a\u0000b' });
+    expect(a).toMatchObject({ title: 'ab', body: 'ab' });
+    expect(await scripts.get(a.id)).toMatchObject({ title: 'ab', body: 'ab' });
+    await scripts.update(a.id, { title: 'c\u0000d', body: 'one\u0000 two\u0000\u0000\nthree' });
+    expect(await scripts.get(a.id)).toMatchObject({ title: 'cd', body: 'one two\nthree' });
+  });
+
   it('a duplicate of a favorite is a favorite, so it shows in the Favorites filter', async () => {
     const { scripts } = await setup();
     const fav = await scripts.create({ title: 'Starred', body: 'body' });

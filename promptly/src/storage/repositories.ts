@@ -138,6 +138,14 @@ export const MAX_STORED_VERSIONS = 30;
 
 const TITLE_COLLATOR = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 
+/**
+ * Script text without U+0000. expo-sqlite on iOS binds text as a C string (length -1), so a NUL
+ * (a paste from another app, a stray byte) would silently cut the stored script at that point.
+ */
+export function stripNul(text: string): string {
+  return text.includes('\u0000') ? text.replace(/\u0000/g, '') : text;
+}
+
 export class ScriptRepository {
   constructor(private readonly deps: Deps) {}
 
@@ -145,8 +153,8 @@ export class ScriptRepository {
     const now = this.deps.now();
     const script: Script = {
       id: this.deps.newId(),
-      title: input.title,
-      body: input.body,
+      title: stripNul(input.title),
+      body: stripNul(input.body),
       favorite: input.favorite ?? false,
       createdAt: now,
       updatedAt: now,
@@ -198,11 +206,11 @@ export class ScriptRepository {
     const params: SqlValue[] = [];
     if (patch.title !== undefined) {
       sets.push('title = ?');
-      params.push(patch.title);
+      params.push(stripNul(patch.title));
     }
     if (patch.body !== undefined) {
       sets.push('body = ?');
-      params.push(patch.body);
+      params.push(stripNul(patch.body));
     }
     if (patch.favorite !== undefined) {
       sets.push('favorite = ?');

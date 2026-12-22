@@ -248,6 +248,23 @@ describe('Editor paste with an empty clipboard', () => {
   });
 });
 
+// expo-sqlite on iOS binds text as a C string, so a U+0000 from the clipboard cut the script there.
+describe('Editor paste of a clip with U+0000', () => {
+  it('appends the clip without the NUL and never passes one to storage', async () => {
+    const s = await mockRepos.scripts.create({ title: 'Draft', body: 'Hello there' });
+    mockParams.id = s.id;
+    jest.mocked(Clipboard.getStringAsync).mockResolvedValueOnce('More\u0000 words\n\n\n  here');
+    const update = jest.spyOn(mockRepos.scripts, 'update');
+    await renderScreen(<Editor />);
+    await screen.findByDisplayValue('Hello there');
+    await fireEvent.press(screen.getByTestId('editor-paste'));
+    const expected = 'Hello there\n\nMore words\n\n\n  here';
+    await waitFor(() => expect(screen.getByTestId('editor-body').props.value).toBe(expected));
+    await waitFor(() => expect(update).toHaveBeenCalledWith(s.id, expect.objectContaining({ body: expected })));
+    expect(JSON.stringify(update.mock.calls)).not.toContain('\\u0000');
+  });
+});
+
 // iOS 16+: a denied "Allow Paste" prompt (or Paste from Other Apps = Deny) makes the read come back
 // '' while the clipboard does hold text, so "empty" would be wrong.
 describe('Editor paste when iOS denies clipboard access', () => {

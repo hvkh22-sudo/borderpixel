@@ -9,15 +9,21 @@
  * Only an exact '' counts as a possible denial: text made of spaces was read, so it is empty.
  * Android keeps "empty": a foreground app reads the clipboard without a prompt, and
  * `hasStringAsync` there only says the clip is text, so text that reads as '' really is empty.
+ *
+ * U+0000 is removed from the text (nothing else is changed): expo-sqlite on iOS would cut the
+ * stored script at it. A clip of only NUL and spaces is empty.
  */
 import * as Clipboard from 'expo-clipboard';
 import { Platform } from 'react-native';
+
+import { stripNul } from '../storage/repositories';
 
 export type ClipboardRead = { kind: 'text'; text: string } | { kind: 'empty' } | { kind: 'denied' };
 
 export async function readClipboardText(): Promise<ClipboardRead> {
   const text = await Clipboard.getStringAsync();
-  if (text.trim()) return { kind: 'text', text };
+  const clean = stripNul(text);
+  if (clean.trim()) return { kind: 'text', text: clean };
   if (text === '' && Platform.OS === 'ios' && (await hasString())) return { kind: 'denied' };
   return { kind: 'empty' };
 }

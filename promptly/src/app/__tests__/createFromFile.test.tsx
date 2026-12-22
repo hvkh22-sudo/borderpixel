@@ -74,6 +74,20 @@ it('reports a picker failure', async () => {
   expect(await screen.findByText('Couldn’t open that file. Try again.')).toBeTruthy();
 });
 
+// expo-sqlite on iOS binds text as a C string, so a U+0000 from the clipboard cut the script there.
+it('pastes a clip with U+0000 without passing the NUL to storage, keeping spaces and lines', async () => {
+  const clipboard = require('expo-clipboard') as { getStringAsync: jest.Mock };
+  clipboard.getStringAsync.mockImplementationOnce(async () => ' Hook\u0000 line\n\n\n  Second\u0000 ');
+  const create = jest.spyOn(mockRepos.scripts, 'create');
+  await openCreate();
+  fireEvent.press(screen.getByTestId('create-paste'));
+  await waitFor(() => expect(mockReplace).toHaveBeenCalledWith(expect.stringMatching(/^\/scripts\//)));
+  expect(create).toHaveBeenCalledTimes(1);
+  expect(JSON.stringify(create.mock.calls)).not.toContain('\\u0000');
+  expect(create).toHaveBeenCalledWith({ title: 'Hook line', body: 'Hook line\n\n\n  Second' });
+  expect(events).toContainEqual(expect.objectContaining({ name: 'script_created', source: 'paste' }));
+});
+
 // iOS 16+: a denied "Allow Paste" prompt (or Paste from Other Apps = Deny) makes the read come back
 // '' while the clipboard does hold the script, so "empty" would be wrong.
 describe('paste when iOS denies clipboard access', () => {
