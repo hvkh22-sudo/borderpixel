@@ -23,7 +23,7 @@ describe('shared/launch.yaml with CLEAR_STATE', () => {
     const cmds = block.runFlow.commands;
     expect(cmds[0]).toBe('stopApp');
     expect(cmds[1]).toBe('clearState');
-    expect(cmds[2].extendedWaitUntil).toEqual({ visible: { id: 'e2e-clear-state-settle-never-present' }, timeout: 3000, optional: true });
+    expect(cmds[2].extendedWaitUntil).toEqual({ visible: { id: 'maestro-wait-never-present' }, timeout: 3000, optional: true });
     expect(cmds[3]).toEqual({ launchApp: { permissions: { all: 'allow' } } });
     expect(cmds).toHaveLength(4);
   });

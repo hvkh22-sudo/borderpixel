@@ -31,7 +31,7 @@ appId: app.promptly.placeholder
       # A settle of 3 s (Maestro has no sleep): an id that never exists, optional, so it always times out.
       - extendedWaitUntil:
           visible:
-            id: "e2e-clear-state-settle-never-present"
+            id: "maestro-wait-never-present"
           timeout: 3000
           optional: true
       - launchApp:
