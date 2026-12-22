@@ -439,11 +439,11 @@ const tidyFolderName = (s: string): string => s.replace(EDGE_JOINERS_RE, '$1').r
 /**
  * Trim, collapse whitespace and cap the length of a user-entered folder name. The name is stored
  * composed (NFC), so 'Café' typed with a combining accent is stored like the precomposed one.
- * Invisible format characters are removed first, so 'Ideas' + U+200B is the name 'Ideas' and a
- * name made only of them is empty.
+ * Invisible format characters and U+0000 (see stripNul) are removed first, so 'Ideas' + U+200B is
+ * the name 'Ideas' and a name made only of them is empty.
  */
 export function normalizeFolderName(name: string): string {
-  return tidyFolderName(sliceUnits(tidyFolderName(name.normalize('NFC').replace(FOLDER_INVISIBLE_RE, '')), FOLDER_NAME_MAX));
+  return tidyFolderName(sliceUnits(tidyFolderName(stripNul(name).normalize('NFC').replace(FOLDER_INVISIBLE_RE, '')), FOLDER_NAME_MAX));
 }
 
 /**
@@ -649,8 +649,9 @@ const toRecording = (r: RecordingRow): Recording => ({
 /** Longest take note kept (a sentence or two; the field is not a document). */
 export const TAKE_NOTE_MAX = 280;
 
+/** Whitespace collapsed, U+0000 removed (see stripNul) and capped; null when nothing is left. */
 export function normalizeTakeNote(note: string): string | null {
-  const v = sliceUnits(note.replace(/\s+/g, ' ').trim(), TAKE_NOTE_MAX).trim();
+  const v = sliceUnits(stripNul(note).replace(/\s+/g, ' ').trim(), TAKE_NOTE_MAX).trim();
   return v || null;
 }
 

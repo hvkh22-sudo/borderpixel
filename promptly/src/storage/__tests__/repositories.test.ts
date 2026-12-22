@@ -841,3 +841,52 @@ describe('corrupt captions JSON (B35)', () => {
     expect(diagnosticsLog.entries()).toEqual([]);
   });
 });
+
+// Bug hunt round 48: folder names and take notes kept U+0000. expo-sqlite on iOS binds text as a C
+// string, so 'Ideas\u0000x' was stored as 'Ideas' (a second 'Ideas' folder, past the duplicate-name
+// rule), a NUL-only name became a blank folder, and a take note was saved cut at the NUL.
+describe('U+0000 in folder names and take notes', () => {
+  /** The test repositories over a database that binds text the way iOS does: everything from the first NUL on is lost. */
+  async function iosSetup() {
+    const db = createTestDb();
+    await migrate(db);
+    const iosDb = {
+      ...db,
+      runAsync: (sql: string, params: Parameters<typeof db.runAsync>[1]) =>
+        db.runAsync(
+          sql,
+          params.map((p) => (typeof p === 'string' && p.includes('\u0000') ? p.slice(0, p.indexOf('\u0000')) : p)),
+        ),
+    };
+    let n = 0;
+    const deps = { db: iosDb, now: () => 1000 + ++n, newId: () => `id${n}` };
+    return { folders: new FolderRepository(deps), recordings: new RecordingRepository(deps) };
+  }
+
+  it('create and rename keep the whole folder name without the NUL', async () => {
+    const { folders } = await iosSetup();
+    await folders.create('Ideas');
+    const f = await folders.create('Ideas\u0000x');
+    expect(f.name).toBe('Ideasx');
+    await folders.rename(f.id, 'Hoo\u0000ks');
+    expect((await folders.list()).map((x) => x.name)).toEqual(['Ideas', 'Hooks']);
+    await expect(folders.create('ide\u0000as')).rejects.toThrow('A folder with this name already exists');
+  });
+
+  it('a name made only of NUL counts as empty', async () => {
+    const { folders } = await iosSetup();
+    expect(normalizeFolderName('\u0000 \u0000')).toBe('');
+    await expect(folders.create('\u0000')).rejects.toThrow('Folder name is empty');
+    const f = await folders.create('Ads');
+    await folders.rename(f.id, '\u0000\u0000');
+    expect((await folders.list()).map((x) => x.name)).toEqual(['Ads']);
+  });
+
+  it('setNote saves the whole take note without the NUL', async () => {
+    const { recordings } = await iosSetup();
+    const r = await recordings.add({ scriptId: 's1', fileName: 'a.mp4', durationMs: 1000, width: null, height: null, status: 'ready' });
+    expect(await recordings.setNote(r.id, 'good\u0000 energy')).toBe('good energy');
+    expect((await recordings.get(r.id))?.note).toBe('good energy');
+    expect(normalizeTakeNote('\u0000')).toBeNull();
+  });
+});

@@ -73,18 +73,19 @@ function fail(detail: string): never {
 }
 
 /**
- * Null for a folder whose name is only invisible characters: older versions let such a blank
- * folder be created, and its backup must still restore. The folder is dropped and its scripts come
- * back unfiled (the dangling-reference rule in parseBackup). A name of only whitespace was never
+ * Null for a folder whose name is only invisible characters, or is '': older versions let such a
+ * blank folder be created (a name of only U+0000 was stored as '' on iOS, which binds text as a C
+ * string), and its backup must still restore. The folder is dropped and its scripts come back
+ * unfiled (the dangling-reference rule in parseBackup). A name of only whitespace was never
  * creatable, so it still marks the file as malformed.
  */
 function parseFolder(v: unknown, i: number, now: number): Folder | null {
   if (!isObj(v) || !isId(v.id) || typeof v.name !== 'string' || !isTime(v.createdAt) || typeof v.sortOrder !== 'number' || !Number.isFinite(v.sortOrder)) {
     fail(`folders[${i}]`);
   }
-  const name = normalizeFolderName(stripNul(v.name));
+  const name = normalizeFolderName(v.name);
   if (!name) {
-    if (v.name.replace(/\s+/g, '') !== '') return null;
+    if (v.name === '' || v.name.replace(/\s+/g, '') !== '') return null;
     fail(`folders[${i}].name`);
   }
   return { id: v.id, name, createdAt: clampTime(v.createdAt, now), sortOrder: v.sortOrder };

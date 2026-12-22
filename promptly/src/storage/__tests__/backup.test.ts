@@ -429,6 +429,31 @@ describe('import merge', () => {
     expect(await target.scripts.list()).toHaveLength(1);
   });
 
+  // Bug hunt round 48: a folder name of only U+0000 was stored on iOS as '' (text is bound as a C
+  // string), and every backup exported afterwards failed to restore as malformed.
+  it('drops a stored folder named "" and restores its scripts unfiled', async () => {
+    const target = await setup('t');
+    const text = JSON.stringify({
+      format: BACKUP_FORMAT,
+      version: 1,
+      exportedAt: 1,
+      folders: [
+        { id: 'blank', name: '', createdAt: 1, sortOrder: 0 },
+        { id: 'f', name: 'Hooks', createdAt: 1, sortOrder: 1 },
+      ],
+      scripts: [
+        { id: 's1', title: 'One', body: 'a', favorite: false, createdAt: 1, updatedAt: 2, lastOpenedAt: null, folderId: 'blank' },
+        { id: 's2', title: 'Two', body: 'b', favorite: false, createdAt: 1, updatedAt: 2, lastOpenedAt: null, folderId: 'f' },
+      ],
+      versions: [],
+    });
+
+    expect(await importBackup(target, text, fresh())).toEqual({ scriptsAdded: 2, foldersAdded: 1, versionsAdded: 0, skippedScripts: 0 });
+    expect((await target.folders.list()).map((f) => f.name)).toEqual(['Hooks']);
+    const byId = Object.fromEntries((await target.scripts.list()).map((s) => [s.id, s.folderId]));
+    expect(byId).toEqual({ s1: null, s2: 'f' });
+  });
+
   it('writes nothing when the file is invalid', async () => {
     const { repos } = await seeded();
     const before = await collectBackup(repos);
