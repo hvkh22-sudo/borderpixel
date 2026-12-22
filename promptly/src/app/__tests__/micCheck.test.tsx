@@ -322,8 +322,29 @@ describe('Mic check: last result per input', () => {
     await mockRepos.kv.set(MIC_MEMORY_KEY, { version: 1, byInput: 'oops' });
     const s = await mockRepos.scripts.create({ title: 'T', body: 'Hello world' });
     await renderPrepare(s.id);
-    expect(await screen.findByText('Hear how you’ll sound before you record')).toBeTruthy();
+    expect(await screen.findByText('Check your mic level before you record')).toBeTruthy();
     expect(screen.queryByText(/^Last checks/)).toBeNull();
   });
 });
 
+describe('Mic check copy', () => {
+  // The sheet records a few seconds, reads the meter and deletes the clip: nothing is played back.
+  // So no language may promise that the user will hear themselves.
+  it('describes a level check, not a playback, in all seven languages', () => {
+    const { en } = require('../../localization/en');
+    const { he } = require('../../localization/he');
+    const { es } = require('../../localization/es');
+    const { pt } = require('../../localization/pt');
+    const { fr } = require('../../localization/fr');
+    const { de } = require('../../localization/de');
+    const { ar } = require('../../localization/ar');
+    const hearYourself =
+      /\bhear\b|how you.?ll sound|שומעים איך|escucha c[oó]mo|ou[çc]a como|[ée]coutez|\bhör\b|wie du klingst|سماع/i;
+    const dicts = { en, he, es, pt, fr, de, ar } as Record<string, { micCheck: Record<string, string> }>;
+    for (const [lang, dict] of Object.entries(dicts)) {
+      for (const key of ['row', 'rowHint', 'title', 'intro', 'start']) {
+        expect(`${lang}.micCheck.${key}: ${dict.micCheck[key]}`).not.toMatch(hearYourself);
+      }
+    }
+  });
+});

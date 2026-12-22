@@ -306,7 +306,7 @@ export const en = {
   },
   micCheck: {
     row: 'Mic check',
-    rowHint: 'Hear how you’ll sound before you record',
+    rowHint: 'Check your mic level before you record',
     title: 'Mic check',
     intro: 'Speak normally for 3 seconds, the way you will on camera.',
     start: 'Start mic check',

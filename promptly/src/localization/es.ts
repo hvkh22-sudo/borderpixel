@@ -321,7 +321,7 @@ export const es: Strings = {
   },
   micCheck: {
     row: 'Prueba de micrófono',
-    rowHint: 'Escucha cómo sonarás antes de grabar',
+    rowHint: 'Revisa el nivel del micrófono antes de grabar',
     title: 'Prueba de micrófono',
     intro: 'Habla normalmente durante 3 segundos, como lo harás frente a la cámara.',
     start: 'Iniciar prueba',

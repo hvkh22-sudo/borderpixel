@@ -321,7 +321,7 @@ export const de: Strings = {
   },
   micCheck: {
     row: 'Mikrofontest',
-    rowHint: 'Hör vor der Aufnahme, wie du klingst',
+    rowHint: 'Prüf vor der Aufnahme deinen Mikrofonpegel',
     title: 'Mikrofontest',
     intro: 'Sprich 3 Sekunden lang ganz normal – so wie vor der Kamera.',
     start: 'Mikrofontest starten',
