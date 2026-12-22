@@ -299,6 +299,11 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
 
   /** The unverified-paid daily counter this request consumed, if any (given back when nothing is sent). */
   let unverifiedKey: string | null = null;
+  /** Refunds the daily units consumed so far (free per-IP, unverified-paid): for every refusal that sends nothing. */
+  const refundDailyUnits = async () => {
+    if (unverifiedKey) await deps.store.refund(scope, unverifiedKey).catch(() => {});
+    if (ipDayKey) await deps.store.refund(ip, ipDayKey).catch(() => {});
+  };
   if (integrity.config.mode !== 'off') {
     const outcome = await verifyRequestIntegrity(ctx, userId, req.headers, raw);
     const decision = decideIntegrity(integrity.config.mode, outcome, ent, integrity.config.paidRequiresIntegrity);
@@ -311,10 +316,16 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       plan: ent.plan,
       decision,
     });
-    if (decision === 'block') return json(403, { error: 'integrity_required' });
+    if (decision === 'block') {
+      await refundDailyUnits();
+      return json(403, { error: 'integrity_required' });
+    }
     if (decision === 'limit') {
       const cap = await deps.store.consume(scope, `unverified:${day}`, integrity.config.unverifiedPaidPerDay);
-      if (!cap.allowed) return json(429, { error: 'daily_limit' });
+      if (!cap.allowed) {
+        await refundDailyUnits();
+        return json(429, { error: 'daily_limit' });
+      }
       unverifiedKey = `unverified:${day}`;
     }
   }
@@ -339,7 +350,10 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       // RevenueCat unavailable: keep the cached answer.
     }
   }
-  if (!charge.allowed) return json(402, { error: 'quota_exceeded', remaining: 0 });
+  if (!charge.allowed) {
+    await refundDailyUnits();
+    return json(402, { error: 'quota_exceeded', remaining: 0 });
+  }
   const { q, chargedKey, used } = charge;
   /**
    * Remaining allowance from what the charge already showed, for when the store can't be read.
@@ -360,8 +374,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   const rollback = async () => {
     for (const k of held) await deps.store.add('global', k, -reserved).catch(() => {});
     await deps.store.refund(scope, chargedKey).catch(() => {});
-    if (unverifiedKey) await deps.store.refund(scope, unverifiedKey).catch(() => {});
-    if (ipDayKey) await deps.store.refund(ip, ipDayKey).catch(() => {});
+    await refundDailyUnits();
   };
   try {
     for (const b of budgetKeys) {

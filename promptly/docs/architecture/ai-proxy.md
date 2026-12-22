@@ -16,7 +16,10 @@ free traffic can't lock out payers → Claude call via `@anthropic-ai/sdk` `mess
 (`{script, alternatives}`), `effort: low`, `max_tokens` 4000 (hook: 800), 40 s timeout, **no SDK retry** → the
 reservation is settled to the billed usage. Unknown bill (timeout, connection loss): the worst case stays counted;
 rejected before generation (429/overloaded): released. Provider failures refund the user's quota; a refused or unusable
-answer, or a request the client abandoned, keeps its charge. `/v1/balance` and `/v1/integrity/*` are also IP-limited.
+answer, or a request the client abandoned, keeps its charge. A refusal after the per-IP daily limit that sends nothing
+(403 `integrity_required`, 429 unverified-paid `daily_limit`, 402 `quota_exceeded`) gives back the free per-IP daily
+unit and any unverified-paid daily unit it spent, so blocked header-less traffic on a shared address cannot use up
+the address's free allowance. `/v1/balance` and `/v1/integrity/*` are also IP-limited.
 
 Quotas (env, provisional): free 5/month, subscription 150/month, lifetime 300 total, +100 per credit pack.
 Errors: 400 invalid, 401 bad id, 402 quota, 403 integrity required (enforce, free tier), 413 too large, 429 `daily_limit` (`/v1/studio` per-IP entitlement-lookup cap, free-tier per-IP daily cap or unverified-paid daily cap; resets at the next UTC day) or `rate_limited` (provider rate limit, and the `/v1/balance` / `/v1/integrity/*` IP limits; short-lived), 422 refused, 502 upstream,

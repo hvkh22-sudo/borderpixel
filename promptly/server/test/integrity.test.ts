@@ -384,6 +384,37 @@ describe('enforcement policy', () => {
     expect(r.status).toBe(403);
     expect(await r.json()).toEqual({ error: 'integrity_required' });
     expect(await ctx.store.get(`user:${USER}`, 'm:2026-10')).toBe(0);
+    // Nothing was sent, so the shared per-IP daily unit is given back too.
+    expect(await ctx.store.get('ip:1.2.3.4', 'd:2026-10-20')).toBe(0);
+  });
+
+  it('header-less requests blocked by enforce do not lock out a verified free user on the same address', async () => {
+    const ctx = setup({ mode: 'enforce' });
+    ctx.deps.config.ipPerDay = 40;
+    for (let i = 0; i < 41; i++) {
+      const id = `$RCAnonymousID:nohdr${String(i).padStart(11, '0')}`;
+      expect((await handle(post('/v1/studio', BODY, {}, id), ctx.deps)).status).toBe(403);
+    }
+    const ios = await iosDevice(ctx);
+    expect((await handle(post('/v1/studio', BODY, await ios.headers(BODY, await challenge(ctx.deps))), ctx.deps)).status).toBe(200);
+  });
+
+  it('a quota refusal gives back the per-IP daily unit (free) and the unverified-paid daily unit (paid)', async () => {
+    const free = setup({ mode: 'report' });
+    free.deps.config.freePerMonth = 1;
+    expect((await handle(post('/v1/studio', BODY), free.deps)).status).toBe(200);
+    expect(await free.store.get('ip:1.2.3.4', 'd:2026-10-20')).toBe(1);
+    const r = await handle(post('/v1/studio', BODY), free.deps);
+    expect(r.status).toBe(402);
+    expect(await r.json()).toEqual({ error: 'quota_exceeded', remaining: 0 });
+    expect(await free.store.get('ip:1.2.3.4', 'd:2026-10-20')).toBe(1);
+
+    const paid = setup({ mode: 'enforce', ent: PRO });
+    paid.deps.config.proPerMonth = 1;
+    expect((await handle(post('/v1/studio', BODY), paid.deps)).status).toBe(200);
+    expect(await paid.store.get(`user:${USER}`, 'unverified:2026-10-20')).toBe(1);
+    expect((await handle(post('/v1/studio', BODY), paid.deps)).status).toBe(402);
+    expect(await paid.store.get(`user:${USER}`, 'unverified:2026-10-20')).toBe(1);
   });
 
   it('enforce never hard-blocks paying users: unverified requests are capped per day instead', async () => {
