@@ -489,6 +489,20 @@ export default function Editor() {
     schedule(nextTitle, text);
   };
 
+  /**
+   * Asks for the caret at `cursor` once `nextText` is in the box. When Pause or Paste leaves the
+   * text unchanged, `body` does not change and the layout effect below would not run, so a stored
+   * request would wait for the next keystroke and then pull the caret back. Place it now instead.
+   */
+  const placeCaretAfter = (nextText: string, cursor: number) => {
+    if (nextText === body) {
+      pendingCursor.current = null;
+      bodyInput.current?.setSelection(cursor, cursor);
+    } else {
+      pendingCursor.current = cursor;
+    }
+  };
+
   const pasteAppend = async () => {
     const read = await readClipboardText();
     if (read.kind !== "text") {
@@ -499,7 +513,7 @@ export default function Editor() {
     const clip = read.text;
     const next = body ? `${body}\n\n${clip}` : clip;
     selection.current = { start: next.length, end: next.length };
-    pendingCursor.current = next.length;
+    placeCaretAfter(next, next.length);
     setHistory((h) =>
       pushVersion(
         pushVersion(h, body, "manual", Date.now()),
@@ -526,7 +540,7 @@ export default function Editor() {
       ),
     );
     selection.current = { start: next.cursor, end: next.cursor };
-    pendingCursor.current = next.cursor;
+    placeCaretAfter(next.text, next.cursor);
     onBody(next.text);
   };
 
@@ -819,7 +833,12 @@ export default function Editor() {
         maxFontSizeMultiplier={MAX_FONT_SCALE}
         testID="editor-body"
         value={body}
-        onChangeText={onBody}
+        onChangeText={(text) => {
+          // Typed text already has the caret where the user put it: never apply a caret request
+          // left over from Pause or Paste (those call onBody directly, not this handler).
+          pendingCursor.current = null;
+          onBody(text);
+        }}
         onSelectionChange={(e) => (selection.current = e.nativeEvent.selection)}
         // Leaving the body (e.g. for the title) sends no selection event, so a range selected to copy
         // would stay stored and Pause would replace that now-invisible text. Keep only a caret at its end.

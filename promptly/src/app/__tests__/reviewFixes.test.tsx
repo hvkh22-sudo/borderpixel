@@ -399,6 +399,26 @@ describe('Editor pause mark', () => {
         [expected.length + 3, expected.length + 3],
       ]);
     });
+
+    it('a Pause that leaves the text unchanged does not move the caret on the next keystroke', async () => {
+      const setSelection = spySetSelection();
+      const s = await mockRepos.scripts.create({ title: 'T', body: 'Hello // world' });
+      mockParams.id = s.id;
+      await renderScreen(<Editor />);
+      const body = await screen.findByDisplayValue('Hello // world');
+      await fireEvent(body, 'focus');
+      // The existing mark is selected: Pause replaces it with the same mark, so the text stays.
+      await fireEvent(body, 'selectionChange', { nativeEvent: { selection: { start: 6, end: 8 } } });
+      await fireEvent.press(screen.getByTestId('editor-pause'));
+      expect(screen.getByTestId('editor-body').props.value).toBe('Hello // world');
+      // The caret goes after the mark right away, as for a Pause that changes the text.
+      expect(setSelection.mock.calls).toEqual([[8, 8]]);
+      const callsAtPause = setSelection.mock.calls.length;
+      // Typing elsewhere afterwards must not pull the caret back to the stale position 8.
+      await fireEvent.changeText(screen.getByTestId('editor-body'), 'Hello // world!');
+      expect(setSelection.mock.calls.slice(callsAtPause)).not.toContainEqual([8, 8]);
+      expect(setSelection).toHaveBeenCalledTimes(callsAtPause);
+    });
   });
 });
 
