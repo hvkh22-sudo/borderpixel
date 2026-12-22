@@ -328,6 +328,8 @@ export async function importBackup(repos: BackupRepos, text: string, newId: () =
       await r.scripts.restoreImported(s);
     }
     for (const v of plan.versions) await r.scripts.insertImportedVersion(v);
+    // Inserted as they are, so a script restored with a long history is brought back under the cap.
+    await r.scripts.capImportedVersions(plan.versions.map((v) => v.scriptId));
   };
   if (repos.transaction) await repos.transaction(write);
   else await write(repos);

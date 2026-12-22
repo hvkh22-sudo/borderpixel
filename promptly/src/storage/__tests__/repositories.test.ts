@@ -269,6 +269,24 @@ describe('ScriptRepository', () => {
     expect(sliceUnits('a\u{1F525}', 2)).toBe('a');
     expect(sliceUnits('a\u{1F525}', 3)).toBe('a\u{1F525}');
   });
+
+  // Bug hunt: the title was cut at unit 47 with only a surrogate guard, so a flag, a ZWJ sequence or a
+  // skin-tone modifier straddling the cut was split into a different (or broken) emoji.
+  it('never cuts a flag, a ZWJ sequence or a skin-tone emoji apart when shortening a title', () => {
+    const tail = ' and the rest of the opening line';
+    // 🇯🇵 is two regional indicators (units 45-48): the cut at 47 fell between them.
+    const flag = deriveTitle(`${'a'.repeat(45)}\u{1F1EF}\u{1F1F5}${tail}`, 'U');
+    expect(flag).toBe(`${'a'.repeat(45)}…`);
+    // 👨‍👩‍👧 (units 42-49): the cut at 47 kept "👨‍👩", a different family.
+    const family = deriveTitle(`${'a'.repeat(42)}\u{1F468}\u200D\u{1F469}\u200D\u{1F467}${tail}`, 'U');
+    expect(family).toBe(`${'a'.repeat(42)}…`);
+    // 👋🏽 (units 45-48): the cut at 47 dropped the skin tone, leaving a default-colored hand.
+    const wave = deriveTitle(`${'a'.repeat(45)}\u{1F44B}\u{1F3FD}${tail}`, 'U');
+    expect(wave).toBe(`${'a'.repeat(45)}…`);
+    // A sequence that ends exactly at the cut is kept whole.
+    expect(deriveTitle(`${'a'.repeat(43)}\u{1F44B}\u{1F3FD}${tail}`, 'U')).toBe(`${'a'.repeat(43)}\u{1F44B}\u{1F3FD}…`);
+    for (const t of [flag, family, wave]) expect(t).not.toMatch(/[\u200D\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}]…$/u);
+  });
 });
 
 describe('FolderRepository', () => {

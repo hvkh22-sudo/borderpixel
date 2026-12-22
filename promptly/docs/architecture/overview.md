@@ -34,6 +34,7 @@ src/services ── platform adapters
    log, no content), diagnosticsOverrides.ts (burn-in override dev/preview only; iOS VF audio override in every build, behind the 5-tap gesture; integrity-headers override only shown when AI is available) · analytics.ts + analyticsTransport.ts
    (typed allow-list; no provider configured) · config.ts (env + feature flags)
 src/storage ── migrations + repositories over SqlExecutor (tested with node:sqlite)
+src/utils ── shared pure helpers: graphemes.ts (grapheme boundaries for captions and script titles)
 src/state ── zustand stores: settings (persisted), access, session, firstRun, speakingRate
 src/hooks ── useAnnounce (screen reader), useAsyncData, useBootstrap, useDebouncedValue, useSingleFlight
 src/components ── shared UI (Text, Button, Sheet, ListRow, Segmented, Stepper, LoadError, ...)

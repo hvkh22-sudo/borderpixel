@@ -3,7 +3,7 @@
  */
 import { BACKUP_FORMAT, BACKUP_VERSION, BackupError, backupFileName, collectBackup, importBackup, parseBackup, planMerge, serializeBackup } from '../backup';
 import { migrate } from '../migrations';
-import { FolderRepository, ScriptRepository } from '../repositories';
+import { FolderRepository, MAX_STORED_VERSIONS, ScriptRepository } from '../repositories';
 import { createTestDb } from './nodeSqlite';
 
 async function setup(prefix: string) {
@@ -211,6 +211,44 @@ describe('import merge', () => {
     const result = await importBackup(target, text, fresh());
     expect(result).toEqual({ scriptsAdded: 2, foldersAdded: 2, versionsAdded: 1, skippedScripts: 0 });
     expect(await collectBackup(target)).toEqual(await collectBackup(source));
+  });
+
+  // Bug hunt: imported versions were inserted with no prune, so restoring a script could leave more
+  // than MAX_STORED_VERSIONS versions (Studio's version list assumes the cap).
+  it('caps the versions of an imported script at MAX_STORED_VERSIONS, keeping the original and the newest', async () => {
+    const versions = Array.from({ length: 40 }, (_, i) => ({ id: `v${i + 1}`, scriptId: 's1', body: `draft ${i + 1}`, source: 'manual', createdAt: i + 1 }));
+    const text = JSON.stringify({
+      format: BACKUP_FORMAT,
+      version: 1,
+      exportedAt: 100,
+      folders: [],
+      scripts: [{ id: 's1', title: 'Many drafts', body: 'final', favorite: false, createdAt: 1, updatedAt: 50, lastOpenedAt: null, folderId: null }],
+      versions,
+    });
+    const target = await transactional('t');
+    const result = await importBackup(target, text, fresh());
+    expect(result.scriptsAdded).toBe(1);
+    const kept = (await target.scripts.listVersions('s1')).map((v) => v.body);
+    expect(kept).toHaveLength(MAX_STORED_VERSIONS);
+    // Same rule as addVersion: the oldest (the user's original text) plus the newest MAX_STORED_VERSIONS - 1.
+    const newest = Array.from({ length: MAX_STORED_VERSIONS - 1 }, (_, i) => `draft ${40 - i}`);
+    expect(kept).toEqual([...newest, 'draft 1']);
+  });
+
+  it('caps versions when a deleted script is restored from a backup', async () => {
+    const { repos, a } = await seeded();
+    const backup = await collectBackup(repos);
+    // 39 more versions in the backup on top of the seeded 'older draft': 40 for this script.
+    for (let i = 0; i < 39; i++) {
+      backup.versions.push({ id: `extra${i}`, scriptId: a.id, body: `extra ${i}`, source: 'manual', createdAt: 5000 + i });
+    }
+    await repos.scripts.update(a.id, { body: 'edited after backup' });
+    await repos.scripts.remove(a.id);
+    await importBackup(repos, serializeBackup(backup, 1), fresh());
+    const kept = (await repos.scripts.listVersions(a.id)).map((v) => v.body);
+    expect(kept).toHaveLength(MAX_STORED_VERSIONS);
+    expect(kept[0]).toBe('extra 38');
+    expect(kept[kept.length - 1]).toBe('older draft');
   });
 
   it('re-importing the same backup adds nothing and changes nothing', async () => {

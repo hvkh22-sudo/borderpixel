@@ -2,6 +2,7 @@ import { sanitizeCue, type Cue } from '../features/captions/captions';
 import { isCaptionStyleId, type CaptionPosition, type CaptionStyleId } from '../features/captions/captionStyles';
 import { boundedMemo } from '../features/scripts/boundedMemo';
 import { hasMarks, markSpans } from '../features/teleprompter/marks';
+import { boundaryAtOrBefore } from '../utils/graphemes';
 import type { SqlExecutor, SqlValue } from './sql';
 
 export interface Script {
@@ -64,6 +65,21 @@ export function sliceUnits(s: string, max: number): string {
   return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
 }
 
+/**
+ * At most the first `max` UTF-16 code units of `s`, cut at the last grapheme boundary: a flag, a ZWJ
+ * emoji sequence or a skin-tone modifier is kept whole or left out, never split into another emoji.
+ * A single grapheme longer than `max` falls back to sliceUnits (surrogate-safe).
+ */
+function sliceGraphemes(s: string, max: number): string {
+  if (s.length <= max) return s;
+  const cps = Array.from(s);
+  let i = 0;
+  let units = 0;
+  while (units + cps[i]!.length <= max) units += cps[i++]!.length;
+  const cut = boundaryAtOrBefore(cps, i);
+  return cut > 0 ? cps.slice(0, cut).join('') : sliceUnits(s, max);
+}
+
 /** Derive a title from the first line when the user has not named the script. */
 export function deriveTitle(body: string, fallback: string): string {
   // Called on every keystroke: read line by line up to the first non-blank one instead of splitting
@@ -81,7 +97,7 @@ export function deriveTitle(body: string, fallback: string): string {
     start = nl + 1;
   }
   if (!first) return fallback;
-  return first.length > 48 ? `${sliceUnits(first, 47).trimEnd()}…` : first;
+  return first.length > 48 ? `${sliceGraphemes(first, 47).trimEnd()}…` : first;
 }
 
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
@@ -316,8 +332,15 @@ export class ScriptRepository {
       'INSERT INTO script_versions (id, script_id, body, source, created_at) VALUES (?, ?, ?, ?, ?)',
       [v.id, scriptId, body, source, v.createdAt],
     );
-    // Keep at most MAX_STORED_VERSIONS per script: the oldest (the user's original text, which must
-    // stay restorable) plus the newest MAX_STORED_VERSIONS - 1.
+    await this.pruneVersions(scriptId);
+    return v;
+  }
+
+  /**
+   * Keep at most MAX_STORED_VERSIONS per script: the oldest (the user's original text, which must
+   * stay restorable) plus the newest MAX_STORED_VERSIONS - 1.
+   */
+  private async pruneVersions(scriptId: string): Promise<void> {
     await this.deps.db.runAsync(
       `DELETE FROM script_versions WHERE script_id = ?
          AND id <> (SELECT id FROM script_versions WHERE script_id = ? ORDER BY created_at ASC, rowid ASC LIMIT 1)
@@ -325,7 +348,6 @@ export class ScriptRepository {
            SELECT id FROM script_versions WHERE script_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?)`,
       [scriptId, scriptId, scriptId, MAX_STORED_VERSIONS - 1],
     );
-    return v;
   }
 
   async listVersions(scriptId: string): Promise<ScriptVersionRow[]> {
@@ -378,6 +400,14 @@ export class ScriptRepository {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [s.id, s.title, s.body, s.favorite ? 1 : 0, s.createdAt, s.updatedAt, s.lastOpenedAt, s.folderId],
     );
+  }
+
+  /**
+   * Apply the version cap to scripts that received imported versions (insertImportedVersion does not
+   * prune, so a backup can bring more than MAX_STORED_VERSIONS). Call after the inserts.
+   */
+  async capImportedVersions(scriptIds: Iterable<string>): Promise<void> {
+    for (const id of new Set(scriptIds)) await this.pruneVersions(id);
   }
 
   async insertImportedVersion(v: ScriptVersionRow): Promise<void> {
