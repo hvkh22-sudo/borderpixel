@@ -82,6 +82,40 @@ describe('paywall_dismissed', () => {
   });
 });
 
+/* A subscriber opens the paywall to upgrade to Lifetime (Settings > Subscription). Pro they already
+ * had when it opened is not Pro that closed it: leaving without Lifetime is a dismissal. */
+describe('paywall_dismissed for a subscriber looking at Lifetime', () => {
+  const lifetime = { identifier: 'l', product: { priceString: '$59.99', price: 59.99 } };
+  const SUBSCRIBER = { ...FREE_ACCESS, isPro: true, source: 'subscription' as const, productId: 'promptly_pro_monthly', willRenew: true };
+  beforeEach(() => {
+    useAccess.setState({ access: SUBSCRIBER, loaded: true });
+    mockFetchPackages.mockResolvedValue({ monthly, annual: null, lifetime });
+  });
+  afterAll(() => useAccess.getState().setAccess(FREE_ACCESS));
+
+  it('is sent once when the subscriber closes without buying', async () => {
+    mockParams.trigger = 'voiceFollow';
+    const view = await renderScreen(<Paywall />);
+    await screen.findByLabelText('Lifetime, $59.99 once');
+    await view.unmount();
+    expect(dismissed()).toEqual([{ name: 'paywall_dismissed', trigger: 'voiceFollow' }]);
+  });
+
+  it('is sent once when the subscriber closes during a Lifetime purchase that is then cancelled', async () => {
+    let resolve!: (v: { status: 'cancelled' }) => void;
+    mockPurchase.mockReturnValue(new Promise((r) => (resolve = r)));
+    const view = await renderScreen(<Paywall />);
+    await screen.findByLabelText('Lifetime, $59.99 once');
+    await fireEvent.press(screen.getByTestId('paywall-subscribe'));
+    await waitFor(() => expect(mockPurchase).toHaveBeenCalled());
+    await view.unmount();
+    expect(dismissed()).toEqual([]);
+    resolve({ status: 'cancelled' });
+    await waitFor(() => expect(mockTrack).toHaveBeenCalledWith(expect.objectContaining({ name: 'purchase_failed', product: 'lifetime' })));
+    await waitFor(() => expect(dismissed()).toEqual([{ name: 'paywall_dismissed', trigger: 'general' }]));
+  });
+});
+
 /* router.back() is global: once the user has left the paywall (Close, swipe-down, Android Back), a
  * purchase or restore that finishes later must not pop the screen that is now on top. */
 describe('a purchase or restore that finishes after the paywall closed', () => {

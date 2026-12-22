@@ -74,8 +74,12 @@ export default function Paywall() {
   const inFlightRef = useRef(false);
   const dismissedRef = useRef(false);
   const trackDismissed = () => {
-    // Pro may have arrived through the customer-info listener while the call was running.
-    if (gotProRef.current || dismissedRef.current || useAccess.getState().access.isPro) return;
+    // Pro may have arrived through the customer-info listener while the call was running. Only Pro
+    // that arrived during this visit counts: a subscriber who opened it for Lifetime and leaves without
+    // it dismissed it. A baseline still unknown (null) is taken as the user's existing state, as the
+    // late-Pro effect below does once access loads.
+    const proArrived = useAccess.getState().access.isPro && proBaselineRef.current === false;
+    if (gotProRef.current || dismissedRef.current || proArrived) return;
     dismissedRef.current = true;
     track({ name: 'paywall_dismissed', trigger: triggerRef.current });
   };
