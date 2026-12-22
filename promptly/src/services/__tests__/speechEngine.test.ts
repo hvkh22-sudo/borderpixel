@@ -260,10 +260,17 @@ describe('segment timing next to the take', () => {
 });
 
 describe('wantsOnDeviceRecognition', () => {
+  const { Platform } = require('react-native') as typeof import('react-native');
   const supports = ExpoSpeechRecognitionModule.supportsOnDeviceRecognition as jest.Mock;
   const locales = ExpoSpeechRecognitionModule.getSupportedLocales as jest.Mock;
   const installed = (installedLocales: unknown) => locales.mockResolvedValue({ locales: [], installedLocales });
-  beforeEach(() => locales.mockReset());
+  /** Android API level the module sees (Platform.Version is a number on Android). */
+  const apiLevel = (version: number) => jest.spyOn(Platform, 'Version', 'get').mockReturnValue(version);
+  beforeEach(() => {
+    locales.mockReset();
+    apiLevel(34);
+  });
+  afterEach(() => jest.restoreAllMocks());
 
   it("always asks on iOS, even when the phone's default language has no on-device model", async () => {
     supports.mockReturnValue(false);
@@ -317,15 +324,58 @@ describe('wantsOnDeviceRecognition', () => {
     expect(locales).toHaveBeenCalledTimes(3);
   });
 
-  it('does not hold up the take when the recognizer never answers', async () => {
+  /*
+   * Android 12 (API 31-32): expo-speech-recognition answers getSupportedLocales with an empty list
+   * on every phone before Android 13, so that empty list cached "not installed" and Voice Follow
+   * stopped requesting on-device processing for every language. Before Android 13 requesting it only
+   * adds EXTRA_PREFER_OFFLINE (no forced on-device recognizer, so no ERROR_LANGUAGE_UNAVAILABLE).
+   */
+  it('keeps asking for on-device recognition before Android 13 without reading the list', async () => {
     supports.mockReturnValue(true);
-    locales.mockReturnValueOnce(new Promise(() => {}));
-    const got = wantsOnDeviceRecognition('nl-NL', 'android');
+    installed([]);
+    for (const version of [31, 32]) {
+      apiLevel(version);
+      expect(await wantsOnDeviceRecognition('en-US', 'android')).toBe(true);
+      expect(await wantsOnDeviceRecognition('he-IL', 'android')).toBe(true);
+    }
+    expect(locales).not.toHaveBeenCalled();
+  });
+
+  it('does not ask before Android 13 when the phone has no on-device recognizer', async () => {
+    supports.mockReturnValue(false);
+    apiLevel(31);
+    expect(await wantsOnDeviceRecognition('en-US', 'android')).toBe(false);
+    expect(locales).not.toHaveBeenCalled();
+  });
+
+  /*
+   * A recognizer that never answers held every Voice Follow take for 1.5 s (with Android's separate
+   * audio each saved take began with that silence) and each query left a SpeechRecognizer behind.
+   * After one timeout the list counts as unreadable for the app session: on-device is asked for at
+   * once, with no second native call. Fresh module state, since the flag lasts the session.
+   */
+  it('does not hold up the take when the recognizer never answers, nor any later take', async () => {
+    let wants!: typeof wantsOnDeviceRecognition;
+    let mod!: typeof ExpoSpeechRecognitionModule;
+    jest.isolateModules(() => {
+      wants = (require('../speechEngine') as typeof import('../speechEngine')).wantsOnDeviceRecognition;
+      mod = (require('expo-speech-recognition') as typeof import('expo-speech-recognition')).ExpoSpeechRecognitionModule;
+      jest.spyOn((require('react-native') as typeof import('react-native')).Platform, 'Version', 'get').mockReturnValue(34);
+    });
+    const fresh = mod.getSupportedLocales as jest.Mock;
+    (mod.supportsOnDeviceRecognition as jest.Mock).mockReturnValue(true);
+    fresh.mockReturnValueOnce(new Promise(() => {}));
+    const got = wants('nl-NL', 'android');
     await jest.advanceTimersByTimeAsync(1500);
     expect(await got).toBe(true);
-    installed(['nl-NL']);
-    expect(await wantsOnDeviceRecognition('nl-NL', 'android')).toBe(true);
-    expect(locales).toHaveBeenCalledTimes(2);
+    fresh.mockResolvedValue({ locales: [], installedLocales: [] });
+    let second: boolean | undefined;
+    void wants('sv-SE', 'android').then((v) => (second = v));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(second).toBe(true);
+    expect(await wants('nl-NL', 'android')).toBe(true);
+    expect(fresh).toHaveBeenCalledTimes(1);
   });
 });
 

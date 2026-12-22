@@ -354,15 +354,32 @@ export function getSpeechCapabilities(): SpeechCapabilities {
 const installedOnDevice = new Map<string, boolean>();
 /** Upper bound of the installed-languages query at take start (the library sets none). */
 const INSTALLED_LOCALES_TIMEOUT_MS = 1500;
+/**
+ * Set for the app session once the installed-languages query timed out: the recognizer service did
+ * not answer, so it is not asked again (each query waits the full limit and leaves its on-device
+ * SpeechRecognizer behind, since the library destroys it only in the answer callbacks).
+ */
+let installedLocalesUnreadable = false;
+/**
+ * First Android API level whose getSupportedLocales reads installed languages (13, TIRAMISU). Before
+ * it expo-speech-recognition answers an empty list on every phone, and requesting on-device
+ * recognition only adds EXTRA_PREFER_OFFLINE to the system recognizer (the forced on-device
+ * recognizer, which fails for a language without a model, needs Android 13).
+ */
+const ANDROID_INSTALLED_LOCALES_API = 33;
 
-/** Android's installed on-device languages, or null when they cannot be read in time. */
+/** Android's installed on-device languages, or null when they cannot be read (error or timeout). */
 async function installedOnDeviceLocales(): Promise<string[] | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), INSTALLED_LOCALES_TIMEOUT_MS);
+  const timeout = new Promise<'timeout'>((resolve) => {
+    timer = setTimeout(() => resolve('timeout'), INSTALLED_LOCALES_TIMEOUT_MS);
   });
   try {
     const res = await Promise.race([ExpoSpeechRecognitionModule.getSupportedLocales({}), timeout]);
+    if (res === 'timeout') {
+      installedLocalesUnreadable = true;
+      return null;
+    }
     return Array.isArray(res?.installedLocales) ? res.installedLocales.filter((l): l is string => typeof l === 'string' && l !== '') : null;
   } catch {
     return null;
@@ -378,18 +395,26 @@ async function installedOnDeviceLocales(): Promise<string[] | null> {
  * (ExpoSpeechRecognizer.prepareRequest), while supportsOnDeviceRecognition() checks the phone's
  * default language, so a script in another language could go to Apple's servers although an
  * on-device model for it existed (privacy review 2026-12-10).
- * On Android, forcing the on-device recognizer fails every session (ERROR_LANGUAGE_UNAVAILABLE) for a
- * language whose offline model is not installed, and supportsOnDeviceRecognition() does not depend on
- * the language. So it is asked for only when the on-device recognizer lists the take's language as
- * installed (getSupportedLocales().installedLocales, compared in canonical form); otherwise the
- * system recognizer may work online, as the privacy copy says. A successful answer is kept per
- * locale. A list that cannot be read (an error, or no answer within 1.5 s) keeps asking for on-device
- * recognition (the earlier behaviour, never sending speech online on a guess) and is read again for
- * the next take.
+ * On Android 13+ (API 33), forcing the on-device recognizer fails every session
+ * (ERROR_LANGUAGE_UNAVAILABLE) for a language whose offline model is not installed, and
+ * supportsOnDeviceRecognition() does not depend on the language. So it is asked for only when the
+ * on-device recognizer lists the take's language as installed (getSupportedLocales().installedLocales,
+ * compared in canonical form); otherwise the system recognizer may work online, as the privacy copy
+ * says. An empty list there is a real answer (no model installed): the library returns its other
+ * empty lists only without an on-device recognizer, which supportsOnDeviceRecognition() already
+ * rules out. A successful answer is kept per locale. A list that cannot be read keeps asking for
+ * on-device recognition (the earlier behaviour, never sending speech online on a guess): after an
+ * error it is read again for the next take; after a timeout (no answer within 1.5 s) it is not read
+ * again for the app session, so later takes start at once.
+ * Before Android 13 the library cannot read installed languages (always an empty list) and requesting
+ * on-device recognition only prefers offline processing, so it is asked for whenever the phone has an
+ * on-device recognizer, without the query.
  */
 export async function wantsOnDeviceRecognition(locale: string, os: string = Platform.OS): Promise<boolean> {
   if (os === 'ios') return true;
   if (!getSpeechCapabilities().onDevice) return false;
+  if (Number(Platform.Version) < ANDROID_INSTALLED_LOCALES_API) return true;
+  if (installedLocalesUnreadable) return true;
   const wanted = canonicalSpeechLocale(locale);
   const known = installedOnDevice.get(wanted);
   if (known !== undefined) return known;

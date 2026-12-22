@@ -165,9 +165,11 @@ caption timing with per-utterance timestamps needs a long-take device test (Andr
 Follow on iOS always asks for on-device recognition (`wantsOnDeviceRecognition`, `src/services/speechEngine.ts`),
 but expo-speech-recognition applies it only when the recognizer for the chosen language supports it, so
 a language without an on-device model may still use Apple's servers (documented in the privacy drafts); on Android
-it asks only when the take's speech language has an installed offline model (`getSupportedLocales().installedLocales`),
+13+ it asks only when the take's speech language has an installed offline model (`getSupportedLocales().installedLocales`),
 since forcing the on-device recognizer without one failed every session; otherwise the system recognizer may run online,
-as the privacy copy says (Jest only, not tested on a device); duplicate recovery: recovery re-reads the DB right before registering, and since B78 migration 6
+as the privacy copy says; before Android 13 (the library cannot list installed languages there, and the request only
+prefers offline) it always asks when the phone has an on-device recognizer, and a list query that times out (1.5 s) is
+not repeated for the app session, so later takes start at once (Jest only, not tested on a device); duplicate recovery: recovery re-reads the DB right before registering, and since B78 migration 6
 merges duplicate rows (rows only, never files) and adds a UNIQUE index on `recordings.file_name`
 (`src/storage/migrations.ts`);
 repeated "Copy report" is announced again (fixed 2026-11-01).
