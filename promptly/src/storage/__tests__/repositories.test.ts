@@ -663,21 +663,40 @@ describe('RecordingRepository list summaries', () => {
     expect(await recordings.countForScript('none')).toBe(0);
   });
 
-  it('stays fast with hundreds of long captioned takes (caption JSON is not parsed in JS)', async () => {
-    const { recordings } = await setup();
+  it('stays fast with hundreds of long captioned takes (caption JSON is not loaded or parsed in JS)', async () => {
+    const { db, recordings } = await setup();
     const cues = Array.from({ length: 300 }, (_, i) => ({ id: `c${i}`, startMs: i * 2000, endMs: i * 2000 + 1800, text: 'some caption words here' }));
     for (let i = 0; i < 300; i++) {
       const r = await recordings.add({ scriptId: null, fileName: `t${i}.mp4`, durationMs: 600_000, width: null, height: null, status: 'ready' });
       await recordings.saveCaptions(r.id, cues as never, 'clean');
     }
-    const time = async (f: () => Promise<unknown>) => {
-      const t0 = performance.now();
-      await f();
-      return performance.now() - t0;
+    // Counted work instead of comparing two timings (which flips on a loaded machine): what the
+    // database hands to JS, and how often JS parses JSON.
+    const fetched: object[] = [];
+    const getAll = db.getAllAsync.bind(db);
+    db.getAllAsync = async <T,>(sql: string, params: Parameters<typeof getAll>[1]) => {
+      const rows = await getAll<T>(sql, params);
+      fetched.push(...(rows as object[]));
+      return rows;
     };
-    const summaries = Math.min(await time(() => recordings.listSummaries()), await time(() => recordings.listSummaries()));
-    const full = Math.min(await time(() => recordings.list()), await time(() => recordings.list()));
-    expect(summaries).toBeLessThan(full / 3);
+    const parse = jest.spyOn(JSON, 'parse');
+    try {
+      const summaries = await recordings.listSummaries();
+      expect(summaries).toHaveLength(300);
+      expect(summaries.every((r) => r.hasCues && !('cues' in r))).toBe(true);
+      // No caption payload crosses into JS, and none is parsed.
+      expect(fetched).toHaveLength(300);
+      expect(fetched.some((row) => 'captions_json' in row)).toBe(false);
+      expect(parse).not.toHaveBeenCalled();
+      // The spies do see caption loading: the full list fetches and parses every take's captions.
+      fetched.length = 0;
+      const full = await recordings.list();
+      expect(full.every((r) => r.cues?.length === 300)).toBe(true);
+      expect(fetched.filter((row) => typeof (row as { captions_json?: unknown }).captions_json === 'string')).toHaveLength(300);
+      expect(parse).toHaveBeenCalledTimes(300);
+    } finally {
+      parse.mockRestore();
+    }
   });
 });
 

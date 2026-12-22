@@ -1,4 +1,5 @@
-import { ScriptAligner } from '../aligner';
+import { DEFAULT_ALIGNER_CONFIG, ScriptAligner } from '../aligner';
+import * as text from '../text';
 import { tokenize } from '../text';
 
 const SCRIPT = `Hey everyone, welcome back to the channel.
@@ -18,6 +19,35 @@ function speak(aligner: ScriptAligner, words: string[], prefix: string[] = []) {
   }
   return { results, hyp };
 }
+
+/** The private alignment pass, spied on to count its work. */
+type AlignProbe = { align(sims: readonly unknown[], from: number, to: number): unknown };
+
+/**
+ * Deterministic work counters for the performance tests (wall-clock budgets fail on a loaded CI
+ * runner): `comparisons` counts word-similarity computations (text.wordSimilarity, the edit-distance
+ * call the similarity cache exists to avoid) and `cells` counts alignment DP cells, tail words times
+ * script words searched, summed over every align() pass.
+ */
+function measureWork(run: () => void): { comparisons: number; cells: number } {
+  const similarity = jest.spyOn(text, 'wordSimilarity');
+  const align = jest.spyOn(ScriptAligner.prototype as unknown as AlignProbe, 'align');
+  try {
+    run();
+    const cells = align.mock.calls.reduce((sum, [sims, from, to]) => sum + sims.length * Math.max(0, to - from), 0);
+    return { comparisons: similarity.mock.calls.length, cells };
+  } finally {
+    similarity.mockRestore();
+    align.mockRestore();
+  }
+}
+
+/** Distinct normalized words in a text: each is compared at most once with each distinct script word. */
+const distinctWords = (words: readonly string[]) => new Set(tokenize(words.join(' ')).map((t) => t.norm)).size;
+
+const { tailWords: TAIL, backWindow, forwardWindow } = DEFAULT_ALIGNER_CONFIG;
+/** Script words the local search covers around the cursor. */
+const LOCAL_WINDOW = backWindow + 1 + forwardWindow;
 
 function scriptWords(from: number, to: number): string[] {
   return tokenize(SCRIPT)
@@ -187,17 +217,19 @@ describe('ScriptAligner', () => {
     const long = Array.from({ length: 60 }, () => SCRIPT).join('\n');
     const a = new ScriptAligner(long);
     const words = long.split(/\s+/).slice(0, 600);
-    const t0 = Date.now();
-    const hyp: string[] = [];
-    for (const w of words) {
-      hyp.push(w);
-      if (hyp.length > 30) hyp.shift();
-      a.update(hyp.join(' '));
-    }
-    const perUpdateMs = (Date.now() - t0) / words.length;
+    const work = measureWork(() => {
+      const hyp: string[] = [];
+      for (const w of words) {
+        hyp.push(w);
+        if (hyp.length > 30) hyp.shift();
+        a.update(hyp.join(' '));
+      }
+    });
     expect(a.wordCount).toBeGreaterThan(4000);
-    // Generous bound for CI machines; on-device budget is ~5 ms per update.
-    expect(perUpdateMs).toBeLessThan(10);
+    // Reading in order searches only the window around the cursor: never the rest of the script.
+    expect(work.cells).toBeLessThanOrEqual(words.length * TAIL * LOCAL_WINDOW);
+    // Each spoken word is compared with each distinct script word at most once (similarity cache).
+    expect(work.comparisons).toBeLessThanOrEqual(distinctWords(words) * distinctWords([long]));
     expect(a.cursor).toBeGreaterThan(550);
   });
 
@@ -222,40 +254,37 @@ describe('ScriptAligner', () => {
     const words = Array.from({ length: 10000 }, (_, i) => VOCAB[(i * 7919) % VOCAB.length]!);
     const script = words.join(' ');
 
-    // Best of a few fresh runs: one cold run on a busy CI runner can be slow for reasons that are not
-    // the aligner's (JIT warm-up, GC). A real regression (~240 ms) is slow on every run.
-    const bestOf = (runs: number, measure: () => number) => Math.min(...Array.from({ length: runs }, measure));
-
     it('bounds the cost of unrelated speech (far search)', () => {
       const unrelated = ['totally', 'unrelated', 'speech', 'about', 'weather', 'tomorrow', 'morning', 'coffee'];
-      const perUpdateMs = bestOf(3, () => {
-        const a = new ScriptAligner(script);
-        const hyp: string[] = [];
-        const t0 = performance.now();
+      const a = new ScriptAligner(script);
+      const hyp: string[] = [];
+      const work = measureWork(() => {
         for (let k = 0; k < 40; k++) {
           hyp.push(`${unrelated[k % unrelated.length]}${k}`);
           a.update(hyp.join(' '));
         }
-        expect(a.cursor).toBe(-1);
-        return (performance.now() - t0) / 40;
       });
-      // Before the vocabulary/similarity cache this was ~240 ms per update in Jest.
-      expect(perUpdateMs).toBeLessThan(40);
+      expect(a.cursor).toBe(-1);
+      // Speech that matches nowhere skips the far search: every update searches only the local window,
+      // never the 10,000-word script (a whole-script pass per update is ~75x this bound).
+      expect(work.cells).toBeLessThanOrEqual(40 * TAIL * LOCAL_WINDOW);
+      // Before the vocabulary/similarity cache every update re-compared its tail with the script
+      // (~240 ms per update in Jest); now each spoken word meets each distinct script word once.
+      expect(work.comparisons).toBeLessThanOrEqual(distinctWords(hyp) * VOCAB.length);
     });
 
     it('still finds a far skipped section quickly', () => {
       const far = words.slice(7000, 7008);
-      const ms = bestOf(3, () => {
-        const a = new ScriptAligner(script);
-        speak(a, words.slice(0, 5));
-        const t0 = performance.now();
-        speak(a, far, words.slice(0, 5));
-        const elapsed = performance.now() - t0;
-        // The vocabulary repeats every 1,500 words; the nearest copy ahead wins.
-        expect(a.cursor).toBe(7007 % 1500);
-        return elapsed;
-      });
-      expect(ms / far.length).toBeLessThan(40);
+      const a = new ScriptAligner(script);
+      speak(a, words.slice(0, 5));
+      const work = measureWork(() => speak(a, far, words.slice(0, 5)));
+      // The vocabulary repeats every 1,500 words; the nearest copy ahead wins.
+      expect(a.cursor).toBe(7007 % 1500);
+      // The far search reads the script only on the two updates that find the jump and confirm it;
+      // every other update searches the window around the cursor (and around the jump's origin).
+      expect(work.cells).toBeLessThanOrEqual(2 * TAIL * words.length + far.length * 2 * TAIL * LOCAL_WINDOW);
+      // The similarity cache: one comparison per spoken word and distinct script word, not per cell.
+      expect(work.comparisons).toBeLessThanOrEqual(distinctWords([...words.slice(0, 5), ...far]) * VOCAB.length);
     });
   });
 
