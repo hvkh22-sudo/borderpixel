@@ -96,7 +96,7 @@ Machine-translated UI languages (es, pt-BR, fr, de, ar) are not marketed until a
 Spares when a gate has not passed: #8, #12, #19, #24 (gate "—"), then #3, #14, #15, #21, #25 once their gates pass.
 
 ## Review prompt timing
-- The app asks on its own after a successful export: from the 3rd export, at most 3 asks per user,
+- The app asks on its own after a video is saved to Photos (shares do not count): from the 3rd such save, at most 3 asks per user,
   at least 120 days apart (`expo-store-review`). The OS decides whether the dialog actually shows;
   the OS dialog was not tested on a device — **verify before use**.
 - Do not add other in-app asks during these two weeks. Outside the app: one non-incentivized ask to

@@ -72,6 +72,18 @@ describe('noteExportForReview', () => {
     expect(mockStore.get(REVIEW_PROMPT_KEY)).toEqual({ exports: 4, asks: [20] });
   });
 
+  it('does not ask when the app leaves the foreground while the store is being checked', async () => {
+    mockStore.set(REVIEW_PROMPT_KEY, { exports: 2, asks: [] });
+    available.mockImplementationOnce(async () => {
+      mockAppState = 'background';
+      return true;
+    });
+    await noteExportForReview(10);
+    expect(request).not.toHaveBeenCalled();
+    expect(mockStore.get(REVIEW_PROMPT_KEY)).toEqual({ exports: 3, asks: [] });
+    expect(events).toEqual([]);
+  });
+
   it.each(['inactive', 'unknown'])('does not ask while the app is %s', async (state) => {
     mockStore.set(REVIEW_PROMPT_KEY, { exports: 2, asks: [] });
     mockAppState = state;

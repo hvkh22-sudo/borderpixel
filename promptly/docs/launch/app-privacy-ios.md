@@ -22,7 +22,7 @@ Dependencies added since this draft, and what they mean for the label:
 
 | Dependency / code | Leaves the device? | Label impact |
 |---|---|---|
-| `expo-store-review` (rating prompt after the 3rd export) | Apple's own rating dialog; nothing sent by us | none |
+| `expo-store-review` (rating prompt after the 3rd video saved to Photos) | Apple's own rating dialog; nothing sent by us | none |
 | `expo-document-picker` (import a .txt / .md script) | No: the file is read on the phone | none |
 | `@expo/app-integrity` (`src/services/integrity.ts`) | Only with AI requests (App Attest / Play Integrity tokens to the Worker) | none while AI is off; with AI on, it adds nothing beyond the existing User ID row |
 | `src/services/analyticsTransport.ts` (batching adapter) | Only when both `EXPO_PUBLIC_ANALYTICS_PROVIDER` and `EXPO_PUBLIC_ANALYTICS_URL` are set; neither is in any build profile | none today; §4 applies when a provider is chosen |

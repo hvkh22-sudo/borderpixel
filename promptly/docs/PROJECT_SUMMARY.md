@@ -107,7 +107,7 @@ and iPad are unverified.
   - paywall with plan-specific legal text, restore, and a subscription screen;
   - Voice Follow is free for 10 takes, then Pro; everything else is free (founder decision 2026-12-13).
   - one calm upgrade note after the first export (free users), a rare store rating prompt
-    (from the 3rd export), and an analytics transport that stays off until a provider is approved.
+    (from the 3rd video saved to Photos; shares do not count), and an analytics transport that stays off until a provider is approved.
 - **Languages:** English and Hebrew; Spanish, Brazilian Portuguese, French, German and Arabic as
   machine-translated drafts awaiting native review.
 - **First-run guidance**, help/FAQ, privacy screen, "Delete all my data", and a hidden diagnostics

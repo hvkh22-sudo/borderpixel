@@ -1,9 +1,10 @@
 /**
  * When to ask for a store rating. Asked only right after a verified export (a video saved to
- * Photos; a share sheet can be closed without sharing and still report success), and only while
- * the app is in the foreground (src/services/storeReview.ts), never before the third one, at most three times in total and at least 120 days apart. The OS
- * decides whether the dialog actually appears (iOS shows it at most three times a year), so this
- * only limits how often we ask; the result is never shown or tracked as a rating.
+ * Photos; a share sheet can be closed without sharing and still report success), never before the
+ * third verified export, only while the app is in the foreground (src/services/storeReview.ts),
+ * at most three times in total and at least 120 days apart. The OS decides whether the dialog
+ * actually appears (iOS shows it at most three times a year), so this only limits how often we
+ * ask; the result is never shown or tracked as a rating.
  */
 export const REVIEW_PROMPT_KEY = 'reviewPrompt.v1';
 export const REVIEW_MIN_EXPORTS = 3;

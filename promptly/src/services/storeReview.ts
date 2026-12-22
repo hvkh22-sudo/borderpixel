@@ -27,7 +27,9 @@ export async function noteExportForReview(now: number = Date.now()): Promise<voi
     if (
       shouldAskForReview(state, now) &&
       AppState.currentState === 'active' &&
-      (await StoreReview.isAvailableAsync())
+      (await StoreReview.isAvailableAsync()) &&
+      // Checked again: the app can leave the foreground while the store availability is read.
+      AppState.currentState === 'active'
     ) {
       // Count the ask before showing it, so a crash inside the dialog never makes us ask again soon.
       state = recordAsk(state, now);

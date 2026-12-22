@@ -12,7 +12,7 @@ the lawyer.
 |---|---|---|---|
 | Import a script from a .txt/.md file | Only the file the user picks; read on the device, a temporary copy is deleted | Yes ("stored on your device") | Optional sentence in "Data stored on your device" (below) |
 | Best take + private note per take | Stored on the device with the recording | Yes | Mention notes in the list of on-device data |
-| Store rating prompt (after the 3rd export, ≤ 3 times, ≥ 120 days apart) | The OS shows Apple's / Google's own dialog; the app never sees the rating | Yes, but not mentioned | Optional sentence (below) |
+| Store rating prompt (after the 3rd video saved to Photos, ≤ 3 times, ≥ 120 days apart) | The OS shows Apple's / Google's own dialog; the app never sees the rating | Yes, but not mentioned | Optional sentence (below) |
 | Bluetooth headphones hint before a Voice Follow take | Reads the current audio route on the device; nothing stored or sent; no Bluetooth permission | Yes | None needed |
 | Analytics transport (batching HTTP sender) | Same anonymous events as today, plus app version, platform and a random per-launch session id | Yes **while no provider is configured** (today: none) | When a provider is chosen, the "Usage statistics" section must name it (see §3) |
 | UI in Spanish, Brazilian Portuguese, French, German, Arabic | None | n/a | Question 4 below (translated legal pages) |
