@@ -8,6 +8,7 @@ import { t } from '../../localization/i18n';
 import { contentDirectionStyle } from '../../localization/layoutDirection';
 import { getRepositories } from '../../services/db';
 import { logDiagnostic } from '../../services/diagnosticsLog';
+import { useSession } from '../../state/session';
 import { TAKE_NOTE_MAX, normalizeTakeNote } from '../../storage/repositories';
 import { useTheme } from '../../theme/ThemeProvider';
 import { MAX_FONT_SCALE, radius, spacing } from '../../theme/tokens';
@@ -72,6 +73,9 @@ export function TakeReview({ id, isBest, note, onChanged, onNoteFailedChange, no
       try {
         await (await getRepositories()).recordings.setNote(idRef.current, value);
         failing.current = false;
+        // The Takes list shows the new note even when it loaded while this save was still running
+        // (the save on leaving the screen).
+        useSession.getState().takesChanged();
         if (mounted.current) setFailed(false);
         return true;
       } catch (e) {

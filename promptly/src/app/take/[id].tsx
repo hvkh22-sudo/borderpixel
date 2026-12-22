@@ -1,8 +1,8 @@
 import { useEvent } from "expo";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { usePreventRemove } from "expo-router/react-navigation";
 import { useVideoPlayer, VideoView } from "expo-video";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, StyleSheet, View } from "react-native";
 
 import { DelayedLoading } from "../../components/DelayedLoading";
@@ -98,6 +98,16 @@ export default function Take() {
       },
     ]);
   });
+  // Leaving the screen (Back, or a screen pushed over it): save the note now instead of waiting for
+  // the debounce or the unmount, so the Takes list it returns to reloads with it (takesChanged).
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        void noteGuard.current?.saveNow();
+      },
+      [],
+    ),
+  );
   // One captions editor / export screen per tap (two stacked caption editors could save over each other).
   const once = useSingleFlight();
   const { data, error, reload } = useFocusData(async () => {

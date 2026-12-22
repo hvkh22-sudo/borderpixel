@@ -20,6 +20,13 @@ interface SessionStore {
   scriptsVersion: number;
   scriptsChanged(): void;
   /**
+   * Bumped when a take's note was stored. The Takes list includes it in its load deps, so a list
+   * that loaded while the note saved on leaving the Take screen was still on its way to storage
+   * reloads once it lands (Back focuses the list before that save completes).
+   */
+  takesVersion: number;
+  takesChanged(): void;
+  /**
    * Set by Settings > Privacy > Delete all right before it returns to Home. Expo Router asks every
    * route that dismissTo removes, so an editor lower in the stack with unsaved changes (captions,
    * script, take note) would otherwise hold the way back and offer to save into a row that was just
@@ -37,6 +44,8 @@ export const useSession = create<SessionStore>((set) => ({
   dismissRecovered: () => set({ recoveredTakeIds: [] }),
   scriptsVersion: 0,
   scriptsChanged: () => set((st) => ({ scriptsVersion: st.scriptsVersion + 1 })),
+  takesVersion: 0,
+  takesChanged: () => set((st) => ({ takesVersion: st.takesVersion + 1 })),
   dataWiped: false,
   markDataWiped: () => set({ dataWiped: true }),
   clearDataWiped: () => set({ dataWiped: false }),

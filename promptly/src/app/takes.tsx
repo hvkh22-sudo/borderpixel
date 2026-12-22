@@ -21,6 +21,7 @@ import { bidiIsolate, contentTextStyle, flipInRtl } from '../localization/layout
 import { getRepositories } from '../services/db';
 import { deleteRecordingFile, fileSizeAt, recordingFile } from '../services/files';
 import { logDiagnostic } from '../services/diagnosticsLog';
+import { useSession } from '../state/session';
 import type { RecordingSummary } from '../storage/repositories';
 import { useTheme } from '../theme/ThemeProvider';
 import { radius, readable, spacing } from '../theme/tokens';
@@ -161,6 +162,8 @@ export default function Takes() {
   const { scriptId } = useLocalSearchParams<{ scriptId?: string }>();
   const filter = typeof scriptId === 'string' && scriptId ? scriptId : undefined;
   const [manage, setManage] = useState(false);
+  // A note stored after this list loaded (the save on leaving the Take screen) reloads it.
+  const takesVersion = useSession((st) => st.takesVersion);
   const { data, error, reload } = useFocusData(async () => {
     try {
       return await (await getRepositories()).recordings.listSummaries(filter ? { scriptId: filter } : {});
@@ -168,7 +171,7 @@ export default function Takes() {
       logDiagnostic('storage', 'takes_load_failed', e);
       throw e;
     }
-  }, [filter]);
+  }, [filter, takesVersion]);
   // File sizes are read only in the storage view (one file-system call per take).
   const sizes = useMemo(() => {
     if (!manage || !data) return null;
