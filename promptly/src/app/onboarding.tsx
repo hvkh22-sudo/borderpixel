@@ -40,7 +40,10 @@ export default function Onboarding() {
   const finish = () => {
     useSettings.getState().set({ onboardingDone: true });
     track({ name: 'onboarding_completed' });
-    router.replace('/');
+    // Return to the Home already under a promptly://onboarding link (warm, or cold start via
+    // initialRouteName 'index') instead of replacing this screen with a second Home. On a normal
+    // first run Home's Redirect replaced itself, so there is no Home and dismissTo replaces this screen.
+    router.dismissTo('/');
   };
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: colors.background }]}>
