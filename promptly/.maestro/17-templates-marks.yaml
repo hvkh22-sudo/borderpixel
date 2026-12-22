@@ -50,8 +50,11 @@ tags:
     id: editor-pause
 - hideKeyboard:
     optional: true
+# Scoped to the body: unscoped, the pause button's own label "Insert a pause mark (//)" matches too.
+# (?s): the template body has line breaks.
 - assertVisible:
-    text: ".*//.*"
+    id: editor-body
+    text: "(?s).*//.*"
 - takeScreenshot: screenshots/17-3-pause-mark
 # Autosave runs 0.6 s after the last change.
 - extendedWaitUntil:

@@ -1,9 +1,10 @@
 # Safe-zone guide side check: turn the guide on and open the camera, then take a screenshot. Run with
 # the system in Hebrew (hebrew-android.sh) and in English, so the two screenshots can be compared:
 # the wide band (the other apps' button column) must be on the physical RIGHT in both
-# (code review 2026-12-09 #2). Needs a camera, so Android only; gating since B45 (it must reach the camera
-# with the guide on; the side itself is judged from the screenshots); leaves the setting on
-# only for this run's app data.
+# (code review 2026-12-09 #2). Needs a camera, so Android only; gating since B45: it must see the
+# Setup switch checked (prepare-safe-zone) and then reach the camera; the side itself is judged from
+# the screenshots. The setting is saved with the app data, so a run can start with it already on
+# (the he run before the en one): the switch is tapped only when it is off. Leaves the setting on.
 appId: app.promptly.placeholder
 tags:
   - camera
@@ -21,8 +22,17 @@ tags:
     direction: DOWN
     centerElement: true
     timeout: 40000
-- tapOn:
+- runFlow:
+    when:
+      notVisible:
+        id: prepare-safe-zone
+        checked: true
+    commands:
+      - tapOn:
+          id: prepare-safe-zone
+- assertVisible:
     id: prepare-safe-zone
+    checked: true
 - scrollUntilVisible:
     element:
       id: prepare-start

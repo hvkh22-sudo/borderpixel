@@ -1,7 +1,9 @@
 # B51 (2 of 2): save to Photos/Gallery without any media-library permission (Android 13+). The test
 # APK declares no READ_MEDIA_* permission (app.json blockedPermissions) and the host script revokes
-# whatever media permission it can before this flow (see android-e2e-extra.sh). Saving a take must
-# end with a status message on the export screen (saved, or the permission message): never a crash.
+# whatever media permission it can before this flow (see android-e2e-extra.sh). On API 30+ a save
+# to MediaStore needs no permission, so saving a take must end with "Saved to your Photos" (en
+# export.saved) on the export screen: "Export failed…" or the permission message fails it, as does a crash.
+# The extra-checks emulator keeps its English system language.
 # Camera flow: records its own ~8 s take with the emulator's virtual camera.
 # Gating since N1 (2026-12-18). Run by .github/scripts/android-e2e-extra.sh (Android emulator only).
 appId: app.promptly.placeholder
@@ -38,6 +40,10 @@ appId: app.promptly.placeholder
       id: export-status
     timeout: 60000
 - takeScreenshot: screenshots/extra-b51-media-5-status
+# The save went through (not only some status message).
+- assertVisible:
+    id: export-status
+    text: "Saved to your Photos"
 # Still on the export screen and responsive.
 - assertVisible:
     id: export-save-photos

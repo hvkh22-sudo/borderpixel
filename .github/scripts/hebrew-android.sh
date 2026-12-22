@@ -2,7 +2,7 @@
 # Runs the Hebrew / RTL flow (07) on the emulator with the system language set to Hebrew, then copies
 # its screenshots under e2e/ so print-failure-shots.sh prints them. Always exits 0.
 # B45: flow 07, the Hebrew core flows 01, 06 (since 2026-12-15), 10 and 15, and the safe-zone flow 19
-# (he and en) are gating: their results go to e2e/gates/<name> (0 = pass) and android-e2e.sh folds
+# (he and en: safe-zone switch checked, camera reached) are gating: their results go to e2e/gates/<name> (0 = pass) and android-e2e.sh folds
 # them into the job's exit. Evidence and run IDs: docs/plans/2026-12-13-e2e-gating-tally.md.
 gate() { mkdir -p e2e/gates && echo "$2" > "e2e/gates/$1"; }
 echo "--- Hebrew / RTL (07)"
@@ -53,8 +53,9 @@ for f in 01-first-run 06-paywall 10-ai-hidden 15-settings-persist; do
   [ "$KIND" = gating ] && gate "hebrew-$f" "$RC"
 done
 # Safe-zone side (flow 19): the wide band must be on the physical right in Hebrew too. Screenshot only;
-# compared with the English one taken after the switch back. Gating (B45): the flow must reach the
-# camera with the guide on in both languages; the side itself is judged from the screenshots. With --test-output-dir,
+# compared with the English one taken after the switch back. Gating (B45): in both languages the flow
+# must see the Setup safe-zone switch checked (prepare-safe-zone) and then reach the camera; the side
+# itself is judged from the screenshots. With --test-output-dir,
 # Maestro writes the screenshot under that folder (…/takeScreenshot/screenshots/), so both are searched.
 if maestro test -e LANG_TAG=he .maestro/19-safe-zone.yaml --test-output-dir e2e/out-he-sz; then echo "safe-zone (he) on Android: screenshot taken"; gate safe-zone-he 0
 else echo "safe-zone (he) on Android: FAIL (gating)"; adb exec-out screencap -p > e2e/he/screenshot-he-19-failure.png; gate safe-zone-he 1
