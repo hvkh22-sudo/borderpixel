@@ -318,6 +318,50 @@ describe('scrollModel', () => {
       });
     });
 
+    // Bug hunt 2026-12-22: the between-characters fallback only kept combining marks and surrogate
+    // pairs whole, so a long unspaced line could be cut before Thai/Lao SARA AM, around a ZWJ, inside a
+    // flag or before a skin-tone modifier; each chunk is its own <Text>, so the halves never shape together.
+    describe('graphemes at the between-characters cut', () => {
+      const EXTEND_START = /^[\p{M}\u200D\uFE00-\uFE0F\u0E33\u0EB3\uDC00-\uDFFF\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}]/u;
+      const RI = /^[\u{1F1E6}-\u{1F1FF}]$/u;
+      const graphemeSafe = (script: string) => {
+        const chunks = contiguous(script);
+        expect(chunks.length).toBeGreaterThan(1);
+        expect(chunks.map((c) => c.text).join('')).toBe(script);
+        for (let i = 1; i < chunks.length; i++) expect(chunks[i]!.start).toBe(chunks[i - 1]!.end);
+        for (const c of chunks.slice(1)) expect(c.text).not.toMatch(EXTEND_START);
+        for (const c of chunks.slice(0, -1)) expect(c.text.endsWith('\u200D')).toBe(false);
+        // Regional indicators pair up from the start of a run: a cut must leave an even count before it.
+        for (const c of chunks.slice(0, -1)) {
+          const before = Array.from(script.slice(0, c.end));
+          let n = 0;
+          while (n < before.length && RI.test(before[before.length - 1 - n]!)) n++;
+          if (RI.test(String.fromCodePoint(script.codePointAt(c.end)!))) expect(n % 2).toBe(0);
+        }
+        return chunks;
+      };
+      // Every prefix length puts the hard cut at each position inside the repeated unit.
+      const shifted = (unit: string, count: number) =>
+        Array.from({ length: unit.length + 1 }, (_, p) => 'a'.repeat(p) + unit.repeat(count));
+
+      it('never cuts before Thai or Lao SARA AM', () => {
+        for (const line of [...shifted('กำ', 700), ...shifted('ກຳ', 700)]) graphemeSafe(line);
+      });
+
+      it('never splits a flag in a long run of flags', () => {
+        for (const line of shifted('🇯🇵🇺🇸', 300)) graphemeSafe(line);
+      });
+
+      it('never cuts around the ZWJ of an emoji sequence', () => {
+        for (const line of [...shifted('👨‍👩‍👧‍👦', 120), ...shifted('👩‍💻', 300)]) graphemeSafe(line);
+      });
+
+      it('never cuts before a skin-tone modifier, variation selector or tag', () => {
+        const england = '🏴\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}';
+        for (const line of [...shifted('👋🏽', 400), ...shifted('❤️', 700), ...shifted(england, 120)]) graphemeSafe(line);
+      });
+    });
+
     it('maps characters to lines across soft chunks like the single-text index', () => {
       const para = sentences(60);
       const chunks = splitRenderChunks(para);

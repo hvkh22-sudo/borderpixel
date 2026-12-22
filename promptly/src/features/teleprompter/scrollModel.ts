@@ -87,9 +87,35 @@ const RENDER_CHUNK_MIN_CHARS = RENDER_CHUNK_MAX_CHARS / 2;
 /** Sentence end followed by space, or a full-width terminator (Chinese/Japanese use no spaces). */
 const SENTENCE_BREAK_RE = /[.!?…]["'”’»)\]]*\s+|[。！？]["'”’」』）]*\s*/gu;
 const SPACE_BREAK_RE = /\s+/gu;
-/** A combining mark (niqqud, harakat, accents) or the second half of a surrogate pair. */
-const CONTINUATION_RE = /[\p{M}\uDC00-\uDFFF]/u;
 const LOW_SURROGATE_RE = /[\uDC00-\uDFFF]/;
+/**
+ * Code points that never start a grapheme: the same set as GRAPHEME_EXTEND in captions.ts (marks,
+ * variation selectors, ZWJ, Thai and Lao SARA AM, emoji skin-tone modifiers and tag characters).
+ */
+const GRAPHEME_EXTEND_RE = /[\p{M}\u200D\uFE00-\uFE0F\u0E33\u0EB3\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}]/u;
+const isRegionalIndicatorAt = (s: string, i: number) => {
+  const cp = s.codePointAt(i);
+  return cp !== undefined && cp >= 0x1f1e6 && cp <= 0x1f1ff;
+};
+
+/**
+ * Whether `line` may be cut before UTF-16 index `at` without splitting a grapheme: the rules of
+ * isGraphemeBoundary in captions.ts on code units. Not inside a surrogate pair, not before an
+ * extending code point, not after a ZWJ, and not between the two regional indicators of a flag.
+ * Flags pair up from `from`, which must itself be a boundary (the chunk start), so the run is
+ * counted back only that far.
+ */
+function isGraphemeBoundaryAt(line: string, at: number, from: number): boolean {
+  if (at <= 0 || at >= line.length) return true;
+  if (LOW_SURROGATE_RE.test(line[at]!) || line[at - 1] === '\u200D') return false;
+  if (GRAPHEME_EXTEND_RE.test(String.fromCodePoint(line.codePointAt(at)!))) return false;
+  if (isRegionalIndicatorAt(line, at)) {
+    let before = 0;
+    for (let i = at - 2; i >= from && isRegionalIndicatorAt(line, i); i -= 2) before++;
+    if (before % 2 === 1) return false;
+  }
+  return true;
+}
 /** How far past the limit a chunk may run to end after a run of combining marks. */
 const RENDER_CHUNK_OVERRUN_CHARS = RENDER_CHUNK_MIN_CHARS;
 /** Characters reading marks are made of (`*emphasis*`, `//` pause). */
@@ -98,8 +124,8 @@ const MARK_CHAR_RE = /[*/]/;
 /**
  * Splits one hard line into contiguous pieces of at most RENDER_CHUNK_MAX_CHARS. A piece ends
  * after a sentence end (and its spaces) when one is in reach, else after a space, else between
- * two characters. Never inside an `*emphasis*` mark (marks are styled per chunk) and never
- * between a letter and its combining mark or inside a surrogate pair. A chunk may run up to
+ * two characters. Never inside an `*emphasis*` mark (marks are styled per chunk) and never inside
+ * a grapheme (a letter and its marks, a surrogate pair, an emoji sequence, a flag). A chunk may run up to
  * RENDER_CHUNK_OVERRUN_CHARS past the limit to end after a long run of combining marks.
  */
 function splitLongLine(line: string, base: number, out: ScriptChunk[]): void {
@@ -137,21 +163,21 @@ function splitLongLine(line: string, base: number, out: ScriptChunk[]): void {
       // start and step back again from there (each round moves left, so this ends).
       let c = cut;
       for (;;) {
-        while (c > lo && (CONTINUATION_RE.test(line[c]!) || MARK_CHAR_RE.test(line[c]!) || MARK_CHAR_RE.test(line[c - 1]!))) c--;
+        while (c > lo && (!isGraphemeBoundaryAt(line, c, pos) || MARK_CHAR_RE.test(line[c]!) || MARK_CHAR_RE.test(line[c - 1]!))) c--;
         const inner = c > lo ? emphasis.find(([s, e]) => c > s && c < e) : undefined;
         if (!inner) break;
         c = inner[0];
       }
       if (c > lo) cut = c;
-      else if (CONTINUATION_RE.test(line[cut]!)) {
+      else if (!isGraphemeBoundaryAt(line, cut, pos)) {
         // A run of combining marks covers the whole back half: walking back further would end the
         // chunk right after its first letter and leave one-mark chunks after it. End the chunk after
         // the run instead (up to RENDER_CHUNK_OVERRUN_CHARS over the limit); a longer run (no real
         // letter has that many marks) is cut inside, keeping surrogate pairs whole.
         const limit = Math.min(line.length, cut + RENDER_CHUNK_OVERRUN_CHARS);
         let f = cut + 1;
-        while (f < limit && CONTINUATION_RE.test(line[f]!)) f++;
-        if (f === line.length || !CONTINUATION_RE.test(line[f]!)) cut = f;
+        while (f < limit && !isGraphemeBoundaryAt(line, f, pos)) f++;
+        if (f === line.length || isGraphemeBoundaryAt(line, f, pos)) cut = f;
         else while (cut < line.length && LOW_SURROGATE_RE.test(line[cut]!)) cut++;
       }
     }
