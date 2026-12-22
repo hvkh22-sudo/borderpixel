@@ -374,6 +374,33 @@ describe('useBootstrap', () => {
       expect(useSpeakingRate.getState().history.samples).toEqual([...old, next]);
     });
 
+    // Delete all clears storage, then resets the store: a read that started before it must not write
+    // the wiped history back.
+    it('does not write the old history back when Delete all runs while it is being read', async () => {
+      const repos = await launchWithFailedOpen();
+      let release!: () => void;
+      const gate = new Promise<void>((r) => (release = r));
+      const realGet = repos.kv.get.bind(repos.kv);
+      const get = jest.spyOn(repos.kv, 'get').mockImplementationOnce(async (k, f) => {
+        const v = await realGet(k, f);
+        await gate;
+        return v;
+      });
+      let recorded!: Promise<void>;
+      await act(async () => {
+        recorded = useSpeakingRate.getState().record(next);
+      });
+      await repos.kv.set(SPEAKING_RATE_KEY, null); // Delete all clears storage...
+      useSpeakingRate.getState().reset(); // ...then resets the store
+      release();
+      await act(async () => {
+        await recorded;
+      });
+      get.mockRestore();
+      expect(await repos.kv.get(SPEAKING_RATE_KEY, null)).toBeNull();
+      expect(useSpeakingRate.getState().history.samples).toEqual([]);
+    });
+
     it('writes nothing while the saved history cannot be read', async () => {
       const repos = await launchWithFailedOpen();
       const get = jest.spyOn(repos.kv, 'get').mockRejectedValueOnce(new Error('disk I/O error'));

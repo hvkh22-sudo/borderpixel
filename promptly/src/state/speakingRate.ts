@@ -35,16 +35,22 @@ interface SpeakingRateStore {
   reset(): void;
 }
 
+/** Bumped by reset (Delete all): a record that started before it writes nothing afterwards. */
+let resets = 0;
+
 export const useSpeakingRate = create<SpeakingRateStore>((set, get) => ({
   history: EMPTY_RATE_HISTORY,
   hydrated: false,
   hydrate: (raw) => set({ history: parseRateHistory(raw), hydrated: true }),
   record: async (sample) => {
     set({ history: addSample(get().history, sample) });
+    const generation = resets;
     try {
       const { kv } = await getRepositories();
       if (!get().hydrated) {
         const raw = await kv.get<unknown>(SPEAKING_RATE_KEY, null);
+        // Delete all ran during the read: what was read is gone, and so is this take's sample.
+        if (resets !== generation) return;
         if (!get().hydrated) {
           // Nothing is written before hydration, so every sample in memory is new to storage.
           const merged = get().history.samples.reduce(addSample, parseRateHistory(raw));
@@ -58,7 +64,10 @@ export const useSpeakingRate = create<SpeakingRateStore>((set, get) => ({
     }
   },
   // Not hydrated: the next record reads storage again (empty after Delete all).
-  reset: () => set({ history: EMPTY_RATE_HISTORY, hydrated: false }),
+  reset: () => {
+    resets++;
+    set({ history: EMPTY_RATE_HISTORY, hydrated: false });
+  },
 }));
 
 /** Personal pace in WPM, or null until enough takes were measured. */
