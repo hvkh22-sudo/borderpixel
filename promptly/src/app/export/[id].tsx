@@ -369,7 +369,8 @@ export default function ExportScreen() {
           <ListRow
             testID="export-burn-in"
             title={t("export.withCaptions")}
-            toggle={{ value: burnIn, onChange: setBurnIn }}
+            // The render and the export_completed flag use the choice made at the start.
+            toggle={{ value: burnIn, onChange: setBurnIn, disabled: busy }}
           />
         ) : (
           <Text variant="caption" muted>

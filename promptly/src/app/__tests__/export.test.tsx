@@ -346,6 +346,36 @@ describe('Export', () => {
   });
 });
 
+// Bug hunt: the render uses the burn-in choice made when the export started, so flipping the
+// switch mid-render changed nothing (and the export_completed captions flag disagreed with it).
+describe('Export: the "With captions" switch during a render', () => {
+  it('is locked while the burn-in runs and unlocked once the export is done', async () => {
+    jest.mocked(require('expo-sharing').shareAsync).mockResolvedValue(undefined);
+    const Export = require('../export/[id]').default;
+    await renderScreen(<Export />);
+    expect((await screen.findByTestId('export-burn-in')).props.disabled).toBeFalsy();
+    await fireEvent.press(await screen.findByTestId('export-share-video'));
+    await screen.findByTestId('export-progress');
+    const locked = screen.getByTestId('export-burn-in');
+    expect(locked.props.disabled).toBe(true);
+    expect(locked.props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
+    await act(async () => mockJob.resolve!('file:///cache/exports/captioned.mp4'));
+    await waitFor(() => expect(require('expo-sharing').shareAsync).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByTestId('export-burn-in').props.disabled).toBeFalsy());
+  });
+
+  it('a ListRow switch without disabled stays usable', async () => {
+    const { ListRow } = require('../../components/ListRow');
+    const onChange = jest.fn();
+    await renderScreen(<ListRow testID="row" title="Row" toggle={{ value: false, onChange }} />);
+    const row = await screen.findByTestId('row');
+    expect(row.props.disabled).toBeFalsy();
+    expect(row.props.accessibilityState?.disabled).toBeFalsy();
+    fireEvent(row, 'valueChange', true);
+    expect(onChange).toHaveBeenCalledWith(true);
+  });
+});
+
 // Bug hunt: where captions cannot be made (Android below 13, no on-device recognizer, missing
 // native module, captions off), the take screen offers no Add captions, so Export must not point there.
 describe('Export: a device that cannot make captions', () => {

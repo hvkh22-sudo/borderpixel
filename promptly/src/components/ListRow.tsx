@@ -14,7 +14,8 @@ interface Props {
   icon?: keyof typeof Ionicons.glyphMap;
   value?: string;
   onPress?: () => void;
-  toggle?: { value: boolean; onChange: (v: boolean) => void };
+  /** `disabled` locks the switch (e.g. while a choice is in use) and exposes the disabled state. */
+  toggle?: { value: boolean; onChange: (v: boolean) => void; disabled?: boolean };
   /** Single-choice rows (e.g. speech language): shows a checkmark and exposes the selected state. */
   selected?: boolean;
   /** Disclosure rows (e.g. a license text): chevron points down when open, exposes the expanded state. */
@@ -55,6 +56,8 @@ export function ListRow({ title, subtitle, icon, value, onPress, toggle, selecte
           testID={testID}
           value={toggle.value}
           onValueChange={toggle.onChange}
+          disabled={toggle.disabled}
+          accessibilityState={toggle.disabled ? { disabled: true } : undefined}
           trackColor={{ true: colors.primary }}
           // Android otherwise paints the thumb with the platform accent (teal), off-palette.
           thumbColor={Platform.OS === 'android' ? '#FFFFFF' : undefined}
