@@ -1,6 +1,7 @@
 /**
- * When to ask for a store rating. Asked only right after a successful export (a good moment),
- * never before the third one, at most three times in total and at least 120 days apart. The OS
+ * When to ask for a store rating. Asked only right after a verified export (a video saved to
+ * Photos; a share sheet can be closed without sharing and still report success), and only while
+ * the app is in the foreground (src/services/storeReview.ts), never before the third one, at most three times in total and at least 120 days apart. The OS
  * decides whether the dialog actually appears (iOS shows it at most three times a year), so this
  * only limits how often we ask; the result is never shown or tracked as a rating.
  */
@@ -10,7 +11,7 @@ export const REVIEW_MAX_ASKS = 3;
 export const REVIEW_MIN_GAP_MS = 120 * 24 * 60 * 60 * 1000;
 
 export interface ReviewPromptState {
-  /** Successful exports counted since this feature shipped. */
+  /** Verified exports (saves to Photos) counted since this feature shipped. */
   exports: number;
   /** Epoch ms of each time we asked the OS to show the dialog. */
   asks: number[];

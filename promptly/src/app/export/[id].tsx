@@ -220,9 +220,11 @@ export default function ExportScreen() {
   /**
    * Every successful export: the first-run milestone, and once ever the upgrade note. An export that
    * finishes after the sheet closed still counts, but its note is kept pending for the next export
-   * made with the sheet open (if the user still has no Pro then).
+   * made with the sheet open (if the user still has no Pro then). Only a verified export (the
+   * video is in Photos) counts toward the store rating ask: expo-sharing resolves shareAsync even
+   * when the share sheet is closed without sharing, so a share might not be an export at all.
    */
-  const exported = () => {
+  const exported = (verified: boolean) => {
     const before = useFirstRun.getState().flags;
     const isPro = useAccess.getState().access.isPro;
     useFirstRun.getState().complete("firstExport");
@@ -239,7 +241,7 @@ export default function ExportScreen() {
         .dismiss("upgradeMomentSeen", "upgrade_moment_shown");
       return; // one ask per moment: no rating prompt on top of the upgrade note
     }
-    void noteExportForReview();
+    if (verified) void noteExportForReview();
   };
 
   const run = async (action: "photos" | "share") => {
@@ -307,7 +309,7 @@ export default function ExportScreen() {
         kind: "video",
         destination: action === "photos" ? "photos" : "share",
       });
-      exported();
+      exported(action === "photos");
     } catch (e) {
       if (cancelledRef.current || isCancelledError(e)) {
         setStatus({ kind: "idle" });
@@ -352,7 +354,7 @@ export default function ExportScreen() {
       // keep the original .srt file. Android uses the MIME type as the intent type.
       await Sharing.shareAsync(f.uri, { mimeType: "application/x-subrip" });
       track({ name: "export_completed", captions: true, kind: "srt", destination: "share" });
-      exported();
+      exported(false);
     } catch (e) {
       logDiagnostic("export", "srt", e);
       setStatus({ kind: "error", message: t("export.failed") });

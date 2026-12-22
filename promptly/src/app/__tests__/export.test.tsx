@@ -566,8 +566,10 @@ describe('Export: upgrade moment after the first export', () => {
       await waitFor(() => expect(useFirstRun.getState().flags.firstExport).toBe(true));
       expect(useFirstRun.getState().flags.upgradeMomentSeen).toBe(false);
       expect(events.map((e) => e.step)).not.toContain('upgrade_moment_shown');
-      // The export happened: it still counts toward the rating prompt.
-      await waitFor(async () => expect(await reviewExports()).toBe(1));
+      // A share is not a verified export (the sheet may have been closed without sharing): it does
+      // not count toward the rating prompt.
+      await act(() => new Promise((r) => setTimeout(r, 20)));
+      expect(await reviewExports()).toBe(0);
     });
 
     it('still shows the note when the Photos save lands while the sheet is open', async () => {
@@ -762,6 +764,59 @@ describe('Export: funnel events', () => {
       { name: 'export_completed', captions: true, kind: 'srt', destination: 'share' },
     ]);
     expect(named('permission_result')).toEqual([]);
+  });
+});
+
+// Bug hunt (review-prompt-verified-exports): expo-sharing resolves shareAsync even when the user
+// closes the share sheet without sharing, so only a save to Photos (Asset.create succeeded) is a
+// verified export that counts toward the store rating ask.
+describe('Export: store review prompt counts only verified exports', () => {
+  const { useFirstRun } = require('../../state/firstRun');
+  const { INITIAL_FIRST_RUN } = require('../../features/onboarding/firstRun');
+  const { REVIEW_PROMPT_KEY } = require('../../features/monetization/reviewPrompt');
+  const { setAnalyticsEnabled, setAnalyticsSink } = require('../../services/analytics');
+  let events: { name: string }[] = [];
+  const reviewState = () => mockRepos.kv.get<unknown>(REVIEW_PROMPT_KEY, null);
+
+  beforeEach(() => {
+    // The first export and its upgrade note are behind us: nothing else takes the moment.
+    useFirstRun.getState().hydrate({ ...INITIAL_FIRST_RUN, firstExport: true, upgradeMomentSeen: true });
+    events = [];
+    setAnalyticsSink((e: { name: string }) => events.push(e));
+    setAnalyticsEnabled(true);
+  });
+  afterEach(() => setAnalyticsEnabled(false));
+
+  it('a resolved video share leaves the review prompt state unchanged', async () => {
+    jest.mocked(require('expo-sharing').shareAsync).mockResolvedValue(undefined);
+    await mockRepos.recordings.saveCaptions(mockParams.id!, [] as never, 'clean');
+    const Export = require('../export/[id]').default;
+    await renderScreen(<Export />);
+    await fireEvent.press(await screen.findByTestId('export-share-video'));
+    await waitFor(() => expect(events.filter((e) => e.name === 'export_completed')).toHaveLength(1));
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+    expect(await reviewState()).toBeNull();
+  });
+
+  it('a resolved SRT share leaves the review prompt state unchanged', async () => {
+    jest.mocked(require('expo-sharing').shareAsync).mockResolvedValue(undefined);
+    const Export = require('../export/[id]').default;
+    await renderScreen(<Export />);
+    await fireEvent.press(await screen.findByTestId('export-share-srt'));
+    await waitFor(() => expect(events.filter((e) => e.name === 'export_completed')).toHaveLength(1));
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+    expect(await reviewState()).toBeNull();
+  });
+
+  it('a save to Photos counts toward the review prompt', async () => {
+    const ml = require('expo-media-library');
+    ml.requestPermissionsAsync.mockResolvedValue({ granted: true });
+    ml.Asset.create.mockResolvedValue({});
+    await mockRepos.recordings.saveCaptions(mockParams.id!, [] as never, 'clean');
+    const Export = require('../export/[id]').default;
+    await renderScreen(<Export />);
+    await fireEvent.press(await screen.findByTestId('export-save-photos'));
+    await waitFor(async () => expect(await reviewState()).toEqual({ exports: 1, asks: [] }));
   });
 });
 
