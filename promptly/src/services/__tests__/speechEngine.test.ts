@@ -266,13 +266,40 @@ describe('ensureSpeechPermission funnel event', () => {
     expect(results()).toEqual([{ name: 'permission_result', permission: 'speech', granted }]);
   });
 
-  it('reports nothing when no prompt is shown (already granted, or denied for good)', async () => {
+  it('reports nothing and does not ask when access is already granted', async () => {
     mod.requestPermissionsAsync = jest.fn();
     mod.getPermissionsAsync = jest.fn(async () => ({ granted: true, canAskAgain: true }));
-    await ensureSpeechPermission();
-    mod.getPermissionsAsync = jest.fn(async () => ({ granted: false, canAskAgain: false }));
-    await ensureSpeechPermission();
+    await expect(ensureSpeechPermission()).resolves.toBe(true);
     expect(mod.requestPermissionsAsync).not.toHaveBeenCalled();
+    expect(results()).toEqual([]);
+  });
+
+  /*
+   * Android caches "blocked" and only a request refreshes it: getPermissionsAsync keeps saying
+   * canAskAgain: false after the user picks "Ask every time" in Settings, or after an auto-reset.
+   * So a refused permission is always requested; a truly blocked one answers denied without UI.
+   */
+  it('still asks when the cached state says it cannot ask again, and is granted after a stale block', async () => {
+    mod.getPermissionsAsync = jest.fn(async () => ({ granted: false, canAskAgain: false }));
+    mod.requestPermissionsAsync = jest.fn(async () => ({ granted: true, canAskAgain: true }));
+    await expect(ensureSpeechPermission()).resolves.toBe(true);
+    expect(mod.requestPermissionsAsync).toHaveBeenCalledTimes(1);
+    // The answer differs from the cached block, so a prompt was shown: it is reported.
+    expect(results()).toEqual([{ name: 'permission_result', permission: 'speech', granted: true }]);
+  });
+
+  it('reports a prompt answered with a refusal after a stale block (the cache said it could not ask)', async () => {
+    mod.getPermissionsAsync = jest.fn(async () => ({ granted: false, canAskAgain: false }));
+    mod.requestPermissionsAsync = jest.fn(async () => ({ granted: false, canAskAgain: true }));
+    await expect(ensureSpeechPermission()).resolves.toBe(false);
+    expect(results()).toEqual([{ name: 'permission_result', permission: 'speech', granted: false }]);
+  });
+
+  it('reports nothing when a truly blocked permission answers denied without a prompt', async () => {
+    mod.getPermissionsAsync = jest.fn(async () => ({ granted: false, canAskAgain: false }));
+    mod.requestPermissionsAsync = jest.fn(async () => ({ granted: false, canAskAgain: false }));
+    await expect(ensureSpeechPermission()).resolves.toBe(false);
+    expect(mod.requestPermissionsAsync).toHaveBeenCalledTimes(1);
     expect(results()).toEqual([]);
   });
 });

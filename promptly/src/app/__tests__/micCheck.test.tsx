@@ -15,6 +15,12 @@ const mockAudio = {
   granted: true,
   /** False once the user denied the mic for good (the OS no longer shows the prompt). */
   canAskAgain: true,
+  /**
+   * What a request answers when it differs from the cached read: Android caches "blocked" and only a
+   * request refreshes it, so getRecordingPermissionsAsync can report a stale block.
+   */
+  requestAnswer: null as { granted: boolean; canAskAgain: boolean } | null,
+  requests: 0,
   metering: [] as number[],
   input: { name: 'iPhone Microphone', type: 'MicrophoneBuiltIn', uid: 'built-in' },
   /** When set, prepareToRecordAsync waits for it. */
@@ -69,7 +75,10 @@ jest.mock('expo-audio', () => {
   return {
     RecordingPresets: { LOW_QUALITY: {} },
     useAudioRecorder: () => recorder,
-    requestRecordingPermissionsAsync: async () => ({ granted: mockAudio.granted, canAskAgain: mockAudio.canAskAgain }),
+    requestRecordingPermissionsAsync: async () => {
+      mockAudio.requests += 1;
+      return mockAudio.requestAnswer ?? { granted: mockAudio.granted, canAskAgain: mockAudio.canAskAgain };
+    },
     getRecordingPermissionsAsync: async () => ({ granted: mockAudio.granted, canAskAgain: mockAudio.canAskAgain }),
     setAudioModeAsync: async (m: { allowsRecording?: boolean }) => mockCalls.push(`mode:${m.allowsRecording}`),
     setIsAudioActiveAsync: async (a: boolean) => mockCalls.push(`active:${a}`),
@@ -94,6 +103,8 @@ beforeEach(async () => {
   mockCalls.length = 0;
   mockAudio.granted = true;
   mockAudio.canAskAgain = true;
+  mockAudio.requestAnswer = null;
+  mockAudio.requests = 0;
   mockAudio.prepareGate = null;
   mockAudio.input = { name: 'iPhone Microphone', type: 'MicrophoneBuiltIn', uid: 'built-in' };
   useSettings.getState().hydrate({ onboardingDone: true });
@@ -236,16 +247,45 @@ describe('Mic check', () => {
       expect(listeners).toHaveLength(0); // the listener is gone once access is back
     }, 15000);
 
-    it('stays blocked when the mic is still off after returning', async () => {
+    it('offers to ask again when the mic is still off after returning, and goes back to Settings if it is truly blocked', async () => {
       mockAudio.granted = false;
       mockAudio.canAskAgain = false;
       await openMicCheck();
       expect(await screen.findByText('Microphone access is off. Allow it to run a mic check.')).toBeTruthy();
+      expect(mockAudio.requests).toBe(1);
       await emit('active');
-      await new Promise((r) => setTimeout(r, 20));
+      // The cached block cannot be trusted, so the sheet offers a check that asks again.
+      await waitFor(() => expect(screen.getByLabelText('Check again')).toBeTruthy());
       expect(screen.getByText('Microphone access is off. Allow it to run a mic check.')).toBeTruthy();
-      expect(screen.getByLabelText('Open Settings')).toBeTruthy();
-      expect(screen.queryByLabelText('Start mic check')).toBeNull();
+      expect(screen.queryByLabelText('Open Settings')).toBeNull();
+      expect(mockAudio.requests).toBe(1); // nothing is asked until the user taps it
+
+      // Truly blocked: the request answers blocked without a prompt, and Settings is offered again.
+      await fireEvent.press(screen.getByLabelText('Check again'));
+      await waitFor(() => expect(screen.getByLabelText('Open Settings')).toBeTruthy());
+      expect(mockAudio.requests).toBe(2);
+      expect(mockCalls).toEqual([]);
+    }, 15000);
+
+    /*
+     * Android: after "Ask every time" in Settings (or an auto-reset) the read still reports the stale
+     * block; only a request shows the system dialog again. Jest cannot show the OS dialog itself.
+     */
+    it('asks again after a stale block instead of sending the user back to Settings', async () => {
+      mockAudio.granted = false;
+      mockAudio.canAskAgain = false;
+      await openMicCheck();
+      expect(await screen.findByLabelText('Open Settings')).toBeTruthy();
+
+      mockAudio.requestAnswer = { granted: true, canAskAgain: true }; // the dialog shows and the user allows
+      await emit('active');
+      await waitFor(() => expect(screen.getByLabelText('Check again')).toBeTruthy());
+      expect(screen.queryByLabelText('Open Settings')).toBeNull();
+      mockAudio.metering = steady(-18);
+      await fireEvent.press(screen.getByLabelText('Check again'));
+      expect(await screen.findByText('Sounds good', {}, { timeout: 3000 })).toBeTruthy();
+      expect(mockAudio.requests).toBe(2);
+      expect(mockCalls).toContain('record');
     }, 15000);
   });
 

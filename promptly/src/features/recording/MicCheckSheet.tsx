@@ -110,6 +110,9 @@ function MicCheckPanel({ onClose, onResult }: { onClose: () => void; onResult?: 
   }, [teardown]);
 
   // Access off: the user may allow the mic in Settings, so re-read it whenever the app comes back.
+  // A read's "blocked" is not trusted: Android caches it until a request result updates it, so it
+  // stays after "Ask every time" in Settings or an auto-reset. Still off → offer the check again,
+  // which requests (a truly blocked mic answers without a prompt and Settings is offered again).
   const accessOff = phase === 'denied' || phase === 'blocked';
   useEffect(() => {
     if (!accessOff) return;
@@ -117,7 +120,9 @@ function MicCheckPanel({ onClose, onResult }: { onClose: () => void; onResult?: 
       if (state !== 'active') return;
       readMicPermission()
         .then((perm) => {
-          if (perm === 'granted' && mounted.current) setPhase((p) => (p === 'denied' || p === 'blocked' ? 'idle' : p));
+          if (!mounted.current) return;
+          if (perm === 'granted') setPhase((p) => (p === 'denied' || p === 'blocked' ? 'idle' : p));
+          else setPhase((p) => (p === 'blocked' ? 'denied' : p));
         })
         .catch(() => undefined);
     });

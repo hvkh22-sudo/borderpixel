@@ -262,6 +262,9 @@ describe('Prepare', () => {
     const vfSupport = jest.spyOn(require('../../services/deviceSupport').support, 'voiceFollow').mockReturnValue({ ok: true });
     const { ExpoSpeechRecognitionModule } = require('expo-speech-recognition');
     const perms = jest.spyOn(ExpoSpeechRecognitionModule, 'getPermissionsAsync').mockResolvedValue({ granted: false, canAskAgain: false });
+    // A truly blocked permission: the request answers denied without showing a prompt.
+    const request = jest.fn(() => Promise.resolve({ granted: false, canAskAgain: false }));
+    ExpoSpeechRecognitionModule.requestPermissionsAsync = request;
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
     try {
@@ -272,6 +275,7 @@ describe('Prepare', () => {
       await renderScreen(<Prepare />);
       await fireEvent.press(await screen.findByLabelText('Open camera'));
       await waitFor(() => expect(alert).toHaveBeenCalled());
+      expect(request).toHaveBeenCalledTimes(1);
       expect(mockPush).not.toHaveBeenCalledWith(`/record/${s.id}?mode=voice`);
       const [title, message, buttons] = alert.mock.calls[0]!;
       expect(title).toBe('Voice Follow');
@@ -286,6 +290,7 @@ describe('Prepare', () => {
       expect(useSettings.getState().prompter.mode).toBe('timed');
     } finally {
       perms.mockRestore();
+      delete ExpoSpeechRecognitionModule.requestPermissionsAsync;
       alert.mockRestore();
       openSettings.mockRestore();
       platform.restore();

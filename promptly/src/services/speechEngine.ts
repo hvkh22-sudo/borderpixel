@@ -264,12 +264,20 @@ export function persistOptions(prefix: string | undefined, index: number, os: st
   return { persist: true, outputDirectory: prefix.slice(0, slash), outputFileName: `${prefix.slice(slash + 1)}_audio_${index}.wav`, ...format };
 }
 
+/**
+ * Asks for speech access unless it is already granted. A refused permission is always requested:
+ * Android caches "blocked" and only a request result updates that cache, so getPermissionsAsync keeps
+ * reporting canAskAgain: false after the user picks "Ask every time" in Settings or after an
+ * auto-reset. A truly blocked permission (Android, or denied on iOS) answers denied without any UI.
+ * The funnel event is only for a shown prompt: the cached state said it could ask, or the answer
+ * differs from the cached block (which only a shown prompt changes).
+ */
 export async function ensureSpeechPermission(): Promise<boolean> {
   const current = await ExpoSpeechRecognitionModule.getPermissionsAsync();
   if (current.granted) return true;
-  if (!current.canAskAgain) return false;
   const res = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
-  track({ name: 'permission_result', permission: 'speech', granted: res.granted });
+  const prompted = current.canAskAgain || res.granted || res.canAskAgain === true;
+  if (prompted) track({ name: 'permission_result', permission: 'speech', granted: res.granted });
   return res.granted;
 }
 

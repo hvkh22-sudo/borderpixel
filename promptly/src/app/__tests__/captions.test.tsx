@@ -252,6 +252,8 @@ describe('Captions editor', () => {
     const speech = jest.requireMock('expo-speech-recognition').ExpoSpeechRecognitionModule;
     const getPerm = speech.getPermissionsAsync;
     speech.getPermissionsAsync = () => Promise.resolve({ granted: false, canAskAgain: false });
+    // A truly blocked permission: the request answers denied without showing a prompt.
+    speech.requestPermissionsAsync = jest.fn(() => Promise.resolve({ granted: false, canAskAgain: false }));
     const { Linking } = require('react-native');
     const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
     try {
@@ -263,6 +265,7 @@ describe('Captions editor', () => {
       expect(mockTranscribe).not.toHaveBeenCalled();
     } finally {
       speech.getPermissionsAsync = getPerm;
+      delete speech.requestPermissionsAsync;
     }
   });
 
@@ -279,6 +282,8 @@ describe('Captions editor', () => {
     const speech = jest.requireMock('expo-speech-recognition').ExpoSpeechRecognitionModule;
     const getPerm = speech.getPermissionsAsync;
     speech.getPermissionsAsync = () => Promise.resolve({ granted: false, canAskAgain: false });
+    // A truly blocked permission: the request answers denied without showing a prompt.
+    speech.requestPermissionsAsync = jest.fn(() => Promise.resolve({ granted: false, canAskAgain: false }));
     try {
       const Captions = require('../captions/[id]').default;
       await renderScreen(<Captions />);
@@ -287,6 +292,7 @@ describe('Captions editor', () => {
       expect(screen.getByTestId('captions-open-settings')).toBeTruthy();
     } finally {
       speech.getPermissionsAsync = getPerm;
+      delete speech.requestPermissionsAsync;
       jest.restoreAllMocks();
     }
   });
