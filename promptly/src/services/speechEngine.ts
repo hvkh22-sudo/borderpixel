@@ -20,6 +20,7 @@ import {
 import { Platform } from 'react-native';
 
 import { type AudioTiming, serializeAudioTiming, withSegment } from '../features/recording/audioTiming';
+import { canonicalSpeechLocale } from '../features/settings/speechLocales';
 import type { PersistedAudio, SpeechEngine, SpeechErrorCode, SpeechStartOptions } from '../features/voice-follow/voiceFollowController';
 import type { TKey } from '../localization/i18n';
 import { track } from './analytics';
@@ -177,6 +178,9 @@ export class ExpoSpeechEngine implements SpeechEngine {
       if (BENIGN_ERRORS.has(e.error)) return;
       // A late error from a session we already stopped is not about the current one.
       if (this.staleEnds > 0) return;
+      // No session of our own: the error belongs to another engine over the same native recognizer
+      // (two Record screens stacked by a deep link).
+      if (!this.running && !this.nativeActive) return;
       const maxRetries = this.lastOptions?.persistAudio ? MAX_TRANSIENT_RETRIES_PERSISTING : MAX_TRANSIENT_RETRIES;
       if (TRANSIENT_ERRORS.has(e.error) && this.running && this.transientErrors < maxRetries) {
         this.transientErrors++;
@@ -346,17 +350,54 @@ export function getSpeechCapabilities(): SpeechCapabilities {
   }
 }
 
+/** Whether Android has an on-device model installed for a speech locale, by canonical locale. */
+const installedOnDevice = new Map<string, boolean>();
+/** Upper bound of the installed-languages query at take start (the library sets none). */
+const INSTALLED_LOCALES_TIMEOUT_MS = 1500;
+
+/** Android's installed on-device languages, or null when they cannot be read in time. */
+async function installedOnDeviceLocales(): Promise<string[] | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), INSTALLED_LOCALES_TIMEOUT_MS);
+  });
+  try {
+    const res = await Promise.race([ExpoSpeechRecognitionModule.getSupportedLocales({}), timeout]);
+    return Array.isArray(res?.installedLocales) ? res.installedLocales.filter((l): l is string => typeof l === 'string' && l !== '') : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
- * Whether Voice Follow asks for on-device recognition ("Promptly requests on-device processing where
- * available", privacy screen and policy). On iOS it is always asked for: the library applies it only
- * when the recognizer for the chosen speech language supports it (ExpoSpeechRecognizer.prepareRequest),
- * while supportsOnDeviceRecognition() checks the phone's default language, so a script in another
- * language could go to Apple's servers although an on-device model for it existed (privacy review
- * 2026-12-10). On Android the check does not depend on the language and forcing an on-device
- * recognizer fails when the language's offline model is missing, so it follows the capability.
+ * Whether Voice Follow asks for on-device recognition for a take in `locale` ("Promptly requests
+ * on-device processing where available", privacy screen and policy). On iOS it is always asked for:
+ * the library applies it only when the recognizer for the chosen speech language supports it
+ * (ExpoSpeechRecognizer.prepareRequest), while supportsOnDeviceRecognition() checks the phone's
+ * default language, so a script in another language could go to Apple's servers although an
+ * on-device model for it existed (privacy review 2026-12-10).
+ * On Android, forcing the on-device recognizer fails every session (ERROR_LANGUAGE_UNAVAILABLE) for a
+ * language whose offline model is not installed, and supportsOnDeviceRecognition() does not depend on
+ * the language. So it is asked for only when the on-device recognizer lists the take's language as
+ * installed (getSupportedLocales().installedLocales, compared in canonical form); otherwise the
+ * system recognizer may work online, as the privacy copy says. A successful answer is kept per
+ * locale. A list that cannot be read (an error, or no answer within 1.5 s) keeps asking for on-device
+ * recognition (the earlier behaviour, never sending speech online on a guess) and is read again for
+ * the next take.
  */
-export function wantsOnDeviceRecognition(os: string = Platform.OS): boolean {
-  return os === 'ios' || getSpeechCapabilities().onDevice;
+export async function wantsOnDeviceRecognition(locale: string, os: string = Platform.OS): Promise<boolean> {
+  if (os === 'ios') return true;
+  if (!getSpeechCapabilities().onDevice) return false;
+  const wanted = canonicalSpeechLocale(locale);
+  const known = installedOnDevice.get(wanted);
+  if (known !== undefined) return known;
+  const list = await installedOnDeviceLocales();
+  if (!list) return true;
+  const installed = list.some((l) => canonicalSpeechLocale(l) === wanted);
+  installedOnDevice.set(wanted, installed);
+  return installed;
 }
 
 /** Distinctive words/phrases from the script to bias the recognizer. */

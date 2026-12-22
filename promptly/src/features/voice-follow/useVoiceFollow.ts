@@ -144,10 +144,12 @@ export function useVoiceFollow(script: string): VoiceFollowApi {
       persisted.current = [];
       controller.markStarting();
       try {
+        const onDevice = await wantsOnDeviceRecognition(locale);
+        if (gen !== generation.current) return false;
         await engine.start({
           locale,
           contextualStrings: contextualStringsFor(script),
-          onDevice: wantsOnDeviceRecognition(),
+          onDevice,
           persistAudio,
           audioFilePrefix,
           recordingStartedAt,

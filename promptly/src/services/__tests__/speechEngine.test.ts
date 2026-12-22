@@ -10,6 +10,7 @@ jest.mock('expo-speech-recognition', () => ({
     start: jest.fn(),
     stop: jest.fn(),
     supportsOnDeviceRecognition: jest.fn(() => false),
+    getSupportedLocales: jest.fn(),
     isRecognitionAvailable: jest.fn(() => true),
     addListener: (name: string, cb: (e: unknown) => void) => {
       if (!mockListeners.has(name)) mockListeners.set(name, new Set());
@@ -139,6 +140,33 @@ describe('ExpoSpeechEngine', () => {
     expect(start).toHaveBeenCalledTimes(3);
   });
 
+  /*
+   * Two Record screens stacked by a deep link each own an engine over the one native recognizer:
+   * the idle one must not report the other one's errors (voice_follow_failed from a screen that
+   * never started following).
+   */
+  it("an idle engine ignores another engine's recognizer errors", async () => {
+    const idle = new ExpoSpeechEngine();
+    const idleErrors = jest.fn();
+    idle.onEnd(() => {});
+    idle.onError(idleErrors);
+    const active = new ExpoSpeechEngine();
+    const activeErrors = jest.fn();
+    active.onEnd(() => {});
+    active.onError(activeErrors);
+    await active.start(opts);
+    emit('error', { error: 'language-not-supported', message: '' });
+    expect(activeErrors).toHaveBeenCalledWith('language-not-supported', '');
+    expect(idleErrors).not.toHaveBeenCalled();
+    // An engine whose own session ended and was stopped is idle again too.
+    emit('end');
+    await active.stop();
+    await idle.start(opts);
+    emit('error', { error: 'network', message: '' });
+    expect(idleErrors).toHaveBeenCalledWith('network', '');
+    expect(activeErrors).toHaveBeenCalledTimes(1);
+  });
+
   it('reports a persisted file still open until its audioend, and forgets an earlier take\'s', async () => {
     const engine = new ExpoSpeechEngine();
     const got = jest.fn();
@@ -233,17 +261,71 @@ describe('segment timing next to the take', () => {
 
 describe('wantsOnDeviceRecognition', () => {
   const supports = ExpoSpeechRecognitionModule.supportsOnDeviceRecognition as jest.Mock;
+  const locales = ExpoSpeechRecognitionModule.getSupportedLocales as jest.Mock;
+  const installed = (installedLocales: unknown) => locales.mockResolvedValue({ locales: [], installedLocales });
+  beforeEach(() => locales.mockReset());
 
-  it("always asks on iOS, even when the phone's default language has no on-device model", () => {
+  it("always asks on iOS, even when the phone's default language has no on-device model", async () => {
     supports.mockReturnValue(false);
-    expect(wantsOnDeviceRecognition('ios')).toBe(true);
+    expect(await wantsOnDeviceRecognition('en-US', 'ios')).toBe(true);
+    expect(locales).not.toHaveBeenCalled();
   });
 
-  it('follows the device capability on Android', () => {
+  it('does not ask on Android when the phone has no on-device recognizer', async () => {
     supports.mockReturnValue(false);
-    expect(wantsOnDeviceRecognition('android')).toBe(false);
+    expect(await wantsOnDeviceRecognition('en-US', 'android')).toBe(false);
+    expect(locales).not.toHaveBeenCalled();
+  });
+
+  /*
+   * Android's on-device recognizer fails every session for a language without an installed offline
+   * model (ERROR_LANGUAGE_UNAVAILABLE), so a Hebrew take on a phone with only English installed
+   * never followed. It asks for on-device recognition only for an installed language.
+   */
+  it("asks on Android only when the take's language has an installed offline model", async () => {
     supports.mockReturnValue(true);
-    expect(wantsOnDeviceRecognition('android')).toBe(true);
+    installed(['en-US', 'de-DE']);
+    expect(await wantsOnDeviceRecognition('fr-FR', 'android')).toBe(false);
+    expect(await wantsOnDeviceRecognition('de-DE', 'android')).toBe(true);
+    expect(locales).toHaveBeenCalledWith({});
+  });
+
+  it('compares the languages in canonical form (case, "_", "iw")', async () => {
+    supports.mockReturnValue(true);
+    installed(['iw_IL', 'PT-br']);
+    expect(await wantsOnDeviceRecognition('he-IL', 'android')).toBe(true);
+    expect(await wantsOnDeviceRecognition('pt_BR', 'android')).toBe(true);
+  });
+
+  it('asks the recognizer once per language', async () => {
+    supports.mockReturnValue(true);
+    installed(['es-ES']);
+    await wantsOnDeviceRecognition('es-ES', 'android');
+    await wantsOnDeviceRecognition('es-ES', 'android');
+    await wantsOnDeviceRecognition('es-MX', 'android');
+    expect(locales).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps asking for on-device recognition when the list cannot be read, and reads it again next time', async () => {
+    supports.mockReturnValue(true);
+    locales.mockRejectedValueOnce(new Error('error_5'));
+    expect(await wantsOnDeviceRecognition('it-IT', 'android')).toBe(true);
+    locales.mockResolvedValueOnce({ locales: [] });
+    expect(await wantsOnDeviceRecognition('it-IT', 'android')).toBe(true);
+    installed([]);
+    expect(await wantsOnDeviceRecognition('it-IT', 'android')).toBe(false);
+    expect(locales).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not hold up the take when the recognizer never answers', async () => {
+    supports.mockReturnValue(true);
+    locales.mockReturnValueOnce(new Promise(() => {}));
+    const got = wantsOnDeviceRecognition('nl-NL', 'android');
+    await jest.advanceTimersByTimeAsync(1500);
+    expect(await got).toBe(true);
+    installed(['nl-NL']);
+    expect(await wantsOnDeviceRecognition('nl-NL', 'android')).toBe(true);
+    expect(locales).toHaveBeenCalledTimes(2);
   });
 });
 

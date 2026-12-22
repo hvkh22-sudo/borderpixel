@@ -165,3 +165,26 @@ describe('useVoiceFollow.failedBeforeSpeech', () => {
     expect(hook.current.failedBeforeSpeech()).toBe(false);
   });
 });
+
+/*
+ * A deep link can stack a second Record screen over the first; both hold a Voice Follow engine over
+ * the one native recognizer. Only the screen that is following reports its recognizer's failure.
+ */
+describe('useVoiceFollow with a second, idle screen', () => {
+  const { track } = jest.requireMock('../../../services/analytics') as { track: jest.Mock };
+  const { logDiagnostic } = jest.requireMock('../../../services/diagnosticsLog') as { logDiagnostic: jest.Mock };
+  const failures = () => track.mock.calls.filter(([e]) => (e as { name: string }).name === 'voice_follow_failed');
+
+  it("the idle screen neither reports nor shows the other screen's recognizer error", async () => {
+    track.mockClear();
+    logDiagnostic.mockClear();
+    const { result: idle } = await renderHook(() => useVoiceFollow('another script'));
+    const following = await startedHook();
+    await act(async () => emit('error', { error: 'language-not-supported', message: '' }));
+    expect(failures()).toEqual([[{ name: 'voice_follow_failed', code: 'language-not-supported' }]]);
+    expect(logDiagnostic).toHaveBeenCalledTimes(1);
+    expect(following.current.snapshot.error).toBe('language-not-supported');
+    expect(idle.current.snapshot.status).toBe('idle');
+    expect(idle.current.snapshot.error).toBeNull();
+  });
+});
