@@ -41,6 +41,7 @@ const eventArb: fc.Arbitrary<RecordingEvent> = fc.oneof(
   fc.constant<RecordingEvent>({ type: "CANCEL_COUNTDOWN" }),
   fc.constant<RecordingEvent>({ type: "START_REQUESTED" }),
   fc.constant<RecordingEvent>({ type: "START_ABORTED" }),
+  fc.constant<RecordingEvent>({ type: "STOP_ABORTED" }),
   fc
     .integer({ min: 0, max: 1e7 })
     .map<RecordingEvent>((at) => ({ type: "RECORDING_STARTED", at })),

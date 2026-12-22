@@ -990,6 +990,29 @@ describe('Record: timed take', () => {
     expect(await mockRepos.recordings.list()).toHaveLength(1);
   });
 
+  it('Stop right after the take started, with nothing recorded (Android no valid data), returns quietly to ready', async () => {
+    await openRecord();
+    await startTake();
+    expect(mockPrompter.props?.playing).toBe(true);
+    mockCam.autoFinish = false;
+    await press('record-button');
+    expect(recorder().stopCalls).toBe(1);
+    mockFs.clear(); // CameraX wrote no file
+    await act(async () => recorder().fail(new Error('No valid data recorded')));
+    await waitFor(() => expect(recordButton().props.accessibilityState).toMatchObject({ busy: false }));
+    expect(screen.queryByTestId('record-notice')).toBeNull();
+    expect(screen.queryByText('Recording stopped unexpectedly. Check Takes, then record again.')).toBeNull();
+    expect(screen.queryByTestId('record-timer')).toBeNull();
+    expect(mockPrompter.props?.playing).toBe(false);
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+    expect(await mockRepos.recordings.list()).toHaveLength(0);
+    expect(events.map((e) => e.name)).toEqual(['recording_started']);
+    // Record works again.
+    mockCam.autoFinish = true;
+    await startTake();
+    expect(mockCam.recorders).toHaveLength(2);
+  });
+
   it('Stop while the recorder is still starting is queued and the take is saved', async () => {
     let release!: () => void;
     mockCam.startGate = new Promise<void>((r) => (release = r));

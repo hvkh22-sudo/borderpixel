@@ -212,6 +212,8 @@ export default function RecordScreen() {
       track({ name: 'recording_failed', code });
     },
     onTakeSaved: (take) => onTakeSaved(take),
+    // Stopped before anything was recorded: nothing to open, so stop the timed prompter here.
+    onTakeAborted: () => setPlaying(false),
   });
   const dispatch = session.dispatch;
   const isRecording = state.status === 'recording';

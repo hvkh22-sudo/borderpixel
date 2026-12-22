@@ -16,7 +16,8 @@ recovery) against VisionCamera 5.2.3 as installed (`node_modules/react-native-vi
   (`videoOutput.createRecorder`, `finalizeTake`, documents-dir paths). Disposes on unmount.
 - `src/app/record/[id].tsx` — maps UI/camera events onto the session; no lifecycle logic left.
 - `src/features/recording/orphanRecovery.ts` — single-flight, dedupe-safe orphan registration.
-- `recordingMachine.ts` gained a `starting` status (`START_REQUESTED` / `START_ABORTED`).
+- `recordingMachine.ts` gained a `starting` status (`START_REQUESTED` / `START_ABORTED`) and
+  `STOP_ABORTED` (a take stopped before anything was written goes back to `ready`).
 
 ## Verified VisionCamera facts (from source, not guessed)
 
@@ -38,6 +39,7 @@ recovery) against VisionCamera 5.2.3 as installed (`node_modules/react-native-vi
 |---|---|---|---|
 | Stop pressed while `createRecorder` is pending | Ignored (status still `ready`); recording then started anyway with no way to know the user stopped | `starting` status; stop is queued; start is abandoned before the recorder starts | `recordingSession.test` "stop while creating the recorder" |
 | Stop pressed while `startRecording` is pending | Ignored; take kept recording | Queued stop runs right after start resolves; take is finalized | "stop while startRecording is pending" |
+| Stop pressed right after the recorder started, before anything was written (Android: CameraX finalizes with `ERROR_NO_VALID_DATA` and no file; VisionCamera reports it as a recording error because the start promise already resolved) | `recording_failed` logged and "Recording stopped unexpectedly" with Retry, though the user stopped and nothing was saved | A recorder error after the user's Stop with an empty or missing file, no interruption and no camera error returns quietly to `ready` (`STOP_ABORTED`), like a Stop while starting; Voice Follow is stopped, no failure is logged | "a Stop right after the recorder started, then a recorder error with no file, returns quietly to ready", `record.test` "Stop right after the take started…"; **device**: not tested |
 | Second Record tap while starting | Second `createRecorder` (status was still `ready`) | Single in-flight take; reducer blocks `START_REQUESTED` in `starting` | "ignores a second start", reducer test |
 | Duplicate finished callback / error after finish | `finishRecording` could run twice → two DB rows; a late error flipped a saved take to "failed" | First terminal callback wins; later ones ignored | "finalizes only once…" |
 | Recorder error mid-take | `FAILED` + "your take was saved" — but the file was in temp and never registered | If the file has bytes it is finalized as `recovered` and opened with an "interrupted" notice; otherwise honest failure | "salvages the file…", "reports a failure…" |

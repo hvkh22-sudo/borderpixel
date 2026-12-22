@@ -9,6 +9,9 @@
  * - Stop while the recorder is still starting is queued, never lost.
  *   If the start then fails, nothing was recorded: the take ends quietly in 'ready' (unless the
  *   camera failed), exactly as when stopped while creating the recorder.
+ * - The same holds for a Stop right after the recorder started: a recorder error after the user's
+ *   own Stop with nothing on disk (Android CameraX ERROR_NO_VALID_DATA) returns quietly to 'ready'
+ *   without a failure, unless an interruption or a camera error ended the take.
  * - The first terminal recorder callback (finished / error / stop watchdog)
  *   wins; later ones are ignored, so a take is finalized at most once.
  * - Voice Follow failures never stop or fail the recording, and a hanging
@@ -109,6 +112,8 @@ export interface RecordingSessionDeps {
    */
   onVoiceFollowFailed?(info: { audioStopped: boolean }): void;
   onTakeSaved?(take: SavedTake): void;
+  /** The user's Stop ended the take before anything was recorded: back to 'ready', nothing saved. */
+  onTakeAborted?(): void;
   /** Analytics hooks; called even after dispose(). */
   onTakeCompleted?(durationMs: number): void;
   onFailure?(code: RecordingErrorCode | 'recorder_error'): void;
@@ -465,6 +470,18 @@ export class RecordingSession {
       const finishedAt = this.deps.now();
       this.dispatch({ type: 'RECORDING_FINISHED', filePath: path, at: finishedAt });
       await this.complete(take, path, finishedAt, false);
+      return;
+    }
+    if (take.stopRequestedAt != null && take.interruptedAt == null && !this.cameraFailed && this.deps.fileSize(path) === 0) {
+      // The user's Stop came before anything was written (Android CameraX ERROR_NO_VALID_DATA, routed
+      // here because the start promise already resolved): nothing was recorded and nothing failed.
+      // Back to 'ready' quietly, as when the Stop came while the recorder was starting.
+      if (!this.settle(take)) return;
+      this.deps.log?.('stopped before anything was recorded');
+      await this.stopVoiceFollow(take);
+      this.endTake(take);
+      this.dispatch({ type: 'STOP_ABORTED' });
+      if (!this.disposed) this.deps.onTakeAborted?.();
       return;
     }
     await this.salvage(take);

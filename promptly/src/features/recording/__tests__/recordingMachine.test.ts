@@ -80,6 +80,15 @@ describe('starting phase', () => {
     expect(recordingReducer(starting, { type: 'START_ABORTED' }).status).toBe('ready');
   });
 
+  it('a take stopped before anything was recorded goes back to ready from stopping only', () => {
+    const stopping = run([{ type: 'START_REQUESTED' }, { type: 'RECORDING_STARTED', at: 10 }, { type: 'STOP' }], ready);
+    expect(stopping.status).toBe('stopping');
+    expect(recordingReducer(stopping, { type: 'STOP_ABORTED' })).toMatchObject({ status: 'ready', startedAt: null, error: null });
+    const recording = run([{ type: 'START_REQUESTED' }, { type: 'RECORDING_STARTED', at: 10 }], ready);
+    expect(recordingReducer(recording, { type: 'STOP_ABORTED' })).toBe(recording);
+    expect(recordingReducer(ready, { type: 'STOP_ABORTED' })).toBe(ready);
+  });
+
   it('accepts a finish that arrives before the start promise resolved', () => {
     const s = run([{ type: 'START_REQUESTED' }, { type: 'RECORDING_FINISHED', filePath: '/c.mp4', at: 10 }], ready);
     expect(s.status).toBe('finalizing');

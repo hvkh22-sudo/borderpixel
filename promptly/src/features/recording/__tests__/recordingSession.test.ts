@@ -95,6 +95,7 @@ function setup(
     onVoiceFollowStarted: jest.fn(),
     onTakeSaved: jest.fn(),
     onTakeCompleted: jest.fn(),
+    onTakeAborted: jest.fn(),
     onFailure: jest.fn(),
   } satisfies RecordingSessionDeps;
   const session = new RecordingSession(deps, { voiceFollowStopMs: 3_000, finishAfterStopMs: 15_000, finishAfterStopErrorMs: 3_000 });
@@ -906,6 +907,48 @@ describe('RecordingSession: storage, notices and durations at the end of a take'
     jest.advanceTimersByTime(15_000);
     await flush();
     expect(h.deps.onTakeSaved).toHaveBeenCalledWith(expect.objectContaining({ notice: 'interrupted', salvaged: true }));
+  });
+
+  it('a Stop right after the recorder started, then a recorder error with no file, returns quietly to ready', async () => {
+    // Android: CameraX finalizes a take stopped before any frame was written with
+    // ERROR_NO_VALID_DATA and no file; VisionCamera reports it as a recording error because the
+    // start promise already resolved. The user stopped and nothing was recorded: not a failure.
+    const h = setup();
+    const vf = fakeVoiceFollow();
+    const rec = await startRecording(h, { scriptId: 's1', voiceFollow: vf, separateAudio: true });
+    h.tick(200);
+    await h.session.stop();
+    expect(h.status()).toBe('stopping');
+    rec.onError?.(new Error('No valid data recorded'));
+    await flush();
+    expect(h.session.getState()).toMatchObject({ status: 'ready', error: null, partialFilePath: null });
+    expect(h.deps.onFailure).not.toHaveBeenCalled();
+    expect(h.finalize).not.toHaveBeenCalled();
+    expect(h.deps.onTakeSaved).not.toHaveBeenCalled();
+    expect(h.deps.onTakeAborted).toHaveBeenCalledTimes(1);
+    expect(vf.stop).toHaveBeenCalled();
+    expect(h.session.hasActiveTake).toBe(false);
+    expect(isRecordingActive(rec.filePath)).toBe(false);
+    // The watchdog armed by the Stop does not fire later.
+    jest.advanceTimersByTime(20_000);
+    await flush();
+    expect(h.deps.onFailure).not.toHaveBeenCalled();
+    expect(h.status()).toBe('ready');
+    // The screen can record again.
+    await startRecording(h);
+    expect(h.status()).toBe('recording');
+  });
+
+  it('a Stop, then a camera error and a recorder error with no file, still ends in camera_unavailable', async () => {
+    const h = setup();
+    const rec = await startRecording(h);
+    await h.session.stop();
+    h.session.cameraError();
+    rec.onError?.(new Error('camera closed'));
+    await flush();
+    expect(h.session.getState()).toMatchObject({ status: 'unrecoverableFailure', error: 'camera_unavailable' });
+    expect(h.deps.onFailure).toHaveBeenCalledWith('recorder_error');
+    expect(h.deps.onTakeAborted).not.toHaveBeenCalled();
   });
 
   it('a recorder error mid-take (no Stop) still ends the take at the error', async () => {

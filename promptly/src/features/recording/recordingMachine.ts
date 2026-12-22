@@ -49,6 +49,8 @@ export type RecordingEvent =
   | { type: 'START_ABORTED' }
   | { type: 'RECORDING_STARTED'; at: number }
   | { type: 'STOP' }
+  /** The user's Stop ended the take before anything was written (Android: no valid data, no file). */
+  | { type: 'STOP_ABORTED' }
   | { type: 'RECORDING_FINISHED'; filePath: string; at: number }
   | { type: 'FINALIZED' }
   | { type: 'FAILED'; error: RecordingErrorCode; partialFilePath?: string | null }
@@ -89,6 +91,8 @@ export function recordingReducer(state: RecordingState, event: RecordingEvent): 
       return { ...state, status: 'recording', takeId: state.takeId + 1, startedAt: event.at, error: null };
     case 'STOP':
       return state.status === 'recording' ? { ...state, status: 'stopping' } : state;
+    case 'STOP_ABORTED':
+      return state.status === 'stopping' ? { ...state, status: 'ready', startedAt: null } : state;
     case 'RECORDING_FINISHED':
       // 'starting': a recorder can finish before its start promise resolved (instant size limit).
       if (state.status !== 'recording' && state.status !== 'stopping' && state.status !== 'starting') return state;
