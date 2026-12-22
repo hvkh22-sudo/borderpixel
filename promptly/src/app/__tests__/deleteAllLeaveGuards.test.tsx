@@ -30,6 +30,8 @@ jest.mock('../../services/files', () => ({
   deleteRecordingFile: jest.fn(),
   wipeLocalFiles: () => 0,
 }));
+const mockPick = jest.fn(async (): Promise<string | null> => null);
+jest.mock('../../services/backupImport', () => ({ pickBackupText: () => mockPick() }));
 jest.mock('../../services/purchases', () => ({ purchasesAvailable: () => false, appUserId: async () => null }));
 jest.mock('../../features/recording/finalizeTake', () => ({
   ...jest.requireActual('../../features/recording/finalizeTake'),
@@ -212,6 +214,19 @@ it('stays on Privacy when Back is pressed while Delete all is running, then retu
   expect(alert).toHaveBeenLastCalledWith('All data deleted', undefined, [{ text: 'OK' }]);
   expect(stackRouteNames(r.getRouterState() as NavState | undefined)).toEqual(['index']);
   expect(useSession.getState().dataWiped).toBe(false);
+});
+
+it('does not start a script import while Delete all is running', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  mockPick.mockClear();
+  const { release, done } = await startHeldDeleteAllFromPrivacy(alert);
+  // The import would otherwise write its rows into the storage being wiped.
+  await act(async () => fireEvent.press(screen.getByTestId('privacy-import-scripts')));
+  expect(mockPick).not.toHaveBeenCalled();
+  await act(async () => {
+    release();
+    await done;
+  });
 });
 
 it('stays on Privacy, with Delete all available again, when Delete all fails', async () => {

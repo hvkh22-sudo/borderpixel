@@ -45,6 +45,8 @@ export default function Privacy() {
   const analyticsEnabled = useSettings((s) => s.analyticsEnabled);
   const exporting = useRef(false);
   const importing = useRef(false);
+  // Set while Delete all runs: an import then would write rows into the storage being wiped.
+  const deletingRef = useRef(false);
   // Anonymous RevenueCat id: purchases and (when AI is on) server-side AI counters are linked to it,
   // so a user can quote it when asking support for deletion.
   const [purchaseId, setPurchaseId] = useState<string | null>(null);
@@ -99,11 +101,11 @@ export default function Privacy() {
 
   const importScripts = async () => {
     // A second tap while the picker opens would start another pick, which the picker refuses.
-    if (importing.current) return;
+    if (importing.current || deletingRef.current) return;
     importing.current = true;
     try {
       const text = await pickBackupText();
-      if (text == null) return;
+      if (text == null || deletingRef.current) return;
       const r = await importBackup(await getRepositories(), text, randomUUID);
       // Versions can be added to scripts that were skipped as already present: that is not "nothing".
       notify(
@@ -133,6 +135,7 @@ export default function Privacy() {
         text: t('common.delete'),
         style: 'destructive',
         onPress: async () => {
+          deletingRef.current = true;
           setDeleting(true);
           try {
             await deleteAllData();
@@ -141,6 +144,7 @@ export default function Privacy() {
             notify(t('errors.generic'));
             return;
           } finally {
+            deletingRef.current = false;
             setDeleting(false);
           }
           notify(t('privacy.deleted'));
