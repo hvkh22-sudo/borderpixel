@@ -88,9 +88,11 @@ export default function Home() {
   // discard (Create › Blank, then Back) may still be in this load, or left over from an earlier launch.
   const scriptCount = data?.scripts.filter(hasUserContent).length ?? 0;
   const takeCount = data?.takes.length ?? 0;
+  // Only while Home is in view: a take saved under it is refreshed right away (takesVersion), and
+  // reconciling then would mark the first take silently before the Take screen tracks it.
   useEffect(() => {
-    if (data && firstRunHydrated) useFirstRun.getState().reconcile({ scripts: scriptCount, takes: takeCount });
-  }, [data, firstRunHydrated, scriptCount, takeCount]);
+    if (focused && data && firstRunHydrated) useFirstRun.getState().reconcile({ scripts: scriptCount, takes: takeCount });
+  }, [focused, data, firstRunHydrated, scriptCount, takeCount]);
   // Each recent script's estimate reads its whole body: worked out once per load or pace change, not
   // twice per script on every render (focus and blur re-render Home).
   const durations = useMemo(

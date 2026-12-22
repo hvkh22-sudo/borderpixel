@@ -7,6 +7,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { INITIAL_FIRST_RUN, loadFirstRun, type FirstRunFlags } from '../../features/onboarding/firstRun';
 import { setAnalyticsSink, type AnalyticsEvent } from '../../services/analytics';
 import { useFirstRun } from '../../state/firstRun';
+import { useSession } from '../../state/session';
 import { useSettings } from '../../state/settings';
 import { useSpeakingRate } from '../../state/speakingRate';
 import { createRepos, OK_BUTTON, renderScreen } from './testUtils';
@@ -199,6 +200,30 @@ describe('Home first-video checklist', () => {
       expect(mockViews.length).toBeGreaterThan(0);
       expect(mockViews.filter((v) => !v.celebrate || v.current !== 'export')).toEqual([]);
       expect(screen.getByText('Your first take is ready')).toBeTruthy();
+    });
+
+    // The save bumps takesVersion and Home reloads while covered; reconciling then would mark the first
+    // take silently before the Take screen does, and its first_run step would never be tracked.
+    it('does not reconcile while covered: the first take saved under Home is still tracked by the Take screen', async () => {
+      const s = await mockRepos.scripts.create({ title: 'Launch', body: 'We are live.' });
+      const Home = require('../index').default;
+      let refocus = () => {};
+      const Harness = () => {
+        const [, setTick] = require('react').useState(0);
+        refocus = () => setTick((n: number) => n + 1);
+        return <Home />;
+      };
+      await renderScreen(<Harness />);
+      await screen.findByLabelText('Step 2 of 3: Record, current step');
+      const before = firstRunSteps();
+      mockFocused.value = false;
+      await act(async () => refocus());
+      await addTake(s.id);
+      await act(async () => useSession.getState().takesChanged());
+      await settle();
+      expect(useFirstRun.getState().flags.firstTakeRecorded).toBe(false);
+      await act(async () => useFirstRun.getState().complete('firstTakeRecorded'));
+      expect(firstRunSteps().slice(before.length)).toEqual(['take_recorded']);
     });
 
     it('shows Record on the first frame back from Takes after the only take was deleted there', async () => {

@@ -72,7 +72,9 @@ export function sliceUnits(s: string, max: number): string {
  */
 function sliceGraphemes(s: string, max: number): string {
   if (s.length <= max) return s;
-  const cps = Array.from(s);
+  // Only the head matters (the cut and the code point after it): runs on every keystroke, so a long
+  // first line is not split into code points whole.
+  const cps = Array.from(s.slice(0, max + 16));
   let i = 0;
   let units = 0;
   while (units + cps[i]!.length <= max) units += cps[i++]!.length;
