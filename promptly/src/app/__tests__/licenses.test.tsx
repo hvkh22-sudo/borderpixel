@@ -1,5 +1,6 @@
 /* Settings › Open-source licenses, and the generated notices staying in step with package.json. */
 import { fireEvent, screen } from '@testing-library/react-native';
+import { I18nManager, StyleSheet, type StyleProp, type TextStyle } from 'react-native';
 
 import { renderScreen, unnamedControls } from './testUtils';
 import notices from '../../generated/licenses.json';
@@ -59,5 +60,34 @@ describe('Licenses screen, native libraries', () => {
     expect(screen.getByTestId('license-copyright')).toHaveTextContent('Copyright (C) The Android Open Source Project');
     expect(screen.getByTestId('license-text')).toHaveTextContent(/Apache License/);
     expect(unnamedControls()).toEqual([]);
+  });
+});
+
+// License texts are English: they sit on the physical left in every UI language. <Text> swaps
+// 'left'/'right' in an RTL layout, so a Hebrew or Arabic UI needs textAlign 'right' to stay left.
+describe('Licenses screen, text alignment', () => {
+  const styleOf = (testID: string) =>
+    StyleSheet.flatten(screen.getByTestId(testID).props.style as StyleProp<TextStyle>);
+
+  afterEach(() => jest.restoreAllMocks());
+
+  async function openMedia3() {
+    const Licenses = require('../settings/licenses').default;
+    await renderScreen(<Licenses />);
+    await fireEvent.press(screen.getByTestId('license-AndroidX Media3'));
+  }
+
+  it('keeps the English texts on the physical left in an RTL UI', async () => {
+    jest.replaceProperty(I18nManager, 'isRTL', true);
+    await openMedia3();
+    expect(styleOf('license-copyright')).toMatchObject({ writingDirection: 'ltr', textAlign: 'right' });
+    expect(styleOf('license-text')).toMatchObject({ writingDirection: 'ltr', textAlign: 'right' });
+  });
+
+  it('keeps the plain left alignment in an LTR UI', async () => {
+    jest.replaceProperty(I18nManager, 'isRTL', false);
+    await openMedia3();
+    expect(styleOf('license-copyright')).toMatchObject({ writingDirection: 'ltr', textAlign: 'left' });
+    expect(styleOf('license-text')).toMatchObject({ writingDirection: 'ltr', textAlign: 'left' });
   });
 });
