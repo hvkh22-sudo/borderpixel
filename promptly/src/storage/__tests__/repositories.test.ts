@@ -405,6 +405,10 @@ describe('FolderRepository', () => {
     const url = await scripts.create({ title: 'Link', body: 'see https://example.com' });
     expect((await scripts.list({ query: 'https://example' })).map((s) => s.id)).toEqual([url.id]);
     expect((await scripts.list({ query: '//' })).map((s) => s.id).sort()).toEqual([pause.id, url.id].sort());
+    // While '*this*' is being typed, the half-typed queries keep finding the script.
+    for (const partial of ['*', 'say *th', 'say *this', 'this*', '*this']) {
+      expect((await scripts.list({ query: partial })).map((s) => s.id)).toContain(emphasis.id);
+    }
   });
 
   it('lists scripts by folder and keeps search and sort inside the folder', async () => {

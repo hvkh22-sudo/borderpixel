@@ -152,12 +152,20 @@ export const SEARCH_FOLD_CACHE_SIZE = 200;
 /** searchKey of a script body, remembered so each query does not refold every unchanged body. */
 const foldBodyForSearch = boundedMemo(SEARCH_FOLD_CACHE_SIZE, searchKey);
 
-/** Whether a script matches a trimmed, non-empty library search query. */
+/** foldForSearch of a script body as stored (marks kept), remembered like foldBodyForSearch. */
+const foldRawBodyForSearch = boundedMemo(SEARCH_FOLD_CACHE_SIZE, foldForSearch);
+
+/**
+ * Whether a script matches a trimmed, non-empty library search query: in its read form (searchKey), or else
+ * literally, marks included. The literal match keeps everything that matched before marks were read: a query
+ * made only of marks ('//'), and a half-typed '*this' or 'say *th' while the query's mark is not yet closed.
+ */
 function matchesQuery(script: Script, query: string, key: string): boolean {
-  if (key) return searchKey(script.title).includes(key) || foldBodyForSearch(script.body).includes(key);
-  // A query made only of marks ('//') looks for the marks themselves.
+  if (key && (searchKey(script.title).includes(key) || foldBodyForSearch(script.body).includes(key))) return true;
+  // Without a mark character in the query, the literal match finds nothing the read form missed.
+  if (key && !/[*/]/.test(query)) return false;
   const raw = foldForSearch(query);
-  return foldForSearch(script.title).includes(raw) || foldForSearch(script.body).includes(raw);
+  return foldForSearch(script.title).includes(raw) || foldRawBodyForSearch(script.body).includes(raw);
 }
 
 /** Version rows kept per script, including the pinned oldest one. */
