@@ -77,6 +77,9 @@ export interface SheetAction {
 /** A list of tappable rows for a Sheet. A Cancel row is always added last. */
 export function SheetActions({ actions, onCancel }: { actions: SheetAction[]; onCancel: () => void }) {
   const { colors } = useTheme();
+  // In Light, surface and surfaceRaised are both white, so the background swap alone shows nothing:
+  // rows also dim like ListRow so a press is visible in both themes.
+  const pressedStyle = { backgroundColor: colors.surfaceRaised, opacity: 0.7 };
   return (
     <View>
       {actions.map((a, i) => (
@@ -87,7 +90,7 @@ export function SheetActions({ actions, onCancel }: { actions: SheetAction[]; on
           accessibilityLabel={a.label}
           accessibilityState={{ selected: !!a.selected }}
           onPress={a.onPress}
-          style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surfaceRaised }]}
+          style={({ pressed }) => [styles.row, pressed && pressedStyle]}
         >
           {a.icon ? <Ionicons {...decorative} name={a.icon} size={22} color={a.destructive ? colors.danger : colors.textMuted} /> : null}
           <Text variant="callout" numberOfLines={2} color={a.destructive ? colors.danger : undefined} style={styles.flex}>
@@ -101,7 +104,7 @@ export function SheetActions({ actions, onCancel }: { actions: SheetAction[]; on
         accessibilityRole="button"
         accessibilityLabel={t('common.cancel')}
         onPress={onCancel}
-        style={({ pressed }) => [styles.row, styles.cancel, { borderTopColor: colors.border }, pressed && { backgroundColor: colors.surfaceRaised }]}
+        style={({ pressed }) => [styles.row, styles.cancel, { borderTopColor: colors.border }, pressed && pressedStyle]}
       >
         <Text variant="callout" color={colors.primaryText} center style={[styles.flex, styles.cancelText]}>
           {t('common.cancel')}
