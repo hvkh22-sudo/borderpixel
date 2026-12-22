@@ -10,6 +10,7 @@ import { currentLanguage, setLanguage, t } from '../../localization/i18n';
 import { useAccess } from '../../state/access';
 import { useSession } from '../../state/session';
 import { useSettings } from '../../state/settings';
+import { SPEAKING_RATE_KEY, useSpeakingRate } from '../../state/speakingRate';
 import { migrate } from '../../storage/migrations';
 import { FolderRepository, KeyValueStore, RecordingRepository, ScriptRepository } from '../../storage/repositories';
 import { createTestDb } from '../../storage/__tests__/nodeSqlite';
@@ -340,6 +341,54 @@ describe('useBootstrap', () => {
     const { result } = await renderHook(() => useBootstrap());
     await waitFor(() => expect(result.current.ready).toBe(true));
     expect(mockState.logged).toContainEqual(['storage', 'bootstrap_storage_failed', err]);
+  });
+
+  // The first open fails at launch, a later one in the same session works (getRepositories retries):
+  // the next take's pace sample must join the saved history, not replace it.
+  describe('speaking pace after storage opens late', () => {
+    const old = [
+      { wpm: 150, at: 1_000, source: 'voice' as const },
+      { wpm: 160, at: 2_000, source: 'timed' as const },
+    ];
+    const next = { wpm: 170, at: 3_000, source: 'voice' as const };
+
+    async function launchWithFailedOpen(): Promise<Repos> {
+      const working = mockState.repos!;
+      const repos = await working;
+      await repos.kv.set(SPEAKING_RATE_KEY, { version: 1, samples: old });
+      useSpeakingRate.getState().reset();
+      mockState.repos = Promise.reject(new Error('disk I/O error'));
+      mockState.repos.catch(() => {});
+      const { result } = await renderHook(() => useBootstrap());
+      await waitFor(() => expect(result.current.ready).toBe(true));
+      mockState.repos = working;
+      return repos;
+    }
+
+    it('keeps the saved samples and adds the new one', async () => {
+      const repos = await launchWithFailedOpen();
+      await act(async () => {
+        await useSpeakingRate.getState().record(next);
+      });
+      expect((await repos.kv.get<{ samples: unknown[] }>(SPEAKING_RATE_KEY, { samples: [] })).samples).toEqual([...old, next]);
+      expect(useSpeakingRate.getState().history.samples).toEqual([...old, next]);
+    });
+
+    it('writes nothing while the saved history cannot be read', async () => {
+      const repos = await launchWithFailedOpen();
+      const get = jest.spyOn(repos.kv, 'get').mockRejectedValueOnce(new Error('disk I/O error'));
+      await act(async () => {
+        await useSpeakingRate.getState().record(next);
+      });
+      get.mockRestore();
+      expect((await repos.kv.get<{ samples: unknown[] }>(SPEAKING_RATE_KEY, { samples: [] })).samples).toEqual(old);
+      // Kept in memory and saved with the next take once the history can be read.
+      const later = { wpm: 180, at: 4_000, source: 'timed' as const };
+      await act(async () => {
+        await useSpeakingRate.getState().record(later);
+      });
+      expect((await repos.kv.get<{ samples: unknown[] }>(SPEAKING_RATE_KEY, { samples: [] })).samples).toEqual([...old, next, later]);
+    });
   });
 
   it('logs a settings save that fails, once per session', async () => {
