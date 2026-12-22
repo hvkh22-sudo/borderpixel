@@ -30,6 +30,7 @@ import type { Support } from "../../features/platform/support";
 import { useAnnounce } from "../../hooks/useAnnounce";
 import { formatDateTime, t, type TKey } from "../../localization/i18n";
 import { ltrIsolate } from "../../localization/layoutDirection";
+import { aiAvailable } from "../../services/ai";
 import { config } from "../../services/config";
 import { collectDiagnostics } from "../../services/diagnostics";
 import {
@@ -294,15 +295,18 @@ function DiagnosticsScreen() {
             </Text>
           </>
         ) : null}
-        <ListRow
-          testID="diagnostics-integrity"
-          title={t("diagnostics.integrity")}
-          subtitle={t("diagnostics.integrityHint")}
-          toggle={{
-            value: integrityHeaders,
-            onChange: (v) => void setOverrides({ integrityHeaders: v }),
-          }}
-        />
+        {/* Only AI requests read this override, so it does nothing in a build without AI. */}
+        {aiAvailable() ? (
+          <ListRow
+            testID="diagnostics-integrity"
+            title={t("diagnostics.integrity")}
+            subtitle={t("diagnostics.integrityHint")}
+            toggle={{
+              value: integrityHeaders,
+              onChange: (v) => void setOverrides({ integrityHeaders: v }),
+            }}
+          />
+        ) : null}
         <ListRow
           testID="diagnostics-reset"
           icon="refresh-outline"

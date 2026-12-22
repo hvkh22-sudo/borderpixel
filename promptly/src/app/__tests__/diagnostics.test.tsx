@@ -31,6 +31,9 @@ jest.mock('../../services/nativeMedia', () => ({
 }));
 const mockSelfTest = jest.fn();
 jest.mock('../../services/mediaSelfTest', () => ({ runMediaSelfTest: (...a: unknown[]) => mockSelfTest(...a) }));
+// Store builds ship AI off (AI_ENABLED false, no AI base URL); internal AI test builds turn it on.
+let mockAiAvailable = false;
+jest.mock('../../services/ai', () => ({ ...jest.requireActual('../../services/ai'), aiAvailable: () => mockAiAvailable }));
 const prevOverridesFlag = process.env.EXPO_PUBLIC_DIAGNOSTICS_OVERRIDES;
 afterEach(() => {
   if (prevOverridesFlag === undefined) delete process.env.EXPO_PUBLIC_DIAGNOSTICS_OVERRIDES;
@@ -39,6 +42,7 @@ afterEach(() => {
 beforeEach(async () => {
   // Internal builds (development, preview) set this; the store builds do not.
   process.env.EXPO_PUBLIC_DIAGNOSTICS_OVERRIDES = 'on';
+  mockAiAvailable = false;
   mockSelfTest.mockReset();
   mockRepos = await createRepos();
   mockPush.mockReset();
@@ -76,6 +80,7 @@ describe('Diagnostics screen', () => {
   });
 
   it('burn-in and integrity toggles persist', async () => {
+    mockAiAvailable = true;
     await open();
     await fireEvent.press(screen.getByTestId('diagnostics-burnin-on'));
     await fireEvent(screen.getByTestId('diagnostics-integrity'), 'valueChange', false);
@@ -87,12 +92,22 @@ describe('Diagnostics screen', () => {
 
   it('hides the burn-in override in a build without EXPO_PUBLIC_DIAGNOSTICS_OVERRIDES=on', async () => {
     delete process.env.EXPO_PUBLIC_DIAGNOSTICS_OVERRIDES;
+    mockAiAvailable = true;
     await open();
     expect(screen.queryByTestId('diagnostics-burnin-default')).toBeNull();
     expect(screen.queryByTestId('diagnostics-burnin-on')).toBeNull();
     expect(screen.queryByText('Overrides the build flag on this device only.')).toBeNull();
     // The other test controls stay.
     expect(screen.getByTestId('diagnostics-integrity')).toBeTruthy();
+    expect(screen.getByTestId('diagnostics-reset')).toBeTruthy();
+  });
+
+  it('hides the integrity headers toggle when AI is unavailable (it only affects AI requests)', async () => {
+    await open();
+    expect(screen.queryByTestId('diagnostics-integrity')).toBeNull();
+    expect(screen.queryByText('Send integrity headers')).toBeNull();
+    // The overrides that do something in this build stay.
+    expect(screen.getByTestId('diagnostics-burnin-default')).toBeTruthy();
     expect(screen.getByTestId('diagnostics-reset')).toBeTruthy();
   });
 
