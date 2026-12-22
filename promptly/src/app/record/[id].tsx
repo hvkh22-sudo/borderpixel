@@ -6,7 +6,8 @@
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useKeepAwake } from 'expo-keep-awake';
-import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
+import { router, useIsFocused, useLocalSearchParams, useNavigation, useRoute } from 'expo-router';
+import { StackActions } from 'expo-router/react-navigation';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, BackHandler, Linking, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -86,10 +87,16 @@ export default function RecordScreen() {
   const remoteEnabled = useSettings((s) => s.remoteEnabled);
   const remoteRecordToggle = useSettings((s) => s.remoteRecordToggle);
   const usage = useAccess((s) => s.usage);
+  const navigation = useNavigation();
+  const route = useRoute();
 
-  const [script, setScript] = useState<string | null>(null);
+  // The script read for one id. Keyed by id: when the params of this mounted screen change, nothing
+  // from the previous id (its text, or "not found" after a stale link) stays while the new one loads.
+  const [loaded, setLoaded] = useState<{ id: string; body: string | null } | null>(null);
+  const current = loaded?.id === id ? loaded : null;
+  const script = current?.body ?? null;
   // Deleted script, stale link or unreadable storage: no recording under a blank prompter.
-  const [missing, setMissing] = useState(false);
+  const missing = current != null && current.body === null;
   const [cameraKey, setCameraKey] = useState(0);
   const [position, setPosition] = useState(cameraSettings.position);
   const [playing, setPlaying] = useState(false);
@@ -305,12 +312,11 @@ export default function RecordScreen() {
       .then(async (r) => {
         const s = await r.scripts.get(id);
         if (!alive) return;
-        if (s) setScript(s.body);
-        else setMissing(true);
+        setLoaded({ id, body: s ? s.body : null });
       })
       .catch((e: unknown) => {
         logDiagnostic('storage', 'record_script_load_failed', e);
-        if (alive) setMissing(true);
+        if (alive) setLoaded({ id, body: null });
       });
     return () => {
       alive = false;
@@ -360,8 +366,18 @@ export default function RecordScreen() {
           : null;
       if (sample) void useSpeakingRate.getState().record(sample);
     }
-    const query = [take.audioMergeFailed ? 'audioIssue=1' : null, take.notice ? `notice=${take.notice}` : null].filter(Boolean).join('&');
-    router.replace(`/take/${take.recordingId}${query ? `?${query}` : ''}`);
+    if (navigation.isFocused()) {
+      const query = [take.audioMergeFailed ? 'audioIssue=1' : null, take.notice ? `notice=${take.notice}` : null].filter(Boolean).join('&');
+      router.replace(`/take/${take.recordingId}${query ? `?${query}` : ''}`);
+      return;
+    }
+    // Another screen covers Record (a deep link opened it while the take was saving): router.replace
+    // would replace that screen and leave Record mounted under the take. Replace Record's own route
+    // instead, so the other screen stays on top and the take is under it.
+    const params: Record<string, string> = { id: take.recordingId };
+    if (take.audioMergeFailed) params.audioIssue = '1';
+    if (take.notice) params.notice = take.notice;
+    navigation.dispatch({ ...StackActions.replace('take/[id]', params), source: route.key, target: navigation.getState()?.key });
   };
 
   const takeOptions = (): TakeOptions => ({
@@ -710,7 +726,9 @@ export default function RecordScreen() {
       <Camera
         key={cameraKey}
         style={StyleSheet.absoluteFill}
-        isActive={appActive}
+        // Off while another screen covers Record (a deep link, the paywall), except during a take:
+        // a take keeps recording until it is stopped and saved.
+        isActive={appActive && (focused || isBusy(state.status))}
         device={position}
         outputs={[videoOutput]}
         constraints={constraints}

@@ -27,6 +27,8 @@ let mockRepos: Awaited<ReturnType<typeof createRepos>>;
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
 const mockParams: Record<string, string> = {};
 const mockFocused = { value: true };
+/** The Stack navigation of Record's route (useNavigation) and the actions dispatched through it. */
+const mockNavigation = { dispatch: jest.fn(), isFocused: () => mockFocused.value, getState: () => ({ key: 'root-stack' }) };
 
 /** In-memory file system: file:// uri -> size in bytes. */
 const mockFs = new Map<string, number>();
@@ -111,6 +113,7 @@ const mockMedia = {
 };
 
 interface MockPrompterProps {
+  script?: string;
   settings?: { fontSize: number };
   followCharOffset: number | null;
   highlightCharOffset?: number;
@@ -145,6 +148,8 @@ jest.mock('expo-router', () => ({
   },
   useLocalSearchParams: () => mockParams,
   useIsFocused: () => mockFocused.value,
+  useNavigation: () => mockNavigation,
+  useRoute: () => ({ key: 'record-route', name: 'record/[id]' }),
 }));
 // B86: large-text tests set a window; every other test keeps the preset's default window.
 let mockDims: { width: number; height: number; scale: number; fontScale: number } | null = null;
@@ -374,6 +379,7 @@ beforeEach(async () => {
   mockRouter.back.mockClear();
   for (const k of Object.keys(mockParams)) delete mockParams[k];
   mockFocused.value = true;
+  mockNavigation.dispatch.mockClear();
   mockFs.clear();
   mockDisk.free = 50 * 1024 ** 3;
   mockCam.perms = { camera: { has: true, canRequest: true }, mic: { has: true, canRequest: true } };
@@ -601,6 +607,70 @@ describe('Record: script not found', () => {
     expect(screen.getByTestId('record-not-found-back')).toBeTruthy();
     const { diagnosticsLog } = require('../../services/diagnosticsLog');
     expect(diagnosticsLog.entries().at(-1)).toMatchObject({ source: 'storage', code: 'record_script_load_failed', message: 'SQLITE_IOERR' });
+  });
+});
+
+describe('Record: script loading when the id changes on the open screen', () => {
+  /** Re-renders the mounted screen with the new id (useLocalSearchParams reads mockParams). */
+  const changeId = (id: string) =>
+    act(() => {
+      mockParams.id = id;
+      useSettings.getState().setCamera({ safeZoneGuide: !useSettings.getState().camera.safeZoneGuide });
+    });
+
+  it('a valid id after a stale one shows its script, not "not found"', async () => {
+    const s = await mockRepos.scripts.create({ title: 'B', body: SCRIPT });
+    mockParams.id = 'deleted-script';
+    await renderScreen(<RecordWithScript />);
+    expect(await screen.findByText('This item no longer exists.')).toBeTruthy();
+
+    await changeId(s.id);
+    expect(await screen.findByTestId('prompter')).toBeTruthy();
+    expect(mockPrompter.props).toMatchObject({ script: SCRIPT });
+    expect(screen.queryByText('This item no longer exists.')).toBeNull();
+  });
+
+  it('never shows the previous script while the new one loads, and a take records under the new id', async () => {
+    await openRecord();
+    const b = await mockRepos.scripts.create({ title: 'B', body: 'The second script.' });
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const get = mockRepos.scripts.get.bind(mockRepos.scripts);
+    jest.spyOn(mockRepos.scripts, 'get').mockImplementationOnce(async (id) => {
+      await gate;
+      return get(id);
+    });
+
+    await changeId(b.id);
+    // Loading: no prompter with the old text, and Record does not start a take.
+    expect(screen.queryByTestId('prompter')).toBeNull();
+    await press('record-button');
+    expect(mockCam.recorders).toHaveLength(0);
+
+    await act(async () => release());
+    await screen.findByTestId('prompter');
+    expect(mockPrompter.props).toMatchObject({ script: 'The second script.' });
+    await startTake();
+    await stopTakeAndSave();
+    expect((await mockRepos.recordings.list())[0]).toMatchObject({ scriptId: b.id });
+  });
+});
+
+describe('Record: a screen covers Record while the take is saved (deep link)', () => {
+  it('replaces Record\'s own route with the take, not the screen on top', async () => {
+    await openRecord();
+    await startTake();
+    mockFocused.value = false;
+    await press('record-button');
+    await waitFor(() => expect(mockNavigation.dispatch).toHaveBeenCalledTimes(1));
+    const rows = await mockRepos.recordings.list();
+    expect(mockNavigation.dispatch).toHaveBeenCalledWith({
+      type: 'REPLACE',
+      payload: { name: 'take/[id]', params: { id: rows[0]!.id } },
+      source: 'record-route',
+      target: 'root-stack',
+    });
+    expect(mockRouter.replace).not.toHaveBeenCalled();
   });
 });
 
