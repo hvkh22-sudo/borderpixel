@@ -69,11 +69,25 @@ export default function Paywall() {
   // The user can leave (Close, swipe-down, Android Back) while a purchase or restore is running.
   // router.back() is global, so after that it would pop the screen now on top: skip it then.
   const mountedRef = useRef(true);
+  // Set while buy() or doRestore() awaits the store. A close during that call is only a dismissal if
+  // the call then ends without Pro, so paywall_dismissed waits for its result (settleInFlight).
+  const inFlightRef = useRef(false);
+  const dismissedRef = useRef(false);
+  const trackDismissed = () => {
+    if (gotProRef.current || dismissedRef.current) return;
+    dismissedRef.current = true;
+    track({ name: 'paywall_dismissed', trigger: triggerRef.current });
+  };
+  /** The running purchase or restore is done (its result already handled): report a close made during it. */
+  const settleInFlight = () => {
+    inFlightRef.current = false;
+    if (!mountedRef.current) trackDismissed();
+  };
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      if (!gotProRef.current) track({ name: 'paywall_dismissed', trigger: triggerRef.current });
+      if (!inFlightRef.current) trackDismissed();
     };
   }, []);
 
@@ -184,24 +198,29 @@ export default function Paywall() {
     setMessage(null);
     track({ name: 'purchase_started', product: selected });
     attemptRef.current = selected;
-    const res = await purchase(pkg);
-    setBusy(false);
-    if (res.status !== 'purchased') track({ name: 'purchase_failed', product: selected, reason: res.status });
-    // A cancelled or device-refused attempt bought nothing: Pro arriving later is not its purchase.
-    if (res.status === 'cancelled' || res.status === 'not_allowed') attemptRef.current = null;
-    if (res.status === 'purchased') {
-      useAccess.getState().setAccess(deriveAccess(res.info));
-      // false: the customer-info listener delivered this Pro first and the effect below handled it.
-      if (finishWithPro()) track({ name: 'purchase_completed', product: selected });
-    } else if (res.status === 'pending') setMessage(t('paywall.pending'));
-    else if (res.status === 'not_allowed') {
-      // A device setting, not a store failure: "try again" alone could never work.
-      logDiagnostic('purchase', 'purchase_not_allowed');
-      setMessage(t('paywall.notAllowed'));
-    } else if (res.status === 'error') {
-      // Local log only (no crash reporter). A cancelled purchase is the user's choice, not a failure.
-      logDiagnostic('purchase', 'purchase_failed', res.message);
-      setMessage(t('paywall.failed'));
+    inFlightRef.current = true;
+    try {
+      const res = await purchase(pkg);
+      setBusy(false);
+      if (res.status !== 'purchased') track({ name: 'purchase_failed', product: selected, reason: res.status });
+      // A cancelled or device-refused attempt bought nothing: Pro arriving later is not its purchase.
+      if (res.status === 'cancelled' || res.status === 'not_allowed') attemptRef.current = null;
+      if (res.status === 'purchased') {
+        useAccess.getState().setAccess(deriveAccess(res.info));
+        // false: the customer-info listener delivered this Pro first and the effect below handled it.
+        if (finishWithPro()) track({ name: 'purchase_completed', product: selected });
+      } else if (res.status === 'pending') setMessage(t('paywall.pending'));
+      else if (res.status === 'not_allowed') {
+        // A device setting, not a store failure: "try again" alone could never work.
+        logDiagnostic('purchase', 'purchase_not_allowed');
+        setMessage(t('paywall.notAllowed'));
+      } else if (res.status === 'error') {
+        // Local log only (no crash reporter). A cancelled purchase is the user's choice, not a failure.
+        logDiagnostic('purchase', 'purchase_failed', res.message);
+        setMessage(t('paywall.failed'));
+      }
+    } finally {
+      settleInFlight();
     }
   };
 
@@ -209,6 +228,7 @@ export default function Paywall() {
     setBusy(true);
     // Cleared first so the same result twice (offline again, still nothing) is announced again.
     setMessage(null);
+    inFlightRef.current = true;
     try {
       const info = await restore();
       // null: purchases are not set up in this build or on this device. "Nothing found" would mislead.
@@ -230,6 +250,7 @@ export default function Paywall() {
       setMessage(t('paywall.restoreUnavailable'));
     } finally {
       setBusy(false);
+      settleInFlight();
     }
   };
 

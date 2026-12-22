@@ -104,6 +104,8 @@ describe('a purchase or restore that finishes after the paywall closed', () => {
     await waitFor(() => expect(mockTrack).toHaveBeenCalledWith(expect.objectContaining({ name: 'purchase_completed' })));
     expect(useAccess.getState().access.isPro).toBe(true);
     expect(router.back).not.toHaveBeenCalled();
+    // The visit ended in a purchase: it is not also counted as dismissed.
+    expect(dismissed()).toEqual([]);
   });
 
   it('restore: does not go back or announce, but still grants Pro', async () => {
@@ -121,6 +123,37 @@ describe('a purchase or restore that finishes after the paywall closed', () => {
     expect(useAccess.getState().access.isPro).toBe(true);
     expect(router.back).not.toHaveBeenCalled();
     expect(announce).not.toHaveBeenCalledWith('Purchases restored');
+    expect(dismissed()).toEqual([]);
+  });
+
+  it('purchase cancelled after the paywall closed: one paywall_dismissed, sent once it is known', async () => {
+    const d = deferred<{ status: 'cancelled' }>();
+    mockPurchase.mockReturnValue(d.promise);
+    const view = await renderScreen(<Paywall />);
+    await screen.findByLabelText('Monthly, $4.99/month');
+    await fireEvent.press(screen.getByTestId('paywall-subscribe'));
+    await waitFor(() => expect(mockPurchase).toHaveBeenCalled());
+    await view.unmount();
+    // Not yet: the running purchase may still end in Pro.
+    expect(dismissed()).toEqual([]);
+    d.resolve({ status: 'cancelled' });
+    await waitFor(() => expect(mockTrack).toHaveBeenCalledWith(expect.objectContaining({ name: 'purchase_failed' })));
+    await waitFor(() => expect(dismissed()).toEqual([{ name: 'paywall_dismissed', trigger: 'general' }]));
+    expect(router.back).not.toHaveBeenCalled();
+  });
+
+  it('restore that finds nothing after the paywall closed: one paywall_dismissed', async () => {
+    const d = deferred<typeof proInfo>();
+    mockRestore.mockReturnValue(d.promise);
+    const view = await renderScreen(<Paywall />);
+    await screen.findByLabelText('Monthly, $4.99/month');
+    await fireEvent.press(screen.getByTestId('paywall-restore'));
+    await waitFor(() => expect(mockRestore).toHaveBeenCalled());
+    await view.unmount();
+    expect(dismissed()).toEqual([]);
+    d.resolve({ entitlements: { active: {} }, nonSubscriptionProductIds: [] } as unknown as typeof proInfo);
+    await waitFor(() => expect(mockTrack).toHaveBeenCalledWith({ name: 'purchase_restored', found: false }));
+    await waitFor(() => expect(dismissed()).toEqual([{ name: 'paywall_dismissed', trigger: 'general' }]));
   });
 
   it('purchase while the paywall is still open goes back exactly once', async () => {
