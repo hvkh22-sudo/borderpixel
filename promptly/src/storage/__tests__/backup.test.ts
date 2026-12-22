@@ -391,6 +391,44 @@ describe('import merge', () => {
     expect(await collectBackup(target)).toEqual(data);
   });
 
+  // Bug hunt round 46: restore skipped the U+0000 strip that create/update/addVersion apply. expo-sqlite
+  // on iOS binds text as a C string, so the restored script was cut at the NUL and, as the stored text
+  // then never matched the file, every re-import of the same backup added another truncated copy.
+  it('drops U+0000 from imported titles, bodies, versions and folder names, and a re-import adds nothing', async () => {
+    const r = await setup('t');
+    // Bind text the way iOS does: everything from the first NUL on is lost.
+    const db = r.db;
+    const iosDb = {
+      ...db,
+      runAsync: (sql: string, params: Parameters<typeof db.runAsync>[1]) =>
+        db.runAsync(
+          sql,
+          params.map((p) => (typeof p === 'string' && p.includes('\u0000') ? p.slice(0, p.indexOf('\u0000')) : p)),
+        ),
+    };
+    let n = 0;
+    const deps = { db: iosDb, now: () => 5000 + ++n, newId: () => `t${n}` };
+    const target = { scripts: new ScriptRepository(deps), folders: new FolderRepository(deps) };
+    const text = JSON.stringify({
+      format: BACKUP_FORMAT,
+      version: 1,
+      exportedAt: 1,
+      folders: [{ id: 'f', name: 'Ho\u0000oks', createdAt: 1, sortOrder: 0 }],
+      scripts: [{ id: 's', title: 'Ti\u0000tle', body: 'one\u0000 two\nthree', favorite: false, createdAt: 1, updatedAt: 2, lastOpenedAt: null, folderId: 'f' }],
+      versions: [{ id: 'v', scriptId: 's', body: 'old\u0000 draft', source: 'manual', createdAt: 1 }],
+    });
+
+    expect(await importBackup(target, text, fresh())).toEqual({ scriptsAdded: 1, foldersAdded: 1, versionsAdded: 1, skippedScripts: 0 });
+    const scripts = await target.scripts.list();
+    expect(scripts).toHaveLength(1);
+    expect(scripts[0]).toMatchObject({ id: 's', title: 'Title', body: 'one two\nthree', folderId: 'f' });
+    expect((await target.scripts.listVersions('s')).map((v) => v.body)).toEqual(['old draft']);
+    expect((await target.folders.list()).map((f) => f.name)).toEqual(['Hooks']);
+
+    expect(await importBackup(target, text, fresh())).toEqual({ scriptsAdded: 0, foldersAdded: 0, versionsAdded: 0, skippedScripts: 1 });
+    expect(await target.scripts.list()).toHaveLength(1);
+  });
+
   it('writes nothing when the file is invalid', async () => {
     const { repos } = await seeded();
     const before = await collectBackup(repos);

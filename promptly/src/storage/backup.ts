@@ -8,7 +8,7 @@
  * existing row is never updated or deleted.
  */
 import type { Folder, FolderRepository, Script, ScriptRepository, ScriptVersionRow } from './repositories';
-import { folderNameKey, normalizeFolderName } from './repositories';
+import { folderNameKey, normalizeFolderName, stripNul } from './repositories';
 
 export const BACKUP_FORMAT = 'promptly.scripts-backup';
 export const BACKUP_VERSION = 1;
@@ -82,7 +82,7 @@ function parseFolder(v: unknown, i: number, now: number): Folder | null {
   if (!isObj(v) || !isId(v.id) || typeof v.name !== 'string' || !isTime(v.createdAt) || typeof v.sortOrder !== 'number' || !Number.isFinite(v.sortOrder)) {
     fail(`folders[${i}]`);
   }
-  const name = normalizeFolderName(v.name);
+  const name = normalizeFolderName(stripNul(v.name));
   if (!name) {
     if (v.name.replace(/\s+/g, '') !== '') return null;
     fail(`folders[${i}].name`);
@@ -104,10 +104,12 @@ function parseScript(v: unknown, i: number, now: number): Script {
   ) {
     fail(`scripts[${i}]`);
   }
+  // U+0000 is dropped here, as on create and update: iOS SQLite would cut the stored text at it, and
+  // the merge's skip check must compare the text that is actually stored.
   return {
     id: v.id,
-    title: v.title,
-    body: v.body,
+    title: stripNul(v.title),
+    body: stripNul(v.body),
     favorite: v.favorite,
     createdAt: clampTime(v.createdAt, now),
     updatedAt: clampTime(v.updatedAt, now),
@@ -120,7 +122,7 @@ function parseVersion(v: unknown, i: number, now: number): ScriptVersionRow {
   if (!isObj(v) || !isId(v.id) || !isId(v.scriptId) || typeof v.body !== 'string' || typeof v.source !== 'string' || !isTime(v.createdAt)) {
     fail(`versions[${i}]`);
   }
-  return { id: v.id, scriptId: v.scriptId, body: v.body, source: v.source, createdAt: clampTime(v.createdAt, now) };
+  return { id: v.id, scriptId: v.scriptId, body: stripNul(v.body), source: v.source, createdAt: clampTime(v.createdAt, now) };
 }
 
 function assertUniqueIds(rows: { id: string }[], what: string): void {
