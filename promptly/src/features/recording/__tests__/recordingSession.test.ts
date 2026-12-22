@@ -951,6 +951,23 @@ describe('RecordingSession: storage, notices and durations at the end of a take'
     expect(h.deps.onTakeAborted).not.toHaveBeenCalled();
   });
 
+  it('a camera error while Voice Follow stops after an early Stop still ends in camera_unavailable', async () => {
+    const h = setup();
+    let releaseStop: (a: PersistedAudio[]) => void = () => {};
+    const vf = fakeVoiceFollow({ stop: jest.fn(() => new Promise<PersistedAudio[]>((r) => (releaseStop = r))) });
+    const rec = await startRecording(h, { scriptId: 's1', voiceFollow: vf, separateAudio: true });
+    h.tick(200);
+    await h.session.stop();
+    rec.onError?.(new Error('No valid data recorded'));
+    await flush();
+    // The take is settled and waiting for Voice Follow to stop when the camera fails.
+    h.session.cameraError();
+    releaseStop([]);
+    await flush();
+    expect(h.session.getState()).toMatchObject({ status: 'unrecoverableFailure', error: 'camera_unavailable' });
+    expect(h.session.hasActiveTake).toBe(false);
+  });
+
   it('a recorder error mid-take (no Stop) still ends the take at the error', async () => {
     const h = setup();
     const rec = await startRecording(h);

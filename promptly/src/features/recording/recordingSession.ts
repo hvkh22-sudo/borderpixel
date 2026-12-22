@@ -482,6 +482,9 @@ export class RecordingSession {
       this.endTake(take);
       this.dispatch({ type: 'STOP_ABORTED' });
       if (!this.disposed) this.deps.onTakeAborted?.();
+      // A camera error during the Voice Follow stop above found the take already settled: 'ready' on
+      // a dead camera would accept Record and do nothing (as in the START_ABORTED path).
+      if (this.cameraFailed) this.dispatch({ type: 'FAILED', error: 'camera_unavailable' });
       return;
     }
     await this.salvage(take);
