@@ -59,10 +59,15 @@ export default function Home() {
   const firstRunFlags = useFirstRun((s) => s.flags);
   const checklist = firstRunHydrated ? checklistView(firstRunFlags) : null;
   const focused = useIsFocused();
-  // Delete all is back on Home: every screen it removed has gone, so leave guards ask again.
+  const dataWiped = useSession((s) => s.dataWiped);
+  // Delete all is back on Home: every screen it removed has gone, so leave guards ask again. Also when
+  // Home was already in focus as it ended (nothing left to dismiss, so no focus change): the lists
+  // shown were loaded before the delete finished, so they load again.
   useEffect(() => {
-    if (focused) useSession.getState().clearDataWiped();
-  }, [focused]);
+    if (!focused || !dataWiped) return;
+    useSession.getState().clearDataWiped();
+    reload();
+  }, [focused, dataWiped, reload]);
   // Only scripts with text or a typed title count as "written": a blank one the editor is about to
   // discard (Create › Blank, then Back) may still be in this load, or left over from an earlier launch.
   const scriptCount = data?.scripts.filter(hasUserContent).length ?? 0;

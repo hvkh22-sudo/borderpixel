@@ -1,5 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
+import { usePreventRemove } from 'expo-router/react-navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Linking, StyleSheet } from 'react-native';
 
@@ -120,6 +121,11 @@ export default function Privacy() {
     }
   };
 
+  // While Delete all runs, this screen holds Back (button, gesture, Android key): reaching Home before
+  // it ends would leave dismissTo('/') nothing to remove, so Home would show what is being deleted.
+  const [deleting, setDeleting] = useState(false);
+  const allowLeaving = usePreventRemove(deleting);
+
   const deleteAll = () =>
     Alert.alert(t('privacy.deleteAll'), t('privacy.deleteAllConfirm'), [
       { text: t('common.cancel'), style: 'cancel' },
@@ -127,14 +133,18 @@ export default function Privacy() {
         text: t('common.delete'),
         style: 'destructive',
         onPress: async () => {
+          setDeleting(true);
           try {
             await deleteAllData();
           } catch (e) {
             logDiagnostic('storage', 'delete_all_failed', e);
             notify(t('errors.generic'));
             return;
+          } finally {
+            setDeleting(false);
           }
           notify(t('privacy.deleted'));
+          allowLeaving();
           // Back to the Home under Settings, not a new Home on top: Back would otherwise show
           // Settings and the old Home, which can still list the deleted scripts.
           // Editors lower in the stack must not hold the way back to save into the deleted rows:
@@ -230,7 +240,7 @@ export default function Privacy() {
           ) : null}
         </Section>
       ) : null}
-      <Button label={t('privacy.deleteAll')} variant="danger" icon="trash-outline" onPress={deleteAll} />
+      <Button label={t('privacy.deleteAll')} variant="danger" icon="trash-outline" loading={deleting} onPress={deleteAll} />
     </Screen>
   );
 }

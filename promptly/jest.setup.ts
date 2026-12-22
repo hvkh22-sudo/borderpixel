@@ -62,9 +62,10 @@ jest.mock('expo-audio', () => ({
   setIsAudioActiveAsync: () => Promise.resolve(),
 }));
 // Screens render without a navigator in tests: removal prevention is recorded, not wired to navigation.
+// Like the real hook, it returns a `disablePrevention` function (a no-op here).
 jest.mock('expo-router/react-navigation', () => ({
   ...jest.requireActual('expo-router/react-navigation'),
-  usePreventRemove: jest.fn(),
+  usePreventRemove: jest.fn(() => () => {}),
 }));
 
 // The app starts with analytics off until settings load; screen tests assert the events they emit.

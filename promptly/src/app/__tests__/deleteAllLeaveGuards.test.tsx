@@ -165,3 +165,81 @@ it('asks about unsaved captions again for edits made after Delete all reached Ho
 
   expect(alertTitles(alert)).toEqual([UNSAVED_CAPTIONS]);
 });
+
+/**
+ * Settings › Privacy over Home, with the start of Delete all held until `release` is called (the
+ * first storage read it makes waits), so Back can be pressed while it is running.
+ */
+async function startHeldDeleteAllFromPrivacy(alert: jest.SpyInstance) {
+  const r = await renderRouter(routes(), { initialUrl: '/' });
+  await act(async () => router.push('/settings'));
+  await fireEvent.press(screen.getByTestId('open-privacy'));
+  expect(stackRouteNames(r.getRouterState() as NavState | undefined)).toEqual(['index', 'settings/index', 'settings/privacy']);
+
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  const list = mockRepos.recordings.list.bind(mockRepos.recordings);
+  jest.spyOn(mockRepos.recordings, 'list').mockImplementationOnce(async (...args) => {
+    await gate;
+    return list(...args);
+  });
+
+  await fireEvent.press(screen.getByLabelText('Delete all my data'));
+  const buttons = alert.mock.calls.at(-1)![2] as { style?: string; onPress?: () => Promise<void> }[];
+  let done!: Promise<void>;
+  await act(async () => {
+    done = buttons.find((b) => b.style === 'destructive')!.onPress!();
+  });
+  return { r, release, done };
+}
+
+it('stays on Privacy when Back is pressed while Delete all is running, then returns to Home with the leave guards on', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const { r, release, done } = await startHeldDeleteAllFromPrivacy(alert);
+
+  // Android Back, twice: before the fix this reached Home before the delete was done, so dismissTo
+  // later had nothing to remove, Home's focus never changed and the leave guards stayed off.
+  await act(async () => router.back());
+  await act(async () => router.back());
+  expect(stackRouteNames(r.getRouterState() as NavState | undefined)).toEqual(['index', 'settings/index', 'settings/privacy']);
+  expect(screen.getByLabelText('Delete all my data')).toBeDisabled();
+
+  await act(async () => {
+    release();
+    await done;
+  });
+
+  expect(alert).toHaveBeenLastCalledWith('All data deleted', undefined, [{ text: 'OK' }]);
+  expect(stackRouteNames(r.getRouterState() as NavState | undefined)).toEqual(['index']);
+  expect(useSession.getState().dataWiped).toBe(false);
+});
+
+it('stays on Privacy, with Delete all available again, when Delete all fails', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  jest.spyOn(mockRepos.folders, 'clearAll').mockRejectedValueOnce(new Error('disk'));
+  const { r, release, done } = await startHeldDeleteAllFromPrivacy(alert);
+  await act(async () => {
+    release();
+    await done;
+  });
+
+  expect(alert).toHaveBeenLastCalledWith(t('errors.generic'), undefined, [{ text: 'OK' }]);
+  expect(useSession.getState().dataWiped).toBe(false);
+  expect(screen.getByLabelText('Delete all my data')).toBeEnabled();
+  // Leaving works again.
+  await act(async () => router.back());
+  expect(stackRouteNames(r.getRouterState() as NavState | undefined)).toEqual(['index', 'settings/index']);
+});
+
+it('turns the leave guards back on, and reloads its lists, when Delete all ends with Home already in focus', async () => {
+  await renderRouter(routes(), { initialUrl: '/' });
+  expect(screen.getByTestId('home-create')).toBeTruthy();
+  // Stored after Home's focus load, as when the delete ran while Home was already showing.
+  await mockRepos.scripts.create({ title: 'Written meanwhile', body: 'some words here' });
+  expect(screen.queryByText('Written meanwhile')).toBeNull();
+
+  await act(async () => useSession.getState().markDataWiped());
+
+  expect(useSession.getState().dataWiped).toBe(false);
+  expect(await screen.findByText('Written meanwhile')).toBeTruthy();
+});
