@@ -527,6 +527,66 @@ describe('Export: upgrade moment after the first export', () => {
     expect(push.mock.calls.filter(([p]: [string]) => String(p).startsWith('/paywall'))).toHaveLength(1);
   });
 
+  // The sheet can be closed while the save or the share sheet is still open: the note was never seen.
+  describe('when the sheet is closed before the export finishes', () => {
+    const { REVIEW_PROMPT_KEY } = require('../../features/monetization/reviewPrompt');
+    const reviewExports = async () => ((await mockRepos.kv.get(REVIEW_PROMPT_KEY, null)) as { exports: number } | null)?.exports ?? 0;
+
+    it('a Photos save that lands after the sheet closed keeps the note for a later export', async () => {
+      const ml = require('expo-media-library');
+      ml.requestPermissionsAsync.mockResolvedValue({ granted: true });
+      let saved!: (v: unknown) => void;
+      ml.Asset.create.mockReturnValueOnce(new Promise((r) => (saved = r)));
+      const Export = require('../export/[id]').default;
+      const view = await renderScreen(<Export />);
+      await fireEvent.press(await screen.findByTestId('export-save-photos'));
+      await screen.findByTestId('export-progress');
+      await act(async () => mockJob.resolve!('file:///cache/exports/captioned.mp4'));
+      await waitFor(() => expect(ml.Asset.create).toHaveBeenCalled());
+      await view.unmount();
+      await act(async () => saved({}));
+      await waitFor(() => expect(useFirstRun.getState().flags.firstExport).toBe(true));
+      expect(useFirstRun.getState().flags.upgradeMomentSeen).toBe(false);
+      expect(events.map((e) => e.step)).not.toContain('upgrade_moment_shown');
+      // The export happened: it still counts toward the rating prompt.
+      await waitFor(async () => expect(await reviewExports()).toBe(1));
+    });
+
+    it('a share that ends after the sheet closed keeps the note for a later export', async () => {
+      let shared!: () => void;
+      require('expo-sharing').shareAsync.mockReturnValueOnce(new Promise<void>((r) => (shared = r)));
+      const Export = require('../export/[id]').default;
+      const view = await renderScreen(<Export />);
+      await fireEvent.press(await screen.findByTestId('export-share-video'));
+      await screen.findByTestId('export-progress');
+      await act(async () => mockJob.resolve!('file:///cache/exports/captioned.mp4'));
+      await waitFor(() => expect(require('expo-sharing').shareAsync).toHaveBeenCalled());
+      await view.unmount();
+      await act(async () => shared());
+      await waitFor(() => expect(useFirstRun.getState().flags.firstExport).toBe(true));
+      expect(useFirstRun.getState().flags.upgradeMomentSeen).toBe(false);
+      expect(events.map((e) => e.step)).not.toContain('upgrade_moment_shown');
+      // The export happened: it still counts toward the rating prompt.
+      await waitFor(async () => expect(await reviewExports()).toBe(1));
+    });
+
+    it('still shows the note when the Photos save lands while the sheet is open', async () => {
+      const ml = require('expo-media-library');
+      ml.requestPermissionsAsync.mockResolvedValue({ granted: true });
+      ml.Asset.create.mockResolvedValueOnce({});
+      const Export = require('../export/[id]').default;
+      await renderScreen(<Export />);
+      await fireEvent.press(await screen.findByTestId('export-save-photos'));
+      await screen.findByTestId('export-progress');
+      await act(async () => mockJob.resolve!('file:///cache/exports/captioned.mp4'));
+      expect(await screen.findByTestId('export-upgrade-moment')).toBeTruthy();
+      expect(useFirstRun.getState().flags).toMatchObject({ firstExport: true, upgradeMomentSeen: true });
+      expect(events.map((e) => e.step)).toContain('upgrade_moment_shown');
+      // One ask per moment: the export is not counted toward a rating prompt on top of the note.
+      expect(await reviewExports()).toBe(0);
+    });
+  });
+
   it('is not shown to Pro users or after an earlier export', async () => {
     useAccess.setState({ access: { ...FREE_ACCESS, isPro: true, source: 'subscription' } });
     await exportSrt();

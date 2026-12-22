@@ -83,6 +83,17 @@ export default function ExportScreen() {
   const runningRef = useRef(false);
   const [running, setRunning] = useState(false);
   const [upgradeMoment, setUpgradeMoment] = useState(false);
+  /**
+   * False once the sheet is closed. A Photos save or a share sheet can finish after that, and the
+   * upgrade note must not be marked seen when nobody saw it.
+   */
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
   // One paywall per tap: the note hides on the first tap, but a double tap lands before it does.
   const once = useSingleFlight();
   const openPaywall = once(() => {
@@ -205,11 +216,15 @@ export default function ExportScreen() {
     return job.promise;
   };
 
-  /** Every successful export: the first-run milestone, and once ever the upgrade note. */
+  /**
+   * Every successful export: the first-run milestone, and once ever the upgrade note. An export that
+   * finishes after the sheet closed still counts, but its note waits for a later export.
+   */
   const exported = () => {
     const before = useFirstRun.getState().flags;
     useFirstRun.getState().complete("firstExport");
     if (
+      mountedRef.current &&
       upgradeBody &&
       shouldShowUpgradeMoment(before, useAccess.getState().access.isPro)
     ) {
