@@ -332,6 +332,12 @@ export default function CaptionsEditor() {
   }, [working, keepAwakeTag]);
 
   const generatingRef = useRef(false);
+  /**
+   * The captions on screen when Generate again left them (cues, shift and undo steps, with their
+   * notes): a run that is cancelled or fails brings them back, unsaved edits still unsaved, instead
+   * of the first-run error screen. Null on a first Generate, or when there was no caption text.
+   */
+  const keptRef = useRef<{ history: CaptionHistory; notes: string[] } | null>(null);
   /** Captions finished while the app was in the background: saved once they are on screen. */
   const saveWhenReadyRef = useRef(false);
   const generate = async () => {
@@ -354,6 +360,8 @@ export default function CaptionsEditor() {
         durationMs,
         onProgress: (n, total) => setPart({ n, total }),
       });
+      // Finished after Cancel (or after the screen closed): the user chose not to have this result.
+      if (controller.signal.aborted) throw new TranscriptionError('cancelled');
       let words = segmentsToWords(result.segments);
       if (words.length === 0 && result.transcript) {
         words = estimateWordsFromTranscript(result.transcript, 0, durationMs);
@@ -375,6 +383,7 @@ export default function CaptionsEditor() {
       setNotes(n);
       // The take's length keeps the last cue's padding inside the video.
       const generated = segmentWords(words, VERTICAL_SEGMENTATION, durationMs);
+      keptRef.current = null;
       startFrom(generated);
       forgetCursors();
       setSaved(null);
@@ -388,8 +397,20 @@ export default function CaptionsEditor() {
       track({ name: 'captions_generated', words: words.length, durationSec: Math.round((Date.now() - started) / 1000) });
     } catch (e) {
       const code = e instanceof TranscriptionError ? e.code : 'failed';
-      setErrorKey(code === 'permission_denied' ? permissionDeniedKey() : `captions.errors.${code}`);
-      setPhase('error');
+      const key = code === 'permission_denied' ? permissionDeniedKey() : `captions.errors.${code}`;
+      const kept = keptRef.current;
+      keptRef.current = null;
+      if (kept) {
+        // A Generate again over captions: they come back as they were (saved or not), and the cancel
+        // or failure is a note above them, not a screen that hides them.
+        setHistory(kept.history);
+        setNotes([...kept.notes.filter((k) => k !== errorText(key)), errorText(key)]);
+        setPhase('ready');
+        announce(errorText(key), 'all');
+      } else {
+        setErrorKey(key);
+        setPhase('error');
+      }
       // A cancel (button or leaving the screen) is the user's choice, not a failure to count.
       if (code !== 'cancelled') {
         logDiagnostic('transcription', code, e);
@@ -434,12 +455,17 @@ export default function CaptionsEditor() {
     if (!(await persist())) return;
     router.back();
   };
+  /** Leaves the captions for the Generate step, keeping them for a run that is cancelled or fails. */
+  const toGenerateStep = () => {
+    keptRef.current = hasCaptionText(history.present.cues) ? { history, notes } : null;
+    setPhase('idle');
+  };
   /** Back to the Generate step; edits not yet saved, or captions stored on disk, are only replaced after asking. */
   const regenerate = () => {
-    if (!dirty && !onDiskRef.current) return setPhase('idle');
+    if (!dirty && !onDiskRef.current) return toGenerateStep();
     Alert.alert(t('captions.regenerateTitle'), t(onDiskRef.current ? 'captions.regenerateSavedBody' : 'captions.regenerateBody'), [
       { text: t('common.cancel'), style: 'cancel' },
-      { text: t('captions.regenerate'), style: 'destructive', onPress: () => setPhase('idle') },
+      { text: t('captions.regenerate'), style: 'destructive', onPress: toGenerateStep },
     ]);
   };
   /** `key`: a run of edits with the same key (typing in one caption, repeated taps) is one undo step. */

@@ -1073,6 +1073,115 @@ describe('Captions editor: Generate again over stored captions', () => {
   });
 });
 
+describe('Captions editor: a Generate again that is cancelled or fails', () => {
+  type Button = { text: string; style?: string; onPress?: () => void };
+  let alert: jest.SpyInstance;
+  beforeEach(() => {
+    alert = jest.spyOn(require('react-native').Alert, 'alert').mockImplementation(() => {});
+  });
+  afterEach(() => alert.mockRestore());
+
+  const preventRemove = () => jest.mocked(require('expo-router/react-navigation').usePreventRemove);
+  /** Generate again, confirmed when the screen asks, then Generate on the Generate step. */
+  async function generateAgain() {
+    alert.mockClear();
+    await fireEvent.press(screen.getByLabelText('Generate again'));
+    const call = alert.mock.calls.at(-1) as [string, string, Button[]] | undefined;
+    if (call) await act(async () => call[2].find((b) => b.style === 'destructive')!.onPress!());
+    await fireEvent.press(await screen.findByLabelText('Generate captions'));
+  }
+  /** A run that waits for Cancel and then rejects as cancelled. */
+  function cancellableRun() {
+    mockTranscribe.mockImplementation((_uri: string, _locale: string, opts: { signal: AbortSignal }) => {
+      const { TranscriptionError } = jest.requireActual('../../services/transcription');
+      return new Promise((_resolve, reject) => opts.signal.addEventListener('abort', () => reject(new TranscriptionError('cancelled'))));
+    });
+  }
+
+  it('brings the saved captions back after Cancel, still saved, with the cancel as a note', async () => {
+    const r = await setupTake();
+    await mockRepos.recordings.saveCaptions(r.id, [{ id: 'c1', startMs: 0, endMs: 1000, text: 'my hand-edited words' }], 'clean', 'lower');
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    await screen.findByDisplayValue('my hand-edited words');
+    expect(preventRemove().mock.calls.at(-1)?.[0]).toBe(false);
+    cancellableRun();
+    await generateAgain();
+    await waitFor(() => expect(mockTranscribe).toHaveBeenCalledTimes(1));
+    await fireEvent.press(screen.getByLabelText('Cancel'));
+    expect(await screen.findByDisplayValue('my hand-edited words')).toBeTruthy();
+    expect(screen.getByText('Caption generation was cancelled.')).toBeTruthy();
+    expect(screen.queryByTestId('captions-error')).toBeNull();
+    expect(screen.getByLabelText('Save captions')).toBeTruthy();
+    // Nothing changed since the save: leaving does not ask, and the stored captions are as they were.
+    expect(preventRemove().mock.calls.at(-1)?.[0]).toBe(false);
+    expect((await mockRepos.recordings.get(r.id))?.cues?.map((c) => c.text)).toEqual(['my hand-edited words']);
+  });
+
+  it('brings unsaved edits back after a failed run, still unsaved and undoable', async () => {
+    await setupTake();
+    mockTranscribe.mockResolvedValue(timedResult);
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    await fireEvent.press(await screen.findByLabelText('Generate captions'));
+    await fireEvent.changeText(await screen.findByDisplayValue('Write your script'), 'my own words');
+    mockTranscribe.mockRejectedValue(new Error('recognizer crashed'));
+    await generateAgain();
+    expect(alert.mock.calls.at(-1)?.[1]).toBe('Your edits will be replaced by new captions.');
+    expect(await screen.findByDisplayValue('my own words')).toBeTruthy();
+    expect(screen.getByText('Captions couldn’t be created. Please try again.')).toBeTruthy();
+    expect(screen.queryByLabelText('Try again')).toBeNull();
+    expect(preventRemove().mock.calls.at(-1)?.[0]).toBe(true);
+    await fireEvent.press(screen.getByLabelText('Undo'));
+    expect(screen.getByDisplayValue('Write your script')).toBeTruthy();
+  });
+
+  it('does not apply a result that arrives after Cancel', async () => {
+    const r = await setupTake();
+    await mockRepos.recordings.saveCaptions(r.id, [{ id: 'c1', startMs: 0, endMs: 1000, text: 'my hand-edited words' }], 'clean', 'lower');
+    // A recognizer that finishes anyway once cancelled.
+    mockTranscribe.mockImplementation(
+      (_uri: string, _locale: string, opts: { signal: AbortSignal }) =>
+        new Promise((resolve) => opts.signal.addEventListener('abort', () => resolve(timedResult))),
+    );
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    await screen.findByDisplayValue('my hand-edited words');
+    await generateAgain();
+    await waitFor(() => expect(mockTranscribe).toHaveBeenCalledTimes(1));
+    await fireEvent.press(screen.getByLabelText('Cancel'));
+    expect(await screen.findByDisplayValue('my hand-edited words')).toBeTruthy();
+    expect(screen.queryByDisplayValue('Write your script')).toBeNull();
+    expect(screen.getByText('Caption generation was cancelled.')).toBeTruthy();
+    expect(preventRemove().mock.calls.at(-1)?.[0]).toBe(false);
+  });
+
+  it('still replaces the captions when a later Generate again succeeds', async () => {
+    const r = await setupTake();
+    await mockRepos.recordings.saveCaptions(r.id, [{ id: 'c1', startMs: 0, endMs: 1000, text: 'my hand-edited words' }], 'clean', 'lower');
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    await screen.findByDisplayValue('my hand-edited words');
+    cancellableRun();
+    await generateAgain();
+    await waitFor(() => expect(mockTranscribe).toHaveBeenCalledTimes(1));
+    await fireEvent.press(screen.getByLabelText('Cancel'));
+    await screen.findByDisplayValue('my hand-edited words');
+    mockTranscribe.mockReset();
+    mockTranscribe.mockResolvedValue(timedResult);
+    await generateAgain();
+    expect(await screen.findByDisplayValue('Write your script')).toBeTruthy();
+    expect(screen.queryByDisplayValue('my hand-edited words')).toBeNull();
+    expect(screen.queryByText('Caption generation was cancelled.')).toBeNull();
+    expect(preventRemove().mock.calls.at(-1)?.[0]).toBe(true);
+    // A failure after that brings back the new captions, not the ones they replaced.
+    mockTranscribe.mockRejectedValue(new Error('recognizer crashed'));
+    await generateAgain();
+    expect(await screen.findByDisplayValue('Write your script')).toBeTruthy();
+    expect(screen.queryByDisplayValue('my hand-edited words')).toBeNull();
+  });
+});
+
 describe('Captions editor: captions that finish while the app is in the background', () => {
   let appState: ReturnType<typeof captureAppState>;
   let originalState: unknown;
