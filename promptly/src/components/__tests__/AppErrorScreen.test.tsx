@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
+import { useSettings } from '../../state/settings';
 import { AppErrorScreen } from '../AppErrorScreen';
 
 const mockReplace = jest.fn();
@@ -10,6 +11,31 @@ jest.mock('../../services/diagnosticsLog', () => ({
   logDiagnostic: (...a: unknown[]) => mockLog(...a),
   installGlobalErrorHandler: () => mockInstall(),
 }));
+// A host stand-in that exposes the style each mounted StatusBar asks for (as in record.test.tsx).
+jest.mock('expo-status-bar', () => {
+  const React = jest.requireActual('react');
+  const { View } = jest.requireActual('react-native');
+  return { StatusBar: (props: { style?: string }) => React.createElement(View, { testID: 'status-bar', barStyle: props.style } as object) };
+});
+
+describe('AppErrorScreen: status bar', () => {
+  // The root layout's status bar can be gone with the crashed tree, so the error screen sets its own:
+  // on Android the icons otherwise stayed white on the light background.
+  const barStyles = () => screen.queryAllByTestId('status-bar').map((n) => n.props.barStyle as string | undefined);
+  afterEach(() => useSettings.getState().set({ appearance: 'system' }));
+
+  it('asks for dark icons in Light appearance', async () => {
+    useSettings.getState().set({ appearance: 'light' });
+    await render(<AppErrorScreen onRetry={jest.fn()} />);
+    expect(barStyles()).toEqual(['dark']);
+  });
+
+  it('asks for light icons in Dark appearance', async () => {
+    useSettings.getState().set({ appearance: 'dark' });
+    await render(<AppErrorScreen onRetry={jest.fn()} />);
+    expect(barStyles()).toEqual(['light']);
+  });
+});
 
 describe('AppErrorScreen', () => {
   beforeEach(() => mockReplace.mockReset());

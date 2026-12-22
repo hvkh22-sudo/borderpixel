@@ -40,6 +40,7 @@ jest.mock('expo-router', () => {
   return {
     router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), dismissTo: jest.fn() },
     useLocalSearchParams: () => mockParams,
+    useIsFocused: () => true,
     // Runs on mount like a first focus; tests call refocus() to simulate returning to the screen.
     useFocusEffect: (cb: () => void | (() => void)) => {
       mockFocus.cbs.add(cb);

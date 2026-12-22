@@ -7,6 +7,7 @@ import { decorative } from '../components/a11y';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { LoadError } from '../components/LoadError';
+import { ModalStatusBar } from '../components/ModalStatusBar';
 import { notify } from '../components/notify';
 import { Screen } from '../components/Screen';
 import { Segmented } from '../components/Segmented';
@@ -204,6 +205,7 @@ export default function Studio() {
   if (loadFailed) {
     return (
       <Screen>
+        <ModalStatusBar />
         {aiAvailable() ? null : <Stack.Screen options={{ title: t('studio.history') }} />}
         <LoadError
           testID="studio-load-retry"
@@ -221,6 +223,7 @@ export default function Studio() {
     // button); nothing here may say a feature is unavailable (App Review 2.1).
     return (
       <Screen>
+        <ModalStatusBar />
         <Stack.Screen options={{ title: t('studio.history') }} />
         {versions.length > 0 ? (
           <VersionList versions={versions} onRestore={once(restoreVersion, 'restore_version')} />
@@ -236,6 +239,7 @@ export default function Studio() {
   if (!aiConsent) {
     return (
       <Screen>
+        <ModalStatusBar />
         <Card>
           <Ionicons {...decorative} name="shield-checkmark-outline" size={28} color={colors.primary} />
           <Text variant="headline" accessibilityRole="header">{t('studio.consentTitle')}</Text>
@@ -264,6 +268,7 @@ export default function Studio() {
 
   return (
     <Screen keyboard>
+      <ModalStatusBar />
       <Text variant="caption" muted>
         {t('studio.disclosure')}
       </Text>

@@ -541,8 +541,9 @@ export default function RecordScreen() {
   // status bar follows the app theme: in Light appearance its dark clock and battery vanished here.
   // React Native's StatusBar keeps a stack in mount order (the latest wins) and pops this entry on
   // unmount, so the theme style comes back on leaving. Only while focused: the screen stays mounted
-  // under the paywall, which needs the theme style. (Not the Stack's statusBarStyle option: that needs
-  // view-controller-based status bar appearance on iOS, which the root expo-status-bar does not use.)
+  // under the paywall, which sets its own style (ModalStatusBar). (Not the Stack's statusBarStyle
+  // option: that needs view-controller-based status bar appearance on iOS, which the root
+  // expo-status-bar does not use.)
   const lightStatusBar = focused ? <StatusBar style="light" /> : null;
 
   const close = () => {

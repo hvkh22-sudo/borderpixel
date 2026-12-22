@@ -19,7 +19,7 @@ jest.mock('../../services/purchases', () => ({ fetchPackages: () => mockFetchPac
 jest.mock('../../services/deviceSupport', () => ({ support: { burnIn: () => ({ ok: false }), voiceFollow: () => ({ ok: true }) } }));
 jest.mock('../../services/analytics', () => ({ track: jest.fn() }));
 jest.mock('../../services/diagnosticsLog', () => ({ logDiagnostic: jest.fn() }));
-jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() }, useLocalSearchParams: () => ({}) }));
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() }, useLocalSearchParams: () => ({}), useIsFocused: () => true }));
 
 const Paywall = require('../paywall').default;
 const PURCHASE_AREA = ['paywall-subscribe', 'paywall-restore', 'paywall-legal', 'paywall-terms', 'paywall-privacy'];

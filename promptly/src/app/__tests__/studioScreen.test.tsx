@@ -23,6 +23,7 @@ jest.mock('../../services/ai', () => ({
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
   useLocalSearchParams: () => mockParams,
+  useIsFocused: () => true,
   Stack: { Screen: () => null },
 }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(() => Promise.resolve(true)) }));

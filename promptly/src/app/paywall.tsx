@@ -8,6 +8,7 @@ import type { PurchasesPackage } from 'react-native-purchases';
 import { decorative } from '../components/a11y';
 import { Button } from '../components/Button';
 import { IconButton } from '../components/IconButton';
+import { ModalStatusBar } from '../components/ModalStatusBar';
 import { Text } from '../components/Text';
 import { LIMITS, annualSavingsPercent, deriveAccess, paywallPlan } from '../features/monetization/entitlements';
 import { announce, useAnnounce } from '../hooks/useAnnounce';
@@ -268,6 +269,7 @@ export default function Paywall() {
 
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: colors.background }]}>
+      <ModalStatusBar />
       <View style={styles.close}>
         <IconButton testID="paywall-close" icon="close" label={t('common.close')} onPress={() => router.back()} />
       </View>

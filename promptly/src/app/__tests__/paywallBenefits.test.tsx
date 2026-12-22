@@ -24,6 +24,7 @@ jest.mock('../../services/analytics', () => ({ track: jest.fn() }));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
   useLocalSearchParams: () => mockParams,
+  useIsFocused: () => true,
 }));
 
 const Paywall = require('../paywall').default;
