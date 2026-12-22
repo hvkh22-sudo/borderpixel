@@ -584,6 +584,29 @@ describe('useBootstrap', () => {
     expect(setSpy).toHaveBeenCalledTimes(1);
   });
 
+  // Android 14+ with Regional preferences reports "en-US-u-fw-mon"; earlier builds stored it as
+  // "EN-US-U-FW-MON", which Settings listed next to en-US and handed to the recognizer.
+  it('defaults speech to language-region when the device tag has Unicode extensions', async () => {
+    const localization = require('expo-localization') as { getLocales: () => unknown };
+    const spy = jest.spyOn(localization, 'getLocales').mockReturnValue([{ languageCode: 'en', languageTag: 'en-US-u-fw-mon' }]);
+    try {
+      const { result } = await renderHook(() => useBootstrap());
+      await waitFor(() => expect(result.current.ready).toBe(true));
+      expect(useSettings.getState().speechLocale).toBe('en-US');
+    } finally {
+      spy.mockRestore();
+      setLanguage('en');
+    }
+  });
+
+  it('repairs a saved locale with extensions stored by earlier builds (EN-US-U-FW-MON -> en-US)', async () => {
+    const repos = await mockState.repos!;
+    await repos.kv.set('settings.v1', { speechLocale: 'EN-US-U-FW-MON' });
+    const { result } = await renderHook(() => useBootstrap());
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    expect(useSettings.getState().speechLocale).toBe('en-US');
+  });
+
   it('defaults speech to en-US when the device reports no locale', async () => {
     const localization = require('expo-localization') as { getLocales: () => unknown };
     const spy = jest.spyOn(localization, 'getLocales').mockReturnValue([]);

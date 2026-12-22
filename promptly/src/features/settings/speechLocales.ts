@@ -23,18 +23,23 @@ const SCRIPT_REGION: Record<string, string> = { HANS: 'CN', HANT: 'TW' };
  * recognizers expect. A script subtag is dropped ("zh-Hans-CN" → "zh-CN", "sr-Latn-RS" →
  * "sr-RS"): iOS only accepts its exact supported locales. Older builds stored it upper-cased
  * ("zh-HANS-CN"), so any 4-letter subtag counts as a script and those values are repaired too.
+ * Everything from the first singleton on is dropped (Android 14+ Regional preferences report
+ * "en-US-u-fw-mon"; earlier builds stored "EN-US-U-FW-MON"), and so are variants: the result is
+ * language[-REGION].
  */
 export function canonicalSpeechLocale(tag: string): string {
-  const [lang = '', ...rest] = tag.replace(/_/g, '-').split('-').filter(Boolean);
+  const parts = tag.replace(/_/g, '-').split('-').filter(Boolean);
+  // A singleton (u, t, x, ...) starts an extension or private-use sequence; none of it is a region.
+  const singleton = parts.findIndex((p, i) => i > 0 && /^[a-z0-9]$/i.test(p));
+  const [lang = '', ...rest] = singleton === -1 ? parts : parts.slice(0, singleton);
   const code = lang.toLowerCase() === 'iw' ? 'he' : lang.toLowerCase();
   const first = rest[0] ?? '';
   const script = /^[a-z]{4}$/i.test(first) ? first.toUpperCase() : '';
-  // After a script only the subtag right behind it can be a region; extensions ("-u-ca-chinese") are dropped.
-  const next = rest[1] ?? '';
-  const subtags = script ? (/^([a-z]{2}|\d{3})$/i.test(next) ? [next] : []) : rest;
+  // Only the subtag right after the language or script can be a region; variants are dropped.
+  const next = (script ? rest[1] : first) ?? '';
   const fallback = (code === 'zh' && SCRIPT_REGION[script]) || DEFAULT_REGION[code];
-  const region = subtags.length ? subtags.map((p) => p.toUpperCase()) : fallback ? [fallback] : [];
-  return [code, ...region].join('-');
+  const region = /^([a-z]{2}|\d{3})$/i.test(next) ? next.toUpperCase() : fallback;
+  return region ? `${code}-${region}` : code;
 }
 
 /**

@@ -48,6 +48,25 @@ describe('speechLocaleOptions', () => {
     expect(speechLocaleOptions('zh-HANS-CN', 'en')[0]).toBe('zh-CN');
   });
 
+  // Android 14+ with Regional preferences reports tags such as "en-US-u-fw-mon" (first day of week).
+  it('drops Unicode extensions and private-use subtags without a script (en-US-u-fw-mon -> en-US)', () => {
+    expect(canonicalSpeechLocale('en-US-u-fw-mon')).toBe('en-US');
+    expect(canonicalSpeechLocale('he-IL-u-mu-celsius')).toBe('he-IL');
+    expect(canonicalSpeechLocale('ar-EG-u-nu-latn')).toBe('ar-EG');
+    expect(canonicalSpeechLocale('es-419-u-ca-gregory')).toBe('es-419');
+    expect(canonicalSpeechLocale('en-US-x-private')).toBe('en-US');
+    expect(canonicalSpeechLocale('en-u-fw-mon')).toBe('en-US');
+    expect(canonicalSpeechLocale('iw_IL_u_nu_latn')).toBe('he-IL');
+    // Variants are dropped as after a script: the recognizers take language-REGION only.
+    expect(canonicalSpeechLocale('ca-ES-valencia')).toBe('ca-ES');
+  });
+
+  it('repairs extension tags stored upper-cased by earlier builds (EN-US-U-FW-MON)', () => {
+    expect(canonicalSpeechLocale('EN-US-U-FW-MON')).toBe('en-US');
+    expect(canonicalSpeechLocale('HE-IL-U-MU-CELSIUS')).toBe('he-IL');
+    expect(speechLocaleOptions('EN-US-U-FW-MON', 'en', 'en-US-u-fw-mon')).toEqual(speechLocaleOptions('en-US', 'en', 'en-US'));
+  });
+
   it('lists the UI language\'s speech locale after the current one', () => {
     expect(speechLocaleOptions('en-US', 'fr').slice(0, 2)).toEqual(['en-US', 'fr-FR']);
     expect(speechLocaleOptions('en-US', 'ar').slice(0, 2)).toEqual(['en-US', 'ar-SA']);
