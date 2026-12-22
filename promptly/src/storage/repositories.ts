@@ -260,7 +260,9 @@ export class ScriptRepository {
 
   // ----- Versions (AI rewrites are always recoverable) -----
 
-  async addVersion(scriptId: string, body: string, source: string): Promise<ScriptVersionRow> {
+  async addVersion(scriptId: string, rawBody: string, source: string): Promise<ScriptVersionRow> {
+    // Same backstop as create/update: iOS SQLite would cut the snapshot at a NUL.
+    const body = stripNul(rawBody);
     // A copy of the newest version adds nothing restorable, and every extra row pushes an older,
     // distinct version out of the capped history: return the stored row instead.
     const newest = await this.deps.db.getFirstAsync<VersionDbRow>(

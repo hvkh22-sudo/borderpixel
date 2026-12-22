@@ -136,6 +136,16 @@ describe('ScriptRepository', () => {
     expect(await scripts.get(a.id)).toMatchObject({ title: 'cd', body: 'one two\nthree' });
   });
 
+  it('drops U+0000 from version snapshots too', async () => {
+    const { scripts } = await setup();
+    const a = await scripts.create({ title: 't', body: 'before' });
+    const v = await scripts.addVersion(a.id, 'one\u0000two', 'ai');
+    expect(v.body).toBe('onetwo');
+    // A second snapshot of the same text (with or without the NUL) is the same version.
+    const again = await scripts.addVersion(a.id, 'onetwo', 'ai');
+    expect(again.id).toBe(v.id);
+  });
+
   it('a duplicate of a favorite is a favorite, so it shows in the Favorites filter', async () => {
     const { scripts } = await setup();
     const fav = await scripts.create({ title: 'Starred', body: 'body' });
