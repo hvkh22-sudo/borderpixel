@@ -37,7 +37,13 @@ jobs:
       - run: npm ci
       # The whole Jest suite, as in promptly-ci's js job (about 2.5 minutes): many tests read docs and
       # store files, and a list of them here would drift.
-      - run: npm test -- --ci
+      # Same Jest transform cache as promptly-ci's js job (same key, so either workflow can reuse it).
+      - name: Jest transform cache
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: promptly/.jest-cache
+          key: promptly-jest-v1-${{ runner.os }}-node22-${{ hashFiles('promptly/package-lock.json', 'promptly/package.json') }}
+      - run: npm test -- --ci --cacheDirectory=.jest-cache
       # Same check and profiles as promptly-ci's js job (App Review 2.3.1).
       - name: Store claims
         run: |

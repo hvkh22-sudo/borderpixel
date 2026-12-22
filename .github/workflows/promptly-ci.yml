@@ -38,7 +38,18 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
-      - run: npm test -- --ci
+      # Jest's transform cache (~60 MB). Without it every run transformed each screen's module tree
+      # inside its first test, and on a busy runner that pushed a first test past its 5 s limit (js
+      # job 157111621433). Jest keys each entry by file content, transformer and Babel config (from jest-expo, pinned by the lockfile), so a
+      # stale entry is never used for a changed file: the cache can only save time, never change a
+      # result. Saved once per key (dependency and config changes start a new one); files changed
+      # since are transformed as usual. Locally: 200 s cold, 162 s warm for the full suite.
+      - name: Jest transform cache
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: promptly/.jest-cache
+          key: promptly-jest-v1-${{ runner.os }}-node22-${{ hashFiles('promptly/package-lock.json', 'promptly/package.json') }}
+      - run: npm test -- --ci --cacheDirectory=.jest-cache
       # Store texts, launch screenshot copy and the landing pages must promise nothing that is off in
       # a store build profile (App Review 2.3.1). storeClaims exits 1 on a conflict; every profile
       # runs so the log lists all conflicts, then the step fails.

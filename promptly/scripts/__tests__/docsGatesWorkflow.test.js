@@ -54,7 +54,7 @@ describe('promptly-docs-gates.yml', () => {
 
   it("sets up like promptly-ci's js job: same pinned actions, Node, npm cache and working directory", () => {
     const uses = (steps) => steps.filter((s) => s.uses).map((s) => s.uses);
-    expect(uses(job.steps)).toEqual(uses(ciJs.steps).slice(0, 2));
+    expect(uses(job.steps)).toEqual(uses(ciJs.steps).slice(0, 3));
     const node = (steps) => steps.find((s) => /^actions\/setup-node@/.test(s.uses ?? '')).with;
     expect(node(job.steps)).toEqual(node(ciJs.steps));
     expect(docs.defaults).toEqual(ci.defaults);
@@ -63,8 +63,15 @@ describe('promptly-docs-gates.yml', () => {
 
   it("runs the whole Jest suite and the store-claims check exactly as the js job does", () => {
     const runs = job.steps.map((s) => s.run).filter(Boolean);
-    expect(runs).toContain('npm test -- --ci');
-    expect(ciJs.steps.map((s) => s.run)).toContain('npm test -- --ci');
+    const jest = 'npm test -- --ci --cacheDirectory=.jest-cache';
+    expect(runs).toContain(jest);
+    expect(ciJs.steps.map((s) => s.run)).toContain(jest);
+    // The transform cache only saves time (Jest keys entries by content and config); both jobs use
+    // the same step so neither can drift to a different cache path or key.
+    const cache = (steps) => steps.find((s) => s.name === 'Jest transform cache');
+    expect(cache(job.steps)).toBeDefined();
+    expect(cache(job.steps)).toEqual(cache(ciJs.steps));
+    expect(cache(job.steps).with.path).toBe('promptly/.jest-cache');
     const claims = (steps) => steps.find((s) => s.name === 'Store claims')?.run;
     expect(claims(job.steps)).toMatch(/node scripts\/storeClaims\.js "\$p" --site/);
     expect(claims(job.steps)).toBe(claims(ciJs.steps));

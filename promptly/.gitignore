@@ -66,3 +66,4 @@ coverage/
 dist-size/
 reports/mutation/
 .stryker-tmp/
+.jest-cache/
