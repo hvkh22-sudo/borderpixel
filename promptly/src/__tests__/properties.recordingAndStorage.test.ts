@@ -170,11 +170,19 @@ describe("recording state machine (properties)", () => {
   });
 
   it("PREPARE never interrupts a busy take", () => {
+    // Every busy state along the sequence is checked, not only the last one: events that end a take
+    // (STOP_ABORTED, FAILED, ...) make a busy final state rare, and filtering on it alone made
+    // fast-check give up on some seeds (too many rejected values).
     fc.assert(
-      fc.property(fc.array(eventArb, { maxLength: 60 }), (events) => {
-        const s = events.reduce(recordingReducer, INITIAL_RECORDING_STATE);
-        fc.pre(isBusy(s.status));
-        expect(recordingReducer(s, { type: "PREPARE" })).toBe(s);
+      fc.property(fc.array(eventArb, { minLength: 1, maxLength: 60 }), (events) => {
+        let s = INITIAL_RECORDING_STATE;
+        const busy: (typeof s)[] = [];
+        for (const e of events) {
+          s = recordingReducer(s, e);
+          if (isBusy(s.status)) busy.push(s);
+        }
+        fc.pre(busy.length > 0);
+        for (const b of busy) expect(recordingReducer(b, { type: "PREPARE" })).toBe(b);
       }),
       { numRuns: 1000 },
     );
