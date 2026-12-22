@@ -1322,6 +1322,8 @@ describe('Record: Voice Follow without speech permission', () => {
   it('iOS, denied once (cannot ask again): says the permission is off and offers Settings, not the generic stop', async () => {
     jest.replaceProperty(Platform, 'OS', 'ios');
     const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
+    // The preset's mock keeps an earlier test's calls: only this test's count.
+    openSettings.mockClear();
     mockSpeech.perm = { granted: false, canAskAgain: false };
     await openRecord('voice');
     await startTake();
@@ -1341,6 +1343,8 @@ describe('Record: Voice Follow without speech permission', () => {
   it('Android, denied once (cannot ask again): names only the microphone and offers Settings', async () => {
     jest.replaceProperty(Platform, 'OS', 'android');
     const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
+    // The preset's mock keeps an earlier test's calls: only this test's count.
+    openSettings.mockClear();
     mockSpeech.perm = { granted: false, canAskAgain: false };
     await openRecord('voice');
     await startTake();

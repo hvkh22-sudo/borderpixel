@@ -343,6 +343,8 @@ describe('Editor paste when iOS denies clipboard access', () => {
     if (hasString instanceof Error) jest.mocked(Clipboard.hasStringAsync).mockRejectedValueOnce(hasString);
     else jest.mocked(Clipboard.hasStringAsync).mockResolvedValueOnce(hasString);
     const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    // The preset's announce mock is shared, so calls from earlier tests would satisfy the check.
+    announce.mockClear();
     await renderScreen(<Editor />);
     await screen.findByDisplayValue('Hello there');
     await fireEvent.press(screen.getByTestId('editor-paste'));

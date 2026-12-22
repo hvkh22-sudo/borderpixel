@@ -114,14 +114,18 @@ describe('Diagnostics screen', () => {
   it('announces a second copy too (the notice is cleared before each copy)', async () => {
     const { AccessibilityInfo, Platform } = require('react-native');
     const spy = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    // The preset's mock keeps an earlier test's announcements: only this test's count.
+    spy.mockClear();
+    const copied = () => spy.mock.calls.filter(([m]) => m === 'Report copied. Paste it into your message.');
     const os = Platform.OS;
     Platform.OS = 'ios';
     try {
       await open();
       await fireEvent.press(screen.getByTestId('diagnostics-copy'));
       await waitFor(() => expect(screen.getByTestId('diagnostics-notice')).toBeTruthy());
+      await waitFor(() => expect(copied()).toHaveLength(1));
       await fireEvent.press(screen.getByTestId('diagnostics-copy'));
-      await waitFor(() => expect(spy.mock.calls.filter(([m]) => m === 'Report copied. Paste it into your message.').length).toBeGreaterThanOrEqual(2));
+      await waitFor(() => expect(copied()).toHaveLength(2));
     } finally {
       Platform.OS = os;
       spy.mockRestore();

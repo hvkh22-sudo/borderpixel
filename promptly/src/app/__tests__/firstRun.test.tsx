@@ -613,6 +613,8 @@ describe('Take screen: Restore sound', () => {
     const { Alert, AccessibilityInfo } = require('react-native');
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    // The preset's mock keeps an earlier test's announcements: only this test's count.
+    said.mockClear();
     const take = await mockRepos.recordings.add({ scriptId: null, fileName: 'take.mp4', durationMs: 4000, width: null, height: null, status: 'ready', audioMissing: true });
     mockParams.id = take.id;
     mockRestore.can = true;
@@ -632,7 +634,7 @@ describe('Take screen: Restore sound', () => {
     expect(screen.getByTestId('take-export').props.accessibilityState).toMatchObject({ disabled: true });
     finish();
     await waitFor(() => expect(screen.queryByTestId('take-restore-sound')).toBeNull());
-    expect(said).toHaveBeenCalledWith('Sound restored');
+    expect(said.mock.calls.filter(([m]) => m === 'Sound restored')).toHaveLength(1);
     expect(alert).not.toHaveBeenCalled();
     expect(mockRestore.run).not.toHaveBeenCalled();
   });
@@ -641,6 +643,8 @@ describe('Take screen: Restore sound', () => {
     const { Alert, AccessibilityInfo } = require('react-native');
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    // The preset's mock keeps an earlier test's announcements: only this test's count.
+    said.mockClear();
     const take = await mockRepos.recordings.add({ scriptId: null, fileName: 'take.mp4', durationMs: 4000, width: null, height: null, status: 'ready', audioMissing: true });
     mockParams.id = take.id;
     mockRestore.can = true;
@@ -652,7 +656,7 @@ describe('Take screen: Restore sound', () => {
     mockRestore.run.mockResolvedValue({ error: 'no_audio' });
     await fireEvent.press(button);
     await waitFor(() => expect(screen.queryByTestId('take-restore-sound')).toBeNull());
-    expect(said).toHaveBeenCalledWith('Sound restored');
+    expect(said.mock.calls.filter(([m]) => m === 'Sound restored')).toHaveLength(1);
     expect(alert).not.toHaveBeenCalled();
     expect((await mockRepos.recordings.get(take.id))?.fileName).toBe('take_av.mp4');
   });
