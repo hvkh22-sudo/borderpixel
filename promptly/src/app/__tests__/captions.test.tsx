@@ -1677,6 +1677,18 @@ describe('Captions editor: edits that change nothing', () => {
     );
   });
 
+  it('does not bring back word timing measured before a nudge of that caption', async () => {
+    const r = await openSaved(timedCues());
+    await fireEvent.changeText(screen.getByDisplayValue('hello there'), 'hello there!');
+    await fireEvent.press(screen.getAllByLabelText('Adjust timing')[0]!);
+    await fireEvent.press(screen.getByLabelText('Start 0.1 seconds later'));
+    await fireEvent.changeText(screen.getByDisplayValue('hello there!'), 'hello there');
+    await fireEvent.press(screen.getByLabelText('Save captions'));
+    await waitFor(async () =>
+      expect((await mockRepos.recordings.get(r.id))?.cues?.[0]).toEqual({ id: 'c1', startMs: 100, endMs: 1000, text: 'hello there' }),
+    );
+  });
+
   it('adds no Undo step for a keystroke that collapses to the same text', async () => {
     await openSaved(timedCues());
     expect(undo().props.accessibilityState).toMatchObject({ disabled: true });

@@ -310,12 +310,20 @@ describe('ensureSpeechPermission funnel event', () => {
    */
   describe('iOS, microphone denied', () => {
     const { Platform } = require('react-native') as typeof import('react-native');
+    const saved = { ...mod };
     beforeEach(() => {
       jest.replaceProperty(Platform, 'OS', 'ios');
       mod.getPermissionsAsync = jest.fn(async () => ({ granted: false, canAskAgain: false, status: 'denied' }));
       mod.requestPermissionsAsync = jest.fn(async () => ({ granted: false, canAskAgain: false, status: 'denied' }));
     });
-    afterEach(() => jest.restoreAllMocks());
+    afterEach(() => {
+      jest.restoreAllMocks();
+      // Put the module's functions back as they were (assigned here, not spied).
+      for (const k of ['getPermissionsAsync', 'requestPermissionsAsync', 'getSpeechRecognizerPermissionsAsync'] as const) {
+        if (k in saved) mod[k] = saved[k]!;
+        else delete mod[k];
+      }
+    });
 
     it('reports the Speech Recognition prompt it showed (speech was undetermined)', async () => {
       mod.getSpeechRecognizerPermissionsAsync = jest.fn(async () => ({ granted: false, canAskAgain: true, status: 'undetermined' }));

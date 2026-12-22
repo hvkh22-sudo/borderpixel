@@ -142,6 +142,20 @@ describe('a purchase or restore that finishes after the paywall closed', () => {
     expect(router.back).not.toHaveBeenCalled();
   });
 
+  it('purchase that errors after the paywall closed, with Pro already delivered by the listener: no paywall_dismissed', async () => {
+    const d = deferred<{ status: 'error' }>();
+    mockPurchase.mockReturnValue(d.promise);
+    const view = await renderScreen(<Paywall />);
+    await screen.findByLabelText('Monthly, $4.99/month');
+    await fireEvent.press(screen.getByTestId('paywall-subscribe'));
+    await waitFor(() => expect(mockPurchase).toHaveBeenCalled());
+    await view.unmount();
+    useAccess.getState().setAccess({ ...FREE_ACCESS, isPro: true }); // a late receipt for this attempt
+    d.resolve({ status: 'error' });
+    await waitFor(() => expect(mockTrack).toHaveBeenCalledWith(expect.objectContaining({ name: 'purchase_failed' })));
+    expect(dismissed()).toEqual([]);
+  });
+
   it('restore that finds nothing after the paywall closed: one paywall_dismissed', async () => {
     const d = deferred<typeof proInfo>();
     mockRestore.mockReturnValue(d.promise);

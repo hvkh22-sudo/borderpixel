@@ -166,6 +166,13 @@ export default function CaptionsEditor() {
     droppedWordsRef.current = {};
     setHistory({ present: { cues: c, shiftMs: 0 }, past: [] });
   };
+  /**
+   * Remembered word timing belongs to a cue's span as it was: a nudge, split, merge or delete changes
+   * that span (or reuses the id), so typing the old text back must not bring stale times back.
+   */
+  const forgetWordTiming = (...ids: (string | undefined)[]) => {
+    for (const k of ids) if (k !== undefined) delete droppedWordsRef.current[k];
+  };
   /** The cue whose start/end buttons are open. */
   const [timingFor, setTimingFor] = useState<string | null>(null);
   /** Last cursor position reported by each cue's field (split at the cursor). */
@@ -457,6 +464,7 @@ export default function CaptionsEditor() {
     setHistory(undoCaptionEdit);
   };
   const nudge = (cueId: string, edge: CueEdge, deltaMs: number) => {
+    forgetWordTiming(cueId);
     editCues((c) => nudgeCue(c, cueId, edge, deltaMs, takeMs), `nudge:${cueId}:${edge}`);
     setTimingTap({ cueId, edge });
   };
@@ -813,6 +821,7 @@ export default function CaptionsEditor() {
                   onPress={() => {
                     const cursor = cursorRef.current[item.id];
                     forgetCursors(item.id);
+                    forgetWordTiming(item.id);
                     editCues((c) => splitCueAtCursor(c, item.id, cursor));
                   }}
                 />
@@ -823,6 +832,7 @@ export default function CaptionsEditor() {
                   disabled={!canMergeWithNext(cues, item.id)}
                   onPress={() => {
                     forgetCursors(item.id, cues[index + 1]?.id);
+                    forgetWordTiming(item.id, cues[index + 1]?.id);
                     editCues((c) => mergeWithNext(c, item.id));
                   }}
                 />
@@ -832,6 +842,7 @@ export default function CaptionsEditor() {
                   label={t('captions.deleteCue')}
                   onPress={() => {
                     forgetCursors(item.id);
+                    forgetWordTiming(item.id);
                     editCues((c) => deleteCue(c, item.id));
                   }}
                 />

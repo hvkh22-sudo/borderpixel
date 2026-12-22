@@ -74,7 +74,8 @@ export default function Paywall() {
   const inFlightRef = useRef(false);
   const dismissedRef = useRef(false);
   const trackDismissed = () => {
-    if (gotProRef.current || dismissedRef.current) return;
+    // Pro may have arrived through the customer-info listener while the call was running.
+    if (gotProRef.current || dismissedRef.current || useAccess.getState().access.isPro) return;
     dismissedRef.current = true;
     track({ name: 'paywall_dismissed', trigger: triggerRef.current });
   };
