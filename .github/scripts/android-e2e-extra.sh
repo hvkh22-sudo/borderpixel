@@ -242,7 +242,7 @@ if flow b51-media .maestro/extra/media-permission-save.yaml; then MEDIA_FLOW=PAS
 sleep 2
 MEDIA_CRASH=$(crashes_since "$START")
 echo "  videos in MediaStore owned by this app: $(adb shell content query --uri content://media/external/video/media --projection owner_package_name 2>/dev/null | grep -c "owner_package_name=$APP")"
-if [ "$MEDIA_FLOW" = PASS ] && [ "${MEDIA_CRASH:-0}" -eq 0 ]; then result "B51 save without media permission" "PASS (status shown, no crash)"
+if [ "$MEDIA_FLOW" = PASS ] && [ "${MEDIA_CRASH:-0}" -eq 0 ]; then result "B51 save without media permission" "PASS (saved to Photos, no crash)"
 else result "B51 save without media permission" "FAIL (flow $MEDIA_FLOW, $MEDIA_CRASH crash line(s) naming the app)"; fi
 
 # --- B53: backup round-trip with bmgr ---

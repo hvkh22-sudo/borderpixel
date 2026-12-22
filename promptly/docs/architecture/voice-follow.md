@@ -38,7 +38,7 @@
 ## Tested scenarios (src/features/voice-follow/__tests__)
 Exact reading (≤ 2 words lag, monotonic), first word, recognition errors, silence, repeated phrase
 (no backward move), skipped sentence (jump after confirmation), coincidental far match ignored,
-restart from earlier passage, repeated phrase in script (nearest wins), empty inputs, Hebrew text,
+restart from earlier passage, repeated phrase in script (nearest copy ahead wins; a copy behind never wins on distance alone), empty inputs, Hebrew text,
 noisy simulation with utterance resets, final-only bulk results, long-script performance, unread
 stage directions / shot lists / links with a final result per sentence, a spoken parenthetical,
 a skipped sentence or unread heading with one final result per sentence, a refrain repeated after a
