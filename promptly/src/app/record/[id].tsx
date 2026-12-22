@@ -11,7 +11,7 @@ import { StackActions } from 'expo-router/react-navigation';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, BackHandler, Linking, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Camera,
   type Constraint,
@@ -114,8 +114,12 @@ export default function RecordScreen() {
   const { width: winW, height: winH, fontScale } = useWindowDimensions();
   // Control layout follows the window shape.
   const landscape = winW > winH;
-  // Side groups that fit beside the record button at any text size (taps on "+" used to stop the take).
-  const controlsLayout = recordControlsLayout({ width: winW, fontScale, landscape });
+  // The overlay covers every safe-area edge: a sideways phone in split-screen has a window taller
+  // than wide with a side cutout or navigation bar, so left / right are not only a landscape matter.
+  const insets = useSafeAreaInsets();
+  // Side groups that fit beside the record button at any text size (taps on "+" used to stop the take),
+  // in the width left inside the side insets.
+  const controlsLayout = recordControlsLayout({ width: winW - insets.left - insets.right, fontScale, landscape });
   // The recorded frame follows the device / interface rotation, which in split-screen or split view
   // can differ from the window shape: the rotate hint and the safe-zone guide go by the screen.
   const deviceLandscape = useScreenOrientation() === 'landscape';
@@ -698,6 +702,10 @@ export default function RecordScreen() {
   }
 
   const recording = state.status === 'recording';
+  // States where a press on the record button does something (onRecordPress ignores the rest).
+  const canPress = state.status === 'ready' || state.status === 'countdown' || state.status === 'starting' || recording;
+  // While the take stops and saves, the button keeps its Stop look and says what is happening.
+  const showStop = recording || stoppingTake;
   const vfStatus = vf.snapshot.status;
   // Overlay only (a normal view above the preview), never drawn into the video.
   // Voice Follow that stopped mid-take no longer knows where the speaker is.
@@ -792,7 +800,7 @@ export default function RecordScreen() {
 
       <SafeAreaView
         style={[styles.overlay, landscape && styles.overlayLandscape]}
-        edges={landscape ? ['top', 'bottom', 'left', 'right'] : ['top', 'bottom']}
+        edges={['top', 'bottom', 'left', 'right']}
       >
         <View style={styles.main}>
           {/* Top bar */}
@@ -1007,15 +1015,13 @@ export default function RecordScreen() {
           <Pressable
             testID="record-button"
             accessibilityRole="button"
-            accessibilityLabel={recording ? t('record.stop') : t('record.start')}
-            accessibilityState={{
-              disabled: !(state.status === 'ready' || recording || state.status === 'countdown'),
-              busy: state.status === 'starting' || stoppingTake,
-            }}
+            accessibilityLabel={stoppingTake ? t('record.finalizing') : recording ? t('record.stop') : t('record.start')}
+            accessibilityState={{ disabled: !canPress, busy: state.status === 'starting' || stoppingTake }}
+            disabled={!canPress}
             onPress={onRecordPress}
-            style={styles.recordOuter}
+            style={[styles.recordOuter, !canPress && styles.recordDisabled]}
           >
-            <View style={[styles.recordInner, recording && styles.recordInnerActive]} />
+            <View style={[styles.recordInner, showStop && styles.recordInnerActive]} />
           </Pressable>
 
           <View style={landscape ? styles.sideControlsLandscape : styles.sideControls}>
@@ -1093,6 +1099,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // Same dimming as a disabled Button or ListRow.
+  recordDisabled: { opacity: 0.5 },
   recordInner: { width: 62, height: 62, borderRadius: 31, backgroundColor: palette.rec500 },
   recordInnerActive: { width: 30, height: 30, borderRadius: 6 },
   countdown: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)', gap: spacing.md },

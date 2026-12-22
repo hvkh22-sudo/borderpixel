@@ -2660,3 +2660,74 @@ describe('Record: remaining time and text size (B114)', () => {
     expect(screen.getByLabelText('Smaller text').props.accessibilityState).toMatchObject({ disabled: true });
   });
 });
+
+// The record button kept its enabled Start look and "Start recording" name while the take was being
+// saved (and while preparing or after a camera failure), though taps did nothing then.
+describe('Record: the record button shows when a press does something', () => {
+  const opacity = () => (StyleSheet.flatten(recordButton().props.style as ViewStyle)?.opacity ?? 1) as number;
+
+  it('ready: enabled, full opacity, named Start recording', async () => {
+    await openRecord('timed');
+    expect(recordButton().props.accessibilityState).toMatchObject({ disabled: false, busy: false });
+    expect(recordButton().props.accessibilityLabel).toBe('Start recording');
+    expect(opacity()).toBe(1);
+  });
+
+  it('stopping and finalizing (saving): disabled, dimmed, not named Start recording', async () => {
+    await openRecord('timed');
+    await startTake();
+    // Hold the take in 'stopping' (the recorder has not finished), then in 'finalizing' (saving).
+    mockCam.autoFinish = false;
+    await press('record-button');
+    expect(recordButton().props.accessibilityState).toMatchObject({ disabled: true, busy: true });
+    expect(recordButton().props.accessibilityLabel).not.toBe('Start recording');
+    expect(opacity()).toBeLessThan(1);
+
+    let release!: () => void;
+    const add = mockRepos.recordings.add.bind(mockRepos.recordings);
+    jest.spyOn(mockRepos.recordings, 'add').mockImplementationOnce(async (...args: Parameters<typeof add>) => {
+      await new Promise<void>((r) => (release = r));
+      return add(...args);
+    });
+    await act(async () => recorder().finish());
+    await waitFor(() => expect(release).toBeDefined());
+    expect(screen.getByTestId('record-finalizing')).toBeTruthy();
+    expect(recordButton().props.accessibilityState).toMatchObject({ disabled: true, busy: true });
+    expect(recordButton().props.accessibilityLabel).not.toBe('Start recording');
+    expect(opacity()).toBeLessThan(1);
+
+    await act(async () => release());
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledTimes(1));
+    expect(await mockRepos.recordings.list()).toHaveLength(1);
+  });
+});
+
+// A sideways phone in Android split-screen gets a window taller than wide, so the overlay used only
+// top/bottom edges and Flip / Close sat under a side cutout or the navigation bar.
+describe('Record: side safe-area insets in a tall window', () => {
+  const { SafeAreaProvider } = jest.requireActual('react-native-safe-area-context/jest/mock').default;
+
+  it('a 300 x 390 window with a 48 pt right inset pads the overlay right by 48 and lays the controls out in what is left', async () => {
+    const controls = jest.requireActual('../../features/recording/controlsLayout');
+    const layoutSpy = jest.spyOn(controls, 'recordControlsLayout');
+    const insets = { top: 24, left: 0, right: 48, bottom: 0 };
+    mockDims = { width: 300, height: 390, scale: 3, fontScale: 1 };
+    mockParams.id = (await mockRepos.scripts.create({ title: 'T', body: SCRIPT })).id;
+    const Record = require('../record/[id]').default;
+    await renderScreen(
+      <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 300, height: 390 }, insets }}>
+        <Record />
+      </SafeAreaProvider>,
+    );
+    await screen.findByTestId('prompter');
+    // The overlay is the controls box's parent. Jest has no native safe-area view, so read the
+    // padding it applies: the inset of every edge it is asked to cover.
+    const overlay = (recordButton() as unknown as { parent: { parent: { props: { edges: Record<string, string> } } } }).parent.parent;
+    const pad = (edge: keyof typeof insets) => (overlay.props.edges[edge] === 'off' ? 0 : insets[edge]);
+    expect(pad('right')).toBe(48);
+    expect(pad('left')).toBe(0);
+    expect(pad('top')).toBe(24);
+    // The portrait controls row is sized for the width inside the insets.
+    expect(layoutSpy).toHaveBeenLastCalledWith(expect.objectContaining({ width: 300 - 48, landscape: false }));
+  });
+});
