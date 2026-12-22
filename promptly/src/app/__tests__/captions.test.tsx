@@ -1471,6 +1471,24 @@ describe('Captions editor: follow-ups (dirty state, cursors, timing panel, take 
     expect(screen.getByDisplayValue('second one')).toBeTruthy();
   });
 
+  // A typed Return is collapsed to a space at once, but the field reports the cursor in the raw text
+  // (7 in "hello \nworld"), before or after the change depending on the platform.
+  it.each([
+    ['change then selection', 'change'],
+    ['selection then change', 'selection'],
+  ])('splits where the cursor is after typed whitespace was collapsed (%s)', async (_name, first) => {
+    await openSaved([{ id: 'c1', startMs: 0, endMs: 2000, text: 'hello world' }]);
+    const field = screen.getByDisplayValue('hello world');
+    const select = () => fireEvent(field, 'selectionChange', { nativeEvent: { selection: { start: 7, end: 7 } } });
+    if (first === 'selection') await select();
+    await fireEvent.changeText(field, 'hello \nworld');
+    if (first === 'change') await select();
+    expect(screen.getByDisplayValue('hello world')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Split'));
+    expect(screen.getByDisplayValue('hello')).toBeTruthy();
+    expect(screen.getByDisplayValue('world')).toBeTruthy();
+  });
+
   it('tells screen readers whether a caption’s timing panel is open', async () => {
     await openSaved([{ id: 'c1', startMs: 0, endMs: 1000, text: 'hello' }]);
     expect(screen.getByLabelText('Adjust timing').props.accessibilityState).toMatchObject({ expanded: false });

@@ -47,6 +47,8 @@ import {
   type CueEdge,
   cueHasWordTiming,
   correctWithScript,
+  collapsedCursor,
+  collapseTypedWhitespace,
   cueAt,
   deleteCue,
   estimateWordsFromTranscript,
@@ -160,10 +162,41 @@ export default function CaptionsEditor() {
   const [timingFor, setTimingFor] = useState<string | null>(null);
   /** Last cursor position reported by each cue's field (split at the cursor). */
   const cursorRef = useRef<Record<string, number>>({});
+  /**
+   * A field's text as typed, while its value is the collapsed one (a typed Return or second space):
+   * the field reports the cursor in this raw text, before or after the change depending on the
+   * platform, so the next reported cursor is mapped through it (see onCueTextChange).
+   */
+  const rawTextRef = useRef<Record<string, string>>({});
   /** Drops cursor positions an edit made stale (all of them without ids). */
   const forgetCursors = (...ids: (string | undefined)[]) => {
-    if (ids.length === 0) cursorRef.current = {};
-    for (const k of ids) if (k !== undefined) delete cursorRef.current[k];
+    if (ids.length === 0) {
+      cursorRef.current = {};
+      rawTextRef.current = {};
+    }
+    for (const k of ids) {
+      if (k === undefined) continue;
+      delete cursorRef.current[k];
+      delete rawTextRef.current[k];
+    }
+  };
+  const onCueTextChange = (id: string, v: string) => {
+    if (collapseTypedWhitespace(v) !== v) {
+      // A cursor reported before the change is in the raw text: map it now. One reported after it is
+      // mapped when it arrives (onCueSelection).
+      cursorRef.current[id] = collapsedCursor(v, cursorRef.current[id] ?? v.length);
+      rawTextRef.current[id] = v;
+    } else {
+      delete rawTextRef.current[id];
+    }
+    editCues((c) => updateCueText(c, id, v), `text:${id}`);
+  };
+  const onCueSelection = (id: string, start: number) => {
+    const raw = rawTextRef.current[id];
+    delete rawTextRef.current[id];
+    // Mapping a cursor that is already in the collapsed text changes nothing up to the collapsed run,
+    // which is where the field puts it after a Return or second space.
+    cursorRef.current[id] = raw === undefined ? start : collapsedCursor(raw, start);
   };
   const [findOpen, setFindOpen] = useState(false);
   const [findText, setFindText] = useState('');
@@ -741,10 +774,8 @@ export default function CaptionsEditor() {
                   // Never shorter than the text already there: maxLength counts UTF-16 units, so a cue with
                   // emoji can fit two lines and still be longer, and Android cuts text past maxLength.
                   maxLength={Math.max(MAX_CUE_CHARS, item.text.length)}
-                  onChangeText={(v) => editCues((c) => updateCueText(c, item.id, v), `text:${item.id}`)}
-                  onSelectionChange={(e) => {
-                    cursorRef.current[item.id] = e.nativeEvent.selection.start;
-                  }}
+                  onChangeText={(v) => onCueTextChange(item.id, v)}
+                  onSelectionChange={(e) => onCueSelection(item.id, e.nativeEvent.selection.start)}
                   style={[styles.cueInput, { color: colors.text }, contentDirectionStyle(item.text)]}
                   multiline
                   accessibilityLabel={t('a11y.cueText', { n: index + 1, time: formatClock(item.startMs) })}
@@ -766,7 +797,7 @@ export default function CaptionsEditor() {
                   accessibilityHint={t('captions.splitHint')}
                   onPress={() => {
                     const cursor = cursorRef.current[item.id];
-                    delete cursorRef.current[item.id];
+                    forgetCursors(item.id);
                     editCues((c) => splitCueAtCursor(c, item.id, cursor));
                   }}
                 />

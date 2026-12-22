@@ -24,6 +24,7 @@ import {
   splitCue,
   toSrt,
   updateCueText,
+  collapsedCursor,
   normalizeCueTexts,
   hasCaptionText,
   VERTICAL_SEGMENTATION,
@@ -158,6 +159,14 @@ describe('cue editing', () => {
     expect(updateCueText(base, 'c2', 'a\u2006\u2006b ')[1]!.text).toBe('a\u2006\u2006b ');
     // A typed newline is not part of a composition: it becomes a space at once (cues are one paragraph).
     expect(updateCueText(base, 'c2', 'five\nsix\r\n\tseven')[1]!.text).toBe('five six seven');
+  });
+
+  it('maps a cursor in the text as typed to the collapsed text', () => {
+    expect(collapsedCursor('hello \nworld', 7)).toBe(6);
+    expect(collapsedCursor('hello \nworld', 6)).toBe(6);
+    expect(collapsedCursor('hello \nworld', 12)).toBe(11);
+    expect(collapsedCursor('a  b  c', 3)).toBe(2);
+    expect(collapsedCursor('ni\u2006hao', 3)).toBe(3);
   });
 
   it('collapses every whitespace run to one space on save, keeping no-break and ideographic spaces', () => {

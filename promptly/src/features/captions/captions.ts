@@ -531,16 +531,30 @@ function preservePunctuation(recognized: string, scriptWord: string, script: str
 
 // ---------- Editing operations (immutable) ----------
 
+/**
+ * Cue text as kept while typing: only ASCII whitespace runs are collapsed (a typed newline becomes a
+ * space at once: a cue is one paragraph, lines are wrapped by capCueLines). Other spaces are kept as
+ * typed: iOS Pinyin marked text has U+2006 between syllables, and changing the controlled value
+ * mid-composition ends it. Not trimmed either: a trailing space is how the next word starts.
+ * normalizeCueTexts collapses the rest and trims on save.
+ */
+export function collapseTypedWhitespace(text: string): string {
+  return text.replace(/[ \t\n\v\f\r]+/g, ' ');
+}
+
+/**
+ * Where `offset` (a cursor in the text as typed) lands once collapseTypedWhitespace has run: a text
+ * field reports its cursor in the raw text, but its value becomes the collapsed one.
+ */
+export function collapsedCursor(raw: string, offset: number): number {
+  return collapseTypedWhitespace(raw.slice(0, offset)).length;
+}
+
 /** Editing a cue's text invalidates its word timings (no highlight for that cue). */
 export function updateCueText(cues: Cue[], id: string, text: string): Cue[] {
   return cues.map((c) => {
     if (c.id !== id) return c;
-    // Only ASCII whitespace runs are collapsed while typing (a typed newline becomes a space at once:
-    // a cue is one paragraph, lines are wrapped by capCueLines). Other spaces are kept as typed: iOS
-    // Pinyin marked text has U+2006 between syllables, and changing the controlled value mid-composition
-    // ends it. Not trimmed either: a trailing space is how the next word starts. normalizeCueTexts
-    // collapses the rest and trims on save.
-    const next = text.replace(/[ \t\n\v\f\r]+/g, ' ');
+    const next = collapseTypedWhitespace(text);
     if (next === c.text) return c;
     const { words: _dropped, ...rest } = c;
     return { ...rest, text: next };
