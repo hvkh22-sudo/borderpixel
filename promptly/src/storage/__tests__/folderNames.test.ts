@@ -84,7 +84,15 @@ describe('folder names', () => {
   });
   describe('invisible format characters do not count', () => {
     // Zero-width space, soft hyphen, word joiner, BOM, LTR/RTL marks and bidi embeddings render as nothing.
-    const invisibles = ['\u200B', '\u00AD', '\u2060', '\uFEFF', '\u200E', '\u200F', '\u202A', '\u202B', '\u202C', '\u202D', '\u202E'];
+    // So do the other default-ignorable characters: Arabic letter mark, combining grapheme joiner, Hangul fillers,
+    // Khmer inherent vowels, Mongolian selectors outside Mongolian text, invisible math operators, deprecated
+    // format controls, shorthand and musical format controls, and the language tag.
+    const invisibles = [
+      '\u200B', '\u00AD', '\u2060', '\uFEFF', '\u200E', '\u200F', '\u202A', '\u202B', '\u202C', '\u202D', '\u202E',
+      '\u061C', '\u034F', '\u115F', '\u1160', '\u17B4', '\u17B5', '\u180B', '\u180C', '\u180D', '\u180E', '\u180F',
+      '\u2061', '\u2062', '\u2063', '\u2064', '\u206A', '\u206B', '\u206C', '\u206D', '\u206E', '\u206F',
+      '\u3164', '\uFFA0', '\u{1BCA0}', '\u{1D173}', '\u{E0001}',
+    ];
 
     it.each(invisibles.map((c) => [c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0'), c]))(
       'a name with U+%s next to an existing one is a duplicate',
@@ -124,6 +132,41 @@ describe('folder names', () => {
       const persian = '\u0645\u06CC\u200C\u062E\u0648\u0627\u0645';
       expect(normalizeFolderName(family)).toBe(family);
       expect(normalizeFolderName(persian)).toBe(persian);
+    });
+
+    it('keeps emoji sequences whole: ZWJ, skin tone, flag, keycap, tag sequence and variation selector', async () => {
+      const names = [
+        '\u{1F468}\u200D\u{1F4BB} Code',
+        '\u{1F44B}\u{1F3FD} Hi',
+        '\u{1F1EE}\u{1F1F1} Trip',
+        '1\uFE0F\u20E3 First',
+        // Flag of England: black flag + tag letters 'gbeng' + cancel tag.
+        '\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F} Pub',
+        '\u2764\uFE0F Love',
+      ];
+      for (const n of names) expect(normalizeFolderName(n)).toBe(n);
+      for (const n of names) await repos.folders.create(n);
+      expect((await repos.folders.list()).map((f) => f.name)).toEqual(names);
+    });
+
+    it('keeps Mongolian variation selectors after a Mongolian letter, where they pick the letter form', () => {
+      const mongolian = '\u182D\u180B\u1820\u180E\u1821';
+      expect(normalizeFolderName(mongolian)).toBe(mongolian);
+    });
+
+    it('a backup folder whose name is blank after normalization is dropped and its scripts come back unfiled', async () => {
+      const file = JSON.stringify({
+        format: BACKUP_FORMAT,
+        version: 1,
+        exportedAt: 1,
+        folders: [{ id: 'bf1', name: '\u3164\u061C\u115F', createdAt: 1, sortOrder: 0 }],
+        scripts: [{ id: 'bs1', title: 't', body: 'b', favorite: false, createdAt: 1, updatedAt: 1, lastOpenedAt: null, folderId: 'bf1' }],
+        versions: [],
+      });
+      const result = await importBackup(repos, file, () => 'new1');
+      expect(result).toMatchObject({ foldersAdded: 0, scriptsAdded: 1 });
+      expect(await repos.folders.list()).toEqual([]);
+      expect((await repos.scripts.get('bs1'))?.folderId).toBeNull();
     });
 
     it('a backup folder named with a zero-width space merges into the existing folder', async () => {

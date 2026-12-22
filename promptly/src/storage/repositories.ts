@@ -457,10 +457,25 @@ const toFolder = (r: FolderRow): Folder => ({ id: r.id, name: r.name, createdAt:
 export const FOLDER_NAME_MAX = 40;
 
 /**
- * Invisible characters dropped from folder names: those search drops, plus the LTR/RTL marks and bidi
- * embedding, override and isolate controls (JS \s matches none of them).
+ * Invisible characters dropped from folder names (JS \s matches none of them), following Unicode's
+ * Default_Ignorable_Code_Point: those search drops, the LTR/RTL marks and bidi embedding, override and isolate
+ * controls, the Arabic letter mark, combining grapheme joiner, Hangul fillers, Khmer inherent vowels, invisible
+ * math operators, deprecated format controls, unassigned specials, shorthand and musical format controls, and
+ * the language tag and unassigned plane-14 code points.
+ * Kept: zero-width (non-)joiners (EDGE_JOINERS_RE), variation selectors (U+FE00-FE0F, U+E0100-E01EF) and tag
+ * characters (U+E0020-E007F), which emoji sequences such as ❤️ or the flag of England need, and the Mongolian
+ * selectors (MONGOLIAN_SELECTORS_RE).
  */
-const FOLDER_INVISIBLE_RE = new RegExp(`[${INVISIBLE_FORMAT_CHARS}\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]`, 'g');
+const FOLDER_INVISIBLE_RE = new RegExp(
+  `[${INVISIBLE_FORMAT_CHARS}\\u034F\\u061C\\u115F\\u1160\\u17B4\\u17B5\\u200E\\u200F\\u202A-\\u202E\\u2061-\\u206F\\u3164\\uFFA0\\uFFF0-\\uFFF8` +
+    `\\u{1BCA0}-\\u{1BCA3}\\u{1D173}-\\u{1D17A}\\u{E0000}-\\u{E001F}\\u{E0080}-\\u{E00FF}\\u{E01F0}-\\u{E0FFF}]`,
+  'gu',
+);
+/**
+ * Mongolian free variation selectors and vowel separator (U+180B-180F) pick a letter's form after a Mongolian
+ * letter, so they are kept there; anywhere else they show nothing and go.
+ */
+const MONGOLIAN_SELECTORS_RE = /(^|[^\u1820-\u18AA\u180B-\u180F])[\u180B-\u180F]+/g;
 /**
  * Zero-width (non-)joiners at the start or end of the name or of a word join nothing, so they go too.
  * Between two characters they are kept: they change emoji sequences and Persian or Indic shaping.
@@ -475,7 +490,7 @@ const tidyFolderName = (s: string): string => s.replace(EDGE_JOINERS_RE, '$1').r
  * the name 'Ideas' and a name made only of them is empty.
  */
 export function normalizeFolderName(name: string): string {
-  return tidyFolderName(sliceUnits(tidyFolderName(stripNul(name).normalize('NFC').replace(FOLDER_INVISIBLE_RE, '')), FOLDER_NAME_MAX));
+  return tidyFolderName(sliceUnits(tidyFolderName(stripNul(name).normalize('NFC').replace(FOLDER_INVISIBLE_RE, '').replace(MONGOLIAN_SELECTORS_RE, '$1')), FOLDER_NAME_MAX));
 }
 
 /**
