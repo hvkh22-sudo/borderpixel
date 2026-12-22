@@ -374,6 +374,39 @@ describe('FolderRepository', () => {
     expect((await scripts.list({ query: 'צה\u201Dל' })).map((s) => s.id).sort()).toEqual([he.id, heAscii.id].sort());
   });
 
+  it('matches German ß and ss both ways in search', async () => {
+    const { scripts } = await setup();
+    const street = await scripts.create({ title: 'Straße', body: 'Die Größe zählt' });
+    const caps = await scripts.create({ title: 'Schild', body: 'HAUPTSTRASSE 5' });
+    const capitalEszett = await scripts.create({ title: 'Plakat', body: 'GROẞE PAUSE' });
+    expect((await scripts.list({ query: 'strasse' })).map((s) => s.id).sort()).toEqual([street.id, caps.id].sort());
+    expect((await scripts.list({ query: 'GROSSE' })).map((s) => s.id).sort()).toEqual([street.id, capitalEszett.id].sort());
+    expect((await scripts.list({ query: 'straße' })).map((s) => s.id).sort()).toEqual([street.id, caps.id].sort());
+    expect((await scripts.list({ query: 'größe' })).map((s) => s.id).sort()).toEqual([street.id, capitalEszett.id].sort());
+  });
+
+  it('finds a phrase across a line break, extra spaces and reading marks in search', async () => {
+    const { scripts } = await setup();
+    const lines = await scripts.create({ title: 'Lines', body: 'Welcome to\nthe show' });
+    const spaced = await scripts.create({ title: 'Spaced', body: 'Hold  it\t\tthere' });
+    const emphasis = await scripts.create({ title: 'Emphasis', body: 'Say *this* now' });
+    const pause = await scripts.create({ title: 'Pause', body: 'Then wait // now' });
+    const doubleTitle = await scripts.create({ title: 'Big  launch', body: '' });
+    expect((await scripts.list({ query: 'to the' })).map((s) => s.id)).toEqual([lines.id]);
+    expect((await scripts.list({ query: 'hold it there' })).map((s) => s.id)).toEqual([spaced.id]);
+    expect((await scripts.list({ query: 'say this now' })).map((s) => s.id)).toEqual([emphasis.id]);
+    expect((await scripts.list({ query: 'say *this* now' })).map((s) => s.id)).toEqual([emphasis.id]);
+    expect((await scripts.list({ query: 'wait now' })).map((s) => s.id)).toEqual([pause.id]);
+    expect((await scripts.list({ query: 'big launch' })).map((s) => s.id)).toEqual([doubleTitle.id]);
+    expect((await scripts.list({ query: 'big  launch' })).map((s) => s.id)).toEqual([doubleTitle.id]);
+    // Stored text is unchanged; only the search comparison ignores the marks and spacing.
+    expect((await scripts.get(emphasis.id))?.body).toBe('Say *this* now');
+    // A URL's // is not a pause mark, and a query of only marks still finds the scripts that have them.
+    const url = await scripts.create({ title: 'Link', body: 'see https://example.com' });
+    expect((await scripts.list({ query: 'https://example' })).map((s) => s.id)).toEqual([url.id]);
+    expect((await scripts.list({ query: '//' })).map((s) => s.id).sort()).toEqual([pause.id, url.id].sort());
+  });
+
   it('lists scripts by folder and keeps search and sort inside the folder', async () => {
     const { scripts, folders } = await setup();
     const f = await folders.create('Series');

@@ -1,6 +1,7 @@
 import { sanitizeCue, type Cue } from '../features/captions/captions';
 import { isCaptionStyleId, type CaptionPosition, type CaptionStyleId } from '../features/captions/captionStyles';
 import { boundedMemo } from '../features/scripts/boundedMemo';
+import { hasMarks, markSpans } from '../features/teleprompter/marks';
 import type { SqlExecutor, SqlValue } from './sql';
 
 export interface Script {
@@ -114,6 +115,8 @@ const SEARCH_IGNORED_RE = new RegExp(`[${INVISIBLE_FORMAT_CHARS}\\u0640\\u200C\\
  * remains, so パ (ハ + U+309A after NFKD) stays パ and never matches ハ.
  * Lowercasing ignores the device locale (a Turkish default would turn 'I' into dotless 'ı'), and dotless 'ı'
  * folds to 'i' so either Turkish spelling matches; 'İ' already becomes 'I' through NFKD.
+ * German 'ß' folds to 'ss' ('ẞ' lowercases to 'ß'), so 'strasse' finds 'Straße' and 'straße' finds 'STRASSE'.
+ * Search only: folder names compare with folderNameKey, which does not use this.
  */
 export function foldForSearch(text: string): string {
   return text
@@ -124,14 +127,38 @@ export function foldForSearch(text: string): string {
     .normalize('NFC')
     .replace(SEARCH_IGNORED_RE, '')
     .toLowerCase()
-    .replace(/\u0131/g, 'i');
+    .replace(/\u0131/g, 'i')
+    .replace(/ß/g, 'ss');
+}
+
+/**
+ * Search form of a title, body or query: foldForSearch of the text as the prompter reads it. The asterisks of an
+ * `*emphasis*` mark are dropped and a `//` pause counts as a space (marks.ts decides what is a mark, so a URL's
+ * `//` stays), then every whitespace run (line break, tab, double space) becomes one space. So 'say this now'
+ * finds 'Say *this* now' and 'to the' finds 'Welcome to\nthe show'. Stored text is never changed.
+ */
+function searchKey(text: string): string {
+  const read = hasMarks(text)
+    ? markSpans(text)
+        .map((s) => (s.kind === 'markup' ? '' : s.kind === 'pause' ? ' ' : text.slice(s.start, s.end)))
+        .join('')
+    : text;
+  return foldForSearch(read).replace(/\s+/g, ' ');
 }
 
 /** Distinct script bodies whose search fold is kept between queries. */
 export const SEARCH_FOLD_CACHE_SIZE = 200;
 
-/** foldForSearch of a script body, remembered so each query does not refold every unchanged body. */
-const foldBodyForSearch = boundedMemo(SEARCH_FOLD_CACHE_SIZE, foldForSearch);
+/** searchKey of a script body, remembered so each query does not refold every unchanged body. */
+const foldBodyForSearch = boundedMemo(SEARCH_FOLD_CACHE_SIZE, searchKey);
+
+/** Whether a script matches a trimmed, non-empty library search query. */
+function matchesQuery(script: Script, query: string, key: string): boolean {
+  if (key) return searchKey(script.title).includes(key) || foldBodyForSearch(script.body).includes(key);
+  // A query made only of marks ('//') looks for the marks themselves.
+  const raw = foldForSearch(query);
+  return foldForSearch(script.title).includes(raw) || foldForSearch(script.body).includes(raw);
+}
 
 /** Version rows kept per script, including the pinned oldest one. */
 export const MAX_STORED_VERSIONS = 30;
@@ -195,8 +222,11 @@ export class ScriptRepository {
     let scripts = rows.map(toScript);
     // Search and title sort run here, not in SQL: SQLite's LIKE / NOCASE only fold ASCII, so "écrire"
     // missed "Écrire", a pointed Hebrew title missed a plain query, and non-Latin titles sorted last.
-    const q = opts.query?.trim() ? foldForSearch(opts.query.trim()) : '';
-    if (q) scripts = scripts.filter((sc) => foldForSearch(sc.title).includes(q) || foldBodyForSearch(sc.body).includes(q));
+    const q = opts.query?.trim() ?? '';
+    if (q) {
+      const key = searchKey(q).trim();
+      scripts = scripts.filter((sc) => matchesQuery(sc, q, key));
+    }
     if (opts.sort === 'title') scripts.sort((a, b) => TITLE_COLLATOR.compare(a.title, b.title));
     return opts.limit != null ? scripts.slice(0, Math.max(0, opts.limit)) : scripts;
   }
