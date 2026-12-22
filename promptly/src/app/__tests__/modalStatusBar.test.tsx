@@ -49,8 +49,10 @@ const Studio = require('../studio').default;
 const barStyles = () => screen.queryAllByTestId('status-bar').map((n) => n.props.barStyle as string | undefined);
 
 let os: typeof Platform.OS;
+const setPad = (pad: boolean) => Object.defineProperty(Platform, 'isPad', { value: pad, configurable: true });
 beforeEach(async () => {
   os = Platform.OS;
+  setPad(false);
   mockRepos = await createRepos();
   mockFocused.value = true;
   mockAi.on = true;
@@ -60,6 +62,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   Platform.OS = os;
+  setPad(false);
 });
 
 const screens: [string, () => React.ReactElement][] = [
@@ -74,6 +77,13 @@ describe.each(screens)('%s: status bar', (_name, ui) => {
     Platform.OS = 'ios';
     await renderScreen(ui());
     expect(barStyles()).toEqual(['light']);
+  });
+
+  it('follows the theme on iPad, where the sheet is a card over the dimmed screen', async () => {
+    Platform.OS = 'ios';
+    setPad(true);
+    await renderScreen(ui());
+    expect(barStyles()).toEqual(['dark']);
   });
 
   it('follows the theme on Android: dark icons in Light appearance', async () => {
