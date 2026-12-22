@@ -107,12 +107,17 @@ export interface ChecklistView {
   celebrate: boolean;
 }
 
-/** Home checklist, or null once hidden or after the first export. */
-export function checklistView(flags: FirstRunFlags): ChecklistView | null {
+/**
+ * Home checklist, or null once hidden or after the first export. `hasTake`: a take is in the
+ * library now. The firstTakeRecorded milestone stays set (analytics), but once the only take is
+ * deleted there is nothing to export: Record is the step again and nothing is celebrated.
+ */
+export function checklistView(flags: FirstRunFlags, hasTake: boolean): ChecklistView | null {
   if (flags.checklistHidden || flags.firstExport) return null;
-  const done = { write: flags.firstScriptCreated, record: flags.firstTakeRecorded, export: false };
+  const recorded = flags.firstTakeRecorded && hasTake;
+  const done = { write: flags.firstScriptCreated, record: recorded, export: false };
   const current: ChecklistStep = !done.write ? 'write' : !done.record ? 'record' : 'export';
-  return { current, done, celebrate: flags.firstTakeRecorded };
+  return { current, done, celebrate: recorded };
 }
 
 /** Setup screen hint: only on the very first visit, before any take. */

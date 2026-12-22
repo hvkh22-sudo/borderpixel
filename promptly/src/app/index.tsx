@@ -40,6 +40,10 @@ export default function Home() {
   // Recent takes and the checklist match the banner; dismissing it (or Delete all) reloads once more.
   // The card counts the recovered takes still in storage at the last load, not the launch-time count.
   const scriptsVersion = useSession((s) => s.scriptsVersion);
+  const firstRunHydrated = useFirstRun((s) => s.hydrated);
+  const firstRunFlags = useFirstRun((s) => s.flags);
+  // Also reloads when the Take screen marks the first take while Home stays mounted underneath: the
+  // checklist celebrates only while a take is in the list, and that take is newer than this load.
   const { data, error: loadError, reload } = useFocusData(async () => {
     const repos = await getRepositories();
     // Only the three shown: not every script body and every take's captions on each focus.
@@ -51,13 +55,14 @@ export default function Home() {
       Promise.all(recoveredTakeIds.map((id) => repos.recordings.get(id))).then((rows) => rows.flatMap((r) => (r ? [r.id] : []))),
     ]);
     return { scripts, takes, recoveredLeft };
-  }, [scriptsVersion, recoveredTakeIds]);
+  }, [scriptsVersion, recoveredTakeIds, firstRunFlags.firstTakeRecorded]);
   // Ids dismissed since this load (tap, Delete all) hide the card at once; ids published since then
   // show once the reload their change starts has checked them.
   const recoveredTakes = recoveredTakeIds.filter((id) => data?.recoveredLeft.includes(id)).length;
-  const firstRunHydrated = useFirstRun((s) => s.hydrated);
-  const firstRunFlags = useFirstRun((s) => s.flags);
-  const checklist = firstRunHydrated ? checklistView(firstRunFlags) : null;
+  // The only take deleted (Take screen, Takes): the milestone stays set, but the checklist goes back
+  // to Record instead of celebrating a take that is gone. Before the first load, trust the milestone.
+  const hasTake = data ? data.takes.length > 0 : firstRunFlags.firstTakeRecorded;
+  const checklist = firstRunHydrated ? checklistView(firstRunFlags, hasTake) : null;
   const focused = useIsFocused();
   const dataWiped = useSession((s) => s.dataWiped);
   // Delete all is back on Home: every screen it removed has gone, so leave guards ask again. Also when

@@ -70,15 +70,21 @@ describe('firstRun persistence', () => {
 
 describe('firstRun view decisions', () => {
   it('walks the checklist write → record → export, then disappears after the first export', () => {
-    expect(checklistView(INITIAL_FIRST_RUN)).toEqual({ current: 'write', done: { write: false, record: false, export: false }, celebrate: false });
-    expect(checklistView(flags({ firstScriptCreated: true }))).toMatchObject({ current: 'record', celebrate: false });
-    expect(checklistView(completeMilestone(INITIAL_FIRST_RUN, 'firstTakeRecorded'))).toMatchObject({ current: 'export', celebrate: true });
-    expect(checklistView(completeMilestone(INITIAL_FIRST_RUN, 'firstExport'))).toBeNull();
+    expect(checklistView(INITIAL_FIRST_RUN, false)).toEqual({ current: 'write', done: { write: false, record: false, export: false }, celebrate: false });
+    expect(checklistView(flags({ firstScriptCreated: true }), false)).toMatchObject({ current: 'record', celebrate: false });
+    expect(checklistView(completeMilestone(INITIAL_FIRST_RUN, 'firstTakeRecorded'), true)).toMatchObject({ current: 'export', celebrate: true });
+    expect(checklistView(completeMilestone(INITIAL_FIRST_RUN, 'firstExport'), true)).toBeNull();
+  });
+
+  it('goes back to Record without celebrating once the only take was deleted (the milestone stays set)', () => {
+    const tookOne = completeMilestone(INITIAL_FIRST_RUN, 'firstTakeRecorded');
+    expect(checklistView(tookOne, false)).toEqual({ current: 'record', done: { write: true, record: false, export: false }, celebrate: false });
+    expect(checklistView(tookOne, true)).toEqual({ current: 'export', done: { write: true, record: true, export: false }, celebrate: true });
   });
 
   it('never shows the checklist after Hide', () => {
-    expect(checklistView(flags({ checklistHidden: true }))).toBeNull();
-    expect(checklistView(flags({ checklistHidden: true, firstScriptCreated: true, firstTakeRecorded: true }))).toBeNull();
+    expect(checklistView(flags({ checklistHidden: true }), false)).toBeNull();
+    expect(checklistView(flags({ checklistHidden: true, firstScriptCreated: true, firstTakeRecorded: true }), true)).toBeNull();
   });
 
   it('shows the setup tip once, and only before the first take', () => {

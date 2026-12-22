@@ -130,6 +130,24 @@ describe('Home first-video checklist', () => {
     expect(firstRunSteps()).toEqual(['exported']);
   });
 
+  it('goes back to Record, without the celebration, after the only take was deleted', async () => {
+    // The take was recorded (milestone set), then deleted from the Take screen or Takes.
+    const s = await mockRepos.scripts.create({ title: 'Launch', body: 'We are live.' });
+    useFirstRun.getState().hydrate({ ...INITIAL_FIRST_RUN, firstScriptCreated: true, firstTakeRecorded: true });
+    const Home = require('../index').default;
+    await renderScreen(<Home />);
+    expect(await screen.findByLabelText('Step 2 of 3: Record, current step')).toBeTruthy();
+    expect(screen.queryByText('Your first take is ready')).toBeNull();
+    expect(screen.queryByText('Nice work. Export it to save or share.')).toBeNull();
+    expect(screen.getByText('Your first video in 3 steps')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Record your first take'));
+    expect(mockPush).toHaveBeenCalledWith(`/prepare/${s.id}`);
+    expect(mockPush).not.toHaveBeenCalledWith('/takes');
+    // The milestone stays: nothing is tracked or unset.
+    expect(useFirstRun.getState().flags.firstTakeRecorded).toBe(true);
+    expect(firstRunSteps()).toEqual([]);
+  });
+
   describe('reconcile counts only scripts with content (a blank one left untouched is not "written")', () => {
     // Let the focus load and the reconcile effect run before reading the flags.
     const settle = async () => {
@@ -202,7 +220,7 @@ describe('Home first-video checklist', () => {
     });
 
     it('stays quiet while Home is blurred under the Take screen, then announces on return', async () => {
-      await mockRepos.scripts.create({ title: 'Launch', body: 'We are live.' });
+      const s = await mockRepos.scripts.create({ title: 'Launch', body: 'We are live.' });
       const Home = require('../index').default;
       // Re-renders Home the way a focus change does in the navigator.
       let refocus = () => {};
@@ -215,6 +233,7 @@ describe('Home first-video checklist', () => {
       await renderScreen(<Harness />);
       await screen.findByLabelText('Step 2 of 3: Record, current step');
       // The Take screen loads the first take while Home is still mounted underneath.
+      await addTake(s.id);
       useFirstRun.getState().complete('firstTakeRecorded');
       expect(await screen.findByText('Your first take is ready')).toBeTruthy();
       await new Promise((res) => setTimeout(res, 20));
@@ -236,10 +255,12 @@ describe('Home first-video checklist', () => {
     });
 
     it('announces right away when the first take is marked while Home is focused', async () => {
-      await mockRepos.scripts.create({ title: 'Launch', body: 'We are live.' });
+      const s = await mockRepos.scripts.create({ title: 'Launch', body: 'We are live.' });
       const Home = require('../index').default;
       await renderScreen(<Home />);
       await screen.findByLabelText('Step 2 of 3: Record, current step');
+      // The milestone is marked once the take is in the library (the Take screen shows it).
+      await addTake(s.id);
       useFirstRun.getState().complete('firstTakeRecorded');
       await waitFor(() => expect(said).toHaveBeenCalledWith('Your first take is ready'));
     });
