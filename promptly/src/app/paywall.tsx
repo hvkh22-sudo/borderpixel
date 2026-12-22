@@ -109,7 +109,9 @@ export default function Paywall() {
         label: t('paywall.annual'),
         price: t('paywall.perYear', { price: packages.annual.product.priceString }),
         detail: perMonth ? t('paywall.annualPerMonth', { price: perMonth }) : undefined,
-        badge: save != null ? t('paywall.annualSavePercent', { n: save }) : t('paywall.annualSave'),
+        // "Best value" only when there is no monthly plan to compare against: with one, a null saving
+        // means yearly saves under 5% or costs more, and no badge is shown.
+        badge: save != null ? t('paywall.annualSavePercent', { n: save }) : packages.monthly ? undefined : t('paywall.annualSave'),
       });
     }
     if (packages.monthly) options.push({ key: 'monthly', pkg: packages.monthly, label: t('paywall.monthly'), price: t('paywall.perMonth', { price: packages.monthly.product.priceString }) });

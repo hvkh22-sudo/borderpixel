@@ -493,6 +493,35 @@ describe('Paywall plan values (from store prices only)', () => {
     expect(await screen.findByLabelText('Yearly, $29.99/year, Best value')).toBeTruthy();
   });
 
+  // Bug hunt: annualSavingsPercent is also null when yearly costs more than (or about) 12 monthly
+  // payments; "Best value" on that plan would be a false claim on a purchase screen.
+  it.each([
+    ['costs more than 12 monthly payments', 4.99, '$4.99', 59.99, '$59.99'],
+    ['saves under 5%', 5, '$5.00', 58, '$58.00'],
+  ])('shows no badge on Yearly when it %s', async (_case, mPrice, mString, aPrice, aString) => {
+    mockFetchPackages.mockResolvedValue({
+      monthly: { identifier: 'm', product: { priceString: mString, price: mPrice, pricePerMonthString: mString } },
+      annual: { identifier: 'a', product: { priceString: aString, price: aPrice, pricePerMonthString: null } },
+      lifetime: null,
+    });
+    await renderScreen(<Paywall />);
+    expect(await screen.findByLabelText(`Yearly, ${aString}/year`)).toBeTruthy();
+    expect(screen.queryByText('Best value')).toBeNull();
+    expect(screen.queryByText(/^Save \d+%$/)).toBeNull();
+  });
+
+  it('still shows the saving when Yearly is clearly cheaper', async () => {
+    mockFetchPackages.mockResolvedValue({
+      monthly: { identifier: 'm', product: { priceString: '$5.00', price: 5, pricePerMonthString: '$5.00' } },
+      annual: { identifier: 'a', product: { priceString: '$40.00', price: 40, pricePerMonthString: null } },
+      lifetime: null,
+    });
+    await renderScreen(<Paywall />);
+    // 40 vs 12 x 5 = 60: 33.3% saved, shown rounded down.
+    expect(await screen.findByLabelText('Yearly, $40.00/year, Save 33%')).toBeTruthy();
+    expect(screen.getByText('Save 33%')).toBeTruthy();
+  });
+
   it('records the purchase funnel without any personal data', async () => {
     const events: unknown[] = [];
     const { setAnalyticsSink } = require('../../services/analytics');
