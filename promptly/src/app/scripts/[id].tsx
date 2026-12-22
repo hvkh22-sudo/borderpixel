@@ -5,7 +5,15 @@ import {
   useLocalSearchParams,
 } from "expo-router";
 import { usePreventRemove } from "expo-router/react-navigation";
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Alert,
   AppState,
@@ -140,6 +148,12 @@ export default function Editor() {
   const focusFrame = useRef<number | null>(null);
   /** Last cursor/selection in the body, for inserting a pause mark there. */
   const selection = useRef<{ start: number; end: number } | null>(null);
+  /**
+   * Caret to send to the native body after Pause or Paste replaced its value from JS. That change
+   * sends no selection event back, and the platforms keep the old caret (iOS at the same distance
+   * from the end, Android scaled), so the next keystroke could land inside the mark or the paste.
+   */
+  const pendingCursor = useRef<number | null>(null);
   /** B113: how many takes this script has (the "Takes" chip opens them). */
   const [takeCount, setTakeCount] = useState(0);
 
@@ -484,7 +498,8 @@ export default function Editor() {
     }
     const clip = read.text;
     const next = body ? `${body}\n\n${clip}` : clip;
-    selection.current = null;
+    selection.current = { start: next.length, end: next.length };
+    pendingCursor.current = next.length;
     setHistory((h) =>
       pushVersion(
         pushVersion(h, body, "manual", Date.now()),
@@ -511,8 +526,18 @@ export default function Editor() {
       ),
     );
     selection.current = { start: next.cursor, end: next.cursor };
+    pendingCursor.current = next.cursor;
     onBody(next.text);
   };
+
+  // Runs after the TextInput's own layout effect has sent the new text, so the caret is placed in
+  // it. Only once per Pause/Paste: a controlled `selection` prop would fight IME composition.
+  useLayoutEffect(() => {
+    const cursor = pendingCursor.current;
+    if (cursor === null) return;
+    pendingCursor.current = null;
+    bodyInput.current?.setSelection(cursor, cursor);
+  }, [body]);
 
   // Both are called fire-and-forget from the chip and the sheet, so a storage error must be caught
   // here: otherwise the tap does nothing and the chip silently keeps the old folder.

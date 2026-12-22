@@ -75,3 +75,9 @@ require('./src/services/analytics').setAnalyticsEnabled(true);
 // root layout provides it in the app). The library's mock returns zero insets without a provider; a
 // test sets insets by wrapping the screen in <SafeAreaProvider initialMetrics={...}>.
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
+
+// The preset's TextInput mock has focus/blur/clear but not setSelection, which the real component has.
+// Screens call it to put the native caret after a programmatic edit; a test spies on the prototype.
+// requireActual skips only the index; TextInput itself still resolves to the preset's mock.
+const { TextInput: MockTextInput } = jest.requireActual('react-native');
+if (typeof MockTextInput.prototype.setSelection !== 'function') MockTextInput.prototype.setSelection = jest.fn();

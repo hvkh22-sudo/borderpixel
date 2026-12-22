@@ -3,7 +3,8 @@
  */
 /* Editor ↔ Studio sync, auto titles, data deletion and paywall defaults (real SQLite). */
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { Alert } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import { Alert, TextInput } from 'react-native';
 
 import { useSettings } from '../../state/settings';
 import { createRepos, OK_BUTTON, renderScreen } from './testUtils';
@@ -347,6 +348,56 @@ describe('Editor pause mark', () => {
     await fireEvent(body, 'selectionChange', { nativeEvent: { selection: { start: 6, end: 9 } } });
     await fireEvent.press(screen.getByTestId('editor-pause'));
     expect(screen.getByTestId('editor-body').props.value).toBe('Hello // world');
+  });
+
+  // Bug hunt: replacing the value from JS sends no selection event back, and iOS keeps the caret at
+  // the same distance from the end while Android moves it proportionally, so the next keystroke could
+  // land between the two slashes. The screen must push the caret to native after the edit.
+  describe('native caret', () => {
+    const spySetSelection = () => {
+      const setSelection = jest.spyOn(TextInput.prototype, 'setSelection');
+      setSelection.mockClear();
+      return setSelection;
+    };
+    afterEach(() => jest.restoreAllMocks());
+
+    it('puts the caret right after the pause mark, once', async () => {
+      const setSelection = spySetSelection();
+      const s = await mockRepos.scripts.create({ title: 'T', body: 'Hello world' });
+      mockParams.id = s.id;
+      await renderScreen(<Editor />);
+      const body = await screen.findByDisplayValue('Hello world');
+      await fireEvent(body, 'focus');
+      await fireEvent(body, 'selectionChange', { nativeEvent: { selection: { start: 5, end: 5 } } });
+      await fireEvent.press(screen.getByTestId('editor-pause'));
+      expect(screen.getByTestId('editor-body').props.value).toBe('Hello // world');
+      // insertPause('Hello world', 5) puts the cursor after "Hello //".
+      expect(setSelection.mock.calls).toEqual([[8, 8]]);
+      // Typing afterwards does not move the caret again.
+      await fireEvent.changeText(screen.getByTestId('editor-body'), 'Hello //x world');
+      expect(setSelection).toHaveBeenCalledTimes(1);
+    });
+
+    it('puts the caret at the end of the pasted text, and a Pause then goes there', async () => {
+      const setSelection = spySetSelection();
+      const s = await mockRepos.scripts.create({ title: 'T', body: 'Hello there' });
+      mockParams.id = s.id;
+      jest.mocked(Clipboard.getStringAsync).mockResolvedValueOnce('More words');
+      await renderScreen(<Editor />);
+      const body = await screen.findByDisplayValue('Hello there');
+      await fireEvent(body, 'focus');
+      await fireEvent(body, 'selectionChange', { nativeEvent: { selection: { start: 3, end: 3 } } });
+      await fireEvent.press(screen.getByTestId('editor-paste'));
+      const expected = 'Hello there\n\nMore words';
+      await waitFor(() => expect(screen.getByTestId('editor-body').props.value).toBe(expected));
+      expect(setSelection.mock.calls).toEqual([[expected.length, expected.length]]);
+      await fireEvent.press(screen.getByTestId('editor-pause'));
+      expect(screen.getByTestId('editor-body').props.value).toBe(`${expected} //`);
+      expect(setSelection.mock.calls).toEqual([
+        [expected.length, expected.length],
+        [expected.length + 3, expected.length + 3],
+      ]);
+    });
   });
 });
 
