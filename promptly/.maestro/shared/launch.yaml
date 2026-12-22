@@ -12,10 +12,34 @@
 # comes up by itself, the build is treated as a release build and the dev-launcher taps (and the ANR
 # "Wait" tap below) are skipped. When it does not come up within 15 s (dev launcher on screen, a
 # system dialog in front, a slow start), the taps run exactly as before.
+#
+# Android CLEAR_STATE: stop, clear, settle, then launch. `launchApp clearState` clears the data of an app
+# still open from the previous flow and starts it again about 1 s later; Android's remove-task timeout
+# for the old task then fired during the new start and killed the starting process ("Destroy timeout of
+# remove-task", "start not valid, killing pid=...", run 50937030013 B53), leaving only the system splash
+# for the whole 90 s wait. Stopping and clearing first, then waiting 3 s, lets that timeout fire while no
+# Promptly process exists. iOS keeps the single launchApp clearState.
 appId: app.promptly.placeholder
 ---
 - runFlow:
     when:
+      platform: Android
+      true: ${typeof CLEAR_STATE !== 'undefined' && CLEAR_STATE === 'true'}
+    commands:
+      - stopApp
+      - clearState
+      # A settle of 3 s (Maestro has no sleep): an id that never exists, optional, so it always times out.
+      - extendedWaitUntil:
+          visible:
+            id: "e2e-clear-state-settle-never-present"
+          timeout: 3000
+          optional: true
+      - launchApp:
+          permissions:
+            all: allow
+- runFlow:
+    when:
+      platform: iOS
       true: ${typeof CLEAR_STATE !== 'undefined' && CLEAR_STATE === 'true'}
     commands:
       - launchApp:

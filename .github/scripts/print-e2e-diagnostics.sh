@@ -19,6 +19,14 @@ for DIR in "$@"; do
     # File names only (no contents), so the next failure shows where Maestro put things.
     echo "files (first 12, screenshots taken by flows omitted):"
     find "$DIR" -type f ! -path '*/takeScreenshot/*' | sort | head -n 12 | sed 's/^/  /'
+    # No commands file: Maestro stopped before the flow's first command (its on-device driver exited
+    # right after start, B54 on 2bda024), so only its own log says why. Print the end of it.
+    if [ -z "$(find "$DIR" -name 'commands*.json' | head -n 1)" ]; then
+      find "$DIR" -name 'maestro.log' | sort | head -n 1 | while read -r f; do
+        echo "=== no commands file: last 40 lines of $f"
+        tail -n 40 "$f"
+      done
+    fi
   fi
   find "$DIR" -name 'commands*.json' | sort | while read -r f; do
     # B109: flag every tap step that took more than 10 s, in passed flows too (report only). Both tap

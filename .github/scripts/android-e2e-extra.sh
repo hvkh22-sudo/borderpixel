@@ -101,7 +101,7 @@ flow() {
 }
 FAILED_DIRS=""
 FAILED_LOGS=""
-FLOW_LOG_RE="ActivityTaskManager.*(START|Displayed)|ActivityManager.*(Start proc|Killing|Process )|ANR in|ReactNativeJS|ReactNative|AndroidRuntime|SplashScreen|Choreographer.*Skipped|app\\.promptly\\.placeholder"
+FLOW_LOG_RE="ActivityTaskManager.*(START|Displayed)|ActivityManager.*(Start proc|Killing|Process )|ANR in|ReactNativeJS|ReactNative|AndroidRuntime|SplashScreen|Choreographer.*Skipped|app\\.promptly\\.placeholder|Destroy timeout of remove-task|TestRunner|dev\\.mobile\\.maestro"
 # Time budget for the report-only steps after the gated ones (B107, B87, VF-E2E, the tours, the cold start):
 # they share a deadline EXTRA_DEADLINE_S seconds (default 2100 = 35 min) after this script started.
 # Each runs under `timeout` with what is left (or its own cap, if smaller) and is skipped, with a
