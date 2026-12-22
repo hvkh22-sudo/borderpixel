@@ -20,14 +20,14 @@
 | REC-11 | TikTok / Reels / Shorts preset | Saved file is 9:16 portrait ~1080×1920 at ~30 fps; tilting the phone mid-take does not flip the file orientation; reading line sits near the lens; new captions default to the lower safe position |
 | REC-12 | Talking head 60 fps preset | Device with 60 fps format records ~60 fps (check metadata); device without it falls back to 30 fps with no error. Android: confirm CameraX picks a 16:9 size for the landscape target (sensor-coordinate handling of `targetResolution`) |
 | VF-01 | VF + recording coexist (iOS) | Recording has full-quality audio AND prompter follows speech |
-| VF-01b | iOS separate-audio fallback (Diagnostics → iOS Voice Follow audio → Separate) | Prompter follows; take has full audio after “Finalizing…”; clap-test sync within ±1 frame; note merge time per minute of video |
+| VF-01b | iOS separate-audio fallback (Diagnostics → iOS Voice Follow audio → Separate) | Prompter follows; take has full audio after “Saving your take…”; clap-test sync within ±1 frame; note merge time per minute of video |
 | VF-02 | VF + recording (Android 13/14/15/16) | Video-only + persisted WAV muxed; audio continuous across recognizer restarts |
 | VF-03 | Latency | Word spoken → line moves: median measured and recorded (target to set from baseline) |
 | VF-04 | Behaviors | Pause holds; repeat no back-jump; skip paragraph recovers; tap-to-resync works |
 | VF-05 | Learned speaking rate | After 2+ Voice Follow takes ≥ 10 s, “Your pace” in setup is within ±10 % of words read ÷ time (stopwatch); tap-to-resync jumps do not inflate it; “Use my pace” sets Timed speed; app restart keeps it; Delete all data clears it |
 | CAP-01 | Transcribe 60 s take | Captions produced on-device, ≤ 1× real time on recent devices |
 | CAP-02 | No speech take | "We didn't hear any speech" shown; no fabricated text |
-| CAP-03 | Burn-in (internal builds only: `development`, `preview` and the CI test APK) | Captioned MP4 matches preview style/position; original unchanged. Release builds have burn-in off: see PROD-01 |
+| CAP-03 | Burn-in (internal builds only: `development` and `preview` EAS builds; the CI test APK sets no feature flags since 2026-12-14) | Captioned MP4 matches preview style/position; original unchanged. Release builds have burn-in off: see PROD-01 |
 | CAP-04 | SRT | Opens in a subtitle editor; timings match |
 | CAP-05 | Android 10-min take | Shows “Part n of 13”; captions cover the whole take with no doubled or missing words at each ~49 s boundary; Cancel stops within one part; temp WAV parts deleted from cache |
 | CAP-06 | iOS 5–10 min take | Either full captions, or the “captions stop at …” notice when recognition ends early — never invented text; no notice on a take that simply ends in < 3 s of silence |

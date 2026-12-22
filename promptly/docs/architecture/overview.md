@@ -31,7 +31,7 @@ src/services ── platform adapters
    · db.ts (expo-sqlite) · nativeMedia.ts (promptly-media) · mediaSelfTest.ts · micCheck.ts (expo-audio)
    · backupExport.ts / backupImport.ts / scriptFileImport.ts (expo-sharing, expo-document-picker)
    · storeReview.ts (expo-store-review) · deviceSupport.ts · diagnostics.ts, diagnosticsLog.ts (local
-   log, no content), diagnosticsOverrides.ts (dev/preview only) · analytics.ts + analyticsTransport.ts
+   log, no content), diagnosticsOverrides.ts (burn-in override dev/preview only; iOS VF audio override in every build, behind the 5-tap gesture; integrity-headers override only shown when AI is available) · analytics.ts + analyticsTransport.ts
    (typed allow-list; no provider configured) · config.ts (env + feature flags)
 src/storage ── migrations + repositories over SqlExecutor (tested with node:sqlite)
 src/state ── zustand stores: settings (persisted), access, session, firstRun, speakingRate
@@ -49,7 +49,7 @@ server/ ── Cloudflare Worker AI proxy (Anthropic SDK, Durable Object counter
      persists WAV (`persist: true`); `finalizeTake` muxes it in with promptly-media.
    - **iOS `shared` (default):** the camera records audio and the recognizer shares the AVAudioSession.
    - **iOS `separate` (fallback):** set by `EXPO_PUBLIC_IOS_VF_AUDIO=separate` or the Diagnostics
-     override (dev/preview builds only); same path as Android, muxed by promptly-media's `muxAudio`.
+     override (every build, behind the hidden 5-tap Diagnostics gesture); same path as Android, muxed by promptly-media's `muxAudio`.
      Without the native module it falls back to `shared`, so a take never ends up silent.
    Which iOS mode works on real iPhones is device check VF-01 (not done; `QUALITY_CHECKLIST.md`).
 2. `record/[id]` creates a VisionCamera `Recorder` with audio on or off per the plan.

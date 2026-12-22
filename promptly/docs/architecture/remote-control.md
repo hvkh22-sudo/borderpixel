@@ -1,6 +1,6 @@
 # Remote control (Bluetooth page-turners and hardware keyboards)
 
-Status: implemented, **never compiled natively, never tested on a device** (device test RC-01).
+Status: implemented, compiles in CI (iOS simulator build, Android assembleRelease), **never tested on a device** (device test RC-01).
 
 ## What the user gets
 On the record screen, a paired Bluetooth page-turner or keyboard drives the prompter:
