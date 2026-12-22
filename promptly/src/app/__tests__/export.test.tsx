@@ -20,8 +20,10 @@ jest.mock('../../services/files', () => ({
 let mockBurnInOk = true;
 let mockBurnInReason = 'flag_off';
 let mockVoiceFollowOk = true;
+let mockCaptionsOk = true;
 jest.mock('../../services/deviceSupport', () => ({
   support: {
+    captions: () => (mockCaptionsOk ? { ok: true } : { ok: false, reason: 'os_too_old' }),
     burnIn: () => (mockBurnInOk ? { ok: true } : { ok: false, reason: mockBurnInReason }),
     voiceFollow: () => (mockVoiceFollowOk ? { ok: true } : { ok: false, reason: 'os_too_old' }),
   },
@@ -70,6 +72,7 @@ beforeEach(async () => {
   mockBurnInOk = true;
   mockBurnInReason = 'flag_off';
   mockVoiceFollowOk = true;
+  mockCaptionsOk = true;
   mockJob.cancel.mockClear();
   mockJob.started = 0;
   mockDeleted.length = 0;
@@ -340,6 +343,42 @@ describe('Export', () => {
     await fireEvent.press(await screen.findByLabelText('Cancel'));
     await act(async () => mockProgress!(0.6));
     expect(screen.queryByTestId('export-progress')).toBeNull();
+  });
+});
+
+// Bug hunt: where captions cannot be made (Android below 13, no on-device recognizer, missing
+// native module, captions off), the take screen offers no Add captions, so Export must not point there.
+describe('Export: a device that cannot make captions', () => {
+  it('shows no SRT button and no "add captions" hint for a take without captions', async () => {
+    mockCaptionsOk = false;
+    await mockRepos.recordings.saveCaptions(mockParams.id!, [], 'clean');
+    const Export = require('../export/[id]').default;
+    await renderScreen(<Export />);
+    expect(await screen.findByTestId('export-share-video')).toBeTruthy();
+    expect(screen.queryByTestId('export-share-srt')).toBeNull();
+    expect(screen.queryByText('Add captions first to export an SRT file.')).toBeNull();
+    expect(screen.queryByTestId('export-copy-captions')).toBeNull();
+  });
+
+  it('keeps the disabled SRT button and the hint where captions can be made', async () => {
+    await mockRepos.recordings.saveCaptions(mockParams.id!, [], 'clean');
+    const Export = require('../export/[id]').default;
+    await renderScreen(<Export />);
+    expect(await screen.findByText('Add captions first to export an SRT file.')).toBeTruthy();
+    expect(screen.getByTestId('export-share-srt')).toBeDisabled();
+  });
+
+  it('still shares the SRT of a take that already has captions (e.g. restored from a backup)', async () => {
+    mockCaptionsOk = false;
+    jest.mocked(require('expo-sharing').shareAsync).mockResolvedValue(undefined);
+    const Export = require('../export/[id]').default;
+    await renderScreen(<Export />);
+    const srt = await screen.findByTestId('export-share-srt');
+    expect(srt).not.toBeDisabled();
+    expect(screen.getByTestId('export-copy-captions')).toBeTruthy();
+    expect(screen.queryByText('Add captions first to export an SRT file.')).toBeNull();
+    await fireEvent.press(srt);
+    await waitFor(() => expect(require('expo-sharing').shareAsync).toHaveBeenCalledWith(expect.anything(), { mimeType: 'application/x-subrip' }));
   });
 });
 

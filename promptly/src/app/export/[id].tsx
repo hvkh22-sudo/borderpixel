@@ -48,7 +48,8 @@ type Status =
   | { kind: "error"; message: string };
 
 /** Re-read while the screen is open: the recognizer can report unavailable for a while (useRecheckUntil). */
-const voiceFollowSettled = () => recognizerSettled(support.voiceFollow());
+const recognizerFeaturesSettled = () =>
+  recognizerSettled(support.voiceFollow()) && recognizerSettled(support.captions());
 
 /**
  * Android 11+ (API 30): expo-media-library inserts the app's own video into MediaStore with no
@@ -60,7 +61,7 @@ const savesWithoutPermission = () =>
   Platform.OS === "android" && typeof Platform.Version === "number" && Platform.Version >= 30;
 
 export default function ExportScreen() {
-  useRecheckUntil(voiceFollowSettled);
+  useRecheckUntil(recognizerFeaturesSettled);
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors } = useTheme();
   // undefined while loading, null when the take does not exist (deleted, or a stale link).
@@ -91,6 +92,8 @@ export default function ExportScreen() {
   }, "open_paywall");
   const burnInSupport = support.burnIn();
   const burnInAvailable = burnInSupport.ok;
+  // Where captions cannot be made, the take screen offers no "Add captions" to point to.
+  const captionsOk = support.captions().ok;
   // The upgrade note names only Pro benefits that work here, and is skipped when none does.
   const upgradeBody = upgradeMomentBody({
     voiceFollow: support.voiceFollow().ok,
@@ -395,14 +398,17 @@ export default function ExportScreen() {
           onPress={() => run("share")}
           disabled={busy}
         />
-        <Button
-          testID="export-share-srt"
-          label={t("export.shareSrt")}
-          icon="document-text-outline"
-          variant="secondary"
-          onPress={shareSrt}
-          disabled={!hasCaptions || busy}
-        />
+        {/* A take that already has captions (e.g. restored from a backup) keeps its SRT anywhere. */}
+        {hasCaptions || captionsOk ? (
+          <Button
+            testID="export-share-srt"
+            label={t("export.shareSrt")}
+            icon="document-text-outline"
+            variant="secondary"
+            onPress={shareSrt}
+            disabled={!hasCaptions || busy}
+          />
+        ) : null}
         {hasCaptions ? (
           <Button
             testID="export-copy-captions"
@@ -413,7 +419,7 @@ export default function ExportScreen() {
             disabled={busy}
           />
         ) : null}
-        {!hasCaptions ? (
+        {!hasCaptions && captionsOk ? (
           <Text variant="caption" muted center>
             {t("export.noCaptions")}
           </Text>

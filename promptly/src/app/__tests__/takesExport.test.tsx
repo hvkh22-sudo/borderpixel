@@ -42,7 +42,7 @@ jest.mock('expo-clipboard', () => ({ getStringAsync: jest.fn(() => Promise.resol
 jest.mock('expo-media-library', () => ({ requestPermissionsAsync: jest.fn(), Asset: { create: jest.fn() } }));
 jest.mock('expo-sharing', () => ({ shareAsync: jest.fn(() => Promise.resolve()) }));
 jest.mock('../../services/deviceSupport', () => ({
-  support: { burnIn: () => ({ ok: false, reason: 'flag_off' }), voiceFollow: () => ({ ok: true }) },
+  support: { burnIn: () => ({ ok: false, reason: 'flag_off' }), voiceFollow: () => ({ ok: true }), captions: () => ({ ok: true }) },
 }));
 jest.mock('expo-router', () => {
   const React = jest.requireActual('react');
