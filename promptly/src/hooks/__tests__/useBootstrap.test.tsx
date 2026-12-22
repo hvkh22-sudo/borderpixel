@@ -28,6 +28,7 @@ const mockState: {
   listener: ((info: CustomerInfoLike) => void) | null;
   orphans: { name: string; uri: string }[];
   findOrphans: () => { name: string; uri: string }[];
+  fileExists: (uri: string) => boolean;
   cleanExports: jest.Mock;
   cleanScratch: jest.Mock;
   cleanRecognizerPcm: jest.Mock;
@@ -41,6 +42,7 @@ const mockState: {
   listener: null,
   orphans: [],
   findOrphans: () => mockState.orphans,
+  fileExists: () => true,
   cleanExports: jest.fn(),
   cleanScratch: jest.fn(),
   cleanRecognizerPcm: jest.fn(),
@@ -69,6 +71,7 @@ jest.mock('../../services/purchases', () => ({
 }));
 jest.mock('../../services/files', () => ({
   findOrphanRecordings: () => mockState.findOrphans(),
+  fileExistsAt: (uri: string) => mockState.fileExists(uri),
   cleanExports: (...args: unknown[]) => mockState.cleanExports(...args),
   cleanScratch: (...args: unknown[]) => mockState.cleanScratch(...args),
   cleanRecognizerPcm: (...args: unknown[]) => mockState.cleanRecognizerPcm(...args),
@@ -129,6 +132,7 @@ beforeEach(() => {
   mockState.listener = null;
   mockState.orphans = [];
   mockState.findOrphans = () => mockState.orphans;
+  mockState.fileExists = () => true;
   mockState.cleanExports = jest.fn();
   mockState.cleanScratch = jest.fn();
   mockState.cleanRecognizerPcm = jest.fn();
@@ -146,7 +150,7 @@ beforeEach(() => {
     loaded: false,
     usage: { voiceFollowSessionsUsed: 0 },
   });
-  useSession.setState({ recoveredTakeIds: [] });
+  useSession.setState({ recoveredTakeIds: [], dataWiped: false });
 });
 
 // Unmount every hook between tests: a mounted one could still subscribe or write state later.
@@ -277,6 +281,26 @@ describe('useBootstrap', () => {
     // The registered take's id, so Home can drop it from the card once it is deleted.
     const [take] = await repos.recordings.list();
     expect(useSession.getState().recoveredTakeIds).toEqual([take!.id]);
+  });
+
+  it('does not offer recovered takes once Delete all has run while recovery was in flight', async () => {
+    mockState.orphans = [{ name: 'take_3.mp4', uri: 'file:///rec/take_3.mp4' }];
+    let finish!: () => void;
+    let started = false;
+    mockState.videoInfo = () =>
+      new Promise((resolve) => {
+        started = true;
+        finish = () => resolve({ durationMs: 1000, width: 1080, height: 1920 });
+      });
+    await renderHook(() => useBootstrap());
+    await waitFor(() => expect(started).toBe(true));
+    // Delete all finishes (and dismisses the card) while recovery still reads the file.
+    useSession.getState().dismissRecovered();
+    useSession.getState().markDataWiped();
+    await act(async () => finish());
+    await waitFor(async () => expect((await (await mockState.repos!).recordings.list()).length).toBe(1));
+    await act(async () => {});
+    expect(useSession.getState().recoveredTakeIds).toEqual([]);
   });
 
   it('saves a settings change at once when the app goes to the background', async () => {

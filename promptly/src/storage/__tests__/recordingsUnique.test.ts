@@ -244,6 +244,7 @@ describe('orphan recovery racing a take save on real SQLite', () => {
         return known;
       },
       findOrphans: (known) => files.filter((f) => !known.has(f.name)),
+      fileExists: () => true,
       videoInfo: async () => ({ durationMs: 900, width: 1080, height: 1920 }),
       fileTime: () => null,
       add: (rec) => r.add(rec),

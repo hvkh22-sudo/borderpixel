@@ -198,6 +198,11 @@ export function findOrphanRecordings(known: ReadonlySet<string>): File[] {
     });
 }
 
+/** Whether a file exists at `uri`. */
+export function fileExistsAt(uri: string): boolean {
+  return new File(uri).exists;
+}
+
 /**
  * When a file was written, in ms since epoch: its creation time, else its modification time (no
  * creation time before Android API 26). Null when neither can be read.

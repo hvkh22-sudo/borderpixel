@@ -24,7 +24,7 @@ import { installAnalyticsTransport } from '../services/analyticsTransport';
 import { getRepositories } from '../services/db';
 import { diagnosticsLog, logDiagnostic } from '../services/diagnosticsLog';
 import { OVERRIDES_KEY, useDiagnosticsOverrides } from '../services/diagnosticsOverrides';
-import { cleanExports, cleanRecognizerPcm, cleanScratch, fileTimeMs, findOrphanRecordings } from '../services/files';
+import { cleanExports, cleanRecognizerPcm, cleanScratch, fileExistsAt, fileTimeMs, findOrphanRecordings } from '../services/files';
 import { PromptlyMedia } from '../services/nativeMedia';
 import { fetchCustomerInfo, subscribeCustomerInfo } from '../services/purchases';
 import { useAccess } from '../state/access';
@@ -211,6 +211,7 @@ export function useBootstrap(): { ready: boolean; recovered: number } {
           const recoveredIds = await recoverOrphanRecordings({
             knownFileNames: () => r.recordings.knownFileNames(),
             findOrphans: (known) => findOrphanRecordings(known),
+            fileExists: (uri) => fileExistsAt(uri),
             videoInfo: (uri) => (PromptlyMedia.isAvailable() ? PromptlyMedia.getVideoInfo(uri) : Promise.resolve(null)),
             fileTime: (uri) => fileTimeMs(uri),
             add: (rec) => r.recordings.add(rec),
@@ -218,7 +219,9 @@ export function useBootstrap(): { ready: boolean; recovered: number } {
           if (alive) setRecovered(recoveredIds.length);
           // Ids, not a count: Home shows only those still there, so a take deleted later (from any
           // screen) leaves the card's count.
-          if (recoveredIds.length > 0) useSession.getState().setRecoveredTakes(recoveredIds);
+          // Not after Delete all: it waits for this run and removes those takes, so the card would
+          // offer takes that no longer exist.
+          if (recoveredIds.length > 0 && !useSession.getState().dataWiped) useSession.getState().setRecoveredTakes(recoveredIds);
         } catch (e) {
           if (__DEV__) console.warn('orphan recovery failed', e);
           logDiagnostic('storage', 'orphan_recovery_failed', e);

@@ -32,6 +32,8 @@ export interface OrphanVideoInfo {
 export interface OrphanRecoveryDeps {
   knownFileNames(): Promise<ReadonlySet<string>>;
   findOrphans(known: ReadonlySet<string>): OrphanFile[];
+  /** Whether the file is still there (Delete all may remove it while recovery runs). */
+  fileExists(uri: string): boolean;
   /** Best effort; null when the file cannot be read (e.g. cut off mid-write). */
   videoInfo(uri: string): Promise<OrphanVideoInfo | null>;
   /** When the file was written, in ms since epoch (creation, else modification time); null if unknown. */
@@ -128,6 +130,27 @@ export function recoverOrphanRecordings(deps: OrphanRecoveryDeps): Promise<strin
   return inFlight;
 }
 
+/**
+ * Resolves once the run in flight (if any) has settled, whatever its outcome. Delete all awaits it so
+ * a launch recovery cannot register a take after the wipe.
+ */
+export function waitForOrphanRecovery(): Promise<void> {
+  if (!inFlight) return Promise.resolve();
+  return inFlight.then(
+    () => undefined,
+    () => undefined,
+  );
+}
+
+/** False only when the file is known to be gone: a failed check still registers it (the user decides). */
+function stillThere(deps: OrphanRecoveryDeps, uri: string): boolean {
+  try {
+    return deps.fileExists(uri);
+  } catch {
+    return true;
+  }
+}
+
 async function run(deps: OrphanRecoveryDeps): Promise<string[]> {
   // Taken before the DB read: a take that is registered and released while the names
   // are being read is still skipped.
@@ -143,6 +166,8 @@ async function run(deps: OrphanRecoveryDeps): Promise<string[]> {
     // Register even unreadable files so the user decides what to do with them.
     const info = await deps.videoInfo(f.uri).catch(() => null);
     if (isRecordingActive(f.name)) continue;
+    // Deleted while its metadata was read (Delete all): no take for a file that is gone.
+    if (!stillThere(deps, f.uri)) continue;
     // A take that finished while this loop ran is registered by its own save: re-read right before
     // adding (cheap, and skips the insert in the common case).
     if ((await deps.knownFileNames()).has(f.name)) continue;

@@ -21,6 +21,7 @@ import { diagnosticsLog, logDiagnostic } from '../../services/diagnosticsLog';
 import { useDiagnosticsOverrides } from '../../services/diagnosticsOverrides';
 import { deleteRecordingFile, wipeLocalFiles } from '../../services/files';
 import { INITIAL_FIRST_RUN } from '../../features/onboarding/firstRun';
+import { waitForOrphanRecovery } from '../../features/recording/orphanRecovery';
 import { useFirstRun } from '../../state/firstRun';
 import { useSession } from '../../state/session';
 import { useSettings } from '../../state/settings';
@@ -146,6 +147,9 @@ export default function Privacy() {
 
   const deleteAllData = async () => {
     const repos = await getRepositories();
+    // A launch orphan recovery still running would otherwise register takes after the rows and
+    // files below are gone. Wait for it, then delete what it registered with the rest.
+    await waitForOrphanRecovery();
     for (const r of await repos.recordings.list()) {
       try {
         deleteRecordingFile(r.fileName);

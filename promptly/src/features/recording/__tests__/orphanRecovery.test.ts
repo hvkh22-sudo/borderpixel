@@ -1,10 +1,11 @@
-import { isAnyRecordingActive, isRecordingActive, markRecordingActive, recoverOrphanRecordings, type OrphanFile, type OrphanRecoveryDeps } from '../orphanRecovery';
+import { isAnyRecordingActive, isRecordingActive, markRecordingActive, recoverOrphanRecordings, waitForOrphanRecovery, type OrphanFile, type OrphanRecoveryDeps } from '../orphanRecovery';
 
 const NOW = 1_800_000_000_000;
 
 function fakeDeps(files: string[], known: string[] = [], times: Record<string, number | null> = {}) {
   const registered: string[] = [...known];
   const deps: OrphanRecoveryDeps = {
+    fileExists: (uri) => files.includes(uri.split('/').pop() ?? ''),
     fileTime: (uri) => times[uri.split('/').pop() ?? ''] ?? null,
     now: () => NOW,
     knownFileNames: async () => new Set(registered),
@@ -45,6 +46,54 @@ describe('recoverOrphanRecordings', () => {
     };
     expect(await recoverOrphanRecordings(deps)).toEqual([]);
     expect(registered.filter((n) => n === 'late.mp4')).toHaveLength(1);
+  });
+
+  it('does not register a file that was deleted while its metadata was being read (Delete all)', async () => {
+    const files = ['gone.mp4', 'kept.mp4'];
+    const { deps, registered } = fakeDeps(files);
+    const info = deps.videoInfo;
+    // Delete all wipes the recordings directory (and every row) while recovery reads the first file.
+    deps.videoInfo = async (uri) => {
+      if (uri.endsWith('gone.mp4')) files.splice(files.indexOf('gone.mp4'), 1);
+      return info(uri);
+    };
+    expect(await recoverOrphanRecordings(deps)).toEqual(['id_kept.mp4']);
+    expect(registered).toEqual(['kept.mp4']);
+    expect(deps.add).not.toHaveBeenCalledWith(expect.objectContaining({ fileName: 'gone.mp4' }));
+  });
+
+  it('still registers the file when its existence cannot be checked (the user decides)', async () => {
+    const { deps } = fakeDeps(['a.mp4']);
+    deps.fileExists = () => {
+      throw new Error('EACCES');
+    };
+    expect(await recoverOrphanRecordings(deps)).toEqual(['id_a.mp4']);
+  });
+
+  it('lets a caller wait for the run in flight, and resolves at once when none is', async () => {
+    await expect(waitForOrphanRecovery()).resolves.toBeUndefined();
+    const { deps } = fakeDeps(['a.mp4']);
+    let finish!: () => void;
+    deps.videoInfo = () => new Promise((resolve) => (finish = () => resolve({ durationMs: 1, width: 1, height: 1 })));
+    const run = recoverOrphanRecordings(deps);
+    let waited = false;
+    const wait = waitForOrphanRecovery().then(() => (waited = true));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(waited).toBe(false);
+    finish();
+    await wait;
+    expect(deps.add).toHaveBeenCalled();
+    expect(await run).toEqual(['id_a.mp4']);
+  });
+
+  it('resolves the wait even when the run fails', async () => {
+    const { deps } = fakeDeps(['a.mp4']);
+    deps.knownFileNames = async () => {
+      throw new Error('db closed');
+    };
+    const run = recoverOrphanRecordings(deps).catch(() => 'failed');
+    await expect(waitForOrphanRecovery()).resolves.toBeUndefined();
+    expect(await run).toBe('failed');
   });
 
   it('shares one run between concurrent calls (StrictMode double effect)', async () => {
