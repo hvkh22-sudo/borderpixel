@@ -616,15 +616,22 @@ export default function RecordScreen() {
           testID="record-permission-allow"
           label={blocked ? t('record.permissionSettings') : t('record.permissionAllow')}
           onPress={async () => {
-            if (blocked) return void Linking.openSettings();
+            // iOS: a denial is final until the user changes it in Settings.
+            if (blocked && Platform.OS !== 'android') return void Linking.openSettings();
+            // Android: VisionCamera guesses "blocked" from shouldShowRequestPermissionRationale and caches
+            // it, which is also true after "Ask every time" in Settings or a dismissed first dialog
+            // (Android 11+), when the OS would still show the dialog. Ask first; Settings only if still denied.
             let cam = camPerm.hasPermission;
             if (!cam) {
               cam = await camPerm.requestPermission();
               track({ name: 'permission_result', permission: 'camera', granted: cam });
             }
-            if (cam && !micPerm.hasPermission) {
-              track({ name: 'permission_result', permission: 'microphone', granted: await micPerm.requestPermission() });
+            let mic = micPerm.hasPermission;
+            if (cam && !mic) {
+              mic = await micPerm.requestPermission();
+              track({ name: 'permission_result', permission: 'microphone', granted: mic });
             }
+            if (blocked && !(cam && mic)) void Linking.openSettings();
           }}
         />
         {/* Secondary, not ghost: the gate is black in every theme, and a ghost label takes the theme's

@@ -65,6 +65,8 @@ const mockCam = {
   perms: { camera: { has: true, canRequest: true } as Perm, mic: { has: true, canRequest: true } as Perm },
   listeners: new Set<() => void>(),
   requests: [] as string[],
+  /** What the OS answers to requestPermission(); false = the user denied (or no dialog was shown). */
+  grantOnRequest: { camera: true, mic: true },
   outputOptions: [] as { enableAudio?: boolean; targetResolution?: { width: number; height: number } }[],
   recorders: [] as MockRecorder[],
   startGate: null as Promise<void> | null,
@@ -224,8 +226,9 @@ jest.mock('react-native-vision-camera', () => {
       canRequestPermission: p.canRequest,
       requestPermission: async () => {
         mockCam.requests.push(kind);
-        mockCam.setPerm(kind, { has: true });
-        return true;
+        const granted = mockCam.grantOnRequest[kind];
+        mockCam.setPerm(kind, granted ? { has: true } : { has: false, canRequest: false });
+        return granted;
       },
     };
   };
@@ -358,6 +361,7 @@ beforeEach(async () => {
   mockDisk.free = 50 * 1024 ** 3;
   mockCam.perms = { camera: { has: true, canRequest: true }, mic: { has: true, canRequest: true } };
   mockCam.requests = [];
+  mockCam.grantOnRequest = { camera: true, mic: true };
   mockCam.outputOptions = [];
   mockCam.recorders = [];
   mockCam.startGate = null;
@@ -444,6 +448,73 @@ describe('Record: permission gate', () => {
     expect(screen.getByText('Open Settings')).toBeTruthy();
     await press('record-permission-allow');
     expect(openSettings).toHaveBeenCalled();
+    expect(mockCam.requests).toEqual([]);
+  });
+
+  // VisionCamera on Android guesses "blocked" from shouldShowRequestPermissionRationale after a denial
+  // or a dismissed dialog, and caches it. After "Ask every time" in Settings, or a dismissed first
+  // dialog on Android 11+, the OS would still show the dialog: ask first, Settings only if still denied.
+  describe('Android, a permission reported as blocked', () => {
+    let openSettings: jest.SpyInstance;
+    beforeEach(() => {
+      jest.replaceProperty(Platform, 'OS', 'android');
+      openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
+      openSettings.mockClear();
+    });
+
+    it('asks again before Settings, and the gate clears when the request grants', async () => {
+      mockCam.perms = { camera: { has: false, canRequest: false }, mic: { has: true, canRequest: false } };
+      mockParams.id = (await mockRepos.scripts.create({ title: 'T', body: SCRIPT })).id;
+      await renderScreen(<RecordWithScript />);
+      expect(screen.getByText('Open Settings')).toBeTruthy();
+      await press('record-permission-allow');
+      expect(mockCam.requests).toEqual(['camera']);
+      expect(await screen.findByTestId('camera')).toBeTruthy();
+      expect(openSettings).not.toHaveBeenCalled();
+    });
+
+    it('requests the camera, then the microphone, when both are reported blocked', async () => {
+      mockCam.perms = { camera: { has: false, canRequest: false }, mic: { has: false, canRequest: false } };
+      mockParams.id = (await mockRepos.scripts.create({ title: 'T', body: SCRIPT })).id;
+      await renderScreen(<RecordWithScript />);
+      await press('record-permission-allow');
+      expect(mockCam.requests).toEqual(['camera', 'mic']);
+      expect(await screen.findByTestId('camera')).toBeTruthy();
+      expect(openSettings).not.toHaveBeenCalled();
+    });
+
+    it('opens Settings only after the request is still denied', async () => {
+      mockCam.perms = { camera: { has: true, canRequest: false }, mic: { has: false, canRequest: false } };
+      mockCam.grantOnRequest.mic = false;
+      mockParams.id = (await mockRepos.scripts.create({ title: 'T', body: SCRIPT })).id;
+      await renderScreen(<RecordWithScript />);
+      await press('record-permission-allow');
+      await waitFor(() => expect(openSettings).toHaveBeenCalledTimes(1));
+      expect(mockCam.requests).toEqual(['mic']);
+      expect(screen.queryByTestId('camera')).toBeNull();
+    });
+
+    it('does not ask for the microphone when the camera is still denied: Settings instead', async () => {
+      mockCam.perms = { camera: { has: false, canRequest: false }, mic: { has: false, canRequest: false } };
+      mockCam.grantOnRequest.camera = false;
+      mockParams.id = (await mockRepos.scripts.create({ title: 'T', body: SCRIPT })).id;
+      await renderScreen(<RecordWithScript />);
+      await press('record-permission-allow');
+      await waitFor(() => expect(openSettings).toHaveBeenCalledTimes(1));
+      expect(mockCam.requests).toEqual(['camera']);
+    });
+  });
+
+  // iOS: a denial is final until the user changes it in Settings, so the button goes straight there.
+  it('iOS, blocked: opens Settings directly without a request', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
+    openSettings.mockClear();
+    mockCam.perms = { camera: { has: false, canRequest: false }, mic: { has: true, canRequest: false } };
+    mockParams.id = (await mockRepos.scripts.create({ title: 'T', body: SCRIPT })).id;
+    await renderScreen(<RecordWithScript />);
+    await press('record-permission-allow');
+    expect(openSettings).toHaveBeenCalledTimes(1);
     expect(mockCam.requests).toEqual([]);
   });
 
