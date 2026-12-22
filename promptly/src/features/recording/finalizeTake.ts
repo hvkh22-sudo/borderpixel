@@ -18,6 +18,7 @@ import { logDiagnostic } from '../../services/diagnosticsLog';
 import { adoptRecording, recordingFile, recordingNameIfInside, scratchFile, toFileUri } from '../../services/files';
 import { PromptlyMedia } from '../../services/nativeMedia';
 import { isInterruptedError } from '../../services/nativeMediaErrors';
+import { useSession } from '../../state/session';
 import type { RecordingStatusRow } from '../../storage/repositories';
 import type { PersistedAudio } from '../voice-follow/voiceFollowController';
 import {
@@ -206,6 +207,8 @@ async function finalizeNamed(input: FinalizeInput, id: string, inPlace: string |
     status: input.status ?? 'ready',
     audioMissing: audioMergeFailed,
   });
+  // Home, still mounted under the record and Take screens, counts the new take before it is uncovered.
+  useSession.getState().takesChanged();
   return { recordingId: saved.id, audioMergeFailed };
 }
 

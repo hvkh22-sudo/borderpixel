@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Redirect, router, useIsFocused } from 'expo-router';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -42,9 +42,12 @@ export default function Home() {
   const scriptsVersion = useSession((s) => s.scriptsVersion);
   const firstRunHydrated = useFirstRun((s) => s.hydrated);
   const firstRunFlags = useFirstRun((s) => s.flags);
-  // Also reloads when the Take screen marks the first take while Home stays mounted underneath: the
-  // checklist celebrates only while a take is in the list, and that take is newer than this load.
-  const { data, error: loadError, reload } = useFocusData(async () => {
+  const takeMarked = firstRunFlags.firstTakeRecorded;
+  // Takes saved or deleted on another screen (Take screen, Takes). Home stays mounted under them
+  // but a covered screen does not reload on a deps change (only once focused again, and the first
+  // frames back would show the old takes): this loads right away, so Home is current when uncovered.
+  const takesVersion = useSession((s) => s.takesVersion);
+  const { data, error: loadError, reload, refresh } = useFocusData(async () => {
     const repos = await getRepositories();
     // Only the three shown: not every script body and every take's captions on each focus.
     // The recovered takes still there: one deleted from any screen (take screen, Takes) no longer
@@ -54,14 +57,22 @@ export default function Home() {
       repos.recordings.listSummaries({ limit: 3 }),
       Promise.all(recoveredTakeIds.map((id) => repos.recordings.get(id))).then((rows) => rows.flatMap((r) => (r ? [r.id] : []))),
     ]);
-    return { scripts, takes, recoveredLeft };
-  }, [scriptsVersion, recoveredTakeIds, firstRunFlags.firstTakeRecorded]);
+    return { scripts, takes, recoveredLeft, takeMarked };
+  }, [scriptsVersion, recoveredTakeIds, takeMarked]);
+  const loadedTakesVersion = useRef(takesVersion);
+  useEffect(() => {
+    if (loadedTakesVersion.current === takesVersion) return;
+    loadedTakesVersion.current = takesVersion;
+    refresh();
+  }, [takesVersion, refresh]);
   // Ids dismissed since this load (tap, Delete all) hide the card at once; ids published since then
   // show once the reload their change starts has checked them.
   const recoveredTakes = recoveredTakeIds.filter((id) => data?.recoveredLeft.includes(id)).length;
   // The only take deleted (Take screen, Takes): the milestone stays set, but the checklist goes back
-  // to Record instead of celebrating a take that is gone. Before the first load, trust the milestone.
-  const hasTake = data ? data.takes.length > 0 : firstRunFlags.firstTakeRecorded;
+  // to Record instead of celebrating a take that is gone. Before the first load, and while the load
+  // shown predates the milestone (the first take, marked while Home was covered, until the focus
+  // reload lands), trust the milestone: the take it marks is in the library.
+  const hasTake = data && data.takeMarked === takeMarked ? data.takes.length > 0 : takeMarked;
   const checklist = firstRunHydrated ? checklistView(firstRunFlags, hasTake) : null;
   const focused = useIsFocused();
   const dataWiped = useSession((s) => s.dataWiped);

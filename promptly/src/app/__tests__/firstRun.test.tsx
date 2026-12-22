@@ -36,6 +36,7 @@ jest.mock('../../services/deviceSupport', () => {
 jest.mock('../../services/files', () => ({
   recordingFile: (name: string) => ({ uri: `file:///docs/${name}`, exists: true }),
   deleteRecordingFile: jest.fn(),
+  fileSizeAt: () => 1024,
   exportsDir: () => ({}),
   availableBytes: () => Number.MAX_SAFE_INTEGER,
 }));
@@ -55,13 +56,34 @@ jest.mock('expo', () => ({
 }));
 jest.mock('expo-router', () => {
   const React = jest.requireActual('react');
+  // A screen's focus: from a provider when two screens are stacked in one test, else mockFocused.
+  const Focus = React.createContext(null);
+  const useIsFocused = () => React.useContext(Focus) ?? mockFocused.value;
   return {
     router: { push: (...a: unknown[]) => mockPush(...a), replace: (...a: unknown[]) => mockPush(...a), back: jest.fn() },
     useLocalSearchParams: () => mockParams,
-    useFocusEffect: (cb: () => void | (() => void)) => React.useEffect(cb, [cb]),
-    useIsFocused: () => mockFocused.value,
+    // As in expo-router: runs on focus, and on a callback change only while focused. A screen covered
+    // by another one does not reload when its load deps change; it reloads once it is focused again.
+    useFocusEffect: (cb: () => void | (() => void)) => {
+      const focused = useIsFocused();
+      React.useEffect(() => (focused ? cb() : undefined), [cb, focused]);
+    },
+    useIsFocused,
+    MockFocus: Focus,
     Redirect: () => null,
     Stack: { Screen: () => null },
+  };
+});
+// Every checklist Home renders, so a test can tell what each frame showed, not only the last one.
+const mockViews: { current: string; celebrate: boolean }[] = [];
+jest.mock('../../features/onboarding/FirstRunChecklist', () => {
+  const React = jest.requireActual('react');
+  const actual = jest.requireActual('../../features/onboarding/FirstRunChecklist');
+  return {
+    FirstRunChecklist: (p: { view: { current: string; celebrate: boolean } }) => {
+      mockViews.push({ current: p.view.current, celebrate: p.view.celebrate });
+      return React.createElement(actual.FirstRunChecklist, p);
+    },
   };
 });
 
@@ -75,6 +97,7 @@ beforeEach(async () => {
   mockPush.mockClear();
   for (const k of Object.keys(mockParams)) delete mockParams[k];
   mockFocused.value = true;
+  mockViews.length = 0;
   useSettings.getState().hydrate({ onboardingDone: true });
   useSpeakingRate.getState().reset();
   useFirstRun.getState().hydrate(INITIAL_FIRST_RUN);
@@ -146,6 +169,90 @@ describe('Home first-video checklist', () => {
     // The milestone stays: nothing is tracked or unset.
     expect(useFirstRun.getState().flags.firstTakeRecorded).toBe(true);
     expect(firstRunSteps()).toEqual([]);
+  });
+
+  describe('back on Home, the first frame already matches the takes (no stale step while it reloads)', () => {
+    const settle = () => act(() => new Promise((res) => setTimeout(res, 20)));
+
+    it('celebrates on the first frame back from the first take marked while Home was covered', async () => {
+      const s = await mockRepos.scripts.create({ title: 'Launch', body: 'We are live.' });
+      const Home = require('../index').default;
+      let refocus = () => {};
+      const Harness = () => {
+        const [, setTick] = require('react').useState(0);
+        refocus = () => setTick((n: number) => n + 1);
+        return <Home />;
+      };
+      await renderScreen(<Harness />);
+      await screen.findByLabelText('Step 2 of 3: Record, current step');
+      mockFocused.value = false;
+      await act(async () => refocus());
+      // The first take is saved and the Take screen marks it while Home sits underneath.
+      await addTake(s.id);
+      await act(async () => useFirstRun.getState().complete('firstTakeRecorded'));
+      await settle();
+
+      mockViews.length = 0;
+      mockFocused.value = true;
+      await act(async () => refocus());
+      await settle();
+      expect(mockViews.length).toBeGreaterThan(0);
+      expect(mockViews.filter((v) => !v.celebrate || v.current !== 'export')).toEqual([]);
+      expect(screen.getByText('Your first take is ready')).toBeTruthy();
+    });
+
+    it('shows Record on the first frame back from Takes after the only take was deleted there', async () => {
+      const { Alert } = require('react-native');
+      const { MockFocus } = require('expo-router');
+      const s = await mockRepos.scripts.create({ title: 'Launch', body: 'We are live.' });
+      await addTake(s.id);
+      useFirstRun.getState().hydrate({ ...INITIAL_FIRST_RUN, firstScriptCreated: true, firstTakeRecorded: true });
+      const Home = require('../index').default;
+      const Takes = require('../takes').default;
+      // Home stays mounted under Takes, the way the stack keeps it.
+      let openTakes = (_open: boolean) => {};
+      const Harness = () => {
+        const [takesOpen, setTakesOpen] = require('react').useState(false);
+        openTakes = setTakesOpen;
+        return (
+          <>
+            <MockFocus.Provider value={!takesOpen}>
+              <Home />
+            </MockFocus.Provider>
+            {takesOpen ? (
+              <MockFocus.Provider value>
+                <Takes />
+              </MockFocus.Provider>
+            ) : null}
+          </>
+        );
+      };
+      await renderScreen(<Harness />);
+      await screen.findByText('Your first take is ready');
+      await act(async () => openTakes(true));
+      await screen.findByTestId('takes-item');
+
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+      try {
+        await fireEvent.press(screen.getByTestId('takes-manage'));
+        await fireEvent.press(screen.getByTestId('takes-item-delete'));
+        const buttons = alert.mock.calls[0]![2] as { style?: string; onPress?: () => Promise<void> }[];
+        await act(async () => buttons.find((b) => b.style === 'destructive')!.onPress?.());
+      } finally {
+        alert.mockRestore();
+      }
+      await waitFor(() => expect(screen.queryAllByTestId('takes-item')).toHaveLength(0));
+      await settle();
+
+      // Back on Home.
+      mockViews.length = 0;
+      await act(async () => openTakes(false));
+      await settle();
+      expect(mockViews.length).toBeGreaterThan(0);
+      expect(mockViews.filter((v) => v.celebrate || v.current !== 'record')).toEqual([]);
+      expect(screen.getByLabelText('Step 2 of 3: Record, current step')).toBeTruthy();
+      expect(useFirstRun.getState().flags.firstTakeRecorded).toBe(true);
+    });
   });
 
   describe('reconcile counts only scripts with content (a blank one left untouched is not "written")', () => {
@@ -229,9 +336,11 @@ describe('Home first-video checklist', () => {
         refocus = () => setTick((n: number) => n + 1);
         return <Home />;
       };
-      mockFocused.value = false;
       await renderScreen(<Harness />);
       await screen.findByLabelText('Step 2 of 3: Record, current step');
+      // Record, then the Take screen covers Home (still mounted underneath).
+      mockFocused.value = false;
+      await act(async () => refocus());
       // The Take screen loads the first take while Home is still mounted underneath.
       await addTake(s.id);
       useFirstRun.getState().complete('firstTakeRecorded');

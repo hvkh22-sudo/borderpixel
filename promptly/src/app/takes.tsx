@@ -52,6 +52,8 @@ function confirmDelete(item: RecordingSummary, onDeleted: () => void) {
         try {
           deleteRecordingFile(item.fileName);
           await (await getRepositories()).recordings.remove(item.id);
+          // Home, still mounted under this list, stops counting the take before it is uncovered.
+          useSession.getState().takesChanged();
         } catch (e) {
           logDiagnostic('storage', 'take_delete_failed', e);
           notify(t('errors.generic'));

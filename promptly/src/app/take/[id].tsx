@@ -33,7 +33,7 @@ import { logDiagnostic } from "../../services/diagnosticsLog";
 import { deleteRecordingFile, recordingFile } from "../../services/files";
 import { useAccess } from "../../state/access";
 import { useFirstRun } from "../../state/firstRun";
-import { leaveGuardsOff } from "../../state/session";
+import { leaveGuardsOff, useSession } from "../../state/session";
 import { useSettings } from "../../state/settings";
 import { radius, spacing } from "../../theme/tokens";
 import { recognizerSettled, useRecheckUntil } from "../../hooks/useRecheckUntil";
@@ -296,6 +296,8 @@ export default function Take() {
           try {
             deleteRecordingFile(rec.fileName);
             await (await getRepositories()).recordings.remove(rec.id);
+            // Home and Takes, still mounted underneath, stop counting the take.
+            useSession.getState().takesChanged();
           } catch (e) {
             logDiagnostic("storage", "take_delete_failed", e);
             notify(t("errors.generic"));
