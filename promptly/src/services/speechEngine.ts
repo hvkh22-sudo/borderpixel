@@ -265,18 +265,36 @@ export function persistOptions(prefix: string | undefined, index: number, os: st
 }
 
 /**
+ * Whether iOS Speech Recognition was never asked. Read for the funnel event only, so a failed read
+ * counts as "asked" and never blocks the permission flow.
+ */
+async function speechRecognizerUndeterminedIos(): Promise<boolean> {
+  try {
+    return (await ExpoSpeechRecognitionModule.getSpeechRecognizerPermissionsAsync()).status === 'undetermined';
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Asks for speech access unless it is already granted. A refused permission is always requested:
  * Android caches "blocked" and only a request result updates that cache, so getPermissionsAsync keeps
  * reporting canAskAgain: false after the user picks "Ask every time" in Settings or after an
- * auto-reset. A truly blocked permission (Android, or denied on iOS) answers denied without any UI.
- * The funnel event is only for a shown prompt: the cached state said it could ask, or the answer
- * differs from the cached block (which only a shown prompt changes).
+ * auto-reset. A truly blocked permission (Android) answers denied without any UI.
+ * On iOS the combined state is denied when either the microphone or Speech Recognition is, so with
+ * the microphone denied it says canAskAgain: false while Speech Recognition may never have been
+ * asked: the request then shows the Speech Recognition dialog (and still answers denied). With both
+ * already answered, the request shows nothing.
+ * The funnel event is only for a shown prompt: the cached state said it could ask, iOS Speech
+ * Recognition was undetermined, or the answer differs from the cached block (which only a shown
+ * prompt changes).
  */
 export async function ensureSpeechPermission(): Promise<boolean> {
   const current = await ExpoSpeechRecognitionModule.getPermissionsAsync();
   if (current.granted) return true;
+  const speechUndetermined = !current.canAskAgain && Platform.OS === 'ios' && (await speechRecognizerUndeterminedIos());
   const res = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
-  const prompted = current.canAskAgain || res.granted || res.canAskAgain === true;
+  const prompted = current.canAskAgain || speechUndetermined || res.granted || res.canAskAgain === true;
   if (prompted) track({ name: 'permission_result', permission: 'speech', granted: res.granted });
   return res.granted;
 }

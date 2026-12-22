@@ -67,6 +67,11 @@ const mockCam = {
   requests: [] as string[],
   /** What the OS answers to requestPermission(); false = the user denied (or no dialog was shown). */
   grantOnRequest: { camera: true, mic: true },
+  /**
+   * Whether a denied request leaves the permission requestable: Android after the user denied a shown
+   * dialog once (shouldShowRequestPermissionRationale true). False = denied for good, or no dialog shown.
+   */
+  canRequestAfterDenial: false,
   throwOnRequest: false,
   outputOptions: [] as { enableAudio?: boolean; targetResolution?: { width: number; height: number } }[],
   recorders: [] as MockRecorder[],
@@ -229,12 +234,22 @@ jest.mock('react-native-vision-camera', () => {
         mockCam.requests.push(kind);
         if (mockCam.throwOnRequest) throw new Error('No Activity!');
         const granted = mockCam.grantOnRequest[kind];
-        mockCam.setPerm(kind, granted ? { has: true } : { has: false, canRequest: false });
+        mockCam.setPerm(kind, granted ? { has: true } : { has: false, canRequest: mockCam.canRequestAfterDenial });
         return granted;
       },
     };
   };
+  // VisionCamera's raw status, read straight from the native module (what the hooks are built on).
+  const status = (p: Perm) => (p.has ? 'authorized' : p.canRequest ? 'not-determined' : 'denied');
   return {
+    VisionCamera: {
+      get cameraPermissionStatus() {
+        return status(mockCam.perms.camera);
+      },
+      get microphonePermissionStatus() {
+        return status(mockCam.perms.mic);
+      },
+    },
     Camera: (props: {
       isActive: boolean;
       device?: string;
@@ -364,6 +379,7 @@ beforeEach(async () => {
   mockCam.perms = { camera: { has: true, canRequest: true }, mic: { has: true, canRequest: true } };
   mockCam.requests = [];
   mockCam.grantOnRequest = { camera: true, mic: true };
+  mockCam.canRequestAfterDenial = false;
   mockCam.throwOnRequest = false;
   mockCam.outputOptions = [];
   mockCam.recorders = [];
@@ -2277,6 +2293,54 @@ describe('Record: funnel events', () => {
       { name: 'permission_result', permission: 'camera', granted: true },
       { name: 'permission_result', permission: 'microphone', granted: true },
     ]);
+  });
+
+  // Android asks even when VisionCamera's cached guess says blocked. A truly blocked permission then
+  // answers denied with no dialog: no prompt was shown, so there is no prompt answer to report.
+  describe('Android, a permission reported as blocked', () => {
+    beforeEach(() => {
+      jest.replaceProperty(Platform, 'OS', 'android');
+      jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
+    });
+
+    it('reports nothing when a truly blocked request answers denied without a dialog, on every tap', async () => {
+      mockCam.perms = { camera: { has: false, canRequest: false }, mic: { has: true, canRequest: false } };
+      mockCam.grantOnRequest.camera = false;
+      mockParams.id = (await mockRepos.scripts.create({ title: 'T', body: SCRIPT })).id;
+      await renderScreen(<RecordWithScript />);
+      await press('record-permission-allow');
+      await press('record-permission-allow');
+      expect(mockCam.requests).toEqual(['camera', 'camera']);
+      expect(named('permission_result')).toEqual([]);
+    });
+
+    it('reports a grant after the stale block (a dialog was shown)', async () => {
+      mockCam.perms = { camera: { has: false, canRequest: false }, mic: { has: true, canRequest: false } };
+      mockParams.id = (await mockRepos.scripts.create({ title: 'T', body: SCRIPT })).id;
+      await renderScreen(<RecordWithScript />);
+      await press('record-permission-allow');
+      await screen.findByTestId('camera');
+      expect(named('permission_result')).toEqual([{ name: 'permission_result', permission: 'camera', granted: true }]);
+    });
+
+    it('reports a refusal after the stale block when the denial leaves it requestable (a dialog was shown)', async () => {
+      mockCam.perms = { camera: { has: true, canRequest: false }, mic: { has: false, canRequest: false } };
+      mockCam.grantOnRequest.mic = false;
+      mockCam.canRequestAfterDenial = true;
+      mockParams.id = (await mockRepos.scripts.create({ title: 'T', body: SCRIPT })).id;
+      await renderScreen(<RecordWithScript />);
+      await press('record-permission-allow');
+      expect(named('permission_result')).toEqual([{ name: 'permission_result', permission: 'microphone', granted: false }]);
+    });
+
+    it('reports a refusal of a requestable permission, even when it becomes blocked', async () => {
+      mockCam.perms = { camera: { has: false, canRequest: true }, mic: { has: true, canRequest: false } };
+      mockCam.grantOnRequest.camera = false;
+      mockParams.id = (await mockRepos.scripts.create({ title: 'T', body: SCRIPT })).id;
+      await renderScreen(<RecordWithScript />);
+      await press('record-permission-allow');
+      expect(named('permission_result')).toEqual([{ name: 'permission_result', permission: 'camera', granted: false }]);
+    });
   });
 
   it('a free Voice Follow take reports one trial take used and what is left', async () => {

@@ -17,6 +17,7 @@ import {
   useCameraPermission,
   useMicrophonePermission,
   useVideoOutput,
+  VisionCamera,
 } from 'react-native-vision-camera';
 
 import { decorative } from '../../components/a11y';
@@ -622,19 +623,20 @@ export default function RecordScreen() {
             // it, which is also true after "Ask every time" in Settings or a dismissed first dialog
             // (Android 11+), when the OS would still show the dialog. Ask first; Settings only if still denied.
             // A request that throws (no Activity) counts as not granted, so a blocked gate still opens Settings.
-            const ask = (p: typeof camPerm) => p.requestPermission().catch(() => null);
-            let cam = camPerm.hasPermission;
-            if (!cam) {
-              const r = await ask(camPerm);
-              cam = r === true;
-              if (r !== null) track({ name: 'permission_result', permission: 'camera', granted: cam });
-            }
-            let mic = micPerm.hasPermission;
-            if (cam && !mic) {
-              const r = await ask(micPerm);
-              mic = r === true;
-              if (r !== null) track({ name: 'permission_result', permission: 'microphone', granted: mic });
-            }
+            // permission_result is only for a dialog the OS showed. A truly blocked permission answers
+            // denied with no dialog, so a denial counts only when the permission was requestable before,
+            // or is requestable after: VisionCamera reads 'not-determined' after a denial only when
+            // shouldShowRequestPermissionRationale is true, which Android sets only once the user denied
+            // a shown dialog. A request answered without a dialog leaves it 'denied'.
+            const ask = async (p: typeof camPerm, kind: 'camera' | 'microphone') => {
+              const r = await p.requestPermission().catch(() => null);
+              if (r === null) return false;
+              const after = kind === 'camera' ? VisionCamera.cameraPermissionStatus : VisionCamera.microphonePermissionStatus;
+              if (p.canRequestPermission || r || after === 'not-determined') track({ name: 'permission_result', permission: kind, granted: r });
+              return r;
+            };
+            const cam = camPerm.hasPermission || (await ask(camPerm, 'camera'));
+            const mic = micPerm.hasPermission || (cam && (await ask(micPerm, 'microphone')));
             if (blocked && !(cam && mic)) void Linking.openSettings();
           }}
         />

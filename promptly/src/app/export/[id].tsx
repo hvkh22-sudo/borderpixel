@@ -249,9 +249,15 @@ export default function ExportScreen() {
       // which would otherwise claim to stop a save that still lands in Photos.
       setStatus({ kind: "idle" });
       if (action === "photos") {
-        if (!savesWithoutPermission()) {
+        // Asked only when not already granted. A refusal is always requested (Android caches
+        // "blocked" until a request result updates it), but the funnel event is only for a shown
+        // prompt: the cached state said it could ask, or the answer differs from the cached block.
+        const current = savesWithoutPermission() ? null : await MediaLibrary.getPermissionsAsync(true);
+        if (current && !current.granted) {
           const perm = await MediaLibrary.requestPermissionsAsync(true);
-          track({ name: "permission_result", permission: "photos", granted: perm.granted });
+          if (current.canAskAgain || perm.granted || perm.canAskAgain) {
+            track({ name: "permission_result", permission: "photos", granted: perm.granted });
+          }
           if (!perm.granted) {
             // Denied for good: only the system setting can change it.
             setPhotosBlocked(!perm.canAskAgain);

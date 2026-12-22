@@ -302,6 +302,33 @@ describe('ensureSpeechPermission funnel event', () => {
     expect(mod.requestPermissionsAsync).toHaveBeenCalledTimes(1);
     expect(results()).toEqual([]);
   });
+
+  /*
+   * iOS: the combined state is denied when either part is, so with the microphone denied it says
+   * canAskAgain: false even while Speech Recognition was never asked. The request then shows the
+   * Speech Recognition dialog (and still answers denied, as the microphone stays off).
+   */
+  describe('iOS, microphone denied', () => {
+    const { Platform } = require('react-native') as typeof import('react-native');
+    beforeEach(() => {
+      jest.replaceProperty(Platform, 'OS', 'ios');
+      mod.getPermissionsAsync = jest.fn(async () => ({ granted: false, canAskAgain: false, status: 'denied' }));
+      mod.requestPermissionsAsync = jest.fn(async () => ({ granted: false, canAskAgain: false, status: 'denied' }));
+    });
+    afterEach(() => jest.restoreAllMocks());
+
+    it('reports the Speech Recognition prompt it showed (speech was undetermined)', async () => {
+      mod.getSpeechRecognizerPermissionsAsync = jest.fn(async () => ({ granted: false, canAskAgain: true, status: 'undetermined' }));
+      await expect(ensureSpeechPermission()).resolves.toBe(false);
+      expect(results()).toEqual([{ name: 'permission_result', permission: 'speech', granted: false }]);
+    });
+
+    it('reports nothing when Speech Recognition was already answered (no dialog)', async () => {
+      mod.getSpeechRecognizerPermissionsAsync = jest.fn(async () => ({ granted: true, canAskAgain: false, status: 'granted' }));
+      await expect(ensureSpeechPermission()).resolves.toBe(false);
+      expect(results()).toEqual([]);
+    });
+  });
 });
 
 describe('speechPermissionDeniedKey', () => {

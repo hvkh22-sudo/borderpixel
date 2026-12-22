@@ -56,7 +56,7 @@ jest.mock('expo-file-system', () => ({
     async write() {}
   },
 }));
-jest.mock('expo-media-library', () => ({ requestPermissionsAsync: jest.fn(), Asset: { create: jest.fn() } }));
+jest.mock('expo-media-library', () => ({ getPermissionsAsync: jest.fn(), requestPermissionsAsync: jest.fn(), Asset: { create: jest.fn() } }));
 jest.mock('expo-sharing', () => ({ shareAsync: jest.fn() }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(() => Promise.resolve(true)) }));
 jest.mock('expo-router', () => ({
@@ -77,6 +77,9 @@ beforeEach(async () => {
   mockJob.started = 0;
   mockDeleted.length = 0;
   jest.mocked(require('expo-sharing').shareAsync).mockClear();
+  // Photos access never asked yet, unless a test says otherwise.
+  require('expo-media-library').getPermissionsAsync.mockReset().mockResolvedValue({ granted: false, canAskAgain: true });
+  require('expo-media-library').requestPermissionsAsync.mockClear();
   const r = await mockRepos.recordings.add({ scriptId: null, fileName: 'take.mp4', durationMs: 4000, width: null, height: null, status: 'ready' });
   await mockRepos.recordings.saveCaptions(r.id, [{ id: 'c1', startMs: 0, endMs: 1000, text: 'Hello' }] as never, 'clean');
   mockParams.id = r.id;
@@ -568,6 +571,42 @@ describe('Export: funnel events', () => {
     await waitFor(() => expect(screen.getByTestId('export-status')).toBeTruthy());
     expect(named('permission_result')).toEqual([{ name: 'permission_result', permission: 'photos', granted: false }]);
     expect(named('export_completed')).toEqual([]);
+  });
+
+  // Only a prompt the app showed has an answer to report: not an already granted access, and not a
+  // denial for good that the request answers without a dialog.
+  it('two saves in a row report the Photos prompt once, and the second save does not ask again', async () => {
+    const ml = require('expo-media-library');
+    await mockRepos.recordings.saveCaptions(mockParams.id!, [] as never, 'clean');
+    let granted = false;
+    ml.getPermissionsAsync.mockImplementation(async () => ({ granted, canAskAgain: !granted }));
+    ml.requestPermissionsAsync.mockImplementation(async () => {
+      granted = true;
+      return { granted: true, canAskAgain: false };
+    });
+    ml.Asset.create.mockResolvedValue({});
+    const Export = require('../export/[id]').default;
+    await renderScreen(<Export />);
+    await fireEvent.press(await screen.findByTestId('export-save-photos'));
+    await waitFor(() => expect(named('export_completed')).toHaveLength(1));
+    await fireEvent.press(screen.getByTestId('export-save-photos'));
+    await waitFor(() => expect(named('export_completed')).toHaveLength(2));
+    expect(named('permission_result')).toEqual([{ name: 'permission_result', permission: 'photos', granted: true }]);
+    expect(ml.requestPermissionsAsync).toHaveBeenCalledTimes(1);
+    expect(ml.getPermissionsAsync).toHaveBeenCalledWith(true);
+  });
+
+  it('a Photos permission denied for good reports nothing (the request answers without a dialog)', async () => {
+    const ml = require('expo-media-library');
+    await mockRepos.recordings.saveCaptions(mockParams.id!, [] as never, 'clean');
+    ml.getPermissionsAsync.mockResolvedValue({ granted: false, canAskAgain: false });
+    ml.requestPermissionsAsync.mockResolvedValue({ granted: false, canAskAgain: false });
+    const Export = require('../export/[id]').default;
+    await renderScreen(<Export />);
+    await fireEvent.press(await screen.findByTestId('export-save-photos'));
+    await screen.findByTestId('export-open-settings');
+    expect(ml.requestPermissionsAsync).toHaveBeenCalledTimes(1);
+    expect(named('permission_result')).toEqual([]);
   });
 
   it('shared video and SRT report the share destination', async () => {
