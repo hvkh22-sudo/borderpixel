@@ -135,3 +135,12 @@ export function contentTextStyle(
 export function bidiIsolate(text: string): string {
   return `\u2068${text}\u2069`;
 }
+
+/**
+ * Wraps technical text (sizes like '1080×1920', 'A → B', '2000 ms') in LRI ... PDI (left-to-right
+ * isolate). Unlike bidiIsolate it forces LTR: a string that starts with a digit has no strong
+ * character first, so FSI could resolve it to the RTL paragraph direction and reorder it.
+ */
+export function ltrIsolate(text: string): string {
+  return `\u2066${text}\u2069`;
+}

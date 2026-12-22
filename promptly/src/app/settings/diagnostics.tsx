@@ -29,6 +29,7 @@ import type { IosVoiceFollowAudio } from "../../features/platform/audioStrategy"
 import type { Support } from "../../features/platform/support";
 import { useAnnounce } from "../../hooks/useAnnounce";
 import { formatDateTime, t, type TKey } from "../../localization/i18n";
+import { ltrIsolate } from "../../localization/layoutDirection";
 import { config } from "../../services/config";
 import { collectDiagnostics } from "../../services/diagnostics";
 import {
@@ -47,9 +48,11 @@ import { spacing } from "../../theme/tokens";
 type StrategyChoice = "default" | IosVoiceFollowAudio;
 type SelfTestStep = "prepare" | "burnIn" | "mux" | "audio";
 
+// The detail is untranslated English with sizes, arrows and "ms": isolated LTR so a Hebrew or
+// Arabic label cannot reorder it ('1080×1920' shown as '1920×1080').
 const renderCheck = (c: SelfTestCheck) => (
   <Text key={c.id} testID={`selftest-${c.id}`} variant="caption" muted={c.ok}>
-    {`${!c.ok ? "✗" : c.skipped ? "–" : "✓"} ${t(`diagnostics.selfTest.check.${c.id}`)}: ${c.detail}`}
+    {`${!c.ok ? "✗" : c.skipped ? "–" : "✓"} ${t(`diagnostics.selfTest.check.${c.id}`)}: ${ltrIsolate(c.detail)}`}
   </Text>
 );
 const yn = (b: boolean) => (b ? t("diagnostics.yes") : t("diagnostics.no"));

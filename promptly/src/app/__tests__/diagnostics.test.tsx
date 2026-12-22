@@ -143,7 +143,7 @@ describe('Diagnostics screen', () => {
     await fireEvent.press(screen.getByTestId('selftest-run'));
     expect(await screen.findByTestId('selftest-fail')).toBeTruthy();
     expect(screen.getByText('Failed: 1 of 2 checks')).toBeTruthy();
-    expect(screen.getByText('✗ Burn-in keeps the sound: no audio track')).toBeTruthy();
+    expect(screen.getByText('✗ Burn-in keeps the sound: \u2066no audio track\u2069')).toBeTruthy();
     expect(screen.getByText('Media self-test found a problem. Copy the report and send it.')).toBeTruthy();
     // The copied report carries the self-test result.
     await fireEvent.press(screen.getByTestId('diagnostics-copy'));
@@ -172,7 +172,7 @@ describe('Diagnostics screen', () => {
     expect(screen.getByText('Passed: all 1 checks')).toBeTruthy();
     expect(screen.getByTestId('selftest-report-only')).toBeTruthy();
     expect(screen.getByText('Report only (not counted in the result)')).toBeTruthy();
-    expect(screen.getByText('✗ Burn-in: right-to-left caption: boom')).toBeTruthy();
+    expect(screen.getByText('✗ Burn-in: right-to-left caption: \u2066boom\u2069')).toBeTruthy();
   });
 
   it('clears the error list', async () => {
@@ -208,6 +208,30 @@ describe('Diagnostics speech-language lines in other UI languages', () => {
     await open();
     expect(textOf(locales())).toBe('2 langues prises en charge\u00a0: en-US, he-IL');
     expect(screen.getByText('1 langue installée pour l’usage hors ligne\u00a0: en-US')).toBeTruthy();
+  }, 15000);
+});
+
+describe('Diagnostics self-test lines in a right-to-left UI', () => {
+  const { setLanguage } = require('../../localization/i18n');
+  afterEach(() => setLanguage('en'));
+  const textOf = (node: ReturnType<typeof screen.getByTestId>): string =>
+    ([] as unknown[]).concat(node.props.children).join('');
+
+  it('keeps the English size, arrow and ms detail in an LTR isolate after the Hebrew label', async () => {
+    mockSelfTest.mockResolvedValue({
+      checks: [
+        { id: 'input', ok: true, detail: '1080×1920, 2000 ms, audio yes' },
+        { id: 'burnInSize', ok: true, detail: '1080×1920 → 1080×1920' },
+      ],
+      text: 'media self-test (android): PASS',
+    });
+    setLanguage('he');
+    await open();
+    await fireEvent.press(screen.getByTestId('selftest-run'));
+    expect(await screen.findByTestId('selftest-pass')).toBeTruthy();
+    // LRI ... PDI around the detail only; without it the bidi algorithm shows '1920×1080' and a reversed arrow.
+    expect(textOf(screen.getByTestId('selftest-input'))).toBe('✓ קליפ הבדיקה: \u20661080×1920, 2000 ms, audio yes\u2069');
+    expect(textOf(screen.getByTestId('selftest-burnInSize'))).toBe('✓ הצריבה שומרת על הגודל: \u20661080×1920 → 1080×1920\u2069');
   }, 15000);
 });
 

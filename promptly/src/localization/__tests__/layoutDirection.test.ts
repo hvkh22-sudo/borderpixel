@@ -7,6 +7,7 @@ import {
   contentTextStyle,
   createLayoutDirectionSync,
   localeIsRtl,
+  ltrIsolate,
   syncLayoutDirection,
   type DirectionManager,
 } from '../layoutDirection';
@@ -214,5 +215,13 @@ describe('bidiIsolate', () => {
   it('wraps the text in FSI/PDI so it keeps its own direction inside UI copy', () => {
     expect(bidiIsolate('שלום')).toBe('\u2068שלום\u2069');
     expect(bidiIsolate('Launch')).toBe('\u2068Launch\u2069');
+  });
+});
+
+describe('ltrIsolate', () => {
+  it('wraps the text in LRI/PDI so technical text stays left-to-right inside RTL copy', () => {
+    // FSI would resolve '1080×1920' by its first strong character, so a detail that starts with a digit is forced LTR.
+    expect(ltrIsolate('1080×1920, 2000 ms')).toBe('\u20661080×1920, 2000 ms\u2069');
+    expect(ltrIsolate('360×640 → 360×640')).toBe('\u2066360×640 → 360×640\u2069');
   });
 });
