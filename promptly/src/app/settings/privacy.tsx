@@ -44,9 +44,9 @@ function analyticsConfigured(): boolean {
 export default function Privacy() {
   const analyticsEnabled = useSettings((s) => s.analyticsEnabled);
   const exporting = useRef(false);
-  // The ref answers a second tap at once; the state shows Delete all as busy while an import runs.
-  const importing = useRef(false);
-  const [importBusy, setImportBusy] = useState(false);
+  // In the session store, not this screen: an import outlives a Privacy that was left, and a Privacy
+  // opened again meanwhile must still hold Delete all. getState() answers a second tap at once.
+  const importBusy = useSession((s) => s.backupImporting);
   // Set while Delete all runs: an import then would write rows into the storage being wiped.
   const deletingRef = useRef(false);
   // Anonymous RevenueCat id: purchases and (when AI is on) server-side AI counters are linked to it,
@@ -82,10 +82,12 @@ export default function Privacy() {
   };
 
   const exportScripts = async () => {
-    if (exporting.current) return;
+    // Delete all is wiping what the export would read and share.
+    if (exporting.current || deletingRef.current) return;
     exporting.current = true;
     try {
       const data = await collectBackup(await getRepositories());
+      if (deletingRef.current) return;
       if (data.scripts.length === 0) {
         notify(t('privacy.exportEmpty'));
         return;
@@ -103,9 +105,9 @@ export default function Privacy() {
 
   const importScripts = async () => {
     // A second tap while the picker opens would start another pick, which the picker refuses.
-    if (importing.current || deletingRef.current) return;
-    importing.current = true;
-    setImportBusy(true);
+    const session = useSession.getState();
+    if (session.backupImporting || deletingRef.current) return;
+    session.setBackupImporting(true);
     try {
       const text = await pickBackupText();
       if (text == null || deletingRef.current) return;
@@ -124,8 +126,7 @@ export default function Privacy() {
       if (!(e instanceof BackupError)) logDiagnostic('storage', 'backup_import_failed', e);
       notify(e instanceof BackupError ? t(e.code === 'too_large' ? 'privacy.importTooLarge' : 'privacy.importInvalid') : t('errors.generic'));
     } finally {
-      importing.current = false;
-      setImportBusy(false);
+      useSession.getState().setBackupImporting(false);
     }
   };
 
@@ -143,7 +144,7 @@ export default function Privacy() {
         onPress: async () => {
           // A running import holds a write transaction: Delete all would fail part way through,
           // with a take's file deleted but not its row.
-          if (importing.current) return;
+          if (useSession.getState().backupImporting) return;
           deletingRef.current = true;
           setDeleting(true);
           try {
@@ -237,7 +238,13 @@ export default function Privacy() {
         {config.privacyUrl ? <ListRow title={t('privacy.policy')} onPress={() => Linking.openURL(config.privacyUrl)} /> : null}
       </Section>
       <Section>
-        <ListRow title={t('privacy.exportScripts')} subtitle={t('privacy.exportHint')} icon="share-outline" onPress={() => void exportScripts()} />
+        <ListRow
+          title={t('privacy.exportScripts')}
+          subtitle={t('privacy.exportHint')}
+          icon="share-outline"
+          disabled={deleting}
+          onPress={() => void exportScripts()}
+        />
         <ListRow testID="privacy-import-scripts" title={t('privacy.importScripts')} subtitle={t('privacy.importHint')} icon="download-outline" onPress={() => void importScripts()} />
       </Section>
       {purchaseId ? (

@@ -39,6 +39,13 @@ interface SessionStore {
   markDataWiped(): void;
   clearDataWiped(): void;
   /**
+   * True while Settings > Privacy imports a backup. Held here, not in the screen: the import keeps
+   * running after Privacy is left, and a Privacy opened again meanwhile must still show Delete all as
+   * busy and refuse it (the import's write transaction would make it fail part way).
+   */
+  backupImporting: boolean;
+  setBackupImporting(v: boolean): void;
+  /**
    * Ids of blank scripts the Library + button starred because it was showing Favorites. The editor
    * takes the id on its first load, so that star does not keep an untouched script from being
    * discarded (B100) the way a star the user set does. Per launch: after a kill the star counts as
@@ -61,6 +68,8 @@ export const useSession = create<SessionStore>((set, get) => ({
   dataWiped: false,
   markDataWiped: () => set({ dataWiped: true }),
   clearDataWiped: () => set({ dataWiped: false }),
+  backupImporting: false,
+  setBackupImporting: (v) => set({ backupImporting: v }),
   starredAtCreation: [],
   markStarredAtCreation: (id) => set((st) => ({ starredAtCreation: [...st.starredAtCreation, id] })),
   takeStarredAtCreation: (id) => {

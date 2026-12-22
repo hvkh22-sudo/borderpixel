@@ -22,11 +22,13 @@ interface Props {
   expanded?: boolean;
   right?: ReactNode;
   destructive?: boolean;
+  /** Tappable rows: ignores taps (e.g. while the data it acts on is being deleted), dims the row and exposes the disabled state. */
+  disabled?: boolean;
   /** Stable id for end-to-end tests: on the row when tappable, else on the switch, else on the row. */
   testID?: string;
 }
 
-export function ListRow({ title, subtitle, icon, value, onPress, toggle, selected, expanded, right, destructive, testID }: Props) {
+export function ListRow({ title, subtitle, icon, value, onPress, toggle, selected, expanded, right, destructive, disabled, testID }: Props) {
   const { colors } = useTheme();
   // Toggle rows: the native Switch is the accessibility element (label + hint), so the
   // visible text is hidden from AT to avoid reading it twice.
@@ -81,10 +83,13 @@ export function ListRow({ title, subtitle, icon, value, onPress, toggle, selecte
       accessibilityHint={subtitle}
       accessibilityValue={value ? { text: value } : undefined}
       accessibilityState={
-        selected === undefined && expanded === undefined ? undefined : { ...(selected === undefined ? {} : { selected }), ...(expanded === undefined ? {} : { expanded }) }
+        selected === undefined && expanded === undefined && !disabled
+          ? undefined
+          : { ...(selected === undefined ? {} : { selected }), ...(expanded === undefined ? {} : { expanded }), ...(disabled ? { disabled: true } : {}) }
       }
       onPress={onPress}
-      style={({ pressed }) => pressed && { opacity: 0.7 }}
+      disabled={disabled}
+      style={({ pressed }) => (disabled ? styles.disabled : pressed && { opacity: 0.7 })}
     >
       {content}
     </Pressable>
@@ -95,4 +100,5 @@ const styles = StyleSheet.create({
   row: { minHeight: touchTarget + 8, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm },
   text: { flex: 1, gap: 2 },
   value: { flexShrink: 1, maxWidth: '45%' },
+  disabled: { opacity: 0.5 },
 });

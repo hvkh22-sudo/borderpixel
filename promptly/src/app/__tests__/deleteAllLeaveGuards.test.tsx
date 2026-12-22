@@ -32,6 +32,8 @@ jest.mock('../../services/files', () => ({
 }));
 const mockPick = jest.fn(async (): Promise<string | null> => null);
 jest.mock('../../services/backupImport', () => ({ pickBackupText: () => mockPick() }));
+const mockShare = jest.fn(async (..._a: unknown[]) => 'shared');
+jest.mock('../../services/backupExport', () => ({ shareScriptsBackup: (...a: unknown[]) => mockShare(...a) }));
 jest.mock('../../services/purchases', () => ({ purchasesAvailable: () => false, appUserId: async () => null }));
 jest.mock('../../features/recording/finalizeTake', () => ({
   ...jest.requireActual('../../features/recording/finalizeTake'),
@@ -347,4 +349,118 @@ it('does not reload the lists when the import added nothing', async () => {
   await act(async () => {});
   expect(Alert.alert).toHaveBeenLastCalledWith('Everything in this file is already in Promptly.', undefined, [{ text: 'OK' }]);
   expect(useSession.getState().scriptsVersion).toBe(before);
+});
+
+// Bug hunt 2026-12-22 (round 51): the import-in-progress flag lived in the Privacy screen, so after
+// leaving Privacy during an import and coming back, the new screen did not know about it and Delete
+// all ran into the import's write transaction again.
+it('keeps Delete all busy and refused when Privacy is opened again while an import is still running', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const s = await mockRepos.scripts.create({ title: 'Mine', body: 'keep me' });
+  const { r, release } = await startHeldImportFromPrivacy();
+  // Leave Privacy (the import keeps running), then open it again: a new screen instance.
+  await act(async () => router.dismissTo('/'));
+  expect(stackRouteNames(r.getRouterState() as NavState | undefined)).toEqual(['index']);
+  await act(async () => router.push('/settings'));
+  await fireEvent.press(screen.getByTestId('open-privacy'));
+  expect(stackRouteNames(r.getRouterState() as NavState | undefined)).toEqual(['index', 'settings/index', 'settings/privacy']);
+
+  expect(screen.getByLabelText('Delete all my data')).toBeDisabled();
+  await fireEvent.press(screen.getByLabelText('Delete all my data'));
+  expect(alertTitles(alert)).not.toContain(t('privacy.deleteAll'));
+
+  await act(async () => release());
+  expect(await mockRepos.scripts.get(s.id)).not.toBeNull();
+  expect(screen.getByLabelText('Delete all my data')).toBeEnabled();
+});
+
+/**
+ * Delete all started from Privacy over Home with a take stored, its first row removal held until
+ * `release` is called.
+ */
+async function startDeleteAllHeldAtRecordingRemoval(alert: jest.SpyInstance) {
+  await mockRepos.recordings.add({ scriptId: null, fileName: 'take.mp4', durationMs: 4000, width: null, height: null, status: 'ready' });
+  await renderRouter(routes(), { initialUrl: '/' });
+  await act(async () => router.push('/settings'));
+  await fireEvent.press(screen.getByTestId('open-privacy'));
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  const remove = mockRepos.recordings.remove.bind(mockRepos.recordings);
+  jest.spyOn(mockRepos.recordings, 'remove').mockImplementationOnce(async (...args) => {
+    await gate;
+    return remove(...args);
+  });
+  await fireEvent.press(screen.getByLabelText('Delete all my data'));
+  const buttons = alert.mock.calls.at(-1)![2] as { style?: string; onPress?: () => Promise<void> }[];
+  let done!: Promise<void>;
+  await act(async () => {
+    done = buttons.find((b) => b.style === 'destructive')!.onPress!();
+  });
+  await act(async () => {});
+  expect(mockRepos.recordings.remove).toHaveBeenCalled();
+  return { release, done };
+}
+
+// Bug hunt 2026-12-22 (round 51): "Export my scripts" still ran while Delete all was deleting, so it
+// could read and share scripts that were being wiped.
+it('does not export scripts while Delete all is running', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await mockRepos.scripts.create({ title: 'Mine', body: 'private words' });
+  const backup = require('../../storage/backup') as typeof import('../../storage/backup');
+  const collect = jest.spyOn(backup, 'collectBackup');
+  mockShare.mockClear();
+  const { release, done } = await startDeleteAllHeldAtRecordingRemoval(alert);
+
+  await act(async () => fireEvent.press(screen.getByLabelText('Export my scripts')));
+  expect(collect).not.toHaveBeenCalled();
+  expect(mockShare).not.toHaveBeenCalled();
+  expect(screen.getByLabelText('Export my scripts')).toBeDisabled();
+
+  await act(async () => {
+    release();
+    await done;
+  });
+  expect(mockShare).not.toHaveBeenCalled();
+});
+
+it('does not share the backup when Delete all started while it was being collected', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await mockRepos.scripts.create({ title: 'Mine', body: 'private words' });
+  const backup = require('../../storage/backup') as typeof import('../../storage/backup');
+  let releaseCollect!: () => void;
+  const collectGate = new Promise<void>((resolve) => (releaseCollect = resolve));
+  const realCollect = backup.collectBackup;
+  jest.spyOn(backup, 'collectBackup').mockImplementationOnce(async (...args) => {
+    const data = await realCollect(...args);
+    await collectGate;
+    return data;
+  });
+  mockShare.mockClear();
+  await renderRouter(routes(), { initialUrl: '/' });
+  await act(async () => router.push('/settings'));
+  await fireEvent.press(screen.getByTestId('open-privacy'));
+  await act(async () => fireEvent.press(screen.getByLabelText('Export my scripts')));
+  expect(backup.collectBackup).toHaveBeenCalled();
+
+  let releaseList!: () => void;
+  const listGate = new Promise<void>((resolve) => (releaseList = resolve));
+  const list = mockRepos.recordings.list.bind(mockRepos.recordings);
+  jest.spyOn(mockRepos.recordings, 'list').mockImplementationOnce(async (...args) => {
+    await listGate;
+    return list(...args);
+  });
+  await fireEvent.press(screen.getByLabelText('Delete all my data'));
+  const buttons = alert.mock.calls.at(-1)![2] as { style?: string; onPress?: () => Promise<void> }[];
+  let done!: Promise<void>;
+  await act(async () => {
+    done = buttons.find((b) => b.style === 'destructive')!.onPress!();
+  });
+  await act(async () => releaseCollect());
+  expect(mockShare).not.toHaveBeenCalled();
+
+  await act(async () => {
+    releaseList();
+    await done;
+  });
+  expect(mockShare).not.toHaveBeenCalled();
 });
