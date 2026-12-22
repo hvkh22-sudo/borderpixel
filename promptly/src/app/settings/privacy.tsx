@@ -44,7 +44,9 @@ function analyticsConfigured(): boolean {
 export default function Privacy() {
   const analyticsEnabled = useSettings((s) => s.analyticsEnabled);
   const exporting = useRef(false);
+  // The ref answers a second tap at once; the state shows Delete all as busy while an import runs.
   const importing = useRef(false);
+  const [importBusy, setImportBusy] = useState(false);
   // Set while Delete all runs: an import then would write rows into the storage being wiped.
   const deletingRef = useRef(false);
   // Anonymous RevenueCat id: purchases and (when AI is on) server-side AI counters are linked to it,
@@ -103,10 +105,13 @@ export default function Privacy() {
     // A second tap while the picker opens would start another pick, which the picker refuses.
     if (importing.current || deletingRef.current) return;
     importing.current = true;
+    setImportBusy(true);
     try {
       const text = await pickBackupText();
       if (text == null || deletingRef.current) return;
       const r = await importBackup(await getRepositories(), text, randomUUID);
+      // Home and the Library reload on this, also when the import ends after the user left Privacy.
+      if (r.scriptsAdded + r.foldersAdded + r.versionsAdded > 0) useSession.getState().scriptsChanged();
       // Versions can be added to scripts that were skipped as already present: that is not "nothing".
       notify(
         r.scriptsAdded + r.foldersAdded > 0
@@ -120,6 +125,7 @@ export default function Privacy() {
       notify(e instanceof BackupError ? t(e.code === 'too_large' ? 'privacy.importTooLarge' : 'privacy.importInvalid') : t('errors.generic'));
     } finally {
       importing.current = false;
+      setImportBusy(false);
     }
   };
 
@@ -135,6 +141,9 @@ export default function Privacy() {
         text: t('common.delete'),
         style: 'destructive',
         onPress: async () => {
+          // A running import holds a write transaction: Delete all would fail part way through,
+          // with a take's file deleted but not its row.
+          if (importing.current) return;
           deletingRef.current = true;
           setDeleting(true);
           try {
@@ -244,7 +253,7 @@ export default function Privacy() {
           ) : null}
         </Section>
       ) : null}
-      <Button label={t('privacy.deleteAll')} variant="danger" icon="trash-outline" loading={deleting} onPress={deleteAll} />
+      <Button label={t('privacy.deleteAll')} variant="danger" icon="trash-outline" loading={deleting || importBusy} onPress={deleteAll} />
     </Screen>
   );
 }

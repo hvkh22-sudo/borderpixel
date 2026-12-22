@@ -258,3 +258,93 @@ it('turns the leave guards back on, and reloads its lists, when Delete all ends 
   expect(useSession.getState().dataWiped).toBe(false);
   expect(await screen.findByText('Written meanwhile')).toBeTruthy();
 });
+
+/**
+ * Settings › Privacy over Home with a backup import whose write is held until `release` is called,
+ * as when the import's transaction is still writing.
+ */
+async function startHeldImportFromPrivacy() {
+  const r = await renderRouter(routes(), { initialUrl: '/' });
+  await act(async () => router.push('/settings'));
+  await fireEvent.press(screen.getByTestId('open-privacy'));
+  const backup = require('../../storage/backup') as typeof import('../../storage/backup');
+  const source = await createRepos();
+  await source.scripts.create({ title: 'From the backup', body: 'imported words' });
+  mockPick.mockResolvedValueOnce(backup.serializeBackup(await backup.collectBackup(source as never), Date.UTC(2026, 11, 22)));
+
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  const realImport = backup.importBackup;
+  jest.spyOn(backup, 'importBackup').mockImplementationOnce(async (...args) => {
+    await gate;
+    return realImport(...args);
+  });
+  await act(async () => fireEvent.press(screen.getByTestId('privacy-import-scripts')));
+  return { r, release };
+}
+
+// Bug hunt 2026-12-22: Delete all could start while a backup import was still writing; the import's
+// transaction made it fail part way (a take's file deleted, its row kept) with a generic error.
+it('does not start Delete all while a backup import is running', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const s = await mockRepos.scripts.create({ title: 'Mine', body: 'keep me' });
+  const { release } = await startHeldImportFromPrivacy();
+
+  expect(screen.getByLabelText('Delete all my data')).toBeDisabled();
+  await fireEvent.press(screen.getByLabelText('Delete all my data'));
+  expect(alertTitles(alert)).not.toContain(t('privacy.deleteAll'));
+
+  await act(async () => release());
+  expect(await mockRepos.scripts.get(s.id)).not.toBeNull();
+  expect(screen.getByLabelText('Delete all my data')).toBeEnabled();
+});
+
+it('refuses a confirmed Delete all when an import started after the confirmation was shown', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const s = await mockRepos.scripts.create({ title: 'Mine', body: 'keep me' });
+  const r = await renderRouter(routes(), { initialUrl: '/' });
+  await act(async () => router.push('/settings'));
+  await fireEvent.press(screen.getByTestId('open-privacy'));
+  await fireEvent.press(screen.getByLabelText('Delete all my data'));
+  const buttons = alert.mock.calls.at(-1)![2] as { style?: string; onPress?: () => Promise<void> }[];
+
+  let resolvePick!: (v: string | null) => void;
+  mockPick.mockImplementationOnce(() => new Promise((res) => (resolvePick = res)));
+  await act(async () => fireEvent.press(screen.getByTestId('privacy-import-scripts')));
+  await act(async () => buttons.find((b) => b.style === 'destructive')!.onPress!());
+
+  expect(await mockRepos.scripts.get(s.id)).not.toBeNull();
+  expect(useSession.getState().dataWiped).toBe(false);
+  expect(stackRouteNames(r.getRouterState() as NavState | undefined)).toEqual(['index', 'settings/index', 'settings/privacy']);
+  await act(async () => resolvePick(null));
+});
+
+// Bug hunt 2026-12-22: an import that finished after the user had left Privacy never told Home or
+// the Library, so the imported scripts only appeared after some other change.
+it('shows the imported scripts on Home when the import finishes after leaving Privacy', async () => {
+  jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const { r, release } = await startHeldImportFromPrivacy();
+  await act(async () => router.dismissTo('/'));
+  expect(stackRouteNames(r.getRouterState() as NavState | undefined)).toEqual(['index']);
+  expect(screen.queryByText('From the backup')).toBeNull();
+  const before = useSession.getState().scriptsVersion;
+
+  await act(async () => release());
+
+  expect(useSession.getState().scriptsVersion).toBe(before + 1);
+  expect(await screen.findByText('From the backup')).toBeTruthy();
+});
+
+it('does not reload the lists when the import added nothing', async () => {
+  jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await renderRouter(routes(), { initialUrl: '/' });
+  await act(async () => router.push('/settings'));
+  await fireEvent.press(screen.getByTestId('open-privacy'));
+  const backup = require('../../storage/backup') as typeof import('../../storage/backup');
+  mockPick.mockResolvedValueOnce(backup.serializeBackup(await backup.collectBackup(mockRepos as never), Date.UTC(2026, 11, 22)));
+  const before = useSession.getState().scriptsVersion;
+  await act(async () => fireEvent.press(screen.getByTestId('privacy-import-scripts')));
+  await act(async () => {});
+  expect(Alert.alert).toHaveBeenLastCalledWith('Everything in this file is already in Promptly.', undefined, [{ text: 'OK' }]);
+  expect(useSession.getState().scriptsVersion).toBe(before);
+});
