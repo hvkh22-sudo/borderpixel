@@ -9,9 +9,13 @@ import {
   MAX_CUE_LINES,
   nudgeCue,
   replaceInCues,
+  segmentWords,
+  shiftAll,
   splitCueAt,
   splitCueAtCursor,
+  toSrt,
   undoCaptionEdit,
+  VERTICAL_SEGMENTATION,
   wordsInSpan,
   wrapCueLines,
   type CaptionHistory,
@@ -90,6 +94,46 @@ describe('clampShift', () => {
     expect(clampShift(cues, -100)).toBe(-100);
     expect(clampShift(cues, -400)).toBe(-250);
     expect(clampShift([], -100)).toBe(0);
+  });
+
+  it('with the take length, stops a later shift when the last cue reaches the end of the take', () => {
+    // A 10 s take whose last cue ends at 9.9 s: only 0.1 s of room is left.
+    const cues = segmentWords(
+      [
+        { text: 'Hello', startMs: 0, endMs: 400, confidence: 0.9 },
+        { text: 'world.', startMs: 400, endMs: 900, confidence: 0.9 },
+        { text: 'Bye', startMs: 9000, endMs: 9600, confidence: 0.9 },
+        { text: 'now.', startMs: 9600, endMs: 9900, confidence: 0.9 },
+      ],
+      VERTICAL_SEGMENTATION,
+      10_000,
+    );
+    let shifted = cues;
+    let total = 0;
+    for (let i = 0; i < 30; i++) {
+      const applied = clampShift(shifted, 100, 10_000);
+      shifted = shiftAll(shifted, applied, 10_000);
+      total += applied;
+    }
+    expect(total).toBe(100);
+    for (const c of shifted) expect(c.endMs).toBeLessThanOrEqual(10_000);
+    expect(clampShift(shifted, 100, 10_000)).toBe(0);
+    expect(shiftAll(shifted, 100, 10_000)).toBe(shifted);
+    // Nothing in the exported file runs past the end of the take.
+    expect(toSrt(shifted)).toContain('00:00:09,100 --> 00:00:10,000\nBye now.');
+    // Shifting back by the total restores the original cues; earlier shifts are not limited by it.
+    expect(shiftAll(shifted, -total, 10_000)).toEqual(cues);
+    expect(clampShift(shifted, -100, 10_000)).toBe(-100);
+  });
+
+  it('allows only the room left, never a negative shift, and is unchanged without a take length', () => {
+    const cues = [cue('a', 0, 1000, 'one'), cue('b', 1000, 9950, 'two')];
+    expect(clampShift(cues, 100, 10_000)).toBe(50);
+    // Cues already past the end are never pulled in by a later shift.
+    expect(clampShift(cues, 100, 9000)).toBe(0);
+    expect(clampShift(cues, 100)).toBe(100);
+    expect(clampShift(cues, 100, undefined)).toBe(100);
+    expect(clampShift([], 100, 10_000)).toBe(0);
   });
 });
 

@@ -610,10 +610,11 @@ export function retimeCue(cues: Cue[], id: string, startMs: number, endMs: numbe
 
 /**
  * Shift every cue by a constant offset (fixes global A/V caption drift). An earlier shift stops when
- * the first cue reaches 0, so cues are never dropped or squashed and a shift back restores them.
+ * the first cue reaches 0, and with `maxMs` (the take's length) a later one stops when the last cue
+ * reaches it, so cues are never dropped or squashed and a shift back restores them.
  */
-export function shiftAll(cues: Cue[], deltaMs: number): Cue[] {
-  const d = clampShift(cues, deltaMs);
+export function shiftAll(cues: Cue[], deltaMs: number, maxMs?: number): Cue[] {
+  const d = clampShift(cues, deltaMs, maxMs);
   if (d === 0) return cues;
   return cues.map((c) => ({ ...c, startMs: c.startMs + d, endMs: c.endMs + d, ...(c.words ? { words: shiftWords(c.words, d) } : {}) }));
 }
@@ -1059,9 +1060,19 @@ export function canNudgeCue(cues: Cue[], index: number, edge: CueEdge, deltaMs: 
   return nudgeAt(cues, index, edge, deltaMs, maxMs) !== null;
 }
 
-/** The shift shiftAll really applies: an earlier shift stops when the first cue reaches 0. */
-export function clampShift(cues: Cue[], deltaMs: number): number {
+/**
+ * The shift shiftAll really applies: an earlier shift stops when the first cue reaches 0; with `maxMs`
+ * (the take's length, when known) a later shift stops when the last cue ends at it. Cues already past
+ * the end are never pulled in by a later shift.
+ */
+export function clampShift(cues: Cue[], deltaMs: number, maxMs?: number): number {
   if (cues.length === 0) return 0;
+  if (deltaMs > 0) {
+    if (maxMs === undefined || !(maxMs > 0)) return deltaMs;
+    let lastEnd = 0;
+    for (const c of cues) lastEnd = Math.max(lastEnd, c.endMs);
+    return Math.min(deltaMs, Math.max(0, maxMs - lastEnd));
+  }
   return Math.max(deltaMs, -Math.min(...cues.map((c) => c.startMs)));
 }
 

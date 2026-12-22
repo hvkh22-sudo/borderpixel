@@ -394,9 +394,11 @@ export default function CaptionsEditor() {
   /** VoiceOver ignores the readouts' live regions: the last timing tap is announced (effect below). */
   const [timingTap, setTimingTap] = useState<TimingTap | null>(null);
   const announcedTapRef = useRef<TimingTap | null>(null);
+  /** The take's length when known: no caption is nudged or shifted past its end. */
+  const takeMs = rec?.durationMs ? rec.durationMs : player.duration > 0 ? Math.round(player.duration * 1000) : undefined;
   const shiftBy = (deltaMs: number) => {
     setHistory((h) => {
-      const applied = clampShift(h.present.cues, deltaMs);
+      const applied = clampShift(h.present.cues, deltaMs, takeMs);
       return applyCaptionEdit(h, { cues: shiftAll(h.present.cues, applied), shiftMs: h.present.shiftMs + applied }, 'shift');
     });
     setTimingTap({});
@@ -406,8 +408,6 @@ export default function CaptionsEditor() {
     forgetCursors();
     setHistory(undoCaptionEdit);
   };
-  /** The take's length when known: the last caption's end is not nudged past it. */
-  const takeMs = rec?.durationMs ? rec.durationMs : player.duration > 0 ? Math.round(player.duration * 1000) : undefined;
   const nudge = (cueId: string, edge: CueEdge, deltaMs: number) => {
     editCues((c) => nudgeCue(c, cueId, edge, deltaMs, takeMs), `nudge:${cueId}:${edge}`);
     setTimingTap({ cueId, edge });
@@ -634,7 +634,13 @@ export default function CaptionsEditor() {
           <View style={styles.shiftRow}>
             <Text variant="callout">{t('captions.shiftAll')}</Text>
             <IconButton icon="play-back" iconStyle={flipInRtl()} label={t('a11y.shiftEarlier')} onPress={() => shiftBy(-NUDGE_STEP_MS)} />
-            <IconButton icon="play-forward" iconStyle={flipInRtl()} label={t('a11y.shiftLater')} onPress={() => shiftBy(NUDGE_STEP_MS)} />
+            <IconButton
+              icon="play-forward"
+              iconStyle={flipInRtl()}
+              label={t('a11y.shiftLater')}
+              disabled={clampShift(cues, NUDGE_STEP_MS, takeMs) === 0}
+              onPress={() => shiftBy(NUDGE_STEP_MS)}
+            />
             <Text testID="captions-shift-total" variant="caption" muted accessibilityLiveRegion="polite" style={styles.timeText}>
               {shiftLabel}
             </Text>

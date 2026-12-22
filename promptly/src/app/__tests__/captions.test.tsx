@@ -1487,6 +1487,43 @@ describe('Captions editor: follow-ups (dirty state, cursors, timing panel, take 
     expect(screen.getByLabelText('End 0.1 seconds later').props.accessibilityState).toMatchObject({ disabled: true });
   });
 
+  it('does not shift captions past the end of the take, and the shift total stays what was applied', async () => {
+    // setupTake records a 4 s take; the last caption ends 0.15 s before its end.
+    const r = await openSaved([
+      { id: 'c1', startMs: 0, endMs: 1000, text: 'hello' },
+      { id: 'c2', startMs: 3000, endMs: 3850, text: 'bye' },
+    ]);
+    const later = () => screen.getByLabelText('Shift all captions 0.1 seconds later');
+    expect(later().props.accessibilityState).toMatchObject({ disabled: false });
+    await fireEvent.press(later());
+    expect(screen.getByText('Shifted 0.1 s later')).toBeTruthy();
+    // Only 0.05 s of room is left: the shift stops at the end of the take.
+    await fireEvent.press(later());
+    expect(screen.getByText('Shifted 0.15 s later')).toBeTruthy();
+    expect(later().props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.press(later());
+    expect(screen.getByText('Shifted 0.15 s later')).toBeTruthy();
+    await fireEvent.press(screen.getAllByLabelText('Adjust timing')[1]!);
+    expect(screen.getByText('End 0:04.0')).toBeTruthy();
+    // Shifting earlier is still possible and enables Shift later again.
+    await fireEvent.press(screen.getByLabelText('Shift all captions 0.1 seconds earlier'));
+    expect(screen.getByText('Shifted 0.05 s later')).toBeTruthy();
+    expect(later().props.accessibilityState).toMatchObject({ disabled: false });
+    // One undo restores the run of shift taps.
+    await fireEvent.press(undo());
+    expect(screen.getByText('Not shifted')).toBeTruthy();
+    expect(screen.getByText('End 0:03.8')).toBeTruthy();
+    await fireEvent.press(later());
+    await fireEvent.press(later());
+    await fireEvent.press(screen.getByLabelText('Save captions'));
+    await waitFor(async () =>
+      expect((await mockRepos.recordings.get(r.id))?.cues?.map((c) => [c.startMs, c.endMs])).toEqual([
+        [150, 1150],
+        [3150, 4000],
+      ]),
+    );
+  });
+
   // Delete all returns to Home over this editor: the take is gone, so leaving is not held and
   // nothing is saved into its row. Once Home clears the flag, unsaved edits are guarded again.
   it('lets Delete all leave without asking or saving, and asks again once the flag is cleared', async () => {
