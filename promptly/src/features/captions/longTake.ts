@@ -62,21 +62,49 @@ function repeatedLead(prev: string[], next: string[]): number {
   return 0;
 }
 
+/** Two parts' segments with the same words whose times overlap, or whose centres are closer than this, are one heard word. */
+const SAME_WORD_MS = 400;
+const sameWords = (a: RecognizedSegment, b: RecognizedSegment) => {
+  const x = wordsOf(a).map(norm).join(' ');
+  if (x === '' || x !== wordsOf(b).map(norm).join(' ')) return false;
+  return (a.startMs < b.endMs && b.startMs < a.endMs) || Math.abs(mid(a) - mid(b)) < SAME_WORD_MS;
+};
+
 /**
  * Joins chunk results. Each overlap is cut at its midpoint: a segment belongs
  * to the chunk containing its midpoint. Words repeated across the cut (both
- * engines heard them, with slightly different timing) are kept once.
+ * engines heard them, with slightly different timing) are kept once. A word
+ * both parts heard but timed on opposite sides of the cut (each giving it to
+ * the other) is kept once, by the part its average centre falls in.
  */
 export function mergeChunkResults(chunks: ChunkResult[]): RecognizedSegment[] {
   const sorted = [...chunks].sort((a, b) => a.startMs - b.startMs);
+  const cuts = sorted.map((c, i) => {
+    const next = sorted[i + 1];
+    return next && c.endMs > next.startMs ? (next.startMs + c.endMs) / 2 : Number.POSITIVE_INFINITY;
+  });
+  const keptByPart = sorted.map((c, i) => {
+    const from = i > 0 && Number.isFinite(cuts[i - 1]!) ? cuts[i - 1]! : Number.NEGATIVE_INFINITY;
+    return c.segments.filter((s) => mid(s) >= from && mid(s) < cuts[i]!);
+  });
+  for (let i = 0; i + 1 < sorted.length; i++) {
+    const cut = cuts[i]!;
+    if (!Number.isFinite(cut)) continue;
+    const givenAway = sorted[i]!.segments.filter((s) => mid(s) >= cut);
+    const givenBack = sorted[i + 1]!.segments.filter((s) => mid(s) < cut);
+    for (const a of givenAway) {
+      const at = givenBack.findIndex((b) => sameWords(a, b));
+      if (at < 0) continue;
+      const b = givenBack.splice(at, 1)[0]!;
+      if ((mid(a) + mid(b)) / 2 < cut) keptByPart[i]!.push(a);
+      else keptByPart[i + 1]!.push(b);
+    }
+  }
   const out: RecognizedSegment[] = [];
   for (let i = 0; i < sorted.length; i++) {
     const c = sorted[i]!;
     const prev = sorted[i - 1];
-    const next = sorted[i + 1];
-    const from = prev && prev.endMs > c.startMs ? (c.startMs + prev.endMs) / 2 : Number.NEGATIVE_INFINITY;
-    const to = next && c.endMs > next.startMs ? (next.startMs + c.endMs) / 2 : Number.POSITIVE_INFINITY;
-    const kept = c.segments.filter((s) => mid(s) >= from && mid(s) < to).sort((a, b) => a.startMs - b.startMs);
+    const kept = keptByPart[i]!.sort((a, b) => a.startMs - b.startMs);
     const first = kept[0];
     const last = out[out.length - 1];
     if (first && last && prev && first.startMs - last.endMs < 400) {

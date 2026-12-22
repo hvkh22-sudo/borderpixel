@@ -319,3 +319,44 @@ describe('mergeChunkResults across timed and estimated parts', () => {
     expect(mergeChunkResults([a, b]).map((s) => s.text)).toEqual(['we', 'go', 'we', 'go']);
   });
 });
+
+// Bug hunt longtake-merge-word: each part used to decide the overlap on its own, so a word that part 1
+// timed just after the cut and part 2 timed just before it was dropped by both parts.
+describe('mergeChunkResults when the parts time a word on opposite sides of the cut', () => {
+  const partA = (...segments: RecognizedSegment[]) => ({ startMs: 0, endMs: 50_000, segments });
+  const partB = (...segments: RecognizedSegment[]) => ({ startMs: 49_000, endMs: 99_000, segments });
+
+  it('keeps a word part 1 heard after the cut and part 2 heard before it', () => {
+    // The cut is at 49.5 s: part 1 centres "today" at 49.53 s, part 2 at 49.45 s.
+    const a = partA(seg('we', 48_600, 48_900), seg('ship', 48_950, 49_300), seg('today', 49_310, 49_750));
+    const b = partB(seg('today', 49_200, 49_700), seg('and', 49_800, 50_000), seg('tomorrow', 50_050, 50_500));
+    expect(mergeChunkResults([a, b]).map((s) => s.text)).toEqual(['we', 'ship', 'today', 'and', 'tomorrow']);
+  });
+
+  it('still keeps the word once in the mirror case', () => {
+    const a = partA(seg('we', 48_600, 48_900), seg('ship', 48_950, 49_300), seg('today', 49_200, 49_700));
+    const b = partB(seg('today', 49_310, 49_750), seg('and', 49_800, 50_000), seg('tomorrow', 50_050, 50_500));
+    expect(mergeChunkResults([a, b]).map((s) => s.text)).toEqual(['we', 'ship', 'today', 'and', 'tomorrow']);
+  });
+
+  it('keeps an overlap word exactly once wherever each part times it', () => {
+    // Sweep both parts' timing of "today" across the cut, including centres exactly on it. The two
+    // timings always overlap (they are the same audio), at most 400 ms apart.
+    for (let shiftA = -200; shiftA <= 200; shiftA += 50) {
+      for (let shiftB = -200; shiftB <= 200; shiftB += 50) {
+        const a = partA(seg('ship', 48_700, 49_000), seg('today', 49_250 + shiftA, 49_750 + shiftA));
+        const b = partB(seg('today', 49_250 + shiftB, 49_750 + shiftB), seg('tomorrow', 50_300, 50_700));
+        const texts = mergeChunkResults([a, b]).map((s) => s.text);
+        expect({ shiftA, shiftB, texts }).toEqual({ shiftA, shiftB, texts: ['ship', 'today', 'tomorrow'] });
+      }
+    }
+  });
+
+  it('keeps a word in the middle part of three when both overlaps split it', () => {
+    // Cuts at 49.5 s and 98.5 s: "two" is split at the first, "three" at the second.
+    const a = { startMs: 0, endMs: 50_000, segments: [seg('one', 48_000, 48_300), seg('two', 49_310, 49_750)] };
+    const b = { startMs: 49_000, endMs: 99_000, segments: [seg('two', 49_200, 49_700), seg('three', 98_300, 98_750)] };
+    const c = { startMs: 98_000, endMs: 148_000, segments: [seg('three', 98_300, 98_400), seg('four', 99_000, 99_300)] };
+    expect(mergeChunkResults([c, a, b]).map((s) => s.text)).toEqual(['one', 'two', 'three', 'four']);
+  });
+});
