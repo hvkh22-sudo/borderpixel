@@ -377,6 +377,33 @@ describe('wantsOnDeviceRecognition', () => {
     expect(await wants('nl-NL', 'android')).toBe(true);
     expect(fresh).toHaveBeenCalledTimes(1);
   });
+
+  /*
+   * The session's "list unreadable" flag was checked before the per-language answer, so a language
+   * already read as not installed was forced on-device after a later timeout for another language,
+   * and on Android 13+ every take in it failed (ERROR_LANGUAGE_UNAVAILABLE) until restart.
+   */
+  it('keeps a language read as not installed off on-device after a later timeout', async () => {
+    let wants!: typeof wantsOnDeviceRecognition;
+    let mod!: typeof ExpoSpeechRecognitionModule;
+    jest.isolateModules(() => {
+      wants = (require('../speechEngine') as typeof import('../speechEngine')).wantsOnDeviceRecognition;
+      mod = (require('expo-speech-recognition') as typeof import('expo-speech-recognition')).ExpoSpeechRecognitionModule;
+      jest.spyOn((require('react-native') as typeof import('react-native')).Platform, 'Version', 'get').mockReturnValue(34);
+    });
+    const fresh = mod.getSupportedLocales as jest.Mock;
+    (mod.supportsOnDeviceRecognition as jest.Mock).mockReturnValue(true);
+    fresh.mockResolvedValueOnce({ locales: [], installedLocales: ['en-US'] });
+    expect(await wants('es-ES', 'android')).toBe(false);
+    fresh.mockReturnValueOnce(new Promise(() => {}));
+    const timedOut = wants('fr-FR', 'android');
+    await jest.advanceTimersByTimeAsync(1500);
+    expect(await timedOut).toBe(true);
+    expect(fresh).toHaveBeenCalledTimes(2);
+    expect(await wants('es-ES', 'android')).toBe(false);
+    expect(await wants('fr-FR', 'android')).toBe(true);
+    expect(fresh).toHaveBeenCalledTimes(2);
+  });
 });
 
 /* B97: the answer to the speech-recognition prompt is a funnel event; no prompt, no event. */

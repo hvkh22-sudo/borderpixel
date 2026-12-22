@@ -405,7 +405,8 @@ async function installedOnDeviceLocales(): Promise<string[] | null> {
  * rules out. A successful answer is kept per locale. A list that cannot be read keeps asking for
  * on-device recognition (the earlier behaviour, never sending speech online on a guess): after an
  * error it is read again for the next take; after a timeout (no answer within 1.5 s) it is not read
- * again for the app session, so later takes start at once.
+ * again for the app session, so later takes start at once (a language already answered keeps its
+ * answer, so one read as not installed is never forced on-device).
  * Before Android 13 the library cannot read installed languages (always an empty list) and requesting
  * on-device recognition only prefers offline processing, so it is asked for whenever the phone has an
  * on-device recognizer, without the query.
@@ -414,10 +415,10 @@ export async function wantsOnDeviceRecognition(locale: string, os: string = Plat
   if (os === 'ios') return true;
   if (!getSpeechCapabilities().onDevice) return false;
   if (Number(Platform.Version) < ANDROID_INSTALLED_LOCALES_API) return true;
-  if (installedLocalesUnreadable) return true;
   const wanted = canonicalSpeechLocale(locale);
   const known = installedOnDevice.get(wanted);
   if (known !== undefined) return known;
+  if (installedLocalesUnreadable) return true;
   const list = await installedOnDeviceLocales();
   if (!list) return true;
   const installed = list.some((l) => canonicalSpeechLocale(l) === wanted);
