@@ -15,7 +15,7 @@ import { USAGE_VF_KEY } from '../../hooks/useBootstrap';
 import { setAnalyticsSink, type AnalyticsEvent } from '../../services/analytics';
 import { useAccess } from '../../state/access';
 import { useFirstRun } from '../../state/firstRun';
-import { useSettings } from '../../state/settings';
+import { DEFAULT_PROMPTER, useSettings } from '../../state/settings';
 import { useSpeakingRate } from '../../state/speakingRate';
 import { AA, contrastRatio } from '../../theme/contrast';
 import { createRepos, renderScreen, unnamedControls } from './testUtils';
@@ -1743,6 +1743,27 @@ describe('Record: small UX fixes (B99)', () => {
     expect(useSettings.getState().prompter.wpm).toBe(140);
   });
 
+  it('a teleprompter reset made over Record is not undone when Record closes, and the speed shows it', async () => {
+    useSettings.getState().setPrompter({ wpm: 200, countdownSec: 0 });
+    await openRecord('timed');
+    expect(screen.getByTestId('record-wpm')).toHaveTextContent('200');
+    // Settings opened over Record (a deep link) resets the teleprompter.
+    await act(async () => useSettings.getState().setPrompter(DEFAULT_PROMPTER));
+    expect(screen.getByTestId('record-wpm')).toHaveTextContent(String(DEFAULT_PROMPTER.wpm));
+    await fireEvent.press(screen.getByTestId('record-close'));
+    screen.unmount();
+    expect(useSettings.getState().prompter.wpm).toBe(DEFAULT_PROMPTER.wpm);
+  });
+
+  it('a speed changed during a take that is still saving when Record unmounts is kept', async () => {
+    useSettings.getState().setPrompter({ wpm: 150, countdownSec: 0 });
+    await openRecord('timed');
+    await startTake();
+    await fireEvent.press(screen.getByLabelText('Scroll faster'));
+    await act(async () => screen.unmount());
+    expect(useSettings.getState().prompter.wpm).toBe(160);
+  });
+
   it('keeps the flipped camera side for the next take (Retake and reopening Record)', async () => {
     expect(useSettings.getState().camera.position).toBe('front');
     await openRecord('timed');
@@ -2523,6 +2544,34 @@ describe('Record: remaining time and text size (B114)', () => {
     await startTake();
     await advance(1000);
     expect(remaining()).toBeNull();
+  });
+
+  it('Timed: after a failed take and Retry, the next take continues from where the prompter stopped', async () => {
+    useSettings.getState().setPrompter({ wpm: 60, countdownSec: 0 });
+    await openRecord('timed');
+    await startTake();
+    await advance(8000);
+    expect(remaining()).toHaveTextContent('0:08 left');
+    // The take stops but cannot be saved (finalize rejects): Retry is offered.
+    jest.spyOn(mockRepos.recordings, 'add').mockRejectedValueOnce(new Error('SQLITE_FULL'));
+    await press('record-button');
+    expect(await screen.findByTestId('record-notice')).toBeTruthy();
+    expect(mockPrompter.props!.playing).toBe(false);
+    await fireEvent.press(screen.getByLabelText('Try again'));
+    await waitFor(() => expect(screen.queryByTestId('record-notice')).toBeNull());
+    // Retry does not move the prompter: it is still mid-script.
+    expect(mockPrompter.handle.restart).not.toHaveBeenCalled();
+
+    await startTake();
+    expect(mockPrompter.props!.playing).toBe(true);
+    await advance(1000);
+    // Not a whole take from the top: no time-left guess.
+    expect(remaining()).toBeNull();
+    await advance(7000);
+    await reachEnd();
+    await stopTakeAndSave();
+    // Half the script read in the time of the second take: no (inflated) pace is learned.
+    expect(useSpeakingRate.getState().history.samples).toHaveLength(0);
   });
 
   it('Voice Follow: the words after the speaker at the default pace', async () => {

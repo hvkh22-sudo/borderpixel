@@ -176,12 +176,15 @@ export default function RecordScreen() {
   const manualScrollRef = useRef(false);
   /** The prompter left the top before the take started (played, dragged, tapped or nudged). */
   const movedBeforeTakeRef = useRef(false);
+  /** A take started and has not ended yet (saved, failed or aborted): the refs above describe it. */
+  const takeStartedRef = useRef(false);
 
   // Recording lifecycle (races, interruptions, salvage) lives in RecordingSession; the screen
   // only maps UI and camera events onto it. UI callbacks never fire after unmount.
   const { session, state } = useRecordingSession(videoOutput, {
     onRecordingStarted: (at) => {
       startedAtRef.current = at;
+      takeStartedRef.current = true;
       paceRef.current = startPaceTracker((cursor) => wordsThroughToken(tokenWords, cursor));
       playedMsRef.current = 0;
       timedEndMsRef.current = null;
@@ -216,16 +219,28 @@ export default function RecordScreen() {
     onTakeCompleted: (durationMs) => track({ name: 'recording_completed', mode, durationSec: Math.round(durationMs / 1000) }),
     onFailure: (code) => {
       // A failed take must not leave the timed prompter scrolling over an idle camera.
-      setPlaying(false);
+      endUnsavedTake();
       track({ name: 'recording_failed', code });
     },
     onTakeSaved: (take) => onTakeSaved(take),
     // Stopped before anything was recorded: nothing to open, so stop the timed prompter here.
-    onTakeAborted: () => setPlaying(false),
+    onTakeAborted: () => endUnsavedTake(),
   });
   const dispatch = session.dispatch;
   const isRecording = state.status === 'recording';
   const playedNow = () => playedMsRef.current + (playSinceRef.current ? Date.now() - playSinceRef.current : 0);
+  /**
+   * A take ended with nothing to open (failed or aborted). The prompter stays where the take left it
+   * (Retry does not move it), so a take that had scrolled leaves the next one starting mid-script:
+   * no time left counted from the top, and no pace learned from it. Read before playing stops.
+   */
+  const endUnsavedTake = () => {
+    if (takeStartedRef.current && (playedNow() > 0 || manualScrollRef.current || timedEndMsRef.current != null)) {
+      movedBeforeTakeRef.current = true;
+    }
+    takeStartedRef.current = false;
+    setPlaying(false);
+  };
   const markManualJump = () => {
     if (!isRecording) {
       movedBeforeTakeRef.current = true;
@@ -273,6 +288,10 @@ export default function RecordScreen() {
   }, [vfFailed, session]);
 
   // A speed changed during a take is kept for the next one (written when the take ends, not per tap).
+  // Only a speed this screen changed and has not written yet is written: a speed changed elsewhere
+  // (Reset teleprompter or Delete all in a screen opened over Record) is not overwritten.
+  const wpmRef = useRef(wpm);
+  const wpmDirtyRef = useRef(false);
   const wasRecordingRef = useRef(false);
   useEffect(() => {
     if (isRecording) {
@@ -281,19 +300,34 @@ export default function RecordScreen() {
     }
     if (!wasRecordingRef.current) return;
     wasRecordingRef.current = false;
-    persistWpm(wpm);
+    if (wpmDirtyRef.current) persistWpm(wpm);
+    wpmDirtyRef.current = false;
   }, [isRecording, wpm]);
   // Outside a take a speed change is kept right away: leaving with Close / Back before any take
-  // otherwise lost it (Prepare and the next Record showed the old speed). The latest value is also
-  // kept when the screen unmounts.
-  const wpmRef = useRef(wpm);
+  // otherwise lost it (Prepare and the next Record showed the old speed). A change not written yet
+  // (during a take) is also kept when the screen unmounts.
   const changeWpm = (delta: number) => {
     const next = clampWpm(wpmRef.current + delta);
     wpmRef.current = next;
     setWpm(next);
-    if (!isRecording) persistWpm(next);
+    if (isRecording) wpmDirtyRef.current = true;
+    else persistWpm(next);
   };
-  useEffect(() => () => persistWpm(wpmRef.current), []);
+  useEffect(
+    () => () => {
+      if (wpmDirtyRef.current) persistWpm(wpmRef.current);
+    },
+    [],
+  );
+  // Outside a take, follow the stored speed when another screen changes it (read from the store: the
+  // take-end write above lands in the same commit).
+  const storedWpm = prompter.wpm;
+  useEffect(() => {
+    if (isRecording || wpmDirtyRef.current) return;
+    const stored = useSettings.getState().prompter.wpm;
+    wpmRef.current = stored;
+    setWpm(stored);
+  }, [storedWpm, isRecording]);
 
   // Timed: time actually spent scrolling (pauses excluded).
   useEffect(() => {
