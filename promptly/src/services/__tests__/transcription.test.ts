@@ -11,6 +11,8 @@ const mockListeners: Record<string, Listener[]> = {};
 const mockFiles = new Map<string, Uint8Array>();
 const mockStarted: string[] = [];
 let mockSession = 0;
+/** Part file names whose write() fails (disk full) after leaving a partial file behind. */
+let mockWriteFails: (uri: string) => boolean = () => false;
 /** Per part file name: what the fake engine "hears". */
 let mockScript: (uri: string) => {
   error?: string;
@@ -49,6 +51,10 @@ jest.mock('expo-file-system', () => ({
       mockFiles.delete(this.uri);
     }
     async write(bytes: Uint8Array) {
+      if (mockWriteFails(this.uri)) {
+        mockFiles.set(this.uri, bytes.slice(0, 1_000));
+        throw new Error('ENOSPC: no space left on device');
+      }
       mockFiles.set(this.uri, bytes);
     }
     open() {
@@ -110,6 +116,7 @@ const part = (uri: string) => Number(/_part(\d+)\.wav$/.exec(uri)?.[1] ?? 0);
 beforeEach(() => {
   mockFiles.clear();
   mockStarted.length = 0;
+  mockWriteFails = () => false;
 });
 
 it('recognizes a 2-minute take in three parts, offsets and de-duplicates the overlaps', async () => {
@@ -154,6 +161,26 @@ it('reports a failed part as a gap instead of failing the whole take', async () 
   const r = await transcribeRecording('file:///docs/take.mp4', 'en-US');
   expect(r.segments.map((s) => s.text)).toEqual(['p1', 'p3']);
   expect(r.gaps).toEqual([{ startMs: 49_000, endMs: 99_000, reason: 'failed' }]);
+});
+
+it('reports a part that cannot be written (disk full) as a gap and deletes the partial part file', async () => {
+  mockWriteFails = (uri) => part(uri) === 2;
+  mockScript = (uri) => ({ segments: [{ segment: `p${part(uri)}`, startTimeMillis: 5_000, endTimeMillis: 5_300 }] });
+  const r = await transcribeRecording('file:///docs/take.mp4', 'en-US');
+  expect(mockStarted.map(part)).toEqual([1, 3]);
+  expect(r.segments.map((s) => s.text)).toEqual(['p1', 'p3']);
+  expect(r.gaps).toEqual([{ startMs: 49_000, endMs: 99_000, reason: 'failed' }]);
+  // Neither the partial _part2.wav nor the full WAV is left in the cache.
+  expect([...mockFiles.keys()].filter((u) => u.endsWith('_part2.wav'))).toEqual([]);
+  expect(mockFiles.size).toBe(0);
+});
+
+it('fails like all recognitions failing when no part can be written', async () => {
+  mockWriteFails = () => true;
+  mockScript = () => ({ segments: [{ segment: 'never', startTimeMillis: 5_000, endTimeMillis: 5_300 }] });
+  await expect(transcribeRecording('file:///docs/take.mp4', 'en-US')).rejects.toMatchObject({ code: 'failed' });
+  expect(mockStarted).toEqual([]);
+  expect(mockFiles.size).toBe(0);
 });
 
 // Android maps ERROR_INSUFFICIENT_PERMISSIONS to "service-not-allowed": not the iOS Dictation case,

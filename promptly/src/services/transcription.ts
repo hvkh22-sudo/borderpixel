@@ -124,25 +124,27 @@ export async function transcribeRecording(videoUri: string, locale: string, opts
     for (const plan of plans) {
       if (signal?.aborted) throw new TranscriptionError('cancelled');
       onProgress?.(plan.index + 1, plans.length);
-      // Each part is cut from the full WAV just before it is recognized, then deleted.
       let part: File | null = null;
-      if (plans.length > 1) {
-        const { offset, length } = chunkByteRange(plan, fmt);
-        handle.offset = offset;
-        const pcm = await handle.readBytes(length);
-        const bytes = new Uint8Array(44 + pcm.length);
-        bytes.set(wavHeader(pcm.length, fmt.sampleRate, fmt.channels, fmt.bitsPerSample), 0);
-        bytes.set(pcm, 44);
-        part = new File(wav.uri.replace(/\.wav$/, `_part${plan.index + 1}.wav`));
-        await part.write(bytes);
-      }
-      const source: AudioSourceOptions = {
-        uri: part?.uri ?? wav.uri,
-        sampleRate: fmt.sampleRate,
-        audioChannels: fmt.channels,
-        audioEncoding: AudioEncodingAndroid.ENCODING_PCM_16BIT,
-      };
       try {
+        // Each part is cut from the full WAV just before it is recognized, then deleted. Cutting is inside
+        // the try so a write failure (disk full) becomes a gap like a failed recognition, and the partial
+        // part file is deleted in finally.
+        if (plans.length > 1) {
+          const { offset, length } = chunkByteRange(plan, fmt);
+          handle.offset = offset;
+          const pcm = await handle.readBytes(length);
+          const bytes = new Uint8Array(44 + pcm.length);
+          bytes.set(wavHeader(pcm.length, fmt.sampleRate, fmt.channels, fmt.bitsPerSample), 0);
+          bytes.set(pcm, 44);
+          part = new File(wav.uri.replace(/\.wav$/, `_part${plan.index + 1}.wav`));
+          await part.write(bytes);
+        }
+        const source: AudioSourceOptions = {
+          uri: part?.uri ?? wav.uri,
+          sampleRate: fmt.sampleRate,
+          audioChannels: fmt.channels,
+          audioEncoding: AudioEncodingAndroid.ENCODING_PCM_16BIT,
+        };
         const r = await recognize(source, locale, signal);
         let segs = estimateZeroLengthEnds(r.segments.map(capAndroidWordEnd), plan.endMs - plan.startMs);
         if (!segs.length && r.transcript && plans.length > 1) {
