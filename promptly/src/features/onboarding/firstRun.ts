@@ -20,6 +20,11 @@ export interface FirstRunFlags {
   takeTipDismissed: boolean;
   /** The one-time upgrade note after the first export was shown (it never returns). */
   upgradeMomentSeen: boolean;
+  /**
+   * The upgrade note was due on the first export, but that export finished after the Export sheet
+   * closed, so nobody saw it: the next export made with the sheet open shows it instead.
+   */
+  upgradeMomentPending: boolean;
 }
 
 export type FirstRunFlag = keyof FirstRunFlags;
@@ -35,6 +40,7 @@ export const INITIAL_FIRST_RUN: FirstRunFlags = {
   setupTipSeen: false,
   takeTipDismissed: false,
   upgradeMomentSeen: false,
+  upgradeMomentPending: false,
 };
 
 export const FIRST_RUN_FLAGS = Object.keys(INITIAL_FIRST_RUN) as FirstRunFlag[];
@@ -136,6 +142,14 @@ export function shouldShowRecordTip(flags: FirstRunFlags): boolean {
  */
 export function shouldShowUpgradeMoment(flagsBeforeExport: FirstRunFlags, isPro: boolean): boolean {
   return !isPro && !flagsBeforeExport.firstExport && !flagsBeforeExport.upgradeMomentSeen;
+}
+
+/**
+ * The note skipped on the first export (it finished after the sheet closed), shown on a later
+ * export instead: the same conditions as shouldShowUpgradeMoment apart from firstExport.
+ */
+export function shouldShowPendingUpgradeMoment(flags: FirstRunFlags, isPro: boolean): boolean {
+  return !isPro && flags.upgradeMomentPending && !flags.upgradeMomentSeen;
 }
 
 /** Which Pro benefits work in this build on this device. */

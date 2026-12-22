@@ -118,6 +118,40 @@ describe('shouldShowUpgradeMoment', () => {
   });
 });
 
+// A first export that finished after the Export sheet closed: its note waits for a later export.
+describe('shouldShowPendingUpgradeMoment', () => {
+  const { shouldShowPendingUpgradeMoment } = require('../firstRun');
+  const exported = completeMilestone(INITIAL_FIRST_RUN, 'firstExport');
+  it('shows a skipped note after the first export, to free users only', () => {
+    expect(shouldShowPendingUpgradeMoment({ ...exported, upgradeMomentPending: true }, false)).toBe(true);
+    expect(shouldShowPendingUpgradeMoment({ ...exported, upgradeMomentPending: true }, true)).toBe(false);
+  });
+  it('never shows a note that was not skipped, or one already seen', () => {
+    expect(shouldShowPendingUpgradeMoment(exported, false)).toBe(false);
+    expect(shouldShowPendingUpgradeMoment(INITIAL_FIRST_RUN, false)).toBe(false);
+    expect(shouldShowPendingUpgradeMoment({ ...exported, upgradeMomentPending: true, upgradeMomentSeen: true }, false)).toBe(false);
+  });
+  it('is stored under its own firstRun.* key, and an emptied store forgets it', async () => {
+    const kv = memoryKv();
+    const pending = { ...exported, upgradeMomentPending: true };
+    await saveFirstRunChanges(kv, INITIAL_FIRST_RUN, pending);
+    expect(kv.data.get('firstRun.upgradeMomentPending')).toBe(true);
+    expect(await loadFirstRun(kv)).toEqual(pending);
+    // Delete all empties the firstRun.* keys.
+    kv.data.clear();
+    expect((await loadFirstRun(kv)).upgradeMomentPending).toBe(false);
+  });
+  it('is cleared by the store reset and by hydrating the initial flags (Delete all)', () => {
+    const { useFirstRun } = require('../../../state/firstRun');
+    useFirstRun.getState().hydrate({ ...exported, upgradeMomentPending: true });
+    useFirstRun.getState().reset();
+    expect(useFirstRun.getState().flags.upgradeMomentPending).toBe(false);
+    useFirstRun.getState().hydrate({ ...exported, upgradeMomentPending: true });
+    useFirstRun.getState().hydrate(INITIAL_FIRST_RUN);
+    expect(useFirstRun.getState().flags.upgradeMomentPending).toBe(false);
+  });
+});
+
 // Launch build review 2026-12-13: the production build has no burn-in, and some phones no captions.
 describe('takeTip on what the device and build support', () => {
   const took = completeMilestone(INITIAL_FIRST_RUN, 'firstTakeRecorded');

@@ -585,6 +585,85 @@ describe('Export: upgrade moment after the first export', () => {
       // One ask per moment: the export is not counted toward a rating prompt on top of the note.
       expect(await reviewExports()).toBe(0);
     });
+
+    /** A first export by share that ends after the sheet was closed. */
+    const firstExportAfterClose = async () => {
+      let shared!: () => void;
+      require('expo-sharing').shareAsync.mockReturnValueOnce(new Promise<void>((r) => (shared = r)));
+      const Export = require('../export/[id]').default;
+      const view = await renderScreen(<Export />);
+      await fireEvent.press(await screen.findByTestId('export-share-video'));
+      await screen.findByTestId('export-progress');
+      await act(async () => mockJob.resolve!('file:///cache/exports/captioned.mp4'));
+      await waitFor(() => expect(require('expo-sharing').shareAsync).toHaveBeenCalled());
+      await view.unmount();
+      await act(async () => shared());
+      await waitFor(() => expect(useFirstRun.getState().flags.firstExport).toBe(true));
+    };
+    const shownEvents = () => events.filter((e) => e.step === 'upgrade_moment_shown');
+
+    it('shows the skipped note on the next export made with the sheet open, once', async () => {
+      await firstExportAfterClose();
+      expect(shownEvents()).toHaveLength(0);
+      // The skipped note is remembered on the device, not only in memory.
+      await waitFor(async () => expect(await mockRepos.kv.get('firstRun.upgradeMomentPending', false)).toBe(true));
+
+      await exportSrt();
+      expect(await screen.findByTestId('export-upgrade-moment')).toBeTruthy();
+      expect(useFirstRun.getState().flags.upgradeMomentSeen).toBe(true);
+      expect(shownEvents()).toHaveLength(1);
+
+      // A third export: the note is used up.
+      await fireEvent.press(screen.getByTestId('export-upgrade-dismiss'));
+      await fireEvent.press(screen.getByTestId('export-share-srt'));
+      await new Promise((r) => setTimeout(r, 20));
+      expect(screen.queryByTestId('export-upgrade-moment')).toBeNull();
+      expect(shownEvents()).toHaveLength(1);
+    });
+
+    it('does not show the skipped note to a user who has Pro by the next export', async () => {
+      await firstExportAfterClose();
+      useAccess.setState({ access: { ...FREE_ACCESS, isPro: true, source: 'subscription' } });
+      await exportSrt();
+      await new Promise((r) => setTimeout(r, 20));
+      expect(screen.queryByTestId('export-upgrade-moment')).toBeNull();
+      expect(shownEvents()).toHaveLength(0);
+    });
+
+    it('Delete all forgets a skipped note', async () => {
+      const { USAGE_KEY_PREFIX } = require('../../storage/repositories');
+      const { loadFirstRun } = require('../../features/onboarding/firstRun');
+      await firstExportAfterClose();
+      await waitFor(async () => expect((await loadFirstRun(mockRepos.kv)).upgradeMomentPending).toBe(true));
+      // What Delete all does to the first-run flags (settings/privacy.tsx).
+      await mockRepos.kv.clearAllExcept([USAGE_KEY_PREFIX]);
+      useFirstRun.getState().hydrate(INITIAL_FIRST_RUN);
+      expect((await loadFirstRun(mockRepos.kv)).upgradeMomentPending).toBe(false);
+      expect(useFirstRun.getState().flags.upgradeMomentPending).toBe(false);
+    });
+  });
+
+  it('a first export seen normally shows the note on that export only, not on the next', async () => {
+    await exportSrt();
+    expect(await screen.findByTestId('export-upgrade-moment')).toBeTruthy();
+    await screen.unmount();
+    expect(useFirstRun.getState().flags.upgradeMomentPending).toBe(false);
+    await exportSrt();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByTestId('export-upgrade-moment')).toBeNull();
+    expect(events.filter((e) => e.step === 'upgrade_moment_shown')).toHaveLength(1);
+  });
+
+  it('is never shown to a Pro user, on the first export or later', async () => {
+    useAccess.setState({ access: { ...FREE_ACCESS, isPro: true, source: 'subscription' } });
+    await exportSrt();
+    await new Promise((r) => setTimeout(r, 20));
+    await screen.unmount();
+    expect(useFirstRun.getState().flags).toMatchObject({ firstExport: true, upgradeMomentPending: false });
+    await exportSrt();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByTestId('export-upgrade-moment')).toBeNull();
+    expect(events.filter((e) => e.step === 'upgrade_moment_shown')).toHaveLength(0);
   });
 
   it('is not shown to Pro users or after an earlier export', async () => {

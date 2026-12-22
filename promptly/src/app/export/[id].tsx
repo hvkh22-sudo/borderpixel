@@ -19,6 +19,7 @@ import { hasCaptionText, toSrt } from "../../features/captions/captions";
 import { checkFeature } from "../../features/monetization/entitlements";
 import { captionPlainText, srtFileName } from "../../features/takes/takeFiles";
 import {
+  shouldShowPendingUpgradeMoment,
   shouldShowUpgradeMoment,
   upgradeMomentBody,
 } from "../../features/onboarding/firstRun";
@@ -218,16 +219,20 @@ export default function ExportScreen() {
 
   /**
    * Every successful export: the first-run milestone, and once ever the upgrade note. An export that
-   * finishes after the sheet closed still counts, but its note waits for a later export.
+   * finishes after the sheet closed still counts, but its note is kept pending for the next export
+   * made with the sheet open (if the user still has no Pro then).
    */
   const exported = () => {
     const before = useFirstRun.getState().flags;
+    const isPro = useAccess.getState().access.isPro;
     useFirstRun.getState().complete("firstExport");
-    if (
-      mountedRef.current &&
-      upgradeBody &&
-      shouldShowUpgradeMoment(before, useAccess.getState().access.isPro)
-    ) {
+    const due =
+      !!upgradeBody &&
+      (shouldShowUpgradeMoment(before, isPro) ||
+        shouldShowPendingUpgradeMoment(before, isPro));
+    if (due && !mountedRef.current) {
+      useFirstRun.getState().dismiss("upgradeMomentPending");
+    } else if (due) {
       setUpgradeMoment(true);
       useFirstRun
         .getState()
