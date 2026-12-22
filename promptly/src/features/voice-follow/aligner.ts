@@ -66,6 +66,11 @@ interface Candidate {
   newMatches: number;
   score: number;
   tailLen: number;
+  /**
+   * Best candidate ending after the anchor, when this one ends at or behind it. A copy of the same
+   * words ahead (a refrain) that scores at least as well means the speech is no evidence of a move back.
+   */
+  ahead?: Candidate;
 }
 
 const MATCH_WEIGHT = 2;
@@ -238,7 +243,7 @@ export class ScriptAligner {
       if (far && far.matches >= needed) best = far;
     }
     const back = this.alignJumpOrigin(sims, from, newWords, best);
-    if (back) return this.confirm(back.end, 'back', back.matches / back.tailLen);
+    if (back) return this.confirm(back.end, 'back', back.matches / back.tailLen, newWords);
     if (!best) return this.result('hold', 0);
     return this.decide(best, newWords);
   }
@@ -303,7 +308,11 @@ export class ScriptAligner {
       if (-delta <= cfg.backIgnoreDistance || c.matches < cfg.backMinMatches) {
         return this.result('hold', confidence);
       }
-      return this.confirm(c.end, 'back', confidence);
+      // The same words also match ahead of the cursor (a line repeated in the script, read again after
+      // a skip): the copy behind won only by being nearer. Never move back on that; treat it as the
+      // copy ahead, which still needs the usual evidence for a forward move.
+      if (c.ahead && c.ahead.score >= c.score) return this.decide(c.ahead, newWords);
+      return this.confirm(c.end, 'back', confidence, newWords);
     }
 
     // Forward. Directions, links and emails the speaker skipped are not part of the step.
@@ -334,13 +343,19 @@ export class ScriptAligner {
     if (c.matches < cfg.jumpMinMatches || confidence < 0.5) {
       return this.result('hold', confidence);
     }
-    return this.confirm(c.end, 'jump', confidence);
+    return this.confirm(c.end, 'jump', confidence, newWords);
   }
 
-  /** Large moves must be seen on two consecutive updates before applying. */
-  private confirm(end: number, kind: 'jump' | 'back', confidence: number): AlignmentResult {
+  /**
+   * Large moves must be seen on two consecutive updates before applying: the new target is the
+   * pending one (within 3 words), or lies just after it by no more than the words spoken since, i.e.
+   * the speaker read on from the pending target. The latter is how a recognizer that sends one result
+   * per sentence confirms a skip: each result ends a whole sentence further on.
+   */
+  private confirm(end: number, kind: 'jump' | 'back', confidence: number, newWords: number): AlignmentResult {
     const pending = this.pendingJump;
-    if (pending && pending.kind === kind && Math.abs(pending.end - end) <= 3) {
+    const readOn = pending ? end - pending.end : -1;
+    if (pending && pending.kind === kind && (Math.abs(readOn) <= 3 || (readOn >= 0 && readOn <= newWords + 3))) {
       const before = this.cursorIndex;
       this.cursorIndex = end;
       this.pendingJump = null;
@@ -435,6 +450,8 @@ export class ScriptAligner {
     const distanceWeight = far ? 1 / (this.tokens.length + 1) : 0.01;
     let best: Candidate | null = null;
     let bestAdjusted = -Infinity;
+    let ahead: Candidate | null = null;
+    let aheadAdjusted = -Infinity;
 
     for (let i = 1; i <= m; i++) {
       const row = sims[i - 1]!;
@@ -482,11 +499,16 @@ export class ScriptAligner {
           bestAdjusted = adjusted;
           best = { end, matches: mc, newMatches: nc, score: v, tailLen: m };
         }
+        if (!far && end > cursor && adjusted > aheadAdjusted) {
+          aheadAdjusted = adjusted;
+          ahead = { end, matches: mc, newMatches: nc, score: v, tailLen: m };
+        }
       }
       [prevScore, score] = [score, prevScore];
       [prevMatches, matches] = [matches, prevMatches];
       [prevNew, fresh] = [fresh, prevNew];
     }
+    if (best && ahead && best.end <= cursor) best.ahead = ahead;
     return best;
   }
 }

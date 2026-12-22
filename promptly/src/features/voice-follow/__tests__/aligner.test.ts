@@ -587,3 +587,105 @@ describe('one coincidental word right after a final result', () => {
     expect(b.cursor).toBe(10);
   });
 });
+
+describe('one result per sentence after a skipped part', () => {
+  const STORY =
+    'Last year I lost my job and my savings. I had no plan and no idea what to do. I started a small bakery in my kitchen. ' +
+    'Every morning I baked bread for my neighbors. They told their friends about the bread. Today the bakery has twelve employees. ' +
+    'We ship cakes all over the country. Thank you for listening to my story.';
+  const sentencesOf = (script: string) => script.split(/(?<=\.)\s+/).map((s) => s.replace(/[.,:]/g, '').toLowerCase());
+
+  /** Feeds each sentence as one final result (update, then resetUtterance, as the controller does). */
+  function readFinals(a: ScriptAligner, sentences: string[]): number[] {
+    return sentences.map((s) => {
+      a.update(s);
+      a.resetUtterance();
+      return a.cursor;
+    });
+  }
+
+  it('follows the rest of the take after a skipped sentence', () => {
+    const a = new ScriptAligner(STORY);
+    const s = sentencesOf(STORY);
+    // Sentence 3 ("I started a small bakery in my kitchen", 19..26) is skipped. The jump to sentence 4
+    // waits for one more result (two-update confirmation); reading on from there confirms it.
+    const cursors = readFinals(a, [s[0]!, s[1]!, s[3]!, s[4]!, s[5]!, s[6]!, s[7]!]);
+    expect(cursors).toEqual([8, 18, 18, 41, 47, 54, 61]);
+    expect(a.isComplete).toBe(true);
+  });
+
+  it('follows the rest of the take after a heading that is not read', () => {
+    const script = STORY.replace('to do. ', 'to do. Part Two: How The Bakery Grew. ');
+    const a = new ScriptAligner(script);
+    const s = sentencesOf(script).filter((x) => !x.startsWith('part two'));
+    // The heading is words 19..24, so every later sentence sits six words further on.
+    const cursors = readFinals(a, s);
+    expect(cursors).toEqual([8, 18, 18, 40, 47, 53, 60, 67]);
+    expect(a.isComplete).toBe(true);
+  });
+
+  it('still does not jump on two unrelated results that happen to match far apart', () => {
+    const a = new ScriptAligner(STORY);
+    const s = sentencesOf(STORY);
+    readFinals(a, [s[0]!]);
+    expect(a.cursor).toBe(8);
+    // An ad-lib quoting the closing line, then one quoting a line before it: not reading on.
+    readFinals(a, ['thank you for listening to my story', 'today the bakery has twelve employees']);
+    expect(a.cursor).toBe(8);
+  });
+});
+
+describe('a refrain repeated in the script after a skipped sentence', () => {
+  const REFRAIN =
+    'Last year I lost my job and my savings. And that is why we never give up. I started a small bakery in my kitchen. ' +
+    'Every morning I baked bread for my neighbors. And that is why we never give up. Today the bakery has twelve employees.';
+  const sentences = REFRAIN.split(/(?<=\.)\s+/).map((s) => s.replace(/[.,:]/g, '').toLowerCase().split(' '));
+  // Words: refrain 9..16, "kitchen" 24, refrain again 33..40, "employees" 46.
+
+  it('never moves back to the first copy while the second is read word by word', () => {
+    const a = new ScriptAligner(REFRAIN);
+    for (const words of sentences.slice(0, 3)) {
+      speak(a, words);
+      a.resetUtterance();
+    }
+    expect(a.cursor).toBe(24);
+    // Sentence 4 is skipped; the refrain is read again.
+    const { results } = speak(a, sentences[4]!);
+    results.forEach((r) => expect(r.cursor).toBeGreaterThanOrEqual(24));
+    a.resetUtterance();
+    speak(a, sentences[5]!);
+    expect(a.cursor).toBe(46);
+  });
+
+  it('never moves back to the first copy in one long utterance', () => {
+    const a = new ScriptAligner(REFRAIN);
+    const { hyp } = speak(a, sentences.slice(0, 3).flat());
+    expect(a.cursor).toBe(24);
+    const { results, hyp: after } = speak(a, sentences[4]!, hyp);
+    results.forEach((r) => expect(r.cursor).toBeGreaterThanOrEqual(24));
+    speak(a, sentences[5]!, after);
+    expect(a.cursor).toBe(46);
+  });
+
+  it('never moves back to the first copy with final results', () => {
+    const a = new ScriptAligner(REFRAIN);
+    const cursors = [0, 1, 2, 4, 5].map((i) => {
+      a.update(sentences[i]!.join(' '));
+      a.resetUtterance();
+      return a.cursor;
+    });
+    expect(cursors.slice(0, 3)).toEqual([8, 16, 24]);
+    cursors.slice(3).forEach((c) => expect(c).toBeGreaterThanOrEqual(24));
+    expect(cursors[4]).toBe(46);
+  });
+
+  it('still follows a speaker who re-reads an earlier line that occurs once', () => {
+    const a = new ScriptAligner(REFRAIN);
+    const { hyp } = speak(a, sentences.slice(0, 4).flat());
+    expect(a.cursor).toBe(32);
+    // Back to "I started a small bakery in my kitchen" (17..24).
+    const { results } = speak(a, sentences[2]!, hyp);
+    expect(results.some((r) => r.kind === 'back')).toBe(true);
+    expect(a.cursor).toBe(24);
+  });
+});

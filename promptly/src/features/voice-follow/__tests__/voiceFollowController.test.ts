@@ -220,3 +220,30 @@ describe('VoiceFollowController with stage directions the speaker does not read'
     expect(c.snapshot().cursor).toBe(c.aligner.wordCount - 1);
   });
 });
+
+describe('VoiceFollowController with one final result per sentence', () => {
+  const STORY =
+    'Last year I lost my job and my savings. I had no plan and no idea what to do. I started a small bakery in my kitchen. ' +
+    'Every morning I baked bread for my neighbors. They told their friends about the bread. Today the bakery has twelve employees. ' +
+    'We ship cakes all over the country. Thank you for listening to my story.';
+
+  it('keeps following after a skipped sentence instead of holding for the rest of the take', () => {
+    const c = new VoiceFollowController(STORY, { silenceAfterMs: 10000, lostAfterMs: 5000 });
+    const statuses: string[] = [];
+    c.subscribe((s) => statuses.push(s.status));
+    c.markStarted(0);
+    const sentences = STORY.split(/(?<=\.)\s+/).map((s) => s.replace(/[.,]/g, '').toLowerCase());
+    const cursors: number[] = [];
+    let t = 0;
+    // Sentence 3 is skipped; one final result every 2.5 s.
+    for (const i of [0, 1, 3, 4, 5, 6, 7]) {
+      t += 2500;
+      c.handleResult({ transcript: sentences[i]!, isFinal: true }, t);
+      c.tick(t + 100);
+      cursors.push(c.snapshot().cursor);
+    }
+    expect(cursors).toEqual([8, 18, 18, 41, 47, 54, 61]);
+    expect(statuses).not.toContain('lost');
+    expect(c.snapshot().status).toBe('finished');
+  });
+});
