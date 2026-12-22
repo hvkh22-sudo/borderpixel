@@ -198,6 +198,18 @@ describe('Markdown and title edges', () => {
     expect(stripMarkdown('*word*x')).toBe('*word*x');
   });
 
+  it('strips every block-quote level before the heading and bullet markers inside it', () => {
+    expect(stripMarkdown('> # Heading\n> text')).toBe('Heading\ntext');
+    expect(stripMarkdown('>> nested')).toBe('nested');
+    expect(stripMarkdown('> > spaced nested')).toBe('spaced nested');
+    expect(stripMarkdown('> - item')).toBe(stripMarkdown('- item'));
+    expect(stripMarkdown('> * * *')).toBe(stripMarkdown('* * *'));
+    // Only line-leading quote markers go.
+    expect(stripMarkdown('-> arrow')).toBe('-> arrow');
+    expect(stripMarkdown('3 > 2')).toBe('3 > 2');
+    expect(stripMarkdown('> a > b')).toBe('a > b');
+  });
+
   it('tidies whitespace and line separators', () => {
     expect(normalizeScriptText('a\rb')).toBe('a\nb');
     expect(normalizeScriptText('a\u2028b\u2029c')).toBe('a\nb\nc');

@@ -261,8 +261,9 @@ export function stripMarkdown(text: string): string {
       // A line that already holds these private-use characters (an icon font) keeps its backslashes.
       const escapes = !/[\ue021-\ue07e]/.test(line);
       return (escapes ? protectEscapes(line) : line)
+        // Every quote level first, so a heading, rule or bullet inside a quote is stripped too.
+        .replace(/^\s{0,3}(?:>\s?)+/, '') // block quotes
         .replace(/^\s{0,3}#{1,6}\s+/, '') // headings
-        .replace(/^\s{0,3}>\s?/, '') // block quotes
         // Horizontal rules before bullets: "* * *" would otherwise lose its first "* " as a bullet.
         .replace(/^\s*(?:[-*_]\s*){3,}$/, '') // horizontal rules
         // Bullets only: "1." and "2)" are spoken, so numbered markers stay.
