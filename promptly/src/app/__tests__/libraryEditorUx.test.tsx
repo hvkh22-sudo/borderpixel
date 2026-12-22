@@ -94,6 +94,65 @@ describe('Library + button', () => {
   });
 });
 
+// The Favorites filter lists starred scripts only, so a + made there unstarred vanished from the view
+// it was made in (the same pattern Duplicate had). It is starred at creation, and an untouched one is
+// still discarded on Back (B100): a star it got at creation is not the user's own.
+describe('Library + in the Favorites filter', () => {
+  const React = require('react');
+  /** The Library with the editor pushed over it, as in the app (the list stays mounted under it). */
+  const LibraryUnderEditor = () => {
+    const [editorOpen, setEditorOpen] = React.useState(false);
+    return (
+      <>
+        <Library />
+        {editorOpen ? <Editor /> : null}
+        <TestButton testID="test-open-editor" onPress={() => setEditorOpen(true)} />
+        <TestButton testID="test-leave-editor" onPress={() => setEditorOpen(false)} />
+      </>
+    );
+  };
+  /** Shows a filter, presses +, opens the editor on the new script and leaves it with Back. */
+  const newScriptIn = async (chip: 'folder-chip-favorites' | 'folder-chip-all', type?: string) => {
+    await mockRepos.scripts.create({ title: 'Starred', body: 'Hello there', favorite: true });
+    await renderScreen(<LibraryUnderEditor />);
+    await fireEvent.press(await screen.findByTestId(chip));
+    await screen.findByText('Starred');
+    await fireEvent.press(screen.getByTestId('library-new-script'));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith(expect.stringMatching(/^\/scripts\//)));
+    const id = String(mockPush.mock.calls[0][0]).replace('/scripts/', '');
+    mockParams.id = id;
+    await fireEvent.press(screen.getByTestId('test-open-editor'));
+    await waitFor(() => expect(screen.getByTestId('editor-body').props.editable).toBe(true));
+    if (type !== undefined) await fireEvent.changeText(screen.getByTestId('editor-body'), type);
+    await fireEvent.press(screen.getByTestId('test-leave-editor'));
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+    expect(screen.queryByTestId('editor-body')).toBeNull();
+    return id;
+  };
+
+  it('+, text typed, Back: the script is starred and listed in Favorites', async () => {
+    const id = await newScriptIn('folder-chip-favorites', 'Fresh idea');
+    expect(await mockRepos.scripts.get(id)).toMatchObject({ body: 'Fresh idea', favorite: true });
+    // Its row (title and first line) is listed next to the other starred script.
+    await waitFor(() => expect(screen.getAllByTestId('library-script-item')).toHaveLength(2));
+    expect(screen.getAllByText('Fresh idea').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('folder-chip-favorites').props.accessibilityState).toMatchObject({ selected: true });
+  });
+
+  it('+, Back without typing: no script is left (soft-deleted, restorable)', async () => {
+    const id = await newScriptIn('folder-chip-favorites');
+    expect(await mockRepos.scripts.get(id)).toBeNull();
+    expect((await mockRepos.scripts.list()).map((s) => s.title)).toEqual(['Starred']);
+    await mockRepos.scripts.restore(id);
+    expect(await mockRepos.scripts.get(id)).toMatchObject({ body: '', favorite: true });
+  });
+
+  it('+ in All is not starred', async () => {
+    const id = await newScriptIn('folder-chip-all', 'Fresh idea');
+    expect(await mockRepos.scripts.get(id)).toMatchObject({ body: 'Fresh idea', favorite: false });
+  });
+});
+
 describe('Library empty state', () => {
   it('explains what to do and offers a button that opens the create screen', async () => {
     await renderScreen(<Library />);

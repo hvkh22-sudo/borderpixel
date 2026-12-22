@@ -36,9 +36,19 @@ interface SessionStore {
   dataWiped: boolean;
   markDataWiped(): void;
   clearDataWiped(): void;
+  /**
+   * Ids of blank scripts the Library + button starred because it was showing Favorites. The editor
+   * takes the id on its first load, so that star does not keep an untouched script from being
+   * discarded (B100) the way a star the user set does. Per launch: after a kill the star counts as
+   * the user's and the script is kept.
+   */
+  starredAtCreation: readonly string[];
+  markStarredAtCreation(id: string): void;
+  /** True once for an id marked by `markStarredAtCreation`, which it then forgets. */
+  takeStarredAtCreation(id: string): boolean;
 }
 
-export const useSession = create<SessionStore>((set) => ({
+export const useSession = create<SessionStore>((set, get) => ({
   recoveredTakeIds: [],
   setRecoveredTakes: (ids) => set({ recoveredTakeIds: [...ids] }),
   dismissRecovered: () => set({ recoveredTakeIds: [] }),
@@ -49,6 +59,13 @@ export const useSession = create<SessionStore>((set) => ({
   dataWiped: false,
   markDataWiped: () => set({ dataWiped: true }),
   clearDataWiped: () => set({ dataWiped: false }),
+  starredAtCreation: [],
+  markStarredAtCreation: (id) => set((st) => ({ starredAtCreation: [...st.starredAtCreation, id] })),
+  takeStarredAtCreation: (id) => {
+    if (!get().starredAtCreation.includes(id)) return false;
+    set((st) => ({ starredAtCreation: st.starredAtCreation.filter((x) => x !== id) }));
+    return true;
+  },
 }));
 
 /** True while Delete all is returning to Home: leave guards let their screens go without asking. */

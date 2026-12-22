@@ -357,9 +357,13 @@ export default function Library() {
               icon="add"
               label={t('library.newScript')}
               onPress={once(async () => {
-                // A new script starts in the folder being viewed.
+                // A new script starts in the folder being viewed, and starred in Favorites, so it stays
+                // in the view it was made in.
                 const folderId = activeFilter.kind === 'folder' ? activeFilter.id : null;
-                const s = await (await getRepositories()).scripts.create({ title: t('common.untitled'), body: '', folderId });
+                const favorite = activeFilter.kind === 'favorites';
+                const s = await (await getRepositories()).scripts.create({ title: t('common.untitled'), body: '', folderId, favorite });
+                // The editor still discards it if left untouched (B100): this star is not the user's own.
+                if (favorite) useSession.getState().markStarredAtCreation(s.id);
                 track({ name: 'script_created', source: 'library' });
                 // The first-run step completes when the editor saves text (an untouched one is discarded).
                 router.push(`/scripts/${s.id}`);

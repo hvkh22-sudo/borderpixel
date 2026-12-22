@@ -241,7 +241,8 @@ export default function Editor() {
           // A blank script keeps the untitled text of the language it was created in.
           autoTitle.current = isAutoTitle(s.title, s.body);
           // Only a script that was just made: never saved since it was created (title and body
-          // writes move updated_at), not starred, and with no takes. An older script the user
+          // writes move updated_at), not starred (a star the Library + button set in Favorites does
+          // not count: it is not the user's), and with no takes. An older script the user
           // emptied earlier is kept. A reopen alone does not count: a process kill skips the
           // discard on leaving, and this load's markOpened already ran then, so requiring a first
           // visit left an empty "Untitled" row behind forever. Filing into a folder does not move
@@ -251,11 +252,12 @@ export default function Editor() {
             ? await repos.recordings.countForScript(id).catch(() => 1)
             : 0;
           if (!alive) return;
+          const starredAtCreation = useSession.getState().takeStarredAtCreation(id);
           emptyAtLoad.current =
             s.body.trim() === "" &&
             storedVersions === 0 &&
             takesNow === 0 &&
-            !s.favorite &&
+            (!s.favorite || starredAtCreation) &&
             s.updatedAt === s.createdAt &&
             (s.lastOpenedAt === s.createdAt || s.folderId === null);
           folderAtLoad.current = s.folderId;
@@ -341,7 +343,7 @@ export default function Editor() {
    * B100: a script that was empty when opened and is still empty with an automatic title (Create ›
    * Blank or Library +, then Back) is soft-deleted instead of leaving an empty "Untitled" row. Never
    * a script with any text or a typed title, nor an existing script the user emptied (on this visit
-   * or an earlier one), nor one that is starred, has takes or Studio versions (checked again on each
+   * or an earlier one), nor one the user starred, has takes or Studio versions (checked again on each
    * return to this screen), was filed into a folder, or had Prepare, Studio or Takes opened from this
    * screen. Restorable
    * (`scripts.restore`), and restored if the user comes back to this screen. True when discarded.
