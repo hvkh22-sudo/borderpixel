@@ -794,7 +794,7 @@ export const fr: Strings = {
       run: 'Lancer l’autotest multimédia',
       step: { prepare: 'Préparation…', burnIn: 'Incrustation des sous-titres…', mux: 'Fusion de l’audio…', audio: 'Vérification de la synchronisation audio…' },
       summaryOk: 'Réussi : les {n} vérifications',
-      summaryFail: 'Échec : {n} vérifications sur {total}',
+      summaryFail: 'Échec : {n} vérification sur {total}||Échec : {n} vérifications sur {total}',
       passed: 'Autotest multimédia réussi.',
       failed: 'L’autotest multimédia a détecté un problème. Copiez le rapport et envoyez-le.',
       reportOnly: 'Pour information (non compté dans le résultat)',

@@ -241,6 +241,16 @@ describe("plural forms (singular||plural)", () => {
     }
   });
 
+  it("says one failed self-test check in the singular in French", () => {
+    setLanguage("fr");
+    const one = t("diagnostics.selfTest.summaryFail", { n: 1, total: 1 });
+    expect(one).toContain("1 vérification ");
+    expect(one).not.toContain("vérifications");
+    expect(one).toContain("1 vérification sur 1");
+    const two = t("diagnostics.selfTest.summaryFail", { n: 2, total: 5 });
+    expect(two).toContain("2 vérifications sur 5");
+  });
+
   it("never shows the separator, whatever the parameters", () => {
     const walk = (node: unknown, path: string[]): string[] =>
       typeof node === "string"
