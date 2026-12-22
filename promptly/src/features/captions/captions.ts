@@ -38,7 +38,8 @@ export interface Cue {
   /**
    * Per-word timing, present only when the recognizer reported real word
    * timing (never for estimated timing). One entry per space-separated token
-   * of `text`; editing the text drops it. Optional: older saved captions have none.
+   * of `text`; editing the text drops it (the editor restores it when the text is typed back, see
+   * restoreWordTiming). Optional: older saved captions have none.
    */
   words?: CueWord[];
 }
@@ -550,15 +551,59 @@ export function collapsedCursor(raw: string, offset: number): number {
   return collapseTypedWhitespace(raw.slice(0, offset)).length;
 }
 
-/** Editing a cue's text invalidates its word timings (no highlight for that cue). */
+/**
+ * Editing a cue's text invalidates its word timings (no highlight for that cue; see restoreWordTiming
+ * for typing the text back). Returns the same array when nothing changes (an unknown id, or a keystroke
+ * that collapses to the same text, such as a second space), so the editor records no Undo step for it.
+ */
 export function updateCueText(cues: Cue[], id: string, text: string): Cue[] {
-  return cues.map((c) => {
-    if (c.id !== id) return c;
-    const next = collapseTypedWhitespace(text);
-    if (next === c.text) return c;
-    const { words: _dropped, ...rest } = c;
-    return { ...rest, text: next };
-  });
+  const i = cues.findIndex((c) => c.id === id);
+  if (i < 0) return cues;
+  const c = cues[i]!;
+  const next = collapseTypedWhitespace(text);
+  if (next === c.text) return cues;
+  const { words: _dropped, ...rest } = c;
+  const out = [...cues];
+  out[i] = { ...rest, text: next };
+  return out;
+}
+
+/**
+ * Word timing a text edit dropped, kept by the editor so that typing the cue's text back restores it.
+ * `text` is the (trimmed) text the timing was measured for; `shiftMs` is the shift-all total when it
+ * was dropped, so a shift made since moves it as it moved the cues.
+ */
+export interface DroppedWordTiming {
+  text: string;
+  words: CueWord[];
+  shiftMs: number;
+}
+
+/** The word timing that an edit of cue `id` (from `before` to `after`) dropped, or null if it dropped none. */
+export function droppedWordTiming(before: Cue[], after: Cue[], id: string, shiftMs: number): DroppedWordTiming | null {
+  if (before === after) return null;
+  const was = before.find((c) => c.id === id);
+  const now = after.find((c) => c.id === id);
+  if (!was?.words || now?.words) return null;
+  // A cue being typed can hold a trailing space; the timing is for its words.
+  const text = was.text.trim();
+  return cueHasWordTiming({ ...was, text }) ? { text, words: was.words, shiftMs } : null;
+}
+
+/**
+ * Gives cue `id` back the word timing a text edit dropped once its text is again the text that timing
+ * was measured for (ignoring the leading or trailing spaces typing leaves, as saving trims them), moved
+ * by any shift-all made since. Returns the same array otherwise.
+ */
+export function restoreWordTiming(cues: Cue[], id: string, dropped: DroppedWordTiming | undefined, shiftMs: number): Cue[] {
+  if (!dropped) return cues;
+  const i = cues.findIndex((c) => c.id === id);
+  const c = cues[i];
+  if (!c || c.words || c.text.trim() !== dropped.text) return cues;
+  const d = shiftMs - dropped.shiftMs;
+  const out = [...cues];
+  out[i] = { ...c, words: d === 0 ? dropped.words : shiftWords(dropped.words, d) };
+  return out;
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));

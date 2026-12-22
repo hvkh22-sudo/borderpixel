@@ -1617,3 +1617,87 @@ describe('Captions editor: keyboard and safe area', () => {
     expect(ancestors(avoider)).toContain(safe);
   });
 });
+
+// Bug hunt: typing a word-timed caption back to its text left the editor dirty and saved it without
+// its word timing; a keystroke that changed nothing (a second space) added an empty Undo step and
+// cleared the 'Replaced N' status.
+describe('Captions editor: edits that change nothing', () => {
+  const timedCues = () => [
+    {
+      id: 'c1',
+      startMs: 0,
+      endMs: 1000,
+      text: 'hello there',
+      words: [
+        { text: 'hello', startMs: 0, endMs: 400 },
+        { text: 'there', startMs: 450, endMs: 900 },
+      ],
+    },
+    { id: 'c2', startMs: 1000, endMs: 2000, text: 'second one' },
+  ];
+  async function openSaved(cues: { id: string; startMs: number; endMs: number; text: string }[]) {
+    const r = await setupTake();
+    await mockRepos.recordings.saveCaptions(r.id, cues, 'clean', 'lower');
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    await screen.findByDisplayValue(cues[0]!.text);
+    return r;
+  }
+  const preventRemove = () => jest.mocked(require('expo-router/react-navigation').usePreventRemove).mock.calls.at(-1)?.[0];
+  const undo = () => screen.getByTestId('captions-undo');
+
+  it('is not dirty after typing a word-timed caption back to its text, and saves its word timing unchanged', async () => {
+    const r = await openSaved(timedCues());
+    expect(preventRemove()).toBe(false);
+    await fireEvent.changeText(screen.getByDisplayValue('hello there'), 'hello there!');
+    expect(preventRemove()).toBe(true);
+    await fireEvent.changeText(screen.getByDisplayValue('hello there!'), 'hello there');
+    expect(preventRemove()).toBe(false);
+    await fireEvent.press(screen.getByLabelText('Save captions'));
+    await waitFor(async () => expect((await mockRepos.recordings.get(r.id))?.cues).toEqual(timedCues()));
+  });
+
+  it('gives the word timing back moved by a shift made while the text was changed', async () => {
+    const r = await openSaved(timedCues());
+    await fireEvent.changeText(screen.getByDisplayValue('hello there'), 'hello there!');
+    await fireEvent.press(screen.getByLabelText('Shift all captions 0.1 seconds later'));
+    await fireEvent.changeText(screen.getByDisplayValue('hello there!'), 'hello there');
+    await fireEvent.press(screen.getByLabelText('Save captions'));
+    await waitFor(async () =>
+      expect((await mockRepos.recordings.get(r.id))?.cues?.[0]).toEqual({
+        id: 'c1',
+        startMs: 100,
+        endMs: 1100,
+        text: 'hello there',
+        words: [
+          { text: 'hello', startMs: 100, endMs: 500 },
+          { text: 'there', startMs: 550, endMs: 1000 },
+        ],
+      }),
+    );
+  });
+
+  it('adds no Undo step for a keystroke that collapses to the same text', async () => {
+    await openSaved(timedCues());
+    expect(undo().props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.changeText(screen.getByDisplayValue('hello there'), 'hello  there');
+    expect(undo().props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.changeText(screen.getByDisplayValue('hello there'), 'hello \nthere');
+    expect(undo().props.accessibilityState).toMatchObject({ disabled: true });
+    expect(preventRemove()).toBe(false);
+  });
+
+  it('keeps the replaced count through a keystroke that changes nothing', async () => {
+    await openSaved([
+      { id: 'c1', startMs: 0, endMs: 1000, text: 'Promptly is great' },
+      { id: 'c2', startMs: 1000, endMs: 2000, text: 'use promptly daily' },
+    ]);
+    await fireEvent.press(screen.getByLabelText('Find and replace'));
+    await fireEvent.changeText(screen.getByLabelText('Find'), 'promptly');
+    await fireEvent.changeText(screen.getByLabelText('Replace with'), 'Cue');
+    await fireEvent.press(screen.getByLabelText('Replace all'));
+    expect(screen.getByText('Replaced 2')).toBeTruthy();
+    await fireEvent.changeText(screen.getByDisplayValue('use Cue daily'), 'use Cue  daily');
+    expect(screen.getByText('Replaced 2')).toBeTruthy();
+  });
+});

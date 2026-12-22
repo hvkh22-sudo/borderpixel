@@ -45,12 +45,14 @@ import {
   undoCaptionEdit,
   type CaptionHistory,
   type CueEdge,
+  type DroppedWordTiming,
   cueHasWordTiming,
   correctWithScript,
   collapsedCursor,
   collapseTypedWhitespace,
   cueAt,
   deleteCue,
+  droppedWordTiming,
   estimateWordsFromTranscript,
   hasCaptionText,
   hasWordLevelTiming,
@@ -58,6 +60,7 @@ import {
   canMergeWithNext,
   mergeWithNext,
   normalizeCueTexts,
+  restoreWordTiming,
   segmentWords,
   segmentsToWords,
   shiftAll,
@@ -156,8 +159,13 @@ export default function CaptionsEditor() {
   // shiftBy, so Undo covers text, split, merge, delete, nudge, shift and replace alike.
   const [history, setHistory] = useState<CaptionHistory>(EMPTY_HISTORY);
   const cues = history.present.cues;
-  /** New captions (loaded or generated): nothing to undo, no shift yet. */
-  const startFrom = (c: Cue[]) => setHistory({ present: { cues: c, shiftMs: 0 }, past: [] });
+  /** Word timing each cue's text edits dropped (by cue id), restored when its text is typed back. */
+  const droppedWordsRef = useRef<Record<string, DroppedWordTiming>>({});
+  /** New captions (loaded or generated): nothing to undo, no shift yet, no dropped word timing. */
+  const startFrom = (c: Cue[]) => {
+    droppedWordsRef.current = {};
+    setHistory({ present: { cues: c, shiftMs: 0 }, past: [] });
+  };
   /** The cue whose start/end buttons are open. */
   const [timingFor, setTimingFor] = useState<string | null>(null);
   /** Last cursor position reported by each cue's field (split at the cursor). */
@@ -189,7 +197,14 @@ export default function CaptionsEditor() {
     } else {
       delete rawTextRef.current[id];
     }
-    editCues((c) => updateCueText(c, id, v), `text:${id}`);
+    editCues((c, shiftMs) => {
+      const edited = updateCueText(c, id, v);
+      const dropped = droppedWordTiming(c, edited, id, shiftMs);
+      if (dropped) droppedWordsRef.current[id] = dropped;
+      // Typed back to the text its word timing was measured for: the timing (and highlight) returns,
+      // so the captions are not dirty and are saved as they were.
+      return restoreWordTiming(edited, id, droppedWordsRef.current[id], shiftMs);
+    }, `text:${id}`);
   };
   const onCueSelection = (id: string, start: number) => {
     const raw = rawTextRef.current[id];
@@ -421,8 +436,8 @@ export default function CaptionsEditor() {
     ]);
   };
   /** `key`: a run of edits with the same key (typing in one caption, repeated taps) is one undo step. */
-  const editCues = (f: (c: Cue[]) => Cue[], key?: string) => {
-    setHistory((h) => applyCaptionEdit(h, { cues: f(h.present.cues), shiftMs: h.present.shiftMs }, key));
+  const editCues = (f: (c: Cue[], shiftMs: number) => Cue[], key?: string) => {
+    setHistory((h) => applyCaptionEdit(h, { cues: f(h.present.cues, h.present.shiftMs), shiftMs: h.present.shiftMs }, key));
   };
   /** VoiceOver ignores the readouts' live regions: the last timing tap is announced (effect below). */
   const [timingTap, setTimingTap] = useState<TimingTap | null>(null);

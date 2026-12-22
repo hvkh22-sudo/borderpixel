@@ -24,6 +24,8 @@ import {
   splitCue,
   toSrt,
   updateCueText,
+  droppedWordTiming,
+  restoreWordTiming,
   collapsedCursor,
   normalizeCueTexts,
   hasCaptionText,
@@ -812,5 +814,60 @@ describe('scripts written without spaces between words', () => {
   it('round-trips CJK cues through SRT unchanged', () => {
     const cues = segmentWords(timedList(['我们', '今天', '讲']));
     expect(toSrt(cues)).toContain('\n我们今天讲\n');
+  });
+});
+
+// Bug hunt: a keystroke that collapses to the same text (a second space, Return after a space) made a
+// new cue list, so the editor added an empty Undo step and the 'Replaced N' status reset.
+describe('updateCueText: no-op edits', () => {
+  const cues: Cue[] = [
+    { id: 'c1', startMs: 0, endMs: 1000, text: 'hello world' },
+    { id: 'c2', startMs: 1000, endMs: 2000, text: 'second one' },
+  ];
+
+  it('returns the same list when the collapsed text is the cue’s text', () => {
+    expect(updateCueText(cues, 'c1', 'hello  world')).toBe(cues);
+    expect(updateCueText(cues, 'c1', 'hello \nworld')).toBe(cues);
+    expect(updateCueText(cues, 'c1', 'hello world')).toBe(cues);
+  });
+
+  it('returns the same list for an id that is not there', () => {
+    expect(updateCueText(cues, 'gone', 'anything')).toBe(cues);
+  });
+});
+
+// Bug hunt: typing a word-timed cue back to its text kept it without word timing (dirty, and saved
+// without its highlight). The editor keeps what an edit dropped and gives it back.
+describe('word timing dropped by a text edit', () => {
+  const timed = (): Cue[] => segmentWords(words('one two three. four five six'));
+
+  it('is kept when an edit drops it, and given back when the text is typed back', () => {
+    const cues = timed();
+    const edited = updateCueText(cues, 'c1', 'one two three!');
+    const dropped = droppedWordTiming(cues, edited, 'c1', 0);
+    expect(dropped).toEqual({ text: 'one two three.', words: cues[0]!.words, shiftMs: 0 });
+    // Not the text it was measured for: nothing to give back.
+    expect(restoreWordTiming(edited, 'c1', dropped!, 0)).toBe(edited);
+    const back = restoreWordTiming(updateCueText(edited, 'c1', 'one two three.'), 'c1', dropped!, 0);
+    expect(back).toEqual(cues);
+    // A trailing space while typing is the same text (saving trims it).
+    expect(restoreWordTiming(updateCueText(edited, 'c1', 'one two three. '), 'c1', dropped!, 0)[0]!.words).toEqual(cues[0]!.words);
+  });
+
+  it('moves the given-back timing by a shift made since it was dropped', () => {
+    const cues = timed();
+    const edited = updateCueText(cues, 'c1', 'one two');
+    const dropped = droppedWordTiming(cues, edited, 'c1', 0)!;
+    const shifted = shiftAll(edited, 200);
+    const back = restoreWordTiming(updateCueText(shifted, 'c1', 'one two three.'), 'c1', dropped, 200);
+    expect(back).toEqual(shiftAll(cues, 200));
+  });
+
+  it('is nothing when the edit dropped no timing', () => {
+    const cues = timed();
+    expect(droppedWordTiming(cues, cues, 'c1', 0)).toBeNull();
+    const untimed: Cue[] = [{ id: 'c1', startMs: 0, endMs: 1000, text: 'hello' }];
+    expect(droppedWordTiming(untimed, updateCueText(untimed, 'c1', 'hello!'), 'c1', 0)).toBeNull();
+    expect(restoreWordTiming(cues, 'c1', undefined, 0)).toBe(cues);
   });
 });
