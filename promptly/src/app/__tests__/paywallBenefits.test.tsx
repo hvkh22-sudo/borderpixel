@@ -56,16 +56,17 @@ describe('Paywall benefits', () => {
 
   it('does not sell Voice Follow on a device that cannot run it', async () => {
     mockSupport.voiceFollow = false;
-    await open();
+    await renderScreen(<Paywall />);
     expect(screen.queryByText('Unlimited Voice Follow')).toBeNull();
   });
 
   // Bug hunt 2026-12-20: with no benefit left the paywall still sold Pro (guideline 3.1 risk).
   it('sells nothing where no Pro benefit works, and says why (Restore stays)', async () => {
     mockSupport.voiceFollow = false;
-    await open();
+    await renderScreen(<Paywall />);
     expect(screen.getByTestId('paywall-no-benefits')).toHaveTextContent(/nothing to buy here/);
-    expect(screen.getByTestId('paywall-subscribe')).toBeDisabled();
+    // F5: not a disabled purchase button, none at all.
+    expect(screen.queryByTestId('paywall-subscribe')).toBeNull();
     expect(screen.getByTestId('paywall-restore')).not.toBeDisabled();
   });
 

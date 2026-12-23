@@ -1463,6 +1463,17 @@ describe('Record: Voice Follow (iOS)', () => {
     });
   });
 
+  // F5: a saved or deep-linked Voice Follow mode must not sell where Voice Follow cannot run.
+  it('records with Timed, never the paywall, where Voice Follow cannot run and the trial is used up', async () => {
+    jest.spyOn(require('../../services/deviceSupport').support, 'voiceFollow').mockReturnValue({ ok: false, reason: 'os_too_old' });
+    useAccess.setState({ usage: { voiceFollowSessionsUsed: LIMITS.freeVoiceFollowSessions } });
+    await openRecord('voice');
+    await startTake();
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(events.filter((e) => e.name === 'voice_follow_gate_hit')).toEqual([]);
+    expect(mockSpeech.start).not.toHaveBeenCalled();
+  });
+
   it('opens the paywall when the free trial is used up', async () => {
     useAccess.setState({ usage: { voiceFollowSessionsUsed: LIMITS.freeVoiceFollowSessions } });
     await openRecord('voice');

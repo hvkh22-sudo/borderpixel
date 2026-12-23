@@ -59,7 +59,7 @@ import { track } from '../../services/analytics';
 import { recordingAudioFocus } from '../../services/audioFocus';
 import { config } from '../../services/config';
 import { getRepositories } from '../../services/db';
-import { deviceFacts } from '../../services/deviceSupport';
+import { deviceFacts, support } from '../../services/deviceSupport';
 import { logDiagnostic } from '../../services/diagnosticsLog';
 import { useDiagnosticsOverrides } from '../../services/diagnosticsOverrides';
 import { availableBytes } from '../../services/files';
@@ -87,6 +87,8 @@ export default function RecordScreen() {
   const remoteEnabled = useSettings((s) => s.remoteEnabled);
   const remoteRecordToggle = useSettings((s) => s.remoteRecordToggle);
   const usage = useAccess((s) => s.usage);
+  const access = useAccess((s) => s.access);
+  const accessLoaded = useAccess((s) => s.loaded);
   const navigation = useNavigation();
   const route = useRoute();
 
@@ -124,7 +126,12 @@ export default function RecordScreen() {
   // can differ from the window shape: the rotate hint and the safe-zone guide go by the screen.
   const deviceLandscape = useScreenOrientation() === 'landscape';
 
-  const mode: ScrollMode = modeParam ?? prompter.mode;
+  // F5: a saved or deep-linked Voice Follow mode where it cannot run, with no free take left, records
+  // with Timed (as Setup does) instead of opening the paywall there or starting Voice Follow anyway.
+  const chosenMode: ScrollMode = modeParam ?? prompter.mode;
+  const voiceUnsellable =
+    chosenMode === 'voice' && accessLoaded && !checkFeature('voiceFollow', access, usage).allowed && !support.voiceFollow().ok;
+  const mode: ScrollMode = voiceUnsellable ? 'timed' : chosenMode;
   const voice = mode === 'voice';
   // Android (and iOS with the 'separate' strategy): the recognizer owns the microphone; the camera
   // records video only and audio is muxed afterwards (DECISIONS D4, docs/architecture/technical-feasibility.md).

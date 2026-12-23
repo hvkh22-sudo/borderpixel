@@ -154,6 +154,15 @@ describe('Subscription screen', () => {
     expect(screen.getByTestId('subscription-upgrade')).toBeTruthy();
   });
 
+  it('keeps Manage and Restore for a subscriber where Voice Follow cannot run, with no Upgrade (F5)', async () => {
+    mockVoiceFollowOk = false;
+    useAccess.setState({ access: { ...FREE_ACCESS, isPro: true, source: 'subscription' } });
+    await renderScreen(<Subscription />);
+    expect(screen.getByTestId('subscription-manage')).toBeTruthy();
+    expect(screen.getByTestId('subscription-restore')).toBeTruthy();
+    expect(screen.queryByTestId('subscription-upgrade')).toBeNull();
+  });
+
   it('shows Upgrade and the free-take count once the recognizer comes back, without reopening', async () => {
     // iOS reports the recognizer unavailable for a while after a language change (CI: Hebrew 06 on 070d8a6).
     jest.useFakeTimers();

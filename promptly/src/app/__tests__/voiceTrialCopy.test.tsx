@@ -117,6 +117,22 @@ describe('Voice Follow trial copy', () => {
   });
 });
 
+/* F5: nothing on the setup screen leads to the paywall where Voice Follow cannot run. */
+describe('Setup where Voice Follow cannot run', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('offers no Voice Follow choice, trial tip or used-up note, even with the free takes used', async () => {
+    jest.spyOn(require('../../services/deviceSupport').support, 'voiceFollow').mockReturnValue({ ok: false, reason: 'os_too_old' });
+    useFirstRun.getState().hydrate(INITIAL_FIRST_RUN);
+    useAccess.setState({ usage: { voiceFollowSessionsUsed: LIMITS.freeVoiceFollowSessions } });
+    await openPrepare();
+    expect(screen.queryByTestId('mode-voice')).toBeNull();
+    expect(screen.queryByTestId('prepare-voice-trial-used')).toBeNull();
+    expect(screen.queryByText(/Try Voice Follow free/)).toBeNull();
+    expect(require('expo-router').router.push).not.toHaveBeenCalled();
+  });
+});
+
 /* B97: choosing Voice Follow with the free takes used up is reported once, with the screen. */
 describe('Voice Follow gate event', () => {
   it('reports voice_follow_gate_hit from the setup screen and opens the paywall', async () => {

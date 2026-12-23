@@ -55,6 +55,14 @@ export default function Paywall() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   useAnnounce(message);
+  // AI allowances are only advertised in builds where the AI service works (no promise we can't keep).
+  const aiOn = aiAvailable();
+  const voiceFollowOk = support.voiceFollow().ok;
+  // F5: nothing Pro unlocks works on this device (no Voice Follow, AI off), so nothing is sold here: no
+  // plans, no purchase button, no paywall events. This route can still be opened by a deep link.
+  // Restore stays, for a purchase made elsewhere.
+  const sells = voiceFollowOk || aiOn;
+  const viewedRef = useRef(false);
   // B97: a close without a purchase or a restore that found Pro is reported once, on unmount.
   const trackedTrigger: PaywallTrigger = isKnownTrigger(trigger) ? trigger : 'general';
   const triggerRef = useRef(trackedTrigger);
@@ -79,7 +87,7 @@ export default function Paywall() {
     // it dismissed it. A baseline still unknown (null) is taken as the user's existing state, as the
     // late-Pro effect below does once access loads.
     const proArrived = useAccess.getState().access.isPro && proBaselineRef.current === false;
-    if (gotProRef.current || dismissedRef.current || proArrived) return;
+    if (!viewedRef.current || gotProRef.current || dismissedRef.current || proArrived) return;
     dismissedRef.current = true;
     track({ name: 'paywall_dismissed', trigger: triggerRef.current });
   };
@@ -113,12 +121,14 @@ export default function Paywall() {
   };
   useEffect(() => {
     triggerRef.current = trackedTrigger;
+    if (!sells) return;
+    viewedRef.current = true;
     track({ name: 'paywall_viewed', trigger: trackedTrigger });
     void fetchOffering();
-  }, [trackedTrigger]);
+  }, [trackedTrigger, sells]);
 
   const options: { key: PlanKey; pkg: PurchasesPackage | null; label: string; price: string; detail?: string; badge?: string }[] = [];
-  if (packages && plan.showSubscriptions) {
+  if (sells && packages && plan.showSubscriptions) {
     if (packages.annual) {
       // Both figures come from the store's own prices, never from numbers in the app.
       const save = annualSavingsPercent(packages.monthly?.product.price, packages.annual.product.price);
@@ -136,12 +146,12 @@ export default function Paywall() {
     }
     if (packages.monthly) options.push({ key: 'monthly', pkg: packages.monthly, label: t('paywall.monthly'), price: t('paywall.perMonth', { price: packages.monthly.product.priceString }) });
   }
-  if (packages?.lifetime && plan.showLifetime)
+  if (sells && packages?.lifetime && plan.showLifetime)
     options.push({ key: 'lifetime', pkg: packages.lifetime, label: t('paywall.lifetime'), price: t('paywall.once', { price: packages.lifetime.product.priceString }) });
   // Packages loaded but none of them is a plan this user can buy (a subscriber whose offering has no
   // Lifetime package): say purchases are unavailable and offer Retry, as for an empty offering.
   const nothingToOffer = !!packages && options.length === 0 && (plan.showSubscriptions || plan.showLifetime);
-  const unavailable = loadFailed || nothingToOffer;
+  const unavailable = sells && (loadFailed || nothingToOffer);
   // The text below is a live region for TalkBack; VoiceOver hears it through this. null while Retry
   // reloads (the text unmounts), so a repeat failure is announced again.
   useAnnounce(unavailable ? t('paywall.unavailable') : null);
@@ -260,32 +270,30 @@ export default function Paywall() {
   };
 
   const triggerKey = isKnownTrigger(trigger) ? (`paywall.trigger.${trigger}` as TKey) : null;
-  // AI allowances are only advertised in builds where the AI service works (no promise we can't keep).
-  const aiOn = aiAvailable();
   // Only benefits that work here: Voice Follow needs a capable device. Caption styles, word
   // highlighting and every display or recording option are free (F7), so none is advertised.
   const benefits: string[] = [
-    ...(support.voiceFollow().ok ? [t('paywall.benefit1')] : []),
+    ...(voiceFollowOk ? [t('paywall.benefit1')] : []),
     ...(aiOn ? [selected === 'lifetime' ? t('paywall.benefitLifetimeAi', { n: LIMITS.lifetimeAiCreditGrant }) : t('paywall.benefit3')] : []),
   ];
-
-  // Nothing Pro unlocks works on this device (no Voice Follow, AI off): say so and sell nothing.
-  // Restore stays, for a purchase made elsewhere.
-  const noBenefitHere = benefits.length === 0;
 
   // Guideline 3.1.2: the purchase button, the selected plan's terms and the legal links stay together,
   // pinned below the plans or (B86, large text and landscape) at the end of the scroll view.
   const purchaseArea = (
     <View style={inlinePurchase ? styles.purchaseInline : [styles.footer, { borderTopColor: colors.border }]}>
-      <Button
-        testID="paywall-subscribe"
-        // Says what the tap does (App Review and Play police vague purchase buttons).
-        label={!chosen ? t('paywall.subscribe') : chosen.key === 'lifetime' ? t('paywall.buyLifetime') : t('paywall.subscribeNow')}
-        size="lg" onPress={buy} loading={busy} disabled={options.length === 0 || noBenefitHere} />
+      {sells ? (
+        <Button
+          testID="paywall-subscribe"
+          // Says what the tap does (App Review and Play police vague purchase buttons).
+          label={!chosen ? t('paywall.subscribe') : chosen.key === 'lifetime' ? t('paywall.buyLifetime') : t('paywall.subscribeNow')}
+          size="lg" onPress={buy} loading={busy} disabled={options.length === 0} />
+      ) : null}
       <Button testID="paywall-restore" label={t('paywall.restore')} variant="ghost" onPress={doRestore} disabled={busy} />
-      <Text testID="paywall-legal" variant="caption" muted center>
-        {legal}
-      </Text>
+      {sells ? (
+        <Text testID="paywall-legal" variant="caption" muted center>
+          {legal}
+        </Text>
+      ) : null}
       <View testID="paywall-links" style={styles.links}>
         {config.termsUrl ? <Button testID="paywall-terms" label={t('paywall.terms')} variant="ghost" onPress={() => Linking.openURL(config.termsUrl)} /> : null}
         {config.privacyUrl ? <Button testID="paywall-privacy" label={t('paywall.privacy')} variant="ghost" onPress={() => Linking.openURL(config.privacyUrl)} /> : null}
@@ -303,7 +311,7 @@ export default function Paywall() {
         <Text testID="paywall-title" variant="display" accessibilityRole="header">
           {t('paywall.title')}
         </Text>
-        <Text muted>{triggerKey ? t(triggerKey) : t('paywall.subtitle')}</Text>
+        {sells ? <Text muted>{triggerKey ? t(triggerKey) : t('paywall.subtitle')}</Text> : null}
         <View style={styles.benefits}>
           {benefits.map((b) => (
             <View key={b} style={styles.benefit}>
@@ -315,19 +323,19 @@ export default function Paywall() {
           ))}
         </View>
 
-        {noBenefitHere ? (
+        {!sells ? (
           <Text testID="paywall-no-benefits" variant="callout" color={colors.warning}>
             {t('paywall.noBenefitsHere')}
           </Text>
         ) : null}
 
-        {showNotice ? (
+        {sells && showNotice ? (
           <Text variant="callout" color={colors.warning}>
             {t(plan.noticeKey as TKey)}
           </Text>
         ) : null}
 
-        {!packages && !loadFailed ? <ActivityIndicator color={colors.primary} accessibilityLabel={t('common.loading')} /> : null}
+        {sells && !packages && !loadFailed ? <ActivityIndicator color={colors.primary} accessibilityLabel={t('common.loading')} /> : null}
         {unavailable ? (
           <>
             <Text testID="paywall-unavailable" muted center accessibilityLiveRegion="polite">
@@ -373,7 +381,7 @@ export default function Paywall() {
             );
           })}
         </View>
-        {selected === 'lifetime' ? (
+        {sells && selected === 'lifetime' ? (
           <Text variant="caption" muted>
             {aiOn ? t('paywall.lifetimeNote', { n: LIMITS.lifetimeAiCreditGrant }) : t('paywall.lifetimeNoteNoAi')}
           </Text>
