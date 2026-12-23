@@ -1213,9 +1213,9 @@ describe('Record: Voice Follow (iOS)', () => {
     await waitFor(() => expect(mockSpeech.start).toHaveBeenCalledTimes(1));
     expect(mockSpeech.start.mock.calls[0]![0]).toMatchObject({ lang: 'en-US', recordingOptions: undefined });
     expect(await screen.findByText('Listening')).toBeTruthy();
-    // Non-Pro: the take used one of the free Voice Follow sessions.
-    await waitFor(() => expect(useAccess.getState().usage.voiceFollowSessionsUsed).toBe(1));
-    expect(await mockRepos.kv.get(USAGE_VF_KEY, 0)).toBe(1);
+    // F6: nothing is used yet; the free take is used when the take is saved.
+    await advance(300);
+    expect(await mockRepos.kv.get(USAGE_VF_KEY, 0)).toBe(0);
 
     await act(async () => mockSpeech.emit('result', { isFinal: false, results: [{ transcript: 'hello and welcome to the channel today' }] }));
     expect(await screen.findByText('Following')).toBeTruthy();
@@ -1393,71 +1393,76 @@ describe('Record: Voice Follow (iOS)', () => {
     expect(await mockRepos.kv.get(USAGE_VF_KEY, 0)).toBe(0);
   });
 
-  describe('free take given back when the recognizer fails before hearing anything', () => {
+  describe('the free take is used when the take is saved (F6)', () => {
     const usedNow = () => mockRepos.kv.get(USAGE_VF_KEY, 0);
-
-    it('a language without a recognizer right after the start: the counter returns to its value before the take', async () => {
-      useAccess.setState({ usage: { voiceFollowSessionsUsed: 2 } });
-      await mockRepos.kv.set(USAGE_VF_KEY, 2);
-      await openRecord('voice');
-      await startTake();
-      await waitFor(() => expect(useAccess.getState().usage.voiceFollowSessionsUsed).toBe(3));
-      expect(await usedNow()).toBe(3);
-
-      await act(async () => mockSpeech.emit('error', { error: 'language-not-supported', message: 'no model' }));
-      await waitFor(() => expect(useAccess.getState().usage.voiceFollowSessionsUsed).toBe(2));
-      expect(await usedNow()).toBe(2);
-      // The take goes on; stopping it does not give back (or count) anything more.
-      expect(screen.getByTestId('record-timer')).toBeTruthy();
+    async function stopAndSave() {
       await press('record-button');
       await advance(500);
       await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
-      expect(await usedNow()).toBe(2);
-    });
-
-    it('a failure after the recognizer heard words keeps the take counted', async () => {
-      await openRecord('voice');
-      await startTake();
-      await waitFor(() => expect(useAccess.getState().usage.voiceFollowSessionsUsed).toBe(1));
-      await act(async () => mockSpeech.emit('result', { isFinal: false, results: [{ transcript: 'hello and welcome' }] }));
-      await act(async () => mockSpeech.emit('error', { error: 'network', message: 'offline' }));
-      expect(await screen.findByText('Voice Follow stopped for this take. Scroll by hand to keep going.')).toBeTruthy();
-      await advance(300);
-      expect(await usedNow()).toBe(1);
-      expect(useAccess.getState().usage.voiceFollowSessionsUsed).toBe(1);
-    });
-
-    it('silence and our own stop keep the take counted', async () => {
-      await openRecord('voice');
-      await startTake();
-      await waitFor(() => expect(useAccess.getState().usage.voiceFollowSessionsUsed).toBe(1));
-      await act(async () => mockSpeech.emit('error', { error: 'no-speech', message: '' }));
-      await press('record-button');
-      await act(async () => mockSpeech.emit('error', { error: 'aborted', message: '' }));
-      await advance(500);
-      await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
-      expect(await usedNow()).toBe(1);
-    });
-
-    it('never takes the counter below zero', async () => {
-      await openRecord('voice');
-      await startTake();
-      await waitFor(() => expect(useAccess.getState().usage.voiceFollowSessionsUsed).toBe(1));
-      await mockRepos.kv.set(USAGE_VF_KEY, 0); // e.g. reset by Delete all during the take
-      await act(async () => mockSpeech.emit('error', { error: 'service-not-allowed', message: '' }));
-      await waitFor(() => expect(useAccess.getState().usage.voiceFollowSessionsUsed).toBe(0));
-      expect(await usedNow()).toBe(0);
-    });
-
-    it('Pro takes are never counted nor given back', async () => {
-      useAccess.setState({ access: { ...FREE_ACCESS, isPro: true, source: 'subscription' }, usage: { voiceFollowSessionsUsed: 2 } });
-      await mockRepos.kv.set(USAGE_VF_KEY, 2);
+    }
+    async function startFollowing() {
       await openRecord('voice');
       await startTake();
       await waitFor(() => expect(mockSpeech.start).toHaveBeenCalled());
       await advance(300);
-      await act(async () => mockSpeech.emit('error', { error: 'language-not-supported', message: '' }));
+    }
+
+    it('counts one take on save, on top of those used, and updates the remaining count', async () => {
+      useAccess.setState({ usage: { voiceFollowSessionsUsed: 2 } });
+      await mockRepos.kv.set(USAGE_VF_KEY, 2);
+      await startFollowing();
+      expect(await usedNow()).toBe(2);
+      await stopAndSave();
+      expect(await usedNow()).toBe(3);
+      expect(useAccess.getState().usage.voiceFollowSessionsUsed).toBe(3);
+    });
+
+    it('counts nothing when the take ends with nothing saved', async () => {
+      await startFollowing();
+      mockFs.clear();
+      await act(async () => recorder().fail());
+      await advance(500);
+      expect(await usedNow()).toBe(0);
+      expect(await mockRepos.kv.keys('usage.voiceFollowPending.')).toEqual([]);
+    });
+
+    it('a failed save counts nothing; recovery at the next launch counts it once', async () => {
+      jest.spyOn(mockRepos.recordings, 'add').mockRejectedValueOnce(new Error('SQLITE_FULL'));
+      await startFollowing();
+      await press('record-button');
+      await advance(500);
+      expect(await usedNow()).toBe(0);
+      expect(await mockRepos.kv.keys('usage.voiceFollowPending.')).toHaveLength(1);
+      const fileName = recorder().filePath.split('/').pop()!;
+      await mockRepos.recordings.add({ scriptId: null, fileName, durationMs: 1000, width: 1080, height: 1920, status: 'recovered' });
+      const { countSavedVoiceFollowTakes } = require('../../features/monetization/voiceFollowUsage');
+      expect(await countSavedVoiceFollowTakes(mockRepos)).toBe(1);
+      expect(await countSavedVoiceFollowTakes(mockRepos)).toBeNull();
+      expect(await usedNow()).toBe(1);
+    });
+
+    it('a recognizer that failed before hearing anything does not count the saved take', async () => {
+      await startFollowing();
+      await act(async () => mockSpeech.emit('error', { error: 'language-not-supported', message: 'no model' }));
       await advance(300);
+      await stopAndSave();
+      expect(await usedNow()).toBe(0);
+      expect(await mockRepos.kv.keys('usage.voiceFollowPending.')).toEqual([]);
+    });
+
+    it('a failure after the recognizer heard words still counts the saved take', async () => {
+      await startFollowing();
+      await act(async () => mockSpeech.emit('result', { isFinal: false, results: [{ transcript: 'hello and welcome' }] }));
+      await act(async () => mockSpeech.emit('error', { error: 'network', message: 'offline' }));
+      await stopAndSave();
+      expect(await usedNow()).toBe(1);
+    });
+
+    it('Pro takes are never counted', async () => {
+      useAccess.setState({ access: { ...FREE_ACCESS, isPro: true, source: 'subscription' }, usage: { voiceFollowSessionsUsed: 2 } });
+      await mockRepos.kv.set(USAGE_VF_KEY, 2);
+      await startFollowing();
+      await stopAndSave();
       expect(await usedNow()).toBe(2);
       expect(useAccess.getState().usage.voiceFollowSessionsUsed).toBe(2);
     });
@@ -2451,6 +2456,11 @@ describe('Record: funnel events', () => {
     await mockRepos.kv.set(USAGE_VF_KEY, 3);
     await openRecord('voice');
     await startTake();
+    await waitFor(() => expect(mockSpeech.start).toHaveBeenCalled());
+    await advance(300);
+    expect(named('voice_follow_trial_used')).toEqual([]);
+    await press('record-button');
+    await advance(500);
     await waitFor(() => expect(named('voice_follow_trial_used')).toHaveLength(1));
     expect(named('voice_follow_trial_used')).toEqual([{ name: 'voice_follow_trial_used', remaining: LIMITS.freeVoiceFollowSessions - 4 }]);
   });

@@ -14,6 +14,7 @@ import { AppState, Platform } from 'react-native';
 
 import { notify } from '../components/notify';
 import { deriveAccess, FREE_ACCESS } from '../features/monetization/entitlements';
+import { countSavedVoiceFollowTakes, USAGE_VF_KEY } from '../features/monetization/voiceFollowUsage';
 import { loadFirstRun } from '../features/onboarding/firstRun';
 import { canonicalSpeechLocale, deviceSpeechLocale } from '../features/settings/speechLocales';
 import { isAnyRecordingActive, isRecordingActive, recoverOrphanRecordings } from '../features/recording/orphanRecovery';
@@ -33,10 +34,10 @@ import { useSession } from '../state/session';
 import { persistableSettings, useSettings, type SettingsState } from '../state/settings';
 import { alignSpeechLocale } from '../state/speechLocaleSync';
 import { SPEAKING_RATE_KEY, useSpeakingRate } from '../state/speakingRate';
-import { toUsageCount, USAGE_KEY_PREFIX } from '../storage/repositories';
+import { toUsageCount } from '../storage/repositories';
 
 const SETTINGS_KEY = 'settings.v1';
-export const USAGE_VF_KEY = `${USAGE_KEY_PREFIX}voiceFollowSessions`;
+export { USAGE_VF_KEY };
 // Retrying a failed settings save: 5 s, then doubling up to once a minute.
 const SETTINGS_RETRY_FIRST_MS = 5_000;
 const SETTINGS_RETRY_MAX_MS = 60_000;
@@ -225,6 +226,13 @@ export function useBootstrap(): { ready: boolean; recovered: number } {
         } catch (e) {
           if (__DEV__) console.warn('orphan recovery failed', e);
           logDiagnostic('storage', 'orphan_recovery_failed', e);
+        }
+        // F6: a Voice Follow take saved by that recovery, or just before the app closed, is used now.
+        try {
+          const used = await countSavedVoiceFollowTakes(r);
+          if (used !== null) useAccess.getState().setUsage({ voiceFollowSessionsUsed: used });
+        } catch (e) {
+          logDiagnostic('storage', 'voice_follow_usage_failed', e);
         }
         // Deleted scripts are kept 30 days (undo, restore from a backup), then removed for good.
         void r.scripts

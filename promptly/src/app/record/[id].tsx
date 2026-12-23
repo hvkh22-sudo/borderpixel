@@ -25,7 +25,7 @@ import { decorative } from '../../components/a11y';
 import { Button } from '../../components/Button';
 import { IconButton } from '../../components/IconButton';
 import { Text } from '../../components/Text';
-import { checkFeature, LIMITS } from '../../features/monetization/entitlements';
+import { checkFeature } from '../../features/monetization/entitlements';
 import { FirstTakeTip } from '../../features/onboarding/FirstTakeTip';
 import { LANDSCAPE_CONTROLS_WIDTH, RECORD_BUTTON_SIZE, recordControlsLayout, STACK_GAP, WPM_CAPTION_MAX_SCALE } from '../../features/recording/controlsLayout';
 import { SafeZoneGuide } from '../../features/recording/SafeZoneGuide';
@@ -51,7 +51,7 @@ import { DEFAULT_ALIGNER_CONFIG } from '../../features/voice-follow/aligner';
 import { buildWordIndex, countWordsFrom, cumulativeTokenWords, wordsThroughToken } from '../../features/voice-follow/text';
 import { useVoiceFollow } from '../../features/voice-follow/useVoiceFollow';
 import { useAnnounce } from '../../hooks/useAnnounce';
-import { USAGE_VF_KEY } from '../../hooks/useBootstrap';
+import { countVoiceFollowTake, markVoiceFollowTake, unmarkVoiceFollowTake } from '../../features/monetization/voiceFollowUsage';
 import { useSingleFlight } from '../../hooks/useSingleFlight';
 import { useScreenOrientation } from '../../hooks/useScreenOrientation';
 import { formatClock, t } from '../../localization/i18n';
@@ -207,21 +207,18 @@ export default function RecordScreen() {
       track({ name: 'recording_started', mode });
       if (mode === 'timed') setPlaying(true);
     },
-    onVoiceFollowStarted: async () => {
+    onVoiceFollowStarted: async (key) => {
       // Read at the moment of use: purchases may have loaded since this screen rendered.
       if (useAccess.getState().access.isPro) return;
-      const repos = await getRepositories();
-      const used = await repos.kv.increment(USAGE_VF_KEY);
-      useAccess.getState().setUsage({ voiceFollowSessionsUsed: used });
-      track({ name: 'voice_follow_trial_used', remaining: Math.max(0, LIMITS.freeVoiceFollowSessions - used) });
+      await markVoiceFollowTake((await getRepositories()).kv, key);
       return true;
     },
-    onVoiceFollowRefund: async () => {
-      // The recognizer failed before hearing anything (e.g. no model for the speech language): that
-      // start did not work, so its free take is given back. increment() never goes below 0.
-      const repos = await getRepositories();
-      const used = await repos.kv.increment(USAGE_VF_KEY, -1);
-      useAccess.getState().setUsage({ voiceFollowSessionsUsed: used });
+    // The recognizer failed before hearing anything (e.g. no model for the speech language), or
+    // nothing was saved: no free take is used.
+    onVoiceFollowRefund: async (key) => unmarkVoiceFollowTake((await getRepositories()).kv, key),
+    onVoiceFollowTakeSaved: async (key) => {
+      const used = await countVoiceFollowTake((await getRepositories()).kv, key);
+      if (used !== null) useAccess.getState().setUsage({ voiceFollowSessionsUsed: used });
     },
     onVoiceFollowFailed: ({ audioStopped: lost }) => {
       // Shared audio: the camera keeps its own sound and the Voice Follow status already says it stopped.

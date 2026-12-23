@@ -686,7 +686,55 @@ describe('RecordingSession: Voice Follow fails mid-take', () => {
   });
 });
 
-// A free Voice Follow take is counted when Voice Follow starts. A recognizer that fails right after
+// F6: a free Voice Follow take is used when the take is saved, not when Voice Follow starts.
+describe('RecordingSession: free Voice Follow take used on save (F6)', () => {
+  const opts = (): TakeOptions => ({ scriptId: 's1', voiceFollow: fakeVoiceFollow({}), separateAudio: false });
+  function counted(h: ReturnType<typeof setup>) {
+    const onVoiceFollowRefund = jest.fn();
+    const onVoiceFollowTakeSaved = jest.fn();
+    h.session.configure({ ...h.deps, onVoiceFollowStarted: jest.fn(async () => true), onVoiceFollowRefund, onVoiceFollowTakeSaved, log: jest.fn() });
+    return { onVoiceFollowRefund, onVoiceFollowTakeSaved };
+  }
+
+  it('reports the saved take once, by its file, and not before it is saved', async () => {
+    const h = setup();
+    const { onVoiceFollowRefund, onVoiceFollowTakeSaved } = counted(h);
+    const rec = await startRecording(h, opts());
+    await flush();
+    expect(onVoiceFollowTakeSaved).not.toHaveBeenCalled();
+    await h.session.stop();
+    rec.finish();
+    rec.finish();
+    await flush();
+    expect(onVoiceFollowTakeSaved.mock.calls).toEqual([['take_1']]);
+    expect(onVoiceFollowRefund).not.toHaveBeenCalled();
+  });
+
+  it('drops the mark of a take that ends with nothing saved', async () => {
+    const h = setup();
+    const { onVoiceFollowRefund, onVoiceFollowTakeSaved } = counted(h);
+    const rec = await startRecording(h, opts());
+    await flush();
+    rec.onError?.(new Error('encoder died'));
+    await flush();
+    expect(onVoiceFollowTakeSaved).not.toHaveBeenCalled();
+    expect(onVoiceFollowRefund.mock.calls).toEqual([['take_1']]);
+  });
+
+  it('keeps the mark, uncounted, when saving fails (recovery counts it later)', async () => {
+    const h = setup({ finalize: () => Promise.reject(new Error('SQLITE_FULL')) });
+    const { onVoiceFollowRefund, onVoiceFollowTakeSaved } = counted(h);
+    const rec = await startRecording(h, opts());
+    await flush();
+    await h.session.stop();
+    rec.finish();
+    await flush();
+    expect(onVoiceFollowTakeSaved).not.toHaveBeenCalled();
+    expect(onVoiceFollowRefund).not.toHaveBeenCalled();
+  });
+});
+
+// A free Voice Follow take is marked when Voice Follow starts. A recognizer that fails right after
 // starting (e.g. Android 'language-not-supported', reported later as an error event) never worked in
 // that take, so the count is given back, once.
 describe('RecordingSession: free take given back when Voice Follow fails before hearing anything', () => {

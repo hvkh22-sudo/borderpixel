@@ -25,12 +25,15 @@
  *   finished properly): a non-empty file is saved as a normal take.
  * - After dispose() (screen unmounted) an in-flight take is still stopped and
  *   finalized, but no UI callback fires.
- * - A free Voice Follow take is counted when Voice Follow starts. If the
- *   recognizer then fails before hearing anything in that take (a failed start
- *   reported late, e.g. Android 'language-not-supported'), the count is given
- *   back at most once per take. Failures after Stop or dispose() are ignored.
+ * - A free Voice Follow take is used when the take is saved. Voice Follow
+ *   starting only marks the take; the mark is dropped (at most once) when the
+ *   recognizer fails before hearing anything (a failed start reported late, e.g.
+ *   Android 'language-not-supported') or the take ends with nothing to save. A
+ *   failed save keeps it for orphan recovery. Failures after Stop or dispose()
+ *   are ignored.
  */
 import type { FinalizeInput, FinalizeResult } from './finalizeTake';
+import { takeKey } from '../monetization/voiceFollowUsage';
 import { markRecordingActive } from './orphanRecovery';
 import {
   INITIAL_RECORDING_STATE,
@@ -99,13 +102,15 @@ export interface RecordingSessionDeps {
   interruptionFinishesFile?: boolean;
   /** UI hooks; not called after dispose(). */
   onRecordingStarted?(at: number): void;
-  /** Returns true when this start counted a free Voice Follow take (so a failed start can give it back). */
-  onVoiceFollowStarted?(): void | boolean | Promise<void | boolean>;
+  /** Returns true when this start marked the take (`takeKey`) as a free Voice Follow take. */
+  onVoiceFollowStarted?(takeKey: string): void | boolean | Promise<void | boolean>;
   /**
-   * A take counted by onVoiceFollowStarted turned out to be a failed start: the recognizer failed before
-   * hearing anything. Give the free take back. Called at most once per take, also after dispose().
+   * A take marked by onVoiceFollowStarted will not use a free take: the recognizer failed before
+   * hearing anything, or nothing was saved.
    */
-  onVoiceFollowRefund?(): void | Promise<void>;
+  onVoiceFollowRefund?(takeKey: string): void | Promise<void>;
+  /** A marked take was saved: this is when the free take is used. */
+  onVoiceFollowTakeSaved?(takeKey: string): void | Promise<void>;
   /**
    * Voice Follow failed (or did not start) during a take. `audioStopped`: separate audio, so the take
    * records no sound from here on. The take keeps recording; whether to stop is the user's choice.
@@ -159,8 +164,8 @@ interface Take {
   notice: TakeNotice | null;
   /** Voice Follow failed during the take (reported once). */
   voiceFollowFailed: boolean;
-  /** Free-take bookkeeping of this take's Voice Follow start. */
-  voiceFollowUsage: { counted: boolean; failedBeforeSpeech: boolean; refunded: boolean };
+  /** Free-take bookkeeping of this take's Voice Follow start; `marking` settles once it is stored. */
+  voiceFollowUsage: { counted: boolean; failedBeforeSpeech: boolean; refunded: boolean; marking: Promise<void> | null };
   /** When the screen last reported an interruption during this take (call, Siri, app backgrounded). */
   interruptedAt: number | null;
   watchdog: ReturnType<typeof setTimeout> | null;
@@ -297,7 +302,7 @@ export class RecordingSession {
       stopRequestedAt: null,
       notice: null,
       voiceFollowFailed: false,
-      voiceFollowUsage: { counted: false, failedBeforeSpeech: false, refunded: false },
+      voiceFollowUsage: { counted: false, failedBeforeSpeech: false, refunded: false, marking: null },
       interruptedAt: null,
       watchdog: null,
     };
@@ -481,6 +486,7 @@ export class RecordingSession {
       await this.stopVoiceFollow(take);
       this.endTake(take);
       this.dispatch({ type: 'STOP_ABORTED' });
+      await this.dropVoiceFollowMark(take);
       if (!this.disposed) this.deps.onTakeAborted?.();
       // A camera error during the Voice Follow stop above found the take already settled: 'ready' on
       // a dead camera would accept Record and do nothing (as in the START_ABORTED path).
@@ -512,6 +518,7 @@ export class RecordingSession {
       return;
     }
     await this.stopVoiceFollow(take);
+    await this.dropVoiceFollowMark(take);
     this.endTake(take);
     this.dispatch({ type: 'FAILED', error: this.unsavedTakeError(), partialFilePath: null });
   }
@@ -546,6 +553,7 @@ export class RecordingSession {
         expectSeparateAudio: take.opts.separateAudio,
         status: salvaged ? 'recovered' : 'ready',
       });
+      await this.useVoiceFollowTake(take);
       this.endTake(take);
       this.dispatch({ type: 'FINALIZED' });
       this.deps.onTakeCompleted?.(durationMs);
@@ -575,26 +583,47 @@ export class RecordingSession {
     // Not started: with separate audio the take has no sound at all.
     if (!ok) this.voiceFollowFailed();
     if (ok && !this.disposed) {
-      try {
-        if ((await this.deps.onVoiceFollowStarted?.()) === true) take.voiceFollowUsage.counted = true;
-      } catch (e) {
-        this.deps.log?.('voice follow usage update failed', e);
-      }
-      // The recognizer may have failed while the take was being counted.
-      await this.refundVoiceFollowIfFailedStart(take);
+      take.voiceFollowUsage.marking = this.markVoiceFollowUsage(take);
+      await take.voiceFollowUsage.marking;
     }
   }
 
-  /** Gives back a counted free take whose recognizer failed before hearing anything (once per take). */
-  private async refundVoiceFollowIfFailedStart(take: Take): Promise<void> {
-    const usage = take.voiceFollowUsage;
-    if (!usage.counted || !usage.failedBeforeSpeech || usage.refunded) return;
-    usage.refunded = true;
-    this.deps.log?.('voice follow failed before hearing anything; giving the free take back');
+  private async markVoiceFollowUsage(take: Take): Promise<void> {
     try {
-      await this.deps.onVoiceFollowRefund?.();
+      if ((await this.deps.onVoiceFollowStarted?.(takeKey(take.plannedPath))) === true) take.voiceFollowUsage.counted = true;
+    } catch (e) {
+      this.deps.log?.('voice follow usage update failed', e);
+    }
+    // The recognizer may have failed while the take was being marked.
+    await this.refundVoiceFollowIfFailedStart(take);
+  }
+
+  /** Drops the mark of a take whose recognizer failed before hearing anything. */
+  private async refundVoiceFollowIfFailedStart(take: Take): Promise<void> {
+    if (!take.voiceFollowUsage.failedBeforeSpeech) return;
+    await this.dropVoiceFollowMark(take);
+  }
+
+  private async dropVoiceFollowMark(take: Take): Promise<void> {
+    const usage = take.voiceFollowUsage;
+    if (!usage.counted || usage.refunded) return;
+    usage.refunded = true;
+    try {
+      await this.deps.onVoiceFollowRefund?.(takeKey(take.plannedPath));
     } catch (e) {
       this.deps.log?.('voice follow usage refund failed', e);
+    }
+  }
+
+  /** Uses the free take of a saved take (before FINALIZED, so the next start sees the new count). */
+  private async useVoiceFollowTake(take: Take): Promise<void> {
+    const usage = take.voiceFollowUsage;
+    await usage.marking;
+    if (!usage.counted || usage.refunded) return;
+    try {
+      await this.deps.onVoiceFollowTakeSaved?.(takeKey(take.plannedPath));
+    } catch (e) {
+      this.deps.log?.('voice follow usage update failed', e);
     }
   }
 

@@ -911,6 +911,16 @@ export class KeyValueStore {
     await this.db.runAsync('DELETE FROM kv WHERE key = ?', [key]);
   }
 
+  /** Removes a key in one statement; true for the one caller that actually removed it. */
+  async removeIfPresent(key: string): Promise<boolean> {
+    return (await this.db.getFirstAsync<{ key: string }>('DELETE FROM kv WHERE key = ? RETURNING key', [key])) != null;
+  }
+
+  async keys(prefix: string): Promise<string[]> {
+    const rows = await this.db.getAllAsync<{ key: string }>("SELECT key FROM kv WHERE key LIKE ? ESCAPE '\\' ORDER BY key", [`${escapeLike(prefix)}%`]);
+    return rows.map((r) => r.key);
+  }
+
   async clearAll(): Promise<void> {
     await this.db.runAsync('DELETE FROM kv', []);
   }

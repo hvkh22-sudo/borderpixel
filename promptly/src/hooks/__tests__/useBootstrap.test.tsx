@@ -185,6 +185,18 @@ describe('useBootstrap', () => {
     expect(useAccess.getState().usage.voiceFollowSessionsUsed).toBe(2);
   });
 
+  // F6: the app closed after (or instead of) saving a free Voice Follow take.
+  it('counts a saved Voice Follow take that was left uncounted, once', async () => {
+    const repos = await mockState.repos!;
+    await repos.kv.set('usage.voiceFollowSessions', 2);
+    await repos.kv.set('usage.voiceFollowPending.take_a', true);
+    await repos.recordings.add({ scriptId: null, fileName: 'take_a.mp4', durationMs: 1000, width: 1080, height: 1920, status: 'ready' });
+    await renderHook(() => useBootstrap());
+    await waitFor(() => expect(useAccess.getState().usage.voiceFollowSessionsUsed).toBe(3));
+    expect(await repos.kv.get('usage.voiceFollowSessions', 0)).toBe(3);
+    expect(await repos.kv.keys('usage.voiceFollowPending.')).toEqual([]);
+  });
+
   // iOS shows the app in the first preferred language it ships (here Hebrew, after Russian); the
   // in-app screens must follow it, not fall back to English because Russian has no dictionary.
   it('uses the first device language the app has a dictionary for', async () => {
