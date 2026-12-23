@@ -46,7 +46,7 @@ export const de: Strings = {
     unavailable: 'Auf diesem Gerät nicht verfügbar',
   },
   onboarding: {
-    title: 'Sprich ganz natürlich.\nVerlier nie den Faden.',
+    title: 'Sprich ganz natürlich.\nBehalte den Faden.',
     subtitle: 'Schreib oder füge ein Skript ein, lies es beim Aufnehmen ab und exportiere mit Untertiteln – alles auf deinem Handy.',
     subtitleSrt: 'Schreib oder füge ein Skript ein, lies es beim Aufnehmen ab und exportiere dein Video mit einer SRT-Untertiteldatei – alles auf deinem Handy.',
     subtitleNoCaptions: 'Schreib oder füge ein Skript ein, lies es beim Aufnehmen ab und exportiere dein Video – alles auf deinem Handy.',

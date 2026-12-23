@@ -60,9 +60,9 @@ this cloud environment.
   after 5 requests despite "Pro".
 
 ## From the English copy review (2026-12-02) — open for the founder
-- **Headline** "Speak naturally. Never lose your place." is an absolute promise (the app itself has a
-  "lost your place" state). Alternative: "Keep your place." Shown on the welcome screen and in the
-  first store screenshot.
+- **Headline** (resolved, founder decision F11a): was "Speak naturally. Never lose your place.", now
+  "Speak naturally. Keep your place." in all 7 languages, with no absolute promise. Store screenshots of
+  the welcome screen taken before this change show the old text and must be captured again.
 - **"Photos"** is used for saving on both platforms. On Android many phones call it Gallery; a
   per-platform wording ("Save to Gallery") is a small change if wanted.
 - **Support contact**: if `EXPO_PUBLIC_SUPPORT_EMAIL` is ever empty the Help screen says "Support

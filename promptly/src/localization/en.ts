@@ -30,7 +30,7 @@ export const en = {
     unavailable: 'Not available on this device',
   },
   onboarding: {
-    title: 'Speak naturally.\nNever lose your place.',
+    title: 'Speak naturally.\nKeep your place.',
     subtitle: 'Write or paste a script, read it while you record, and export with captions — all on your phone.',
     subtitleSrt: 'Write or paste a script, read it while you record, and export your video with an SRT caption file — all on your phone.',
     subtitleNoCaptions: 'Write or paste a script, read it while you record, and export your video — all on your phone.',

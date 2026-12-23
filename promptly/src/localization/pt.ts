@@ -44,7 +44,7 @@ export const pt: Strings = {
     unavailable: 'Indisponível neste aparelho',
   },
   onboarding: {
-    title: 'Fale com naturalidade.\nSem se perder no texto.',
+    title: 'Fale com naturalidade.\nAcompanhe seu texto.',
     subtitle: 'Escreva ou cole um roteiro, leia enquanto grava e exporte com legendas — tudo no celular.',
     subtitleSrt: 'Escreva ou cole um roteiro, leia enquanto grava e exporte seu vídeo com um arquivo de legendas SRT — tudo no celular.',
     subtitleNoCaptions: 'Escreva ou cole um roteiro, leia enquanto grava e exporte seu vídeo — tudo no celular.',

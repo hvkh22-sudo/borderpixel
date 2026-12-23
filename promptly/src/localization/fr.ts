@@ -48,7 +48,7 @@ export const fr: Strings = {
     unavailable: 'Non disponible sur cet appareil',
   },
   onboarding: {
-    title: 'Parlez naturellement.\nNe perdez jamais le fil.',
+    title: 'Parlez naturellement.\nGardez le fil.',
     subtitle: 'Écrivez ou collez un script, lisez-le pendant que vous filmez, puis exportez avec sous-titres — le tout sur votre téléphone.',
     subtitleSrt: 'Écrivez ou collez un script, lisez-le pendant que vous filmez, puis exportez votre vidéo avec un fichier de sous-titres SRT — le tout sur votre téléphone.',
     subtitleNoCaptions: 'Écrivez ou collez un script, lisez-le pendant que vous filmez, puis exportez votre vidéo — le tout sur votre téléphone.',

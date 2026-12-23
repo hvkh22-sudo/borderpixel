@@ -46,7 +46,7 @@ export const es: Strings = {
     unavailable: 'No disponible en este dispositivo',
   },
   onboarding: {
-    title: 'Habla con naturalidad.\nNunca pierdas el hilo.',
+    title: 'Habla con naturalidad.\nSigue el hilo.',
     subtitle: 'Escribe o pega un guion, léelo mientras grabas y exporta con subtítulos, todo desde tu teléfono.',
     subtitleSrt: 'Escribe o pega un guion, léelo mientras grabas y exporta tu video con un archivo de subtítulos SRT, todo desde tu teléfono.',
     subtitleNoCaptions: 'Escribe o pega un guion, léelo mientras grabas y exporta tu video, todo desde tu teléfono.',
