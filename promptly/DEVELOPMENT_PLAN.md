@@ -65,8 +65,8 @@ Founder-owned items are listed with their backlog ID (`docs/launch/autonomous-ba
 3. **Store setup (F1, F3, F8):** final name and bundle ID, RevenueCat products and prices, console forms.
 4. **Legal pages live:** merge the Promptly site into the branch GitHub Pages serves and open each
    URL (`docs/launch/submission-open-items.md`, "Verify").
-5. **Product decisions still open:** F5, F6 and F11 (paywall without Voice Follow, when a free take is
-   counted, headline wording). F4 and F7 (Pro contents, caption styles when burn-in returns) were decided
+5. **Product decisions F5, F6 and F11:** decided and implemented on 2026-12-23 (`DECISIONS.md` D12;
+   Jest only, not checked on a device). F4 and F7 (Pro contents, caption styles when burn-in returns) were decided
    on 2026-12-13: only Voice Follow is Pro, everything else is free (`DECISIONS.md` D9).
 6. **Native-speaker review (F15)** of es, pt-BR, fr, de, ar and the Hebrew copy.
 7. **AI stays off (F10, F21, F23, F24):** API key, the approved `server/eval` run (≤ $1.46), `INTEGRITY_MODE=enforce`
@@ -78,7 +78,7 @@ mode `report`, QUALITY_CHECKLIST "Known issues / risks").
 
 ## December 2026 summary (2026-12-06 → 12-21)
 Details per night are in the QUALITY_CHECKLIST rows "Night 2026-12-06/07 additions" through "Day
-2026-12-21 additions". Current totals: 3933 app tests (`npx jest`, 252 suites) and 177 server tests
+2026-12-21 additions". Current totals: 3983 app tests (`npx jest`, 256 suites) and 177 server tests
 (Vitest), all local, 2026-12-21. The latest fully green promptly-ci run is 50995362156 on 0d62e31
 (every job, including android-upgrade, both android-e2e-wide variants, android-e2e-extra, ios-e2e and frame-play; it carries bug hunt rounds 25-32). All of this is Jest, CI
 emulator or CI simulator evidence; none of it was run on a phone.

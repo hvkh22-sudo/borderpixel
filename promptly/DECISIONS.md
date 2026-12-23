@@ -86,6 +86,16 @@ existing repository (which also hosts an unrelated BorderPixel static site, left
 - `development` and `preview` (internal) keep burn-in on and set `EXPO_PUBLIC_DIAGNOSTICS_OVERRIDES=on`.
   Only then does the Diagnostics burn-in override show and take effect (`burnInOverrideAllowed()`).
 
+### D12 — Founder copy and paywall decisions F5, F6, F11 (2026-12-23)
+- **F5:** on a device where Voice Follow cannot run, the upgrade is not offered at all; a paywall
+  opened anyway shows no plans and no purchase button. Restore and Manage stay reachable.
+- **F6:** a free Voice Follow take is used when a take recorded with Voice Follow is saved, not when
+  Voice Follow starts. The gate stays at start (free takes left, or Pro).
+- **F11:** the welcome headline is "Speak naturally. Keep your place." (no absolute promise), with
+  the equivalent in all 7 languages; Android says "Gallery" where iOS says "Photos".
+Jest only; not checked on a device. The new wording in es, pt, fr, de, ar and he has not had a
+native-speaker review (F15).
+
 ## Business decisions pending founder approval
 - Final name (conflict: an App Store app "Promptly Pro Teleprompter" exists — see research).
 - Prices ($6.99 / $34.99 / $59.99 proposed) and trial.
