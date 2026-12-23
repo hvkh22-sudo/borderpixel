@@ -165,7 +165,7 @@ function shotTexts() {
     const m = JSON.parse(fs.readFileSync(file, 'utf8'));
     const parts = [...Object.values(m.tagline ?? {})];
     for (const shot of m.shots ?? []) {
-      for (const [k, v] of Object.entries(shot)) if (k !== 'file' && v && typeof v === 'object') parts.push(v.headline ?? '', v.subline ?? '');
+      for (const [k, v] of Object.entries(shot)) if (k !== 'file' && v && typeof v === 'object') parts.push(v.headline ?? '', v.subline ?? '', v.sublinePlay ?? '');
     }
     out[path.relative(ROOT, file)] = parts.join('\n');
   }

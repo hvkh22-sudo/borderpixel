@@ -74,20 +74,38 @@ describe('B51 media-permission-save: the save must succeed, not just show a stat
     expect(wait).toBeGreaterThan(0);
     const check = list.slice(wait + 1).find((s) => s.assertVisible && s.assertVisible.id === 'export-status');
     expect(check).toBeDefined();
-    expect(check.assertVisible.text).toBe(en.export.saved);
+    expect(check.assertVisible.text).toBe(en.export.savedAndroid);
     expect(isOptional(check.assertVisible)).toBe(false);
     // The failure messages must not satisfy it.
-    for (const other of [en.export.photosPermission]) expect(maestroMatches(check.assertVisible.text, other)).toBe(false);
+    for (const other of [en.export.photosPermission, en.export.photosPermissionAndroid]) expect(maestroMatches(check.assertVisible.text, other)).toBe(false);
   });
 
   it('says in its header that the save must succeed', () => {
-    expect(header('extra/media-permission-save.yaml')).toMatch(/Saved to your Photos/);
+    expect(header('extra/media-permission-save.yaml')).toMatch(/Saved to your Gallery/);
     expect(header('extra/media-permission-save.yaml')).not.toMatch(/\(saved, or the permission message\)/);
   });
 
   it('runs in English: the extra-checks script never switches the system language', () => {
     const script = fs.readFileSync(path.join(root, '..', '.github', 'scripts', 'android-e2e-extra.sh'), 'utf8');
     expect(script).not.toMatch(/persist\.sys\.locale|set_locale/);
+  });
+});
+
+describe('flow 05: the saved message is checked per platform', () => {
+  const list = steps('05-export.yaml');
+  const en = require('../../src/localization/en').en;
+
+  it.each([
+    ['iOS', en.export.saved],
+    ['Android', en.export.savedAndroid],
+  ])('asserts the %s wording, not optional', (platform, text) => {
+    const checks = list
+      .filter((s) => s.runFlow && s.runFlow.when && s.runFlow.when.platform === platform)
+      .flatMap((s) => s.runFlow.commands || [])
+      .filter((c) => c.assertVisible && c.assertVisible.id === 'export-status');
+    expect(checks).toHaveLength(1);
+    expect(checks[0].assertVisible.text).toBe(text);
+    expect(isOptional(checks[0].assertVisible)).toBe(false);
   });
 });
 

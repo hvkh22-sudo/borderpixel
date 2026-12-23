@@ -154,31 +154,38 @@
       "file": "06-export.png",
       "en": {
         "headline": "Export without a watermark",
-        "subline": "Save to Photos or share. Free, no watermark."
+        "subline": "Save to Photos or share. Free, no watermark.",
+        "sublinePlay": "Save to Gallery or share. Free, no watermark."
       },
       "he": {
         "headline": "ייצוא בלי סימן מים",
-        "subline": "שומרים לתמונות או משתפים. בחינם, בלי סימן מים."
+        "subline": "שומרים לתמונות או משתפים. בחינם, בלי סימן מים.",
+        "sublinePlay": "שומרים לגלריה או משתפים. בחינם, בלי סימן מים."
       },
       "es": {
         "headline": "Exporta sin marca de agua",
-        "subline": "Guarda en Fotos o comparte. Gratis, sin marca de agua."
+        "subline": "Guarda en Fotos o comparte. Gratis, sin marca de agua.",
+        "sublinePlay": "Guarda en la Galería o comparte. Gratis, sin marca de agua."
       },
       "pt": {
         "headline": "Exporte sem marca d'água",
-        "subline": "Salve em Fotos ou compartilhe. Grátis, sem marca d'água."
+        "subline": "Salve em Fotos ou compartilhe. Grátis, sem marca d'água.",
+        "sublinePlay": "Salve na Galeria ou compartilhe. Grátis, sem marca d'água."
       },
       "fr": {
         "headline": "Exportez sans filigrane",
-        "subline": "Enregistrez dans Photos ou partagez. Gratuit, sans filigrane."
+        "subline": "Enregistrez dans Photos ou partagez. Gratuit, sans filigrane.",
+        "sublinePlay": "Enregistrez dans la Galerie ou partagez. Gratuit, sans filigrane."
       },
       "de": {
         "headline": "Export ohne Wasserzeichen",
-        "subline": "In Fotos sichern oder teilen. Kostenlos, ohne Wasserzeichen."
+        "subline": "In Fotos sichern oder teilen. Kostenlos, ohne Wasserzeichen.",
+        "sublinePlay": "In der Galerie sichern oder teilen. Kostenlos, ohne Wasserzeichen."
       },
       "ar": {
         "headline": "تصدير بلا علامة مائية",
-        "subline": "الحفظ في الصور أو المشاركة. مجانًا وبلا علامة مائية."
+        "subline": "الحفظ في الصور أو المشاركة. مجانًا وبلا علامة مائية.",
+        "sublinePlay": "الحفظ في المعرض أو المشاركة. مجانًا وبلا علامة مائية."
       }
     }
   ]

@@ -57,3 +57,26 @@ describe('manifest-simulator.json sample scripts', () => {
     }
   });
 });
+
+describe('export shot: the Google Play sizes name the Gallery', () => {
+  const shot = load('manifest.json').shots.find((s) => s.file === '06-export.png');
+
+  it.each([
+    ['en', 'Photos', 'Gallery'],
+    ['he', 'לתמונות', 'לגלריה'],
+    ['es', 'Fotos', 'Galería'],
+    ['pt', 'Fotos', 'Galeria'],
+    ['fr', 'Photos', 'Galerie'],
+    ['de', 'Fotos', 'Galerie'],
+    ['ar', 'الصور', 'المعرض'],
+  ])('%s', (loc, photos, gallery) => {
+    expect(shot[loc].subline).toContain(photos);
+    expect(shot[loc].sublinePlay).toContain(gallery);
+    expect(shot[loc].sublinePlay).not.toContain(photos);
+  });
+
+  it('frame.py draws sublinePlay on the Play sizes', () => {
+    const frame = fs.readFileSync(path.join(DIR, 'frame.py'), 'utf8');
+    expect(frame).toContain('copy.get("sublinePlay", copy["subline"]) if size_key.startswith("play")');
+  });
+});

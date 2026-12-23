@@ -14,7 +14,7 @@ import { formatDiagnosticsReport } from '../../features/diagnostics/report';
 import { LIMITS } from '../../features/monetization/entitlements';
 import { supportEmailFacts, supportEmailUrl } from '../../features/support/supportEmail';
 import { useAnnounce } from '../../hooks/useAnnounce';
-import { strings, t } from '../../localization/i18n';
+import { faqItems, t } from '../../localization/i18n';
 import { config } from '../../services/config';
 import { collectDiagnostics } from '../../services/diagnostics';
 import { useSettings } from '../../state/settings';
@@ -69,7 +69,7 @@ export default function Help() {
 
   return (
     <Screen>
-      {strings().help.faq.map((item) => (
+      {faqItems().map((item) => (
         <Card key={item.q}>
           <Text variant="headline" accessibilityRole="header">
             {fillFaq(item.q)}

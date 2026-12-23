@@ -3,7 +3,12 @@
  * Hebrew: implemented, pending native-speaker review on device. Spanish, Brazilian
  * Portuguese, French, German and Arabic: machine-translated drafts, pending native review.
  * UI language support is separate from speech/caption/AI language support.
+ *
+ * Per-platform wording: a key "<name>Android" next to "<name>" replaces it on Android (a FAQ entry
+ * uses "aAndroid" next to "a"). Screens keep asking for "<name>"; `t()` and `faqItems()` pick.
  */
+import { Platform } from "react-native";
+
 import { ar } from "./ar";
 import { de } from "./de";
 import { en, type Strings } from "./en";
@@ -105,7 +110,12 @@ function lookup(dict: unknown, key: string): unknown {
 const PLURAL_SEPARATOR = "||";
 
 export function t(key: TKey, params?: Record<string, string | number>): string {
-  const found = lookup(active, key) ?? lookup(en, key);
+  const android = Platform.OS === "android" ? `${key}Android` : null;
+  const found =
+    (android ? lookup(active, android) : undefined) ??
+    lookup(active, key) ??
+    (android ? lookup(en, android) : undefined) ??
+    lookup(en, key);
   if (typeof found !== "string") return key;
   let raw = found;
   if (raw.includes(PLURAL_SEPARATOR)) {
@@ -121,6 +131,14 @@ export function t(key: TKey, params?: Record<string, string | number>): string {
 /** Access non-string resources (e.g. FAQ arrays). */
 export function strings(): Dict {
   return active;
+}
+
+/** The Help FAQ in the active language, worded for this platform. */
+export function faqItems(): { q: string; a: string }[] {
+  return active.help.faq.map((item) => ({
+    q: item.q,
+    a: Platform.OS === "android" && "aAndroid" in item ? item.aAndroid : item.a,
+  }));
 }
 
 export function formatDuration(totalSec: number): string {

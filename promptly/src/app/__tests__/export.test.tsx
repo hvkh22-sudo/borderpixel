@@ -856,7 +856,7 @@ describe('Export: Photos permission by platform (photosPermission)', () => {
     ml.requestPermissionsAsync.mockResolvedValue({ granted: false, canAskAgain: true });
     ml.Asset.create.mockResolvedValue({});
     await saveToPhotos();
-    await waitFor(() => expect(screen.getByTestId('export-status')).toHaveTextContent('Saved to your Photos'));
+    await waitFor(() => expect(screen.getByTestId('export-status')).toHaveTextContent('Saved to your Gallery'));
     expect(ml.requestPermissionsAsync).not.toHaveBeenCalled();
     expect(ml.Asset.create).toHaveBeenCalledWith('file:///docs/take.mp4');
   });
@@ -865,9 +865,28 @@ describe('Export: Photos permission by platform (photosPermission)', () => {
     setOS('android', 29);
     ml.requestPermissionsAsync.mockResolvedValue({ granted: false, canAskAgain: true });
     await saveToPhotos();
-    await waitFor(() => expect(screen.getByTestId('export-status')).toHaveTextContent('Allow Photos access to save your video.'));
+    await waitFor(() => expect(screen.getByTestId('export-status')).toHaveTextContent('Allow storage access to save your video.'));
     expect(ml.requestPermissionsAsync).toHaveBeenCalledWith(true);
     expect(ml.Asset.create).not.toHaveBeenCalled();
+  });
+
+  it('names the Gallery on the Android save button and status, Photos on iOS', async () => {
+    setOS('android', 33);
+    ml.Asset.create.mockResolvedValue({});
+    await saveToPhotos();
+    expect(screen.getByTestId('export-save-photos')).toHaveTextContent(/Save to Gallery$/);
+    await waitFor(() => expect(screen.getByTestId('export-saved-before')).toHaveTextContent(/Already saved to Gallery$/));
+    expect(screen.queryByText(/Photos/)).toBeNull();
+  });
+
+  it('names Photos on the iOS save button', async () => {
+    setOS('ios', '18.0');
+    ml.requestPermissionsAsync.mockResolvedValue({ granted: true });
+    ml.Asset.create.mockResolvedValue({});
+    await saveToPhotos();
+    expect(screen.getByTestId('export-save-photos')).toHaveTextContent(/Save to Photos$/);
+    await waitFor(() => expect(screen.getByTestId('export-saved-before')).toHaveTextContent(/Already saved to Photos$/));
+    expect(screen.queryByText(/Gallery/)).toBeNull();
   });
 
   it('still asks on iOS', async () => {

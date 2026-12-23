@@ -63,8 +63,8 @@ this cloud environment.
 - **Headline** (resolved, founder decision F11a): was "Speak naturally. Never lose your place.", now
   "Speak naturally. Keep your place." in all 7 languages, with no absolute promise. Store screenshots of
   the welcome screen taken before this change show the old text and must be captured again.
-- **"Photos"** is used for saving on both platforms. On Android many phones call it Gallery; a
-  per-platform wording ("Save to Gallery") is a small change if wanted.
+- **"Photos"** (resolved, founder decision F11b): Android now says "Gallery" in all 7 languages, iOS
+  keeps "Photos". The Play-size screenshot subline of the export shot says Gallery too.
 - **Support contact**: if `EXPO_PUBLIC_SUPPORT_EMAIL` is ever empty the Help screen says "Support
   contact will be available at launch" — never ship that state. The default in `src/services/config.ts:36`
   is the founder's address, so the release profiles (which set no `EXPO_PUBLIC_SUPPORT_EMAIL`) ship with it.

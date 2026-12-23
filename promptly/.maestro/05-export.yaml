@@ -36,11 +36,22 @@ tags:
     timeout: 60000
 - takeScreenshot: screenshots/05-6-saved-status
 # export-status also carries the red error text ("Export failed...", or the Photos permission
-# message), so seeing it is not enough: the save must have succeeded (en `export.saved`; launch.yaml
-# grants every permission, so the permission message is a failure here too).
-- assertVisible:
-    id: export-status
-    text: "Saved to your Photos"
+# message), so seeing it is not enough: the save must have succeeded (en `export.saved`, worded per
+# platform; launch.yaml grants every permission, so the permission message is a failure here too).
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - assertVisible:
+          id: export-status
+          text: "Saved to your Photos"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible:
+          id: export-status
+          text: "Saved to your Gallery"
 
 # --- Upgrade note (export-upgrade-moment) ---
 # Shown once ever, after the first export of a free user, and only where Voice Follow (the one Pro

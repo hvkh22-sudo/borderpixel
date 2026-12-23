@@ -431,7 +431,9 @@ def main() -> None:
                 print(f"skip {idx:02d}/{loc}: no copy in manifest")
                 continue
             for size_key in args.sizes:
-                img = compose_shot(shot, copy["headline"], copy["subline"], SIZES[size_key], loc)
+                # "sublinePlay" replaces the subline on the Google Play sizes (Gallery, not Photos).
+                subline = copy.get("sublinePlay", copy["subline"]) if size_key.startswith("play") else copy["subline"]
+                img = compose_shot(shot, copy["headline"], subline, SIZES[size_key], loc)
                 dst = args.out / loc / size_key / f"{idx:02d}.png"
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 img.save(dst, optimize=True)

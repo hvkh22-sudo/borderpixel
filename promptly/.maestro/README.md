@@ -117,7 +117,7 @@ screenshots only.
   02-script-crud.yaml      # type a script, rename via title, search, folder create/move, delete + undo, cleanup (editor-body wait 20 s since N8)
   03-record-timed.yaml     # camera + permissions, 3 s countdown, ~8 s take, stop, take preview
   04-captions.yaml         # new take → Generate captions → wait → Save (tolerates "unsupported"/errors)
-  05-export.yaml           # new take → Save to Photos → Share sheet opened and dismissed
+  05-export.yaml           # new take → Save to Photos/Gallery → Share sheet opened and dismissed
   06-paywall.yaml          # Settings → Subscription → paywall → Restore → Close (never buys) (tags core, he-core)
   07-hebrew-rtl.yaml       # CLEARS APP DATA. Hebrew screenshots; phone must already be in Hebrew
   08-tour.yaml             # (tag tour) screenshot tour of every main screen
