@@ -501,3 +501,24 @@ describe('import merge', () => {
     expect(await collectBackup(repos)).toEqual(before);
   });
 });
+
+describe('import count and the version cap', () => {
+  it('reports only the versions that were kept', async () => {
+    const source = await setup('a');
+    const a = await source.scripts.create({ title: 'Long history', body: 'current' });
+    const data = await collectBackup(source);
+    const extra = 7;
+    data.versions = Array.from({ length: MAX_STORED_VERSIONS + extra }, (_, i) => ({
+      id: `v${i}`,
+      scriptId: a.id,
+      body: `draft ${i}`,
+      source: 'manual' as const,
+      createdAt: 1000 + i,
+    }));
+    const target = await transactional('b');
+    const result = await importBackup(target, serializeBackup(data, 5000), fresh());
+    const kept = (await target.scripts.exportAll()).versions.length;
+    expect(kept).toBe(MAX_STORED_VERSIONS);
+    expect(result.versionsAdded).toBe(kept);
+  });
+});

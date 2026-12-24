@@ -318,6 +318,7 @@ export async function importBackup(repos: BackupRepos, text: string, newId: () =
   const plan = planMerge({ folders, scripts: ids.scripts, versionIds: ids.versions }, incoming, newId);
   // One transaction: a failure part way (disk full, a constraint) leaves storage as it was. Half an
   // import would make a retry skip scripts whose versions were never written, or restore twice.
+  let versionsAdded = 0;
   const write = async (r: Pick<BackupRepos, 'scripts' | 'folders'>) => {
     for (const f of plan.folders) await r.folders.insert(f);
     for (const s of plan.scripts) await r.scripts.insertImported(s);
@@ -330,13 +331,16 @@ export async function importBackup(repos: BackupRepos, text: string, newId: () =
     for (const v of plan.versions) await r.scripts.insertImportedVersion(v);
     // Inserted as they are, so a script restored with a long history is brought back under the cap.
     await r.scripts.capImportedVersions(plan.versions.map((v) => v.scriptId));
+    // Report what was kept: the cap may have just dropped some of the imported versions.
+    const kept = (await r.scripts.existingIds()).versions;
+    versionsAdded = plan.versions.filter((v) => kept.has(v.id)).length;
   };
   if (repos.transaction) await repos.transaction(write);
   else await write(repos);
   return {
     scriptsAdded: plan.scripts.length + plan.restoredScripts.length,
     foldersAdded: plan.folders.length,
-    versionsAdded: plan.versions.length,
+    versionsAdded,
     skippedScripts: plan.skippedScripts,
   };
 }
