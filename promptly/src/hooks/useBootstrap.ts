@@ -31,10 +31,17 @@ import { fetchCustomerInfo, subscribeCustomerInfo } from '../services/purchases'
 import { useAccess } from '../state/access';
 import { useFirstRun } from '../state/firstRun';
 import { useSession } from '../state/session';
-import { persistableSettings, useSettings, type SettingsState } from '../state/settings';
+import {
+  changedSettingKeys,
+  overlayChanges,
+  persistableSettings,
+  settingsResets,
+  useSettings,
+  type SettingsState,
+} from '../state/settings';
 import { alignSpeechLocale } from '../state/speechLocaleSync';
 import { SPEAKING_RATE_KEY, useSpeakingRate } from '../state/speakingRate';
-import { toUsageCount } from '../storage/repositories';
+import { toUsageCount, type KeyValueStore } from '../storage/repositories';
 
 const SETTINGS_KEY = 'settings.v1';
 export { USAGE_VF_KEY };
@@ -70,6 +77,96 @@ export function useBootstrap(): { ready: boolean; recovered: number } {
     const appStateSub = AppState.addEventListener('change', (st) => {
       if (st !== 'active') flushSettings();
     });
+    // Persist settings on change (debounced). A failed write (phone full) keeps the settings dirty
+    // and is retried by a backed-off timer and on every flush, so a change made now is not lost at
+    // the next launch (onboarding or AI consent reappearing).
+    // `loaded` is null when storage could not be read at launch: the first save opens it, puts this
+    // session's changes over what is stored (per key) and writes that. Returns a way to say that a
+    // key was not changed by the user, so it must not replace the stored value.
+    const persistSettings = (loaded: KeyValueStore | null) => {
+      let kv = loaded;
+      // Only needed until the stored settings are read.
+      const touched = new Set<string>();
+      const resetsAtStart = settingsResets();
+      let applying = false;
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      let retryTimer: ReturnType<typeof setTimeout> | null = null;
+      let retryDelay = SETTINGS_RETRY_FIRST_MS;
+      // Settings changes made vs. stored: dirty while `stored < changes`.
+      let changes = 0;
+      let stored = 0;
+      // Logged and told once per failure streak: a full disk would otherwise push every other
+      // failure out of the log and show the same notice again and again.
+      let failing = false;
+      const clearTimers = () => {
+        if (timer) clearTimeout(timer);
+        if (retryTimer) clearTimeout(retryTimer);
+        timer = null;
+        retryTimer = null;
+      };
+      const readStored = async (): Promise<KeyValueStore> => {
+        const late = (await getRepositories()).kv;
+        const saved = await late.get<Partial<SettingsState>>(SETTINGS_KEY, {});
+        if (kv) return kv;
+        kv = late;
+        // After Delete all the settings in memory are the whole truth.
+        if (settingsResets() === resetsAtStart) {
+          const base = { speechLocale: deviceSpeechLocale(), ...saved };
+          base.speechLocale = canonicalSpeechLocale(base.speechLocale);
+          applying = true;
+          useSettings.getState().hydrate(overlayChanges(base, useSettings.getState(), touched));
+          applying = false;
+          void alignSpeechLocale(() => alive);
+        }
+        return late;
+      };
+      const write = (to: KeyValueStore) => to.set(SETTINGS_KEY, persistableSettings(useSettings.getState()));
+      const save = () => {
+        clearTimers();
+        const upTo = changes;
+        (kv ? write(kv) : readStored().then(write)).then(
+          () => {
+            stored = Math.max(stored, upTo);
+            if (stored < changes) return;
+            failing = false;
+            retryDelay = SETTINGS_RETRY_FIRST_MS;
+            if (retryTimer) clearTimeout(retryTimer);
+            retryTimer = null;
+          },
+          (e: unknown) => {
+            // A newer save already stored this, or the app is gone: nothing to retry.
+            if (upTo <= stored || !alive) return;
+            if (!failing) {
+              failing = true;
+              logDiagnostic('storage', 'settings_save_failed', e);
+              notify(t('settings.saveFailed'));
+            }
+            // A pending debounce or retry writes the latest settings anyway.
+            if (timer || retryTimer) return;
+            retryTimer = setTimeout(save, retryDelay);
+            retryDelay = Math.min(retryDelay * 2, SETTINGS_RETRY_MAX_MS);
+          },
+        );
+      };
+      flushSettings = () => {
+        if (timer || stored < changes) save();
+      };
+      stopSettingsTimers = clearTimers;
+      unsubscribeSettings = useSettings.subscribe((next, prev) => {
+        if (applying) return;
+        if (!kv) for (const key of changedSettingKeys(next, prev)) touched.add(key);
+        changes += 1;
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(save, 400);
+      });
+      return (key: string) => {
+        if (kv) return;
+        touched.delete(key);
+        if (touched.size > 0) return;
+        stored = changes;
+        clearTimers();
+      };
+    };
     (async () => {
       const locales = getLocales();
       const locale = locales[0];
@@ -88,6 +185,7 @@ export function useBootstrap(): { ready: boolean; recovered: number } {
       // Speech defaults to the device language whether or not storage opens (and after Delete all).
       const deviceSpeech = deviceSpeechLocale();
       let repos: Awaited<ReturnType<typeof getRepositories>> | null = null;
+      let notAUserChange: ((key: string) => void) | null = null;
       try {
         repos = await getRepositories();
         const r = repos;
@@ -109,71 +207,21 @@ export function useBootstrap(): { ready: boolean; recovered: number } {
         useSpeakingRate.getState().hydrate(speakingRate);
         useFirstRun.getState().hydrate(firstRun);
 
-        // Persist settings on change (debounced). A failed write (phone full) keeps the settings
-        // dirty and is retried by a backed-off timer and on every flush, so a change made now is
-        // not lost at the next launch (onboarding or AI consent reappearing).
-        let timer: ReturnType<typeof setTimeout> | null = null;
-        let retryTimer: ReturnType<typeof setTimeout> | null = null;
-        let retryDelay = SETTINGS_RETRY_FIRST_MS;
-        // Settings changes made vs. stored: dirty while `stored < changes`.
-        let changes = 0;
-        let stored = 0;
-        // Logged and told once per failure streak: a full disk would otherwise push every other
-        // failure out of the log and show the same notice again and again.
-        let failing = false;
-        const clearTimers = () => {
-          if (timer) clearTimeout(timer);
-          if (retryTimer) clearTimeout(retryTimer);
-          timer = null;
-          retryTimer = null;
-        };
-        const save = () => {
-          clearTimers();
-          const upTo = changes;
-          r.kv.set(SETTINGS_KEY, persistableSettings(useSettings.getState())).then(
-            () => {
-              stored = Math.max(stored, upTo);
-              if (stored < changes) return;
-              failing = false;
-              retryDelay = SETTINGS_RETRY_FIRST_MS;
-              if (retryTimer) clearTimeout(retryTimer);
-              retryTimer = null;
-            },
-            (e: unknown) => {
-              // A newer save already stored this, or the app is gone: nothing to retry.
-              if (upTo <= stored || !alive) return;
-              if (!failing) {
-                failing = true;
-                logDiagnostic('storage', 'settings_save_failed', e);
-                notify(t('settings.saveFailed'));
-              }
-              // A pending debounce or retry writes the latest settings anyway.
-              if (timer || retryTimer) return;
-              retryTimer = setTimeout(save, retryDelay);
-              retryDelay = Math.min(retryDelay * 2, SETTINGS_RETRY_MAX_MS);
-            },
-          );
-        };
-        flushSettings = () => {
-          if (timer || stored < changes) save();
-        };
-        stopSettingsTimers = clearTimers;
-        unsubscribeSettings = useSettings.subscribe(() => {
-          changes += 1;
-          if (timer) clearTimeout(timer);
-          timer = setTimeout(save, 400);
-        });
+        persistSettings(r.kv);
       } catch (e) {
         if (__DEV__) console.warn('bootstrap storage failed', e);
         logDiagnostic('storage', 'bootstrap_storage_failed', e);
         useSettings.getState().hydrate({ speechLocale: deviceSpeech });
+        notAUserChange = persistSettings(null);
       }
       if (alive) setReady(true);
       track({ name: 'app_open' });
       // After first paint: iOS appends the device region to a language without regional variants
       // ("he-US"), which SFSpeechRecognizer rejects; switch to a supported locale of the same
       // language. Only the hydrated value is replaced, never a pick made while the list loaded.
-      void alignSpeechLocale(() => alive);
+      void alignSpeechLocale(() => alive).then((replaced) => {
+        if (replaced) notAUserChange?.('speechLocale');
+      });
       // Earlier launches' failures for the diagnostics screen (never blocks start-up).
       void diagnosticsLog.load();
       // Purchases (SDK configure + network/cache) overlap orphan recovery

@@ -103,6 +103,13 @@ interface SettingsActions {
 
 export type SettingsStore = SettingsState & SettingsActions;
 
+let resets = 0;
+
+/** How many times the settings were reset (Delete all): a late read of storage must not undo one. */
+export function settingsResets(): number {
+  return resets;
+}
+
 export const useSettings = create<SettingsStore>((set) => ({
   ...DEFAULT_SETTINGS,
   hydrate: (saved) =>
@@ -117,10 +124,38 @@ export const useSettings = create<SettingsStore>((set) => ({
   setPrompter: (patch) => set((s) => ({ prompter: { ...s.prompter, ...patch } })),
   setCamera: (patch) => set((s) => ({ camera: { ...s.camera, ...patch } })),
   // Back to defaults, but speech follows the device language as on first launch (not en-US).
-  reset: () => set({ ...DEFAULT_SETTINGS, speechLocale: deviceSpeechLocale(), hydrated: true, onboardingDone: true }),
+  reset: () => {
+    resets++;
+    set({ ...DEFAULT_SETTINGS, speechLocale: deviceSpeechLocale(), hydrated: true, onboardingDone: true });
+  },
 }));
 
 export function persistableSettings(s: SettingsState): Omit<SettingsState, 'hydrated'> {
   const { hydrated: _h, ...rest } = s;
   return rest;
+}
+
+/** The keys that differ between two states; prompter and camera per field ("prompter.wpm"). */
+export function changedSettingKeys(next: SettingsState, prev: SettingsState): string[] {
+  const diff = (a: object, b: object, prefix: string) =>
+    Object.entries(a)
+      .filter(([k, v]) => typeof v !== 'function' && v !== (b as Record<string, unknown>)[k])
+      .map(([k]) => prefix + k);
+  const { prompter, camera, hydrated: _h, ...rest } = next;
+  return [...diff(rest, prev, ''), ...diff(prompter, prev.prompter, 'prompter.'), ...diff(camera, prev.camera, 'camera.')];
+}
+
+/** `saved` with the keys changed in this session (see `changedSettingKeys`) taken from `current`. */
+export function overlayChanges(saved: Partial<SettingsState>, current: SettingsState, keys: Iterable<string>): Partial<SettingsState> {
+  const out: Record<string, unknown> = {
+    ...saved,
+    prompter: { ...DEFAULT_PROMPTER, ...saved.prompter },
+    camera: { ...DEFAULT_SETTINGS.camera, ...saved.camera },
+  };
+  for (const key of keys) {
+    const [head, field] = key.split('.') as [keyof SettingsState, string?];
+    if (field) (out[head] as Record<string, unknown>)[field] = (current[head] as unknown as Record<string, unknown>)[field];
+    else out[head] = current[head];
+  }
+  return out as Partial<SettingsState>;
 }

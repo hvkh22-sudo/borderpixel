@@ -9,7 +9,7 @@ import { isAnyRecordingActive, isRecordingActive } from '../../features/recordin
 import { currentLanguage, setLanguage, t } from '../../localization/i18n';
 import { useAccess } from '../../state/access';
 import { useSession } from '../../state/session';
-import { useSettings } from '../../state/settings';
+import { DEFAULT_PROMPTER, DEFAULT_SETTINGS, useSettings, type SettingsState } from '../../state/settings';
 import { SPEAKING_RATE_KEY, useSpeakingRate } from '../../state/speakingRate';
 import { migrate } from '../../storage/migrations';
 import { FolderRepository, KeyValueStore, RecordingRepository, ScriptRepository } from '../../storage/repositories';
@@ -427,6 +427,91 @@ describe('useBootstrap', () => {
         await useSpeakingRate.getState().record(later);
       });
       expect((await repos.kv.get<{ samples: unknown[] }>(SPEAKING_RATE_KEY, { samples: [] })).samples).toEqual([...old, next, later]);
+    });
+  });
+
+  describe('settings changed when storage opens late', () => {
+    type Saved = Partial<SettingsState>;
+    const saved: Saved = {
+      onboardingDone: true,
+      captionWordHighlight: true,
+      prompter: { ...DEFAULT_PROMPTER, fontSize: 40, wpm: 120 },
+      camera: { ...DEFAULT_SETTINGS.camera, position: 'back' },
+    };
+
+    async function launchWithFailedOpen() {
+      const working = mockState.repos!;
+      const repos = await working;
+      await repos.kv.set('settings.v1', saved);
+      useSettings.setState({ ...DEFAULT_SETTINGS });
+      mockState.repos = Promise.reject(new Error('disk I/O error'));
+      mockState.repos.catch(() => {});
+      const view = await renderHook(() => useBootstrap());
+      await waitFor(() => expect(view.result.current.ready).toBe(true));
+      return { repos, view, open: () => void (mockState.repos = working) };
+    }
+
+    const background = () =>
+      act(async () => {
+        appStateListeners.forEach((l) => l('background'));
+      });
+
+    it('writes the change once storage is ready, over what was stored', async () => {
+      const { repos, open } = await launchWithFailedOpen();
+      await act(async () => {
+        useSettings.getState().set({ analyticsEnabled: true });
+        useSettings.getState().setPrompter({ wpm: 180 });
+      });
+      // Still not open: nothing can be written, and nothing is lost.
+      await background();
+      open();
+      await background();
+      const expected = {
+        onboardingDone: true,
+        captionWordHighlight: true,
+        analyticsEnabled: true,
+        prompter: { fontSize: 40, wpm: 180 },
+        camera: { position: 'back' },
+      };
+      await waitFor(async () => expect(await repos.kv.get<Saved>('settings.v1', {})).toMatchObject(expected));
+      // The screens show the stored settings too, not the defaults of the failed launch.
+      expect(useSettings.getState()).toMatchObject(expected);
+    });
+
+    it('does not bring back the stored settings when Delete all ran meanwhile', async () => {
+      const { repos, open } = await launchWithFailedOpen();
+      await act(async () => {
+        useSettings.getState().set({ analyticsEnabled: true });
+      });
+      open();
+      let release!: () => void;
+      const gate = new Promise<void>((r) => (release = r));
+      const realGet = repos.kv.get.bind(repos.kv);
+      const get = jest.spyOn(repos.kv, 'get').mockImplementationOnce(async (k, f) => {
+        const v = await realGet(k, f);
+        await gate;
+        return v;
+      });
+      await background();
+      await waitFor(() => expect(get).toHaveBeenCalled());
+      await act(async () => {
+        await repos.kv.clearAllExcept([]);
+        useSettings.getState().reset();
+        release();
+      });
+      await background();
+      await waitFor(async () => expect((await repos.kv.get<Saved>('settings.v1', {})).analyticsEnabled).toBe(false));
+      expect((await repos.kv.get<Saved>('settings.v1', {})).captionWordHighlight).toBe(false);
+      expect(useSettings.getState().prompter.fontSize).toBe(DEFAULT_PROMPTER.fontSize);
+    });
+
+    it('writes nothing when nothing was changed', async () => {
+      const { repos, view, open } = await launchWithFailedOpen();
+      const write = jest.spyOn(repos.kv, 'set');
+      open();
+      await background();
+      await view.unmount();
+      expect(write).not.toHaveBeenCalledWith('settings.v1', expect.anything());
     });
   });
 

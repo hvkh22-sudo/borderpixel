@@ -23,7 +23,7 @@ beforeEach(async () => {
   const db = createTestDb();
   await migrate(db);
   mockKv = new KeyValueStore(db);
-  useDiagnosticsOverrides.setState(DEFAULT_OVERRIDES);
+  useDiagnosticsOverrides.setState({ ...DEFAULT_OVERRIDES, hydrated: false });
 });
 
 describe('diagnostics overrides', () => {
@@ -50,6 +50,22 @@ describe('diagnostics overrides', () => {
     await useDiagnosticsOverrides.getState().reset();
     expect(await mockKv.get(OVERRIDES_KEY, null)).toEqual(DEFAULT_OVERRIDES);
     expect(effectiveIosVoiceFollowAudio()).toBe('shared'); // build default in tests
+  });
+
+  // Storage could not be opened at launch and opens later: the store never read the saved overrides.
+  it('keeps the other stored overrides when one is set after a late open', async () => {
+    await mockKv.set(OVERRIDES_KEY, { iosVoiceFollowAudio: 'separate', burnIn: 'on', integrityHeaders: false });
+    await useDiagnosticsOverrides.getState().set({ burnIn: 'off' });
+    const expected = { iosVoiceFollowAudio: 'separate', burnIn: 'off', integrityHeaders: false };
+    expect(await mockKv.get(OVERRIDES_KEY, null)).toEqual(expected);
+    expect(useDiagnosticsOverrides.getState()).toMatchObject(expected);
+  });
+
+  it('keeps both of two overrides set at once after a late open', async () => {
+    await mockKv.set(OVERRIDES_KEY, { iosVoiceFollowAudio: 'separate' });
+    const { set } = useDiagnosticsOverrides.getState();
+    await Promise.all([set({ burnIn: 'on' }), set({ integrityHeaders: false })]);
+    expect(await mockKv.get(OVERRIDES_KEY, null)).toEqual({ iosVoiceFollowAudio: 'separate', burnIn: 'on', integrityHeaders: false });
   });
 
   it('applies the burn-in override on top of the build flag when the build allows overrides', () => {

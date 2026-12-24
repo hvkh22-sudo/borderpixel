@@ -36,6 +36,8 @@ export function parseOverrides(raw: unknown): DiagnosticsOverrides {
 }
 
 interface OverridesStore extends DiagnosticsOverrides {
+  /** The values in memory include the stored ones. */
+  hydrated: boolean;
   hydrate(raw: unknown): void;
   /** Applies at once and persists (best effort). */
   set(patch: Partial<DiagnosticsOverrides>): Promise<void>;
@@ -48,26 +50,42 @@ const snapshot = (s: DiagnosticsOverrides): DiagnosticsOverrides => ({
   integrityHeaders: s.integrityHeaders,
 });
 
-async function save(o: DiagnosticsOverrides): Promise<void> {
-  try {
-    await (await getRepositories()).kv.set(OVERRIDES_KEY, o);
-  } catch {
-    // Kept for this session only.
-  }
-}
+/** Values set before the stored ones were read (storage opened late); they win over them. */
+let early: Partial<DiagnosticsOverrides> = {};
 
-export const useDiagnosticsOverrides = create<OverridesStore>((set, get) => ({
-  ...DEFAULT_OVERRIDES,
-  hydrate: (raw) => set(parseOverrides(raw)),
-  set: async (patch) => {
-    set(parseOverrides({ ...snapshot(get()), ...patch }));
-    await save(snapshot(get()));
-  },
-  reset: async () => {
-    set(DEFAULT_OVERRIDES);
-    await save(DEFAULT_OVERRIDES);
-  },
-}));
+export const useDiagnosticsOverrides = create<OverridesStore>((set, get) => {
+  async function save(): Promise<void> {
+    try {
+      const { kv } = await getRepositories();
+      if (!get().hydrated) {
+        const raw = await kv.get<unknown>(OVERRIDES_KEY, null);
+        // Unless reset or hydrate ran meanwhile: then memory is already complete.
+        if (!get().hydrated) set({ ...parseOverrides({ ...parseOverrides(raw), ...early }), hydrated: true });
+      }
+      await kv.set(OVERRIDES_KEY, snapshot(get()));
+    } catch {
+      // Kept for this session only (and merged by a later save).
+    }
+  }
+  return {
+    ...DEFAULT_OVERRIDES,
+    hydrated: false,
+    hydrate: (raw) => {
+      early = {};
+      set({ ...parseOverrides(raw), hydrated: true });
+    },
+    set: async (patch) => {
+      if (!get().hydrated) early = { ...early, ...patch };
+      set(parseOverrides({ ...snapshot(get()), ...patch }));
+      await save();
+    },
+    reset: async () => {
+      early = {};
+      set({ ...DEFAULT_OVERRIDES, hydrated: true });
+      await save();
+    },
+  };
+});
 
 export function effectiveIosVoiceFollowAudio(o: DiagnosticsOverrides = useDiagnosticsOverrides.getState()): IosVoiceFollowAudio {
   return o.iosVoiceFollowAudio ?? config.iosVoiceFollowAudio;
