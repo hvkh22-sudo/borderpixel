@@ -1156,6 +1156,131 @@ describe('Captions editor: a Generate again that is cancelled or fails', () => {
     expect(preventRemove().mock.calls.at(-1)?.[0]).toBe(false);
   });
 
+  async function openStored() {
+    const r = await setupTake();
+    await mockRepos.recordings.saveCaptions(r.id, [{ id: 'c1', startMs: 0, endMs: 1000, text: 'my hand-edited words' }], 'clean', 'lower');
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    await screen.findByDisplayValue('my hand-edited words');
+    return r;
+  }
+
+  it('offers Open Settings on the note when Generate again is denied the permission', async () => {
+    await openStored();
+    const speech = jest.requireMock('expo-speech-recognition').ExpoSpeechRecognitionModule;
+    const getPerm = speech.getPermissionsAsync;
+    speech.getPermissionsAsync = () => Promise.resolve({ granted: false, canAskAgain: false });
+    speech.requestPermissionsAsync = jest.fn(() => Promise.resolve({ granted: false, canAskAgain: false }));
+    const openSettings = jest.spyOn(require('react-native').Linking, 'openSettings').mockResolvedValue(undefined);
+    try {
+      await generateAgain();
+      expect(await screen.findByDisplayValue('my hand-edited words')).toBeTruthy();
+      await fireEvent.press(screen.getByTestId('captions-open-settings'));
+      expect(openSettings).toHaveBeenCalled();
+    } finally {
+      speech.getPermissionsAsync = getPerm;
+      delete speech.requestPermissionsAsync;
+      openSettings.mockRestore();
+    }
+  });
+
+  it('offers Speech language on the note when Generate again cannot use the language', async () => {
+    await openStored();
+    const { TranscriptionError } = jest.requireActual('../../services/transcription');
+    mockTranscribe.mockRejectedValue(new TranscriptionError('language_not_supported'));
+    await generateAgain();
+    expect(await screen.findByDisplayValue('my hand-edited words')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('captions-speech-language'));
+    expect(mockPush).toHaveBeenCalledWith('/settings');
+    // Back with another speech language: the note no longer applies, as on the first-run screen.
+    const locale = useSettings.getState().speechLocale;
+    try {
+      await act(async () => useSettings.setState({ speechLocale: 'fr-FR' }));
+      expect(screen.queryByTestId('captions-run-note')).toBeNull();
+      expect(screen.queryByTestId('captions-speech-language')).toBeNull();
+    } finally {
+      await act(async () => useSettings.setState({ speechLocale: locale }));
+    }
+  });
+
+  const CANCEL_NOTE = 'Caption generation was cancelled.';
+  it.each([
+    ['edits a caption', async (): Promise<unknown> => fireEvent.changeText(screen.getByDisplayValue('Write your script'), 'my own words')],
+    ['shifts the timing', async (): Promise<unknown> => fireEvent.press(screen.getByLabelText(/later/i))],
+    ['deletes a caption', async (): Promise<unknown> => fireEvent.press(screen.getByLabelText('Delete caption'))],
+    ['saves', async (): Promise<unknown> => fireEvent.press(screen.getByLabelText('Save captions'))],
+  ] as const)('removes the cancel note, and only it, once the user %s', async (_what, action) => {
+    await setupTake();
+    // No word timing: the captions carry the estimated-timing note.
+    mockTranscribe.mockResolvedValue({ transcript: 'write your script', segments: [{ text: 'write your script', startMs: 0, endMs: 1200, confidence: 0.9 }] });
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    await fireEvent.press(await screen.findByLabelText('Generate captions'));
+    await screen.findByDisplayValue('Write your script');
+    cancellableRun();
+    await generateAgain();
+    await waitFor(() => expect(mockTranscribe).toHaveBeenCalledTimes(2));
+    await fireEvent.press(screen.getByLabelText('Cancel'));
+    expect(await screen.findByText(CANCEL_NOTE)).toBeTruthy();
+    expect(screen.getByText(/^Timing is approximate/)).toBeTruthy();
+    await action();
+    await waitFor(() => expect(screen.queryByText(CANCEL_NOTE)).toBeNull());
+    expect(screen.getByText(/^Timing is approximate/)).toBeTruthy();
+  });
+
+  /** A native run that never settles, not even on Cancel; returns each run's late resolve and progress. */
+  function stuckRun() {
+    const runs: { resolve: (v: unknown) => void; signal: AbortSignal; onProgress: (n: number, t: number) => void }[] = [];
+    mockTranscribe.mockImplementation(
+      (_uri: string, _locale: string, opts: { signal: AbortSignal; onProgress: (n: number, t: number) => void }) =>
+        new Promise((resolve) => runs.push({ resolve, signal: opts.signal, onProgress: opts.onProgress })),
+    );
+    return runs;
+  }
+
+  it('leaves the first Generate on Cancel even if transcription never settles, and ignores a late result', async () => {
+    await setupTake();
+    const runs = stuckRun();
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    await fireEvent.press(await screen.findByLabelText('Generate captions'));
+    await waitFor(() => expect(runs).toHaveLength(1));
+    await fireEvent.press(screen.getByLabelText('Cancel'));
+    expect(screen.queryByTestId('captions-working')).toBeNull();
+    expect(screen.getByText(CANCEL_NOTE)).toBeTruthy();
+    expect(runs[0]!.signal.aborted).toBe(true);
+    // The stuck run does not block the next one, and its late progress and result change nothing.
+    await fireEvent.press(screen.getByLabelText('Try again'));
+    await waitFor(() => expect(runs).toHaveLength(2));
+    await act(async () => {
+      runs[0]!.onProgress(2, 6);
+      runs[0]!.resolve(timedResult);
+    });
+    expect(screen.getByTestId('captions-working')).toBeTruthy();
+    expect(screen.queryByText('Part 2 of 6')).toBeNull();
+    expect(screen.queryByDisplayValue('Write your script')).toBeNull();
+    // The late run does not free the lock the current one holds, and the current one still applies.
+    await act(async () => runs[1]!.resolve(timedResult));
+    expect(await screen.findByDisplayValue('Write your script')).toBeTruthy();
+  });
+
+  it('brings the kept captions back on Cancel even if transcription never settles, and ignores a late result', async () => {
+    await openStored();
+    const runs = stuckRun();
+    await generateAgain();
+    await waitFor(() => expect(runs).toHaveLength(1));
+    await fireEvent.press(screen.getByLabelText('Cancel'));
+    expect(screen.queryByTestId('captions-working')).toBeNull();
+    expect(screen.getByDisplayValue('my hand-edited words')).toBeTruthy();
+    expect(screen.getByText(CANCEL_NOTE)).toBeTruthy();
+    expect(runs[0]!.signal.aborted).toBe(true);
+    await act(async () => runs[0]!.resolve(timedResult));
+    expect(screen.getByDisplayValue('my hand-edited words')).toBeTruthy();
+    expect(screen.queryByDisplayValue('Write your script')).toBeNull();
+    expect(screen.getByText(CANCEL_NOTE)).toBeTruthy();
+    expect(preventRemove().mock.calls.at(-1)?.[0]).toBe(false);
+  });
+
   it('still replaces the captions when a later Generate again succeeds', async () => {
     const r = await setupTake();
     await mockRepos.recordings.saveCaptions(r.id, [{ id: 'c1', startMs: 0, endMs: 1000, text: 'my hand-edited words' }], 'clean', 'lower');

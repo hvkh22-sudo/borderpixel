@@ -230,11 +230,17 @@ export default function CaptionsEditor() {
   const [replaced, setReplaced] = useState<{ n: number; cues: Cue[] } | null>(null);
   const [phase, setPhase] = useState<Phase>('idle');
   const [errorKey, setErrorKey] = useState<string | null>(null);
+  /**
+   * Why the last Generate again was cancelled or failed (an error key): a note above the kept
+   * captions, removed once the user edits or saves them, or starts another run.
+   */
+  const [runError, setRunError] = useState<string | null>(null);
   // Back from Settings with another speech language: the language error no longer applies, so the
   // Generate step returns (adjusted while rendering, as React suggests for state that follows a prop).
   const [seenLocale, setSeenLocale] = useState(speechLocale);
   if (seenLocale !== speechLocale) {
     setSeenLocale(speechLocale);
+    if (runError === LANGUAGE_KEY) setRunError(null);
     if (errorKey === LANGUAGE_KEY) {
       setErrorKey(null);
       setPhase('idle');
@@ -340,6 +346,34 @@ export default function CaptionsEditor() {
   const keptRef = useRef<{ history: CaptionHistory; notes: string[] } | null>(null);
   /** Captions finished while the app was in the background: saved once they are on screen. */
   const saveWhenReadyRef = useRef(false);
+  /**
+   * Shows a cancelled or failed run: a Generate again over captions brings them back as they were
+   * (saved or not) with a note above them, not a screen that hides them.
+   */
+  const showFailure = (key: string) => {
+    const kept = keptRef.current;
+    keptRef.current = null;
+    if (kept) {
+      setHistory(kept.history);
+      setNotes(kept.notes);
+      setRunError(key);
+      setPhase('ready');
+      announce(errorText(key), 'all');
+    } else {
+      setErrorKey(key);
+      setPhase('error');
+    }
+  };
+  /**
+   * Cancel leaves 'working' at once: a native transcription may never settle. The run is aborted,
+   * and whatever it does later is ignored.
+   */
+  const cancel = () => {
+    if (!generatingRef.current) return;
+    generatingRef.current = false;
+    abortRef.current?.abort();
+    showFailure('captions.errors.cancelled');
+  };
   const generate = async () => {
     // One run at a time: two runs would share the single recognizer and its listeners.
     if (!uri || !rec || generatingRef.current) return;
@@ -349,19 +383,22 @@ export default function CaptionsEditor() {
     abortRef.current = controller;
     setPhase('working');
     setErrorKey(null);
+    setRunError(null);
     setPart(null);
     const started = Date.now();
     try {
       if (!(await ensureSpeechPermission())) throw new TranscriptionError('permission_denied');
-      if (controller.signal.aborted) throw new TranscriptionError('cancelled');
+      if (controller.signal.aborted) return;
       const durationMs = rec.durationMs || player.duration * 1000;
       const result = await transcribeRecording(uri, speechLocale, {
         signal: controller.signal,
         durationMs,
-        onProgress: (n, total) => setPart({ n, total }),
+        onProgress: (n, total) => {
+          if (!controller.signal.aborted) setPart({ n, total });
+        },
       });
       // Finished after Cancel (or after the screen closed): the user chose not to have this result.
-      if (controller.signal.aborted) throw new TranscriptionError('cancelled');
+      if (controller.signal.aborted) return;
       let words = segmentsToWords(result.segments);
       if (words.length === 0 && result.transcript) {
         words = estimateWordsFromTranscript(result.transcript, 0, durationMs);
@@ -396,28 +433,17 @@ export default function CaptionsEditor() {
       announce(t('a11y.captionsReady', { n: generated.length }), 'all');
       track({ name: 'captions_generated', words: words.length, durationSec: Math.round((Date.now() - started) / 1000) });
     } catch (e) {
+      // Cancelled (Cancel already updated the screen) or the screen closed: not a failure to show or count.
+      if (controller.signal.aborted) return;
       const code = e instanceof TranscriptionError ? e.code : 'failed';
-      const key = code === 'permission_denied' ? permissionDeniedKey() : `captions.errors.${code}`;
-      const kept = keptRef.current;
-      keptRef.current = null;
-      if (kept) {
-        // A Generate again over captions: they come back as they were (saved or not), and the cancel
-        // or failure is a note above them, not a screen that hides them.
-        setHistory(kept.history);
-        setNotes([...kept.notes.filter((k) => k !== errorText(key)), errorText(key)]);
-        setPhase('ready');
-        announce(errorText(key), 'all');
-      } else {
-        setErrorKey(key);
-        setPhase('error');
-      }
-      // A cancel (button or leaving the screen) is the user's choice, not a failure to count.
+      showFailure(code === 'permission_denied' ? permissionDeniedKey() : `captions.errors.${code}`);
       if (code !== 'cancelled') {
         logDiagnostic('transcription', code, e);
         track({ name: 'captions_failed', code });
       }
     } finally {
-      generatingRef.current = false;
+      // A run started after this one was cancelled holds the lock now.
+      if (abortRef.current === controller) generatingRef.current = false;
     }
   };
 
@@ -453,6 +479,7 @@ export default function CaptionsEditor() {
   const once = useSingleFlight();
   const save = async () => {
     if (!(await persist())) return;
+    setRunError(null);
     router.back();
   };
   /** Leaves the captions for the Generate step, keeping them for a run that is cancelled or fails. */
@@ -470,6 +497,7 @@ export default function CaptionsEditor() {
   };
   /** `key`: a run of edits with the same key (typing in one caption, repeated taps) is one undo step. */
   const editCues = (f: (c: Cue[], shiftMs: number) => Cue[], key?: string) => {
+    setRunError(null);
     setHistory((h) => applyCaptionEdit(h, { cues: f(h.present.cues, h.present.shiftMs), shiftMs: h.present.shiftMs }, key));
   };
   /** VoiceOver ignores the readouts' live regions: the last timing tap is announced (effect below). */
@@ -478,6 +506,7 @@ export default function CaptionsEditor() {
   /** The take's length when known: no caption is nudged or shifted past its end. */
   const takeMs = rec?.durationMs ? rec.durationMs : player.duration > 0 ? Math.round(player.duration * 1000) : undefined;
   const shiftBy = (deltaMs: number) => {
+    setRunError(null);
     setHistory((h) => {
       const applied = clampShift(h.present.cues, deltaMs, takeMs);
       return applyCaptionEdit(h, { cues: shiftAll(h.present.cues, applied), shiftMs: h.present.shiftMs + applied }, 'shift');
@@ -487,6 +516,7 @@ export default function CaptionsEditor() {
   const undo = () => {
     // Restored texts no longer match the cursor positions their fields reported.
     forgetCursors();
+    setRunError(null);
     setHistory(undoCaptionEdit);
   };
   const nudge = (cueId: string, edge: CueEdge, deltaMs: number) => {
@@ -624,6 +654,19 @@ export default function CaptionsEditor() {
     );
   }
 
+  /** The one-tap way out of an error, on the error screen and on the note above kept captions. */
+  const errorAction = (key: string | null) => {
+    // Denied for good: asking again does nothing, so offer the system setting.
+    if (key === permissionDeniedKey()) {
+      return <Button testID="captions-open-settings" label={t('common.openSettings')} variant="secondary" onPress={() => void Linking.openSettings()} />;
+    }
+    // Settings opens at the top, where Speech language is; coming back with another one offers Generate.
+    if (key === LANGUAGE_KEY) {
+      return <Button testID="captions-speech-language" label={t('settings.speechLanguage')} icon="language" variant="secondary" onPress={once(() => (pausePlayer(), router.push('/settings')), 'open_speech_settings')} />;
+    }
+    return null;
+  };
+
   const header = (
     <View style={styles.headerBlock}>
       <View style={styles.video} onLayout={(e) => setFrameWidth(e.nativeEvent.layout.width)}>
@@ -654,7 +697,7 @@ export default function CaptionsEditor() {
                   {t('captions.part', { n: part.n, total: part.total })}
                 </Text>
               ) : null}
-              <Button testID="captions-cancel" label={t('common.cancel')} variant="ghost" onPress={() => abortRef.current?.abort()} />
+              <Button testID="captions-cancel" label={t('common.cancel')} variant="ghost" onPress={cancel} />
             </>
           ) : (
             <>
@@ -664,14 +707,7 @@ export default function CaptionsEditor() {
                 </Text>
               ) : null}
               {scriptBody ? <ListRow testID="captions-use-script" title={t('captions.useScript')} toggle={{ value: useScript, onChange: setUseScript }} /> : null}
-              {errorKey === permissionDeniedKey() ? (
-                // Denied for good: asking again does nothing, so offer the system setting.
-                <Button testID="captions-open-settings" label={t('common.openSettings')} variant="secondary" onPress={() => void Linking.openSettings()} />
-              ) : null}
-              {errorKey === LANGUAGE_KEY ? (
-                // Settings opens at the top, where Speech language is; coming back with another one offers Generate.
-                <Button testID="captions-speech-language" label={t('settings.speechLanguage')} icon="language" variant="secondary" onPress={once(() => (pausePlayer(), router.push('/settings')), 'open_speech_settings')} />
-              ) : null}
+              {errorAction(errorKey)}
               {errorKey && (NO_AUDIO_KEYS.includes(errorKey) || errorKey === LANGUAGE_KEY || errorKey === SERVICE_KEY || errorKey === UNSUPPORTED_KEY) ? null : (
                 <Button testID="captions-generate" label={phase === 'error' ? t('common.retry') : t('captions.generate')} icon="text" onPress={generate} />
               )}
@@ -683,6 +719,14 @@ export default function CaptionsEditor() {
         </View>
       ) : (
         <View style={styles.controls}>
+          {runError ? (
+            <>
+              <Text testID="captions-run-note" variant="caption" color={colors.warning}>
+                {errorText(runError)}
+              </Text>
+              {errorAction(runError)}
+            </>
+          ) : null}
           {notes.map((n) => (
             <Text key={n} variant="caption" color={colors.warning}>
               {n}
