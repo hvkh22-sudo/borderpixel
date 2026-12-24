@@ -185,4 +185,49 @@ describe('folder names', () => {
       expect((await repos.scripts.get('bs1'))?.folderId).toBe(existing.id);
     });
   });
+
+  describe('stray tag characters and variation selectors do not count', () => {
+    // Neither renders anything outside an emoji sequence.
+    const strays = [
+      '\u{E0020}', '\u{E0041}', '\u{E0067}', '\u{E007F}',
+      '\uFE00', '\uFE0E', '\uFE0F', '\u{E0100}', '\u{E01EF}',
+    ];
+
+    it.each(strays.map((c) => [c.codePointAt(0)!.toString(16).toUpperCase(), c]))(
+      'a name with a stray U+%s is a duplicate and is stored without it',
+      async (_hex, c) => {
+        expect(normalizeFolderName(`Id${c}eas${c}`)).toBe('Ideas');
+        expect(folderNameKey(`Ideas${c}`)).toBe(folderNameKey('Ideas'));
+        await repos.folders.create('Ideas');
+        await expect(repos.folders.create(`Ideas${c}`)).rejects.toBeInstanceOf(FolderNameTakenError);
+      },
+    );
+
+    it('drops them after a digit that is not a keycap, an unfinished flag tag and a repeated selector', () => {
+      expect(normalizeFolderName('Take 1\uFE0F')).toBe('Take 1');
+      expect(normalizeFolderName('\u{1F3F4}\u{E0067}\u{E0062} Pub')).toBe('\u{1F3F4} Pub');
+      expect(normalizeFolderName('\u2764\uFE0F\uFE0F Love')).toBe('\u2764\uFE0F Love');
+      expect(normalizeFolderName('Ideas\u200D\uFE0F')).toBe('Ideas');
+      expect(normalizeFolderName('\uFE0F\u{E0041}')).toBe('');
+    });
+
+    it('keeps Scotland and Wales flags, keycaps and symbol selectors', () => {
+      const flag = (tag: string) => `\u{1F3F4}${[...tag].map((l) => String.fromCodePoint(0xe0000 + l.charCodeAt(0))).join('')}\u{E007F}`;
+      for (const n of [flag('gbsct'), flag('gbwls'), '#\uFE0F\u20E3 *\uFE0F\u20E3', '\u00A9\uFE0F \u2602\uFE0E', '\u2764\uFE0F\u200D\u{1F525}']) {
+        expect(normalizeFolderName(n)).toBe(n);
+      }
+    });
+
+    it('keeps an ideograph variant in the stored name, but it is not a different name', () => {
+      const variant = '\u845B\u{E0100}';
+      expect(normalizeFolderName(variant)).toBe(variant);
+      expect(folderNameKey(variant)).toBe(folderNameKey('\u845B'));
+    });
+
+    it('a cap that cuts an emoji sequence leaves a name that normalizes to itself', () => {
+      const cut = normalizeFolderName(`${'a'.repeat(34)}\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}`);
+      expect(normalizeFolderName(cut)).toBe(cut);
+      expect(cut).toBe(`${'a'.repeat(34)}\u{1F3F4}`);
+    });
+  });
 });

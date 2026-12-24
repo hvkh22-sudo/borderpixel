@@ -847,6 +847,16 @@ describe('normalizeTakeNote', () => {
     expect(normalizeTakeNote(`  ${'b'.repeat(300)}`)).toBe('b'.repeat(TAKE_NOTE_MAX));
     expect(normalizeTakeNote('\n\t ')).toBeNull();
   });
+
+  it.each(['\u200B', '\u2060', '\uFEFF', '\u061C', '\u00AD', '\u200D', '\uFE0F', '\u{E0041}'])('a note of only invisible characters (%j) is no note', (c) => {
+    expect(normalizeTakeNote(c)).toBeNull();
+    expect(normalizeTakeNote(` ${c}${c} ${c}`)).toBeNull();
+  });
+
+  it('keeps the invisible characters inside a real note', () => {
+    const note = '\u{1F468}\u200D\u{1F4BB} \u0645\u06CC\u200C\u062E\u0648\u0627\u0645';
+    expect(normalizeTakeNote(note)).toBe(note);
+  });
 });
 
 describe('corrupt captions JSON (B35)', () => {

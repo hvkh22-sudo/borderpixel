@@ -462,9 +462,8 @@ export const FOLDER_NAME_MAX = 40;
  * controls, the Arabic letter mark, combining grapheme joiner, Hangul fillers, Khmer inherent vowels, invisible
  * math operators, deprecated format controls, unassigned specials, shorthand and musical format controls, and
  * the language tag and unassigned plane-14 code points.
- * Kept: zero-width (non-)joiners (EDGE_JOINERS_RE), variation selectors (U+FE00-FE0F, U+E0100-E01EF) and tag
- * characters (U+E0020-E007F), which emoji sequences such as ❤️ or the flag of England need, and the Mongolian
- * selectors (MONGOLIAN_SELECTORS_RE).
+ * Not listed here because some sequences need them: zero-width (non-)joiners (EDGE_JOINERS_RE), tag characters
+ * and variation selectors (stripStraySelectors), and the Mongolian selectors (MONGOLIAN_SELECTORS_RE).
  */
 const FOLDER_INVISIBLE_RE = new RegExp(
   `[${INVISIBLE_FORMAT_CHARS}\\u034F\\u061C\\u115F\\u1160\\u17B4\\u17B5\\u200E\\u200F\\u202A-\\u202E\\u2061-\\u206F\\u3164\\uFFA0\\uFFF0-\\uFFF8` +
@@ -476,6 +475,24 @@ const FOLDER_INVISIBLE_RE = new RegExp(
  * letter, so they are kept there; anywhere else they show nothing and go.
  */
 const MONGOLIAN_SELECTORS_RE = /(^|[^\u1820-\u18AA\u180B-\u180F])[\u180B-\u180F]+/g;
+/** A tag sequence on the black flag (group 1: the England, Scotland and Wales flags), or a tag character outside one. */
+const TAGS_RE = /(\u{1F3F4}[\u{E0030}-\u{E0039}\u{E0061}-\u{E007A}]+\u{E007F})|[\u{E0020}-\u{E007F}]/gu;
+/**
+ * The text/emoji selectors (U+FE0E, U+FE0F) mean something right after a symbol that has both styles, or
+ * between a keycap base and U+20E3. Explicit ranges: not every JS engine supports \p{Extended_Pictographic}.
+ */
+const STRAY_EMOJI_SELECTOR_RE =
+  /(?<![\u00A9\u00AE\u203C\u2049\u2122\u2139\u2194-\u21AA\u2300-\u23FF\u24C2\u25A0-\u27BF\u2934\u2935\u2B00-\u2BFF\u3030\u303D\u3297\u3299\u{1F000}-\u{1FAFF}])[\uFE0E\uFE0F](?!(?<=[0-9#*].)\u20E3)/gu;
+/** The other variation selectors pick a glyph variant of a CJK ideograph (Japanese names use them). */
+const IDEOGRAPH_SELECTORS = '\\uFE00-\\uFE0D\\u{E0100}-\\u{E01EF}';
+const STRAY_IDEOGRAPH_SELECTOR_RE = new RegExp(
+  `(?<![\\u3400-\\u4DBF\\u4E00-\\u9FFF\\uF900-\\uFAFF\\u{20000}-\\u{3FFFF}])[${IDEOGRAPH_SELECTORS}]`,
+  'gu',
+);
+const IDEOGRAPH_SELECTORS_RE = new RegExp(`[${IDEOGRAPH_SELECTORS}]`, 'gu');
+/** Drops tag characters and variation selectors where they show nothing, so look-alike names are one name. */
+const stripStraySelectors = (s: string): string =>
+  s.replace(TAGS_RE, '$1').replace(STRAY_EMOJI_SELECTOR_RE, '').replace(STRAY_IDEOGRAPH_SELECTOR_RE, '');
 /**
  * Zero-width (non-)joiners at the start or end of the name or of a word join nothing, so they go too.
  * Between two characters they are kept: they change emoji sequences and Persian or Indic shaping.
@@ -486,11 +503,14 @@ const tidyFolderName = (s: string): string => s.replace(EDGE_JOINERS_RE, '$1').r
 /**
  * Trim, collapse whitespace and cap the length of a user-entered folder name. The name is stored
  * composed (NFC), so 'Café' typed with a combining accent is stored like the precomposed one.
- * Invisible format characters and U+0000 (see stripNul) are removed first, so 'Ideas' + U+200B is
- * the name 'Ideas' and a name made only of them is empty.
+ * Invisible format characters, U+0000 (see stripNul) and stray tags or variation selectors are removed,
+ * so 'Ideas' + U+200B is the name 'Ideas' and a name made only of them is empty.
  */
 export function normalizeFolderName(name: string): string {
-  return tidyFolderName(sliceUnits(tidyFolderName(stripNul(name).normalize('NFC').replace(FOLDER_INVISIBLE_RE, '').replace(MONGOLIAN_SELECTORS_RE, '$1')), FOLDER_NAME_MAX));
+  const visible = stripNul(name).normalize('NFC').replace(FOLDER_INVISIBLE_RE, '').replace(MONGOLIAN_SELECTORS_RE, '$1');
+  const cut = sliceUnits(tidyFolderName(stripStraySelectors(visible)), FOLDER_NAME_MAX);
+  // Stripped again: the cap can cut a flag or a keycap and leave its first half behind.
+  return tidyFolderName(stripStraySelectors(cut));
 }
 
 /**
@@ -500,10 +520,10 @@ export function normalizeFolderName(name: string): string {
  * names stored before they were normalized). The Turkish I's fold like search does: 'İ' lowercases
  * to 'i' + U+0307 and dotless 'ı' has no other case partner, so both become 'i'.
  * Accents stay significant: 'Cafe' and 'Café' are different names. Invisible format characters
- * do not count (normalizeFolderName removes them).
+ * do not count (normalizeFolderName removes them), and neither does the glyph variant of an ideograph.
  */
 export const folderNameKey = (name: string): string =>
-  normalizeFolderName(name).toLowerCase().replace(/i\u0307/g, 'i').replace(/\u0131/g, 'i');
+  normalizeFolderName(name).replace(IDEOGRAPH_SELECTORS_RE, '').toLowerCase().replace(/i\u0307/g, 'i').replace(/\u0131/g, 'i');
 
 /** Another folder already has this name (ignoring letter case). */
 export class FolderNameTakenError extends Error {
@@ -696,10 +716,23 @@ const toRecording = (r: RecordingRow): Recording => ({
 /** Longest take note kept (a sentence or two; the field is not a document). */
 export const TAKE_NOTE_MAX = 280;
 
-/** Whitespace collapsed, U+0000 removed (see stripNul) and capped; null when nothing is left. */
+/**
+ * Whitespace and every default-ignorable character (joiners, bidi controls, selectors, tags): a note with
+ * nothing else shows as blank.
+ */
+const BLANK_NOTE_RE = new RegExp(
+  `^[\\s${INVISIBLE_FORMAT_CHARS}\\u034F\\u061C\\u115F\\u1160\\u17B4\\u17B5\\u180B-\\u180F\\u200C-\\u200F\\u202A-\\u202E` +
+    `\\u2060-\\u206F\\u3164\\uFE00-\\uFE0F\\uFFA0\\uFFF0-\\uFFF8\\u{1BCA0}-\\u{1BCA3}\\u{1D173}-\\u{1D17A}\\u{E0000}-\\u{E0FFF}]*$`,
+  'u',
+);
+
+/**
+ * Whitespace collapsed, U+0000 removed (see stripNul) and capped; null when nothing visible is left.
+ * Invisible characters inside a real note are kept: emoji sequences and Persian shaping need them.
+ */
 export function normalizeTakeNote(note: string): string | null {
   const v = sliceUnits(stripNul(note).replace(/\s+/g, ' ').trim(), TAKE_NOTE_MAX).trim();
-  return v || null;
+  return BLANK_NOTE_RE.test(v) ? null : v;
 }
 
 export class RecordingRepository {
