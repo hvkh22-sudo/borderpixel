@@ -1479,6 +1479,82 @@ describe('Record: Voice Follow (iOS)', () => {
     expect(mockSpeech.start).not.toHaveBeenCalled();
   });
 
+  // TRIAL-02: the Timed fallback holds for this screen, even when the recognizer comes back.
+  describe('a recognizer that recovers after the Timed fallback', () => {
+    let recognizer: { ok: true } | { ok: false; reason: 'no_speech_recognition' };
+    const recover = () => (recognizer = { ok: true });
+    beforeEach(() => {
+      recognizer = { ok: false, reason: 'no_speech_recognition' };
+      jest.spyOn(require('../../services/deviceSupport').support, 'voiceFollow').mockImplementation(() => recognizer);
+      useAccess.setState({ usage: { voiceFollowSessionsUsed: LIMITS.freeVoiceFollowSessions } });
+    });
+    const expectTimedTake = () => {
+      expect(mockPrompter.props).toMatchObject({ mode: 'timed', playing: true, followCharOffset: null });
+      expect(mockSpeech.start).not.toHaveBeenCalled();
+      expect(events.find((e) => e.name === 'recording_started')).toMatchObject({ mode: 'timed' });
+    };
+
+    it('during the countdown: the take stays Timed and uses no free take', async () => {
+      useSettings.getState().setPrompter({ countdownSec: 3 });
+      await openRecord('voice');
+      await press('record-button');
+      recover();
+      for (let i = 0; i < 3; i++) await advance(1000);
+      await waitFor(() => expect(screen.getByTestId('record-timer')).toBeTruthy());
+      expectTimedTake();
+      await stopTakeAndSave();
+      expect(useAccess.getState().usage.voiceFollowSessionsUsed).toBe(LIMITS.freeVoiceFollowSessions);
+    });
+
+    it('during the take: Timed keeps scrolling and Voice Follow never starts', async () => {
+      await openRecord('voice');
+      await startTake();
+      recover();
+      await advance(1500);
+      expectTimedTake();
+      expect(mockCam.outputOptions.at(-1)).toMatchObject({ enableAudio: true });
+    });
+
+    it('before Record: stays Timed, with no paywall', async () => {
+      await openRecord('voice');
+      recover();
+      await act(async () => useSettings.getState().setPrompter({ fontSize: 40 })); // any re-render
+      await startTake();
+      expectTimedTake();
+      expect(mockRouter.push).not.toHaveBeenCalled();
+    });
+
+    it('a purchase before Record still allows Voice Follow', async () => {
+      await openRecord('voice');
+      recover();
+      await act(async () => useAccess.setState({ access: { ...FREE_ACCESS, isPro: true, source: 'subscription' } }));
+      expect(mockPrompter.props?.mode).toBe('voice');
+      await startTake();
+      await waitFor(() => expect(mockSpeech.start).toHaveBeenCalledTimes(1));
+    });
+
+    it('a purchase applies once a cancelled countdown is back to ready', async () => {
+      useSettings.getState().setPrompter({ countdownSec: 3 });
+      await openRecord('voice');
+      await press('record-button');
+      await act(async () => useAccess.setState({ access: { ...FREE_ACCESS, isPro: true, source: 'subscription' } }));
+      expect(mockPrompter.props?.mode).toBe('timed');
+      await press('record-countdown');
+      expect(mockPrompter.props?.mode).toBe('voice');
+    });
+
+    it('a purchase during the countdown does not switch the mode of that take', async () => {
+      useSettings.getState().setPrompter({ countdownSec: 3 });
+      await openRecord('voice');
+      await press('record-button');
+      recover();
+      await act(async () => useAccess.setState({ access: { ...FREE_ACCESS, isPro: true, source: 'subscription' } }));
+      for (let i = 0; i < 3; i++) await advance(1000);
+      await waitFor(() => expect(screen.getByTestId('record-timer')).toBeTruthy());
+      expectTimedTake();
+    });
+  });
+
   it('opens the paywall when the free trial is used up', async () => {
     useAccess.setState({ usage: { voiceFollowSessionsUsed: LIMITS.freeVoiceFollowSessions } });
     await openRecord('voice');
