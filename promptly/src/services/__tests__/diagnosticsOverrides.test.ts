@@ -23,6 +23,8 @@ beforeEach(async () => {
   const db = createTestDb();
   await migrate(db);
   mockKv = new KeyValueStore(db);
+  // hydrate() also clears the changes kept from before a late open, so no test inherits them.
+  useDiagnosticsOverrides.getState().hydrate({});
   useDiagnosticsOverrides.setState({ ...DEFAULT_OVERRIDES, hydrated: false });
 });
 

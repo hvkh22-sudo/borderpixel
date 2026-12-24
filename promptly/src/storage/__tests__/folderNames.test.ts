@@ -54,6 +54,15 @@ describe('folder names', () => {
     expect((await repos.folders.list()).map((f) => f.name)).toEqual([nfc, 'Cafe']);
   });
 
+  it('a removed invisible character between a letter and its accent still gives the composed name', () => {
+    for (const hidden of ['\uFE0F', '\u200B', '\u034F', '\u00AD']) {
+      const name = normalizeFolderName(`Caf e${hidden}\u0301`.replace(' ', ''));
+      expect(name).toBe('Caf\u00E9');
+      expect(normalizeFolderName(name)).toBe(name);
+      expect(folderNameKey(`Cafe${hidden}\u0301`)).toBe(folderNameKey('Caf\u00E9'));
+    }
+  });
+
   it('rename stores the composed form and checks it against other folders', async () => {
     const a = await repos.folders.create('Ads');
     await repos.folders.create('Caf\u00e9');

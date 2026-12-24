@@ -507,10 +507,12 @@ const tidyFolderName = (s: string): string => s.replace(EDGE_JOINERS_RE, '$1').r
  * so 'Ideas' + U+200B is the name 'Ideas' and a name made only of them is empty.
  */
 export function normalizeFolderName(name: string): string {
-  const visible = stripNul(name).normalize('NFC').replace(FOLDER_INVISIBLE_RE, '').replace(MONGOLIAN_SELECTORS_RE, '$1');
-  const cut = sliceUnits(tidyFolderName(stripStraySelectors(visible)), FOLDER_NAME_MAX);
+  const stripped = stripNul(name).normalize('NFC').replace(FOLDER_INVISIBLE_RE, '').replace(MONGOLIAN_SELECTORS_RE, '$1');
+  // Composed again: a removed character between a letter and its accent leaves them decomposed.
+  const visible = stripStraySelectors(stripped).normalize('NFC');
+  const cut = sliceUnits(tidyFolderName(visible), FOLDER_NAME_MAX);
   // Stripped again: the cap can cut a flag or a keycap and leave its first half behind.
-  return tidyFolderName(stripStraySelectors(cut));
+  return tidyFolderName(stripStraySelectors(cut)).normalize('NFC');
 }
 
 /**
