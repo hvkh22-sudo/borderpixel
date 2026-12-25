@@ -62,7 +62,10 @@ Founder-owned items are listed with their backlog ID (`docs/launch/autonomous-ba
    (overlay absent from the saved file) is still a release blocker on both platforms (the B55 gate is
    Android emulator evidence only).
 2. **Credentials and builds (F2):** the 5 GitHub secrets, then the TestFlight and Play internal runs.
-3. **Store setup (F1, F3, F8):** final name and bundle ID, RevenueCat products and prices, console forms.
+3. **Store setup (F1, F3, F8):** first the Paid Apps Agreement (products cannot be tested before it is Active); final name
+   and bundle ID, RevenueCat products and prices, console forms. Also the EU trader declaration (address, phone and e-mail
+   become public in the EU; fallback: release without EU countries) and, for RevenueCat, the App Store In-App Purchase key
+   (Users and Access → Integrations → In-App Purchase; not the App Store Connect API key).
 4. **Legal pages live:** merge the Promptly site into the branch GitHub Pages serves and open each
    URL (`docs/launch/submission-open-items.md`, "Verify").
 5. **Product decisions F5, F6 and F11:** decided and implemented on 2026-12-23 (`DECISIONS.md` D12;

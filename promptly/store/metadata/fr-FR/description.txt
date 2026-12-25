@@ -29,5 +29,5 @@ CONFIDENTIEL PAR CONCEPTION
 GRATUIT ET PRO
 Filmez et exportez gratuitement, sans filigrane. Le Suivi vocal est gratuit pour vos 10 premières prises ; Pro (mensuel, annuel ou un achat unique à vie) le débloque sans limite. Les abonnements se renouvellent automatiquement sauf résiliation au moins 24 heures avant la fin de la période ; gérez-les dans les réglages de votre compte App Store.
 
-Conditions d’utilisation : https://hvkh22-sudo.github.io/borderpixel/apps/promptly/terms/
+Conditions d’utilisation (EULA) : https://hvkh22-sudo.github.io/borderpixel/apps/promptly/terms/
 Confidentialité : https://hvkh22-sudo.github.io/borderpixel/apps/promptly/privacy/

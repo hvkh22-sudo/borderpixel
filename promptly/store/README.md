@@ -24,6 +24,10 @@ Claims to keep true: no AI wording while the AI service ships off; "made on your
 (enforced on iPhone since 2026-10-31); Voice Follow on-device depends on the language and platform.
 "Promptly" is a working name (conflicts exist, see docs/research/market-positioning.md §5).
 
+## In-app purchases
+`in-app-purchases.md`: the products, the subscription group and their texts per language, and the order
+of steps in App Store Connect.
+
 ## TestFlight
 `testflight/what_to_test.{en-US,he}.txt` — paste into App Store Connect → TestFlight → the build →
 "What to Test" (max 4000 characters). External testing also asks for a beta description and a

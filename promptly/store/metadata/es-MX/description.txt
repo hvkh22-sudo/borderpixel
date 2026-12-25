@@ -29,5 +29,5 @@ PRIVACIDAD DESDE EL DISEÑO
 GRATIS Y PRO
 Graba y exporta gratis, sin marca de agua. El Seguimiento de voz es gratis en tus primeras 10 tomas; Pro (mensual, anual o una compra única de por vida) lo desbloquea sin límites. Las suscripciones se renuevan automáticamente a menos que se cancelen al menos 24 horas antes del final del periodo; adminístralas en la configuración de tu cuenta del App Store.
 
-Términos: https://hvkh22-sudo.github.io/borderpixel/apps/promptly/terms/
+Términos de uso (EULA): https://hvkh22-sudo.github.io/borderpixel/apps/promptly/terms/
 Privacidad: https://hvkh22-sudo.github.io/borderpixel/apps/promptly/privacy/

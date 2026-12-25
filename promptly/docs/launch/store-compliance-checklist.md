@@ -45,7 +45,10 @@ Requirements checked against these:
 | B3 | Credit-pack quota math | **DONE (checked 2026-12-18)** | Fixed: `quotaFor()` now keeps packs in a separate one-time key `credits_total` (limit `creditPacks * creditPackSize`), used only after the plan's base allowance is spent and never re-granted monthly (`server/src/handler.ts:94-103`; `remainingFor` at :105-108; checked at 1ac6c46). |
 | B4 | Credit pack purchase UI | **DECISION (F10); copy fixed** | No screen sells `PRODUCT_IDS.credits100` (`src/features/monetization/entitlements.ts:23`; no other reference under `src/app`). The paywall no longer promises purchasable credits: with AI off it shows `paywall.lifetimeNoteNoAi` ("All Pro features. One payment, no renewal.", `src/app/paywall.tsx:269`, `src/localization/en.ts:516`); with AI on, `lifetimeNote` names only the one-time lifetime grant (`en.ts:517`). Open: do not create the pack in App Store Connect / Play for v1 unless F10 adds a purchase flow. |
 | B5 | Subscriptions work across the user's devices (3.1.2(a)) | **DONE (by restore)** | Anonymous IDs + Restore (`src/app/paywall.tsx:227`). Stated in the review notes and on the support pages ("How do I restore purchases?"). |
-| B6 | Products configured, with localized names and descriptions, and review screenshot of the paywall | **GAP** | Store-side work. Prices still need founder approval (pricing-model.md). |
+| B6 | Products configured, with localized names and descriptions, and review screenshot of the paywall | **GAP** | Store-side work. Prices still need founder approval (pricing-model.md). Texts: `store/in-app-purchases.md`. |
+| B7 | Paid Apps Agreement, with tax and bank details, Active (do this first) | **GAP** | App Store Connect → Business. Until it is Active the products cannot be tested. |
+| B8 | EU trader declaration (Digital Services Act) | **GAP (founder)** | A trader's declared address, phone and e-mail become public in the EU. Fallback: release without the EU countries. |
+| B9 | App Store In-App Purchase key in RevenueCat | **GAP** | Users and Access → Integrations → In-App Purchase. It is not the App Store Connect API key. |
 
 ## C. Privacy (Apple 5.1.1 / 5.1.2, Play User Data policy)
 

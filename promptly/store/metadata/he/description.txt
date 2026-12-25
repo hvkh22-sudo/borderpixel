@@ -29,5 +29,5 @@
 חינם ו-Pro
 הקלטה וייצוא בחינם בלי סימן מים. מעקב קולי חינם ל-10 הטייקים הראשונים, ו-Pro (מנוי חודשי, שנתי או רכישה חד-פעמית לכל החיים) פותח אותו ללא הגבלה. המינויים מתחדשים אוטומטית אלא אם בוטלו לפחות 24 שעות לפני סוף התקופה; ניהול בהגדרות החשבון ב-App Store.
 
-תנאי שימוש: https://hvkh22-sudo.github.io/borderpixel/apps/promptly/terms/
+תנאי שימוש (EULA): https://hvkh22-sudo.github.io/borderpixel/apps/promptly/terms/
 פרטיות: https://hvkh22-sudo.github.io/borderpixel/apps/promptly/privacy/
