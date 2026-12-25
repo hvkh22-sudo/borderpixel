@@ -213,8 +213,10 @@ About 20 minutes each morning, by the same person, noted in one line per day (da
    `node scripts/storeClaims.js --site`, and paste them into Play's release notes and the App Store's
    "What's New" (see "Release notes" above).
 5. Build and submit through `promptly-testflight` / `promptly-play` (founder approval for submission).
-   `promptly-testflight` refuses to submit without the `RC_IOS_KEY` secret, and can upload a finished
-   build again by `build_id`. They build the `testflight` / `play` profiles, which are release profiles: burn-in off, no AI URL.
+   Both refuse to submit without their RevenueCat secret (`RC_IOS_KEY` / `RC_ANDROID_KEY`) unless
+   `allow_no_purchases` is true (test builds only, never a release). `build_id` uploads a finished build
+   again (Expo keeps builds about 30 days; it keeps the values it was built with). A run may wait in
+   Expo's queue and take up to 6 hours. They build the `testflight` / `play` profiles, which are release profiles: burn-in off, no AI URL.
    Do not add `EXPO_PUBLIC_FLAG_BURN_IN` to them for a hotfix; the guard test fails on it.
 6. App Store: for S1, request an expedited review in App Store Connect (Contact us › App Review),
    one sentence on the user impact.

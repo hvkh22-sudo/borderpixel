@@ -5,6 +5,7 @@
 #   ASC_ISSUER_ID   — App Store Connect API issuer id
 #   ASC_KEY_P8      — the full text of the key's .p8 file
 #   APPLE_TEAM_ID   — Apple Developer team id
+#   RC_IOS_KEY      — RevenueCat public SDK key (appl_...); submit needs it unless allow_no_purchases
 #
 # Started by editing .github/testflight-request.json on the work branch (workflow_dispatch alone
 # cannot start a workflow that is not on the default branch), or by hand once it is on main.
@@ -131,6 +132,14 @@ jobs:
             echo "::warning::Uploading an earlier build as it is: no new build, and it keeps the values it was built with."
           fi
 
+      - name: Say whether the RevenueCat key is set (never its value)
+        if: steps.req.outputs.action == 'check'
+        env:
+          RC_KEY: ${{ secrets.RC_IOS_KEY }}
+        run: |
+          if [ -n "${RC_KEY//[[:space:]]/}" ]; then echo "RC_IOS_KEY: set"
+          else echo "RC_IOS_KEY: empty (submit needs it, or allow_no_purchases)"; fi
+
       - name: Check the secrets and the Apple key (read-only, statuses only)
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
@@ -221,6 +230,7 @@ jobs:
 
       - name: Upload to TestFlight
         # This run's build by id (not --latest: another build finishing meanwhile must not be uploaded).
+        id: upload
         if: steps.req.outputs.action == 'submit'
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
@@ -234,9 +244,9 @@ jobs:
           eas submit --platform ios --profile testflight --id "$EAS_BUILD_ID" --non-interactive --wait 2>&1 | python3 -u ../.github/scripts/redact.py
 
       - name: How to upload this build again without building it
-        if: failure() && steps.req.outputs.action == 'submit' && env.EAS_BUILD_ID != ''
+        if: failure() && steps.upload.outcome == 'failure' && env.EAS_BUILD_ID != ''
         run: |
-          echo "::notice::The build is kept on Expo (about 30 days). After fixing the problem, run submit with build_id $EAS_BUILD_ID"
+          echo "::notice::The build is kept on Expo (about 30 days). After fixing the problem, run submit with build_id $EAS_BUILD_ID. If the store refused the build itself, a new build is needed (run submit without build_id)."
 
       - name: Remove the key file
         if: always()

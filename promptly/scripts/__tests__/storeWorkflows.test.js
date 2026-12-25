@@ -17,6 +17,7 @@ const STORES = [
     name: 'testflight',
     job: 'testflight',
     request: 'testflight-request.json',
+    secret: 'RC_IOS_KEY',
     base: { IN_ACTION: 'submit', IN_BUNDLE: 'com.example.app', IN_ASC: '6451234567' },
     file: { action: 'submit', bundle_id: 'com.example.app', asc_app_id: '6451234567' },
   },
@@ -24,6 +25,7 @@ const STORES = [
     name: 'play',
     job: 'play',
     request: 'play-request.json',
+    secret: 'RC_ANDROID_KEY',
     base: { IN_PACKAGE: 'com.example.app', IN_SUBMIT: 'true' },
     file: { action: 'submit', package: 'com.example.app' },
   },
@@ -52,7 +54,7 @@ function runStep(script, env, files = {}) {
   return result;
 }
 
-describe.each(STORES)('promptly-$name.yml', ({ name, job: jobName, request, base, file }) => {
+describe.each(STORES)('promptly-$name.yml', ({ name, job: jobName, request, base, file, secret }) => {
   const wf = load(name);
   const job = wf.jobs[jobName];
   const req = job.steps.find((s) => s.id === 'req').run;
@@ -116,6 +118,36 @@ describe.each(STORES)('promptly-$name.yml', ({ name, job: jobName, request, base
     const r = runStep(hint.run, { EAS_BUILD_ID: UUID });
     expect(r.log).toContain('build_id');
     expect(r.log).toContain(UUID);
+  });
+
+  it('shows that hint only when the upload step itself failed, not when the gate stopped the job', () => {
+    const upload = stepNamed(job, 'Upload to');
+    const hint = stepNamed(job, 'How to upload');
+    expect(upload.id).toBe('upload');
+    expect(hint.if).toBe("failure() && steps.upload.outcome == 'failure' && env.EAS_BUILD_ID != ''");
+    expect(runStep(hint.run, { EAS_BUILD_ID: UUID }).log).toContain('If the store refused the build itself, a new build is needed');
+  });
+
+  // The config script tells an earlier build from a new one by EAS_BUILD_ID (buildEnv.js).
+  it('has EAS_BUILD_ID at the config step only when build_id was given', () => {
+    const apply = stepNamed(job, 'Apply the');
+    expect({ ...wf.env, ...job.env, ...apply.env }).not.toHaveProperty('EAS_BUILD_ID');
+    const writers = job.steps.filter((s) => /EAS_BUILD_ID=/.test(s.run ?? ''));
+    expect(writers).toEqual([job.steps.find((s) => s.id === 'req'), stepNamed(job, 'Build ')]);
+    expect(job.steps.indexOf(apply)).toBeLessThan(job.steps.indexOf(writers[1]));
+  });
+
+  it(`says on check whether ${secret} is set, without its value and without failing`, () => {
+    const step = stepNamed(job, 'Say whether the RevenueCat key');
+    expect(step.if).toBe("steps.req.outputs.action == 'check'");
+    expect(step.env).toEqual({ RC_KEY: `\${{ secrets.${secret} }}` });
+    for (const [value, said] of [['appl_AbCdEf123456', 'set'], ['', 'empty'], [' \n', 'empty']]) {
+      const r = runStep(step.run, { RC_KEY: value });
+      expect(r.code).toBe(0);
+      expect(r.log.trim().split('\n')).toHaveLength(1);
+      expect(r.log).toContain(`${secret}: ${said}`);
+      expect(r.log).not.toContain('AbCdEf');
+    }
   });
 
   it('tells the config step what is being done, before the build', () => {

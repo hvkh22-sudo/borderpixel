@@ -40,6 +40,7 @@ if (require.main === module) {
   // Public keys from repository secrets (passed as env by the workflow), names only in the log.
   const withEnv = applyPublicEnv(eas, 'play', process.env);
   fs.writeFileSync(path.join(root, 'eas.json'), `${JSON.stringify(withEnv.eas, null, 2)}\n`);
-  console.log(`public build values set: ${withEnv.set.length ? withEnv.set.join(', ') : 'none'}`);
+  // With build_id there is no new build, so nothing is set in the one that is uploaded.
+  if (!process.env.EAS_BUILD_ID) console.log(`public build values set: ${withEnv.set.length ? withEnv.set.join(', ') : 'none'}`);
   console.log(`package: ${pkg}${keyPath ? ', service account key set' : ''}`);
 }

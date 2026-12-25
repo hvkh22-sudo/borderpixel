@@ -32,6 +32,11 @@
 9. **העלאות אוטומטיות:** ב-Google Cloud יוצרים Service Account עם מפתח JSON, מזמינים אותו ב-Play Console
    (Users and permissions) עם הרשאה לנהל שחרורים, ושומרים את תוכן הקובץ כסוד
    `GOOGLE_SERVICE_ACCOUNT_JSON`. לא שולחים אותו בצ'אט. אחר כך `submit` יוצר טיוטה שאתם מאשרים.
+   - `submit` דורש גם את הסוד `RC_ANDROID_KEY` (שלב 10). לבנייה ראשונה לבדיקה, בלי רכישות, אפשר במקומו
+     `allow_no_purchases: true`.
+   - אם רק ההעלאה נכשלה, אפשר להעלות שוב את אותה בנייה לפי `build_id` (Expo שומרים אותה כ-30 יום).
+     סוד שנוסף אחרי הבנייה מחייב בנייה חדשה.
+   - בתור של Expo אפשר לחכות הרבה, וריצה יכולה להימשך עד 6 שעות.
 10. **רכישות:** לפי "אנדרואיד" ב-`../launch/revenuecat-setup-he.md`.
 11. **בקשת גישה לפרסום** (Apply for production access) אחרי 14 הימים, ואז שחרור הדרגתי לפי
     `../launch/release-day-runbook.md`.

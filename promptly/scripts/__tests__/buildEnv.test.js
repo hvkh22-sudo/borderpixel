@@ -57,11 +57,36 @@ describe('a store upload without a purchases key', () => {
     expect(gate({ ACTION: 'submit', EXPO_PUBLIC_RC_IOS_KEY: 'appl_AbCdEf123456' })).toBeNull();
   });
 
+  // build_id: the earlier build keeps the values it was built with, whatever the secret holds today.
+  describe.each([
+    ['EXPO_PUBLIC_RC_IOS_KEY', 'RC_IOS_KEY', 'appl_AbCdEf123456'],
+    ['EXPO_PUBLIC_RC_ANDROID_KEY', 'RC_ANDROID_KEY', 'goog_AbCdEf123456'],
+  ])('uploading an earlier build (%s)', (name, secret, key) => {
+    const earlier = (env) => purchasesGate(name, { ACTION: 'submit', EAS_BUILD_ID: 'some-id', ...env });
+
+    it('without the secret, says to add it and run submit without build_id', () => {
+      const r = earlier({});
+      expect(r.level).toBe('error');
+      expect(r.message).toContain(secret);
+      expect(r.message).toMatch(/run submit WITHOUT build_id/);
+      expect(r.message).toMatch(/earlier build does not change/);
+      expect(r.message).toContain('allow_no_purchases');
+      expect(earlier({ ALLOW_NO_PURCHASES: 'true' }).level).toBe('warning');
+    });
+
+    it('with the secret, warns that the build may still have purchases off', () => {
+      const r = earlier({ [name]: key });
+      expect(r.level).toBe('warning');
+      expect(r.message).toMatch(new RegExp(`purchases are switched off in it if ${secret} was empty when it was built`));
+      expect(r.message).not.toContain(key);
+    });
+  });
+
   // The two config scripts as CI runs them, on a copy so the repository files are never touched.
   describe.each([
-    ['testflightConfig.js', 'com.example.app', 'RC_IOS_KEY'],
-    ['playConfig.js', 'com.example.app', 'RC_ANDROID_KEY'],
-  ])('%s', (script, id, secret) => {
+    ['testflightConfig.js', 'com.example.app', 'RC_IOS_KEY', 'appl_AbCdEf123456'],
+    ['playConfig.js', 'com.example.app', 'RC_ANDROID_KEY', 'goog_AbCdEf123456'],
+  ])('%s', (script, id, secret, key) => {
     const run = (env) => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'store-config-'));
       fs.mkdirSync(path.join(dir, 'scripts'));
@@ -87,6 +112,29 @@ describe('a store upload without a purchases key', () => {
         expect(r.out).toMatch(new RegExp(`^::warning::.*${secret}`, 'm'));
         expect(r.patched).toBe(true);
       }
+    });
+
+    it('with build_id and no key, fails and asks for a new build', () => {
+      const r = run({ ACTION: 'submit', EAS_BUILD_ID: 'some-id' });
+      expect(r.code).toBe(1);
+      expect(r.out).toMatch(new RegExp(`^::error::.*${secret}.*WITHOUT build_id`, 'm'));
+      expect(r.patched).toBe(false);
+    });
+
+    it('with build_id and a key, warns and does not claim the value is in the build', () => {
+      const r = run({ ACTION: 'submit', EAS_BUILD_ID: 'some-id', [`EXPO_PUBLIC_${secret}`]: key });
+      expect(r.code).toBe(0);
+      expect(r.out).toMatch(new RegExp(`^::warning::.*purchases are switched off.*${secret}`, 'm'));
+      expect(r.out).not.toContain('public build values set');
+      expect(r.out).not.toContain(key);
+      expect(r.patched).toBe(true);
+    });
+
+    it('without build_id, names the value the new build gets', () => {
+      const r = run({ ACTION: 'submit', [`EXPO_PUBLIC_${secret}`]: key });
+      expect(r.code).toBe(0);
+      expect(r.out).toContain(`public build values set: EXPO_PUBLIC_${secret}`);
+      expect(r.out).not.toContain('::warning::');
     });
   });
 });

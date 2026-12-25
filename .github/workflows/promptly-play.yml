@@ -4,6 +4,7 @@
 #   EXPO_TOKEN                    — expo.dev access token (same as TestFlight)
 #   GOOGLE_SERVICE_ACCOUNT_JSON   — only for upload: the JSON key of a Google Cloud service account
 #                                   invited in Play Console (Users and permissions) with release rights
+#   RC_ANDROID_KEY                — RevenueCat public SDK key (goog_...); submit needs it unless allow_no_purchases
 # The package name is an input (chosen once by the founder; it can never change for a Play app).
 # Signing: EAS creates and keeps the upload keystore on the first build (no interactive step needed).
 # FIRST RELEASE: Google accepts the very first upload of a new app only through Play Console, so run
@@ -110,6 +111,14 @@ jobs:
             echo "::warning::Uploading an earlier build as it is: no new build, and it keeps the values it was built with."
           fi
 
+      - name: Say whether the RevenueCat key is set (never its value)
+        if: steps.req.outputs.action == 'check'
+        env:
+          RC_KEY: ${{ secrets.RC_ANDROID_KEY }}
+        run: |
+          if [ -n "${RC_KEY//[[:space:]]/}" ]; then echo "RC_ANDROID_KEY: set"
+          else echo "RC_ANDROID_KEY: empty (submit needs it, or allow_no_purchases)"; fi
+
       - name: Check secrets are present (names only)
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
@@ -187,6 +196,7 @@ jobs:
           node -e 'const b=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const id=(Array.isArray(b)?b[0]:b).id;if(!id)process.exit(1);console.log("build id: "+id);require("fs").appendFileSync(process.env.GITHUB_ENV,"EAS_BUILD_ID="+id+"\n")' "$RUNNER_TEMP/build.json"
 
       - name: Upload to internal testing (draft)
+        id: upload
         if: steps.req.outputs.action == 'submit'
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
@@ -194,9 +204,9 @@ jobs:
         run: eas submit --platform android --profile play --id "$EAS_BUILD_ID" --non-interactive --wait 2>&1 | python3 ../.github/scripts/redact.py
 
       - name: How to upload this build again without building it
-        if: failure() && steps.req.outputs.action == 'submit' && env.EAS_BUILD_ID != ''
+        if: failure() && steps.upload.outcome == 'failure' && env.EAS_BUILD_ID != ''
         run: |
-          echo "::notice::The build is kept on Expo (about 30 days). After fixing the problem, run submit with build_id $EAS_BUILD_ID"
+          echo "::notice::The build is kept on Expo (about 30 days). After fixing the problem, run submit with build_id $EAS_BUILD_ID. If the store refused the build itself, a new build is needed (run submit without build_id)."
 
       - name: Remove the key file
         if: always()

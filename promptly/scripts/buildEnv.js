@@ -38,19 +38,34 @@ const SECRET_NAMES = {
 /**
  * A build without its RevenueCat key has a paywall that cannot sell. That is fine for a test build,
  * but an upload to a store must say so on purpose (allow_no_purchases).
- * Env: the key itself, ACTION (the workflow's action), ALLOW_NO_PURCHASES ("true" to upload anyway).
- * Returns null when the key is there, else { level: 'error' | 'warning', message }.
+ * Env: the key itself, ACTION (the workflow's action), ALLOW_NO_PURCHASES ("true" to upload anyway),
+ * EAS_BUILD_ID (set only when build_id was given: an earlier build is uploaded as it is).
+ * Returns null when there is nothing to say, else { level: 'error' | 'warning', message }.
  */
 function purchasesGate(name, env) {
-  if ((env[name] ?? '').trim()) return null;
   const secret = SECRET_NAMES[name];
+  const earlier = Boolean(env.EAS_BUILD_ID);
+  if ((env[name] ?? '').trim()) {
+    if (!earlier) return null;
+    return {
+      level: 'warning',
+      message: `This uploads an earlier build (build_id): purchases are switched off in it if ${secret} was empty when it was built.`,
+    };
+  }
   if (env.ACTION === 'submit' && env.ALLOW_NO_PURCHASES !== 'true') {
+    if (earlier) {
+      return {
+        level: 'error',
+        message: `The repository secret ${secret} is empty. An earlier build does not change when the secret is added: add the secret and run submit WITHOUT build_id, so a new build includes it. To upload the earlier build anyway, set allow_no_purchases to true (request file or workflow input).`,
+      };
+    }
     return {
       level: 'error',
       message: `The repository secret ${secret} is empty, so purchases would be switched off in the uploaded app. Add the secret, or set allow_no_purchases to true (request file or workflow input) to upload without purchases.`,
     };
   }
-  return { level: 'warning', message: `The repository secret ${secret} is empty: purchases are switched off in this build.` };
+  const effect = earlier ? 'the earlier build keeps what it was built with' : 'purchases are switched off in this build';
+  return { level: 'warning', message: `The repository secret ${secret} is empty: ${effect}.` };
 }
 
 module.exports = { applyPublicEnv, purchasesGate, PUBLIC_VARS };
