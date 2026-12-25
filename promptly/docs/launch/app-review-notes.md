@@ -29,9 +29,9 @@ Home → "Create a video" offers: write from scratch, paste, start from a templa
 file (from Files). Templates contain [blanks] in square brackets to fill in.
 
 VOICE FOLLOW
-Home → the red camera button next to the sample script (with an empty library: "Try a sample
-script") → on the "Set up" screen, under "Scrolling", choose "Voice Follow" → "Open camera": the
-script moves as you speak. Free users get 10 Voice Follow takes, no purchase
+Home → the red camera button next to the sample script (or "Try a sample script" if there is none)
+→ on the "Set up" screen, under "Scrolling", choose "Voice Follow" → "Open camera": the script moves
+as you speak. Free users get 10 Voice Follow takes, no purchase
 or account needed; after that, Pro makes it unlimited. Voice Follow asks iOS for on-device speech
 recognition; where the speech language has no on-device model, iOS may use Apple's speech service.
 
