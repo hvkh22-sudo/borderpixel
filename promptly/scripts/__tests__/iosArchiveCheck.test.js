@@ -211,7 +211,8 @@ describe('ios-archive-check.py', () => {
   });
 
   it('warns, without failing, about the placeholder id and a missing translation', () => {
-    info({ CFBundleIdentifier: 'app.promptly.placeholder' });
+    // Not the app's own id: rename.js would turn that into the final one, and there would be nothing to warn about.
+    info({ CFBundleIdentifier: 'com.example.placeholder' });
     write('he.lproj/InfoPlist.strings', '"NSCameraUsageDescription" = "x";');
     const r = run();
     expect(r.status).toBe(0);
