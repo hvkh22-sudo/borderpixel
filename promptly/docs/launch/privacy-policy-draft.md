@@ -1,7 +1,8 @@
 # Privacy policy — draft (requires legal review before publication)
 
-Last updated: December 13, 2026 (wording approved by the founder on 2026-12-13; matches the site page
-`apps/promptly/privacy/index.html`; see `privacy-consistency-2026-12-10.md`)
+Last updated: December 13, 2026 (wording approved by the founder on 2026-12-13). **Superseded:** the page
+to publish is `apps/promptly/privacy/index.html`, which was extended on 2026-12-25 and awaits approval;
+the changes are listed in `legal-updates-2026-12-08.md` §6. See also `privacy-consistency-2026-12-10.md`.
 
 **Summary:** Promptly works without an account. Scripts, recordings, captions and settings are stored
 on your device, and in your phone's backups if you have them turned on. We do not upload your videos.

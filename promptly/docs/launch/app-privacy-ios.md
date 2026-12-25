@@ -63,9 +63,17 @@ No ads SDK, no IDFA, no `AppTrackingTransparency`, no location (location permiss
 | Audio Data | **No** | — | — | — | Audio is recorded and transcribed on the device. Apple's own server recognition is Apple's to disclose. |
 | Photos or Videos | **No** | — | — | — | Recordings never leave the device unless the user shares them through the system share sheet. |
 | Coarse / Precise Location | **No** | — | — | — | The IP is used only for rate limiting, never to derive location. Apple: "Declare the relevant data types based on how you use IP address". **ASSUMPTION:** a counter keyed by IP for abuse prevention needs no location declaration. Legal should confirm. Optionally add it under User ID or Other Data with the purpose App Functionality. |
-| Device ID | **No** | — | — | — | No IDFA or IDFV is sent by our code. RevenueCat's guidance requires Device ID only when IDFA or ad IDs are collected. |
+| Device ID | **No** (decide, see note D) | — | — | — | No IDFA is collected and our code sends no device ID. The RevenueCat SDK sends the IDFV itself (note D). RevenueCat's guidance requires Device ID only when IDFA or ad IDs are collected. |
 | Diagnostics (Crash, Performance) | **No** (v1) | — | — | — | No crash SDK. Apple-collected crash logs are Apple's to disclose. |
 | Contact Info, Health, Financial Info, Sensitive Info, Contacts, Browsing, Search History | No | — | — | — | — |
+
+**Note D (IDFV), checked 2026-12-25 in the source of the pinned SDK** (`react-native-purchases` 10.15.0 →
+PurchasesHybridCommon 19.12.0 → RevenueCat iOS 5.95.0, `HTTPClient.swift`): every request to RevenueCat
+carries the header `X-Apple-Device-Identifier` with the IDFV. RevenueCat's own privacy manifest in that
+version declares only Purchase History (App Functionality, not linked, no tracking), so this draft keeps
+"No". Declaring Device ID (App Functionality, no tracking) is the more cautious answer; if it is chosen, add
+`NSPrivacyCollectedDataTypeDeviceID` to the manifest in `app.json` too, so the two still agree. The privacy
+policy mentions the IDFV either way. **Founder/legal decision.**
 
 **Note L (Linked).** RevenueCat's guidance says apps that use only anonymous IDs may answer "No" for linked. Apple's page says *"'Personal Information' and 'Personal Data', as defined under relevant privacy laws, are considered linked to the user"*, and under GDPR a persistent online identifier counts as personal data. **Recommendation: answer Linked = Yes** for User ID, Purchase History and Other Usage Data. The App Store page would then read "Data Linked to You: Purchases, Identifiers, Usage Data". **Founder/legal decision.** Whatever is chosen, keep the label and the `NSPrivacyCollectedDataTypes` in §3 consistent with each other.
 

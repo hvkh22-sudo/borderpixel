@@ -84,13 +84,15 @@ tracking, Analytics) and Android Data safety "App interactions (optional, Analyt
 header above. Added for guideline 5.1.1(i): who receives data and that they must protect it at least
 as well as the policy; RevenueCat keeps the purchase record until a deletion request; support e-mails
 are kept until a deletion request; both are deleted within 30 days. Added a section for the EU, the UK
-and similar places, and a clearer statement of when speech audio leaves the phone. The store privacy
-answers (`app-privacy-ios.md`, `data-safety-android.md`) do not change.
+and similar places, a clearer statement of when speech audio leaves the phone, and two facts: support
+e-mails reach a mailbox at Google, and the RevenueCat software sends the IDFV on iPhone and iPad
+(`app-privacy-ios.md`, note D). The store privacy answers (`app-privacy-ios.md`,
+`data-safety-android.md`) do not change.
 
 To confirm before publishing:
 
-- RevenueCat's terms (and Cloudflare's and Anthropic's before AI is on) support the "at least as
-  well" sentence, and processing in the United States is described correctly.
+- The terms of RevenueCat, Apple and Google (and Cloudflare's and Anthropic's before AI is on) support
+  the "at least as well" sentence, and processing in the United States is described correctly.
 - Keeping support e-mails until a deletion request is the intended practice. The 30-day promise then
   also covers the mailbox.
 - Questions 4 and 6 in §4 (translated pages, business contact and EU representative) are still open.

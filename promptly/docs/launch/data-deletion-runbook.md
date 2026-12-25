@@ -1,8 +1,9 @@
 # Data deletion runbook (server + RevenueCat)
 
 **For:** the founder, when a user e-mails support asking to delete their data.
-**Promise in the privacy policy (item 7):** the user e-mails support with the anonymous purchase ID
-shown in Settings › Privacy & data, and we delete what the server holds for it **within 30 days**.
+**Promise in the privacy policy:** the user e-mails support with the anonymous purchase ID shown in
+Settings › Privacy & data, and we delete what the server and RevenueCat hold for it, and the support
+e-mails if asked, **within 30 days**.
 **Technical details:** `docs/architecture/ai-proxy.md`, "Deletion requests".
 
 ---
@@ -141,7 +142,9 @@ Adjust template A if you skipped step 4 for a reason, so it says only what was a
 
 - Keep a minimal record that the request was handled: date received, date done. You do not need to
   copy the ID anywhere else to do that.
-- Decide how long you keep the support e-mail thread itself, and keep to it.
+- The privacy policy says support e-mails are kept until the user asks to delete them, and are then
+  deleted within 30 days. If the request covers "everything you have about me" or names the e-mails,
+  delete the whole thread too, after sending the reply: from the inbox, from Sent and from the trash.
 
 ## Open points (founder decisions)
 

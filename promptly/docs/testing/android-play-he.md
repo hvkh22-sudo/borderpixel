@@ -15,7 +15,8 @@
    `com.example.teleprompter`. **אי אפשר לשנות אותו אחר כך.**
 4. **סוד `EXPO_TOKEN` ב-GitHub** (אותו סוד כמו ב-TestFlight).
 5. **בנייה:** כותבים לי "תבנה לאנדרואיד עם החבילה X". אני משנה את `.github/play-request.json`
-   (`check` רק בודק, `build` בונה, `submit` בונה ומעלה). מורידים את קובץ ה-`.aab` מ-expo.dev ← Builds.
+   ל-`build` (לא `submit`: את ההעלאה הראשונה גוגל מקבלת רק ידנית). מורידים את קובץ ה-`.aab`
+   מ-expo.dev ← Builds.
 6. **העלאה ראשונה, ידנית** (כך גוגל דורשת): Testing ← Internal testing ← Create new release, מעלים את
    הקובץ ומוסיפים בודקים לפי מייל.
 7. **טפסים ב-Play Console** ("App content" ו-"Store listing"):
