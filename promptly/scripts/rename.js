@@ -8,12 +8,14 @@
  *   - the visible name "Promptly" (whole word only: PromptlyMedia, promptly-media stay) in src/,
  *     app.json (iOS permission texts), locales, the store texts, the site pages, the image scripts
  *     and the E2E flows;
- *   - app.json: name, slug, scheme, iOS bundle id and Android package;
+ *   - app.json: name, scheme, iOS bundle id and Android package;
  *   - CI, E2E and server/wrangler.toml: the app id and promptly:// links, and the Xcode project name
  *     (workspace, scheme, .app, process name) as Expo prebuild derives it from the name;
  *   - the backup export's file name (not its format, so older backups still import);
  *   - the tests that expect any of the above.
- * Internal identifiers (the native module, promptly.db, product ids, docs) are left alone on purpose.
+ * Internal identifiers (the native module, promptly.db, product ids, docs) are left alone on purpose. So is
+ * the slug: it names the EAS project, which counts the build numbers. A new slug means a new project that
+ * starts again at build 1, and App Store Connect refuses a build number it already has for the version.
  */
 const fs = require('fs');
 const path = require('path');
@@ -63,7 +65,6 @@ function replaceIds(text, scheme, id) {
 function updateAppJson(json, { name, scheme, id }) {
   const app = JSON.parse(JSON.stringify(json));
   app.expo.name = name;
-  app.expo.slug = scheme;
   app.expo.scheme = scheme;
   app.expo.ios = { ...app.expo.ios, bundleIdentifier: id };
   app.expo.android = { ...app.expo.android, package: id };

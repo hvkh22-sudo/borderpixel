@@ -1,8 +1,12 @@
 # Rename checklist (for when the final name is chosen)
 
-"Promptly" is a working name and the ids are `app.promptly.placeholder`. Set the final name and the
-final ids together, before the first store upload: after it the bundle id / package of that store
-listing can never change.
+"Promptly" is a working name and the ids are `app.promptly.placeholder`. The name can change until the
+app is submitted for review. The bundle id / package can never change after the first store upload.
+
+**The first TestFlight build does not have to wait for the name.** Choose a neutral bundle id that does
+not contain a name (iPhone users never see it), put it in `bundle_id` of the TestFlight request, and pass
+the **same id** to the script below when the name is final. The app record in App Store Connect can carry
+a temporary name until submission.
 
 ## Before running it
 - The name: letters, digits, spaces, dots and hyphens, 1-29 characters, at least one
@@ -24,13 +28,15 @@ It covers:
 - the visible name in `src/` (7 dictionaries, samples, templates, diagnostics report), `app.json`
   (iOS permission texts and plugin options), `locales/`, store texts, TestFlight notes, the site
   pages, and the screenshot / feature-graphic / social-image scripts;
-- `app.json` name, slug, scheme and both ids;
+- `app.json` name, scheme and both ids;
 - CI and E2E: app id, `promptly://` links, Xcode workspace / scheme / `.app` / process name, the
   Maestro texts; `server/wrangler.toml` ids;
 - the exported backup's file name (`<scheme>-scripts-<date>.json`);
 - the tests that expect any of these.
 
-Kept on purpose: `promptly-media` / `PromptlyMedia`, `promptly.db`, the backup format id
+Kept on purpose: the `slug` in `app.json` (it names the EAS project, which counts the build numbers: a new
+slug would start again at build 1, and App Store Connect refuses a build number it already has),
+`promptly-media` / `PromptlyMedia`, `promptly.db`, the backup format id
 `promptly.scripts-backup` (older backups still import), RevenueCat product ids
 (`promptly_pro_monthly`, `promptly_pro_annual`, `promptly_lifetime`), CI artifact and workflow file
 names, folder names, the site URL path `/apps/promptly/`, docs and `store/README.md`.
@@ -46,8 +52,8 @@ scheme and Android `app_name` carried the new name. No native build or E2E run w
    (`scripts/og-image.py`) and the store screenshots. Look at `../apps/promptly/icon.png` and the app
    icon too.
 3. Commit, then a full CI run (E2E uses the new id and Xcode name).
-4. Create the RevenueCat project, App Store Connect app and Play Console app with the final name and
-   ids. Run `eas init` only now (the slug is part of the EAS project).
+4. Set the final name in App Store Connect (App Information), RevenueCat and Play Console. The ids there
+   must be the ones in `app.json`.
 
 ## Not covered by the script
 - The store consoles and RevenueCat.

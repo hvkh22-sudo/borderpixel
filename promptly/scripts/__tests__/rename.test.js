@@ -19,10 +19,12 @@ describe('rename', () => {
     expect(replaceIds(String.raw`/promptly:\/\/export/`, 'readytake', 'com.a.b')).toBe(String.raw`/readytake:\/\/export/`);
   });
 
-  it('sets name, slug, scheme and both store ids in app.json, leaving the rest', () => {
+  // The slug names the EAS project, which holds the build numbers: a new slug would start again at build 1,
+  // and App Store Connect refuses a build number it already has for the version.
+  it('sets name, scheme and both store ids in app.json, and leaves the slug and the rest', () => {
     const app = { expo: { name: 'Promptly', slug: 'promptly', scheme: 'promptly', ios: { bundleIdentifier: 'app.promptly.placeholder', supportsTablet: true }, android: { package: 'app.promptly.placeholder', versionCode: 3 } } };
     const out = updateAppJson(app, { name: 'ReadyTake', scheme: 'readytake', id: 'com.example.readytake' });
-    expect(out.expo).toEqual({ name: 'ReadyTake', slug: 'readytake', scheme: 'readytake', ios: { bundleIdentifier: 'com.example.readytake', supportsTablet: true }, android: { package: 'com.example.readytake', versionCode: 3 } });
+    expect(out.expo).toEqual({ name: 'ReadyTake', slug: 'promptly', scheme: 'readytake', ios: { bundleIdentifier: 'com.example.readytake', supportsTablet: true }, android: { package: 'com.example.readytake', versionCode: 3 } });
     expect(app.expo.name).toBe('Promptly');
   });
 
