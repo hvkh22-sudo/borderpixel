@@ -1,8 +1,18 @@
-# Release-day runbook (draft 2026-12-09, updated 2026-12-14)
+# Release-day runbook (draft 2026-12-09, updated 2026-12-25)
 
 The mechanics of releasing 1.0.0 and of reacting when something goes wrong. The marketing side
 (channels, day-by-day posts, metrics, decision points) is in `launch-plan-2-weeks-2026-12-08.md`.
 Every store action here needs founder approval; nothing is submitted or released automatically.
+
+## Read first
+- **Paid Apps Agreement, tax forms and bank account** (App Store Connect › Business) must be Active:
+  nothing sells before that, not even in the sandbox, and Apple gives no guaranteed time.
+- **EU Digital Services Act:** declare trader or non-trader before the first submission.
+- **Google Play is not public next week:** a new personal account needs a closed test with 12+ testers
+  for 14 days in a row first.
+
+The founder's ordered list, with the explanations, is `release-checklist-he.md`. This file has the
+mechanics. iOS and Android release separately; apply each check to the platform being released.
 
 ## Facts that shape the plan
 - **No over-the-air updates.** `expo-updates` is not installed, so every fix, even a one-line
@@ -21,7 +31,7 @@ Every store action here needs founder approval; nothing is submitted or released
 - **Analytics is off** until a provider is approved; Settings › Privacy hides the toggle until then.
 
 ## Before pressing release (T-1 day)
-- [ ] The device tests passed on both platforms (`iphone-first-test-he.md`,
+- [ ] The device tests of the platform being released passed (`iphone-first-test-he.md` for iPhone,
       `device-smoke-25min-he.md`), on the exact build being released.
 - [ ] `node scripts/storeClaims.js --site` reports **0 conflicts** for every release profile
       (`testflight`, `play`, `production`; 0 on 2026-12-13).
@@ -29,12 +39,13 @@ Every store action here needs founder approval; nothing is submitted or released
       the AI URL or the Diagnostics overrides on. Also check EAS → Environment variables has no
       `EXPO_PUBLIC_FLAG_BURN_IN` or `EXPO_PUBLIC_AI_BASE_URL` for those profiles (the test cannot see them).
 - [ ] `npm audit --omit=dev` re-run; results in `docs/security/dependency-audit.md`.
-- [x] Support e-mail: decided 2026-12-13, the founder's address, which is the default in
-      `src/services/config.ts:36`; the release profiles set no `EXPO_PUBLIC_SUPPORT_EMAIL`, so they ship
-      with it. Check Help › Contact support opens a draft to it (day 0, step 4).
 - [ ] Final name applied with `node scripts/rename.js … --write`, full CI green after it.
-- [ ] Products live in both stores and in RevenueCat with matching ids; a sandbox purchase and a
-      restore worked on a device.
+- [ ] Paid Apps Agreement Active; products in the store and in RevenueCat with matching ids, and the
+      RevenueCat keys set up (`revenuecat-setup-he.md`).
+- [ ] On the exact build the paywall shows **three plans with prices**; a sandbox purchase and a restore
+      worked on a device.
+- [ ] Trader status declared. If a trader's verification is not finished, the EU countries are deselected
+      in Pricing and Availability and added later.
 - [ ] Privacy policy, terms and support pages public: the branch is merged to `main` and each of
       `…/apps/promptly/{privacy,terms,support}/` and `…/apps/promptly/he/support/` opens with HTTP 200
       in a browser (`submission-open-items.md`, "Verify"). URLs set in both consoles (field list below).
@@ -124,6 +135,13 @@ Submit (App Store) or sending a release to review (Play):
    note "Videos are exported without captions. Share the SRT file …" (`export.withCaptionsUnavailableBuild`). Settings › Diagnostics shows no burn-in override.
    The paywall shows no AI line. If any of these differ, stop: the build is not from a release profile.
 
+## Submit version 1.0.0 (App Store)
+1. On the 1.0.0 version page, under **Build**, choose the build that was tested.
+2. Under **In-App Purchases and Subscriptions**, select all three products (`promptly_pro_monthly`,
+   `promptly_pro_annual`, `promptly_lifetime`). The first purchases must be submitted with a version.
+3. Choose "Manually release this version".
+4. **Add for Review**, then **Submit**.
+
 ## Release settings
 - **App Store:** choose "Manually release this version", so approval does not publish by itself.
   After approval, release with **Phased release for automatic updates** on (7 days). Phased release
@@ -151,7 +169,7 @@ App Store has no rollout gate for 1.0.0 (every install is new); watch App Store 
 the TestFlight crash feedback with the same S1 rule.
 
 ## Day 0 checks (first 2 hours after release)
-1. Install from the store on one iPhone and one Android phone (not TestFlight, not the CI APK).
+1. Install from the store on a phone of the released platform (not TestFlight, not the CI APK).
 2. Record a 15-second Timed take, add captions, export to Photos/Gallery, play it back. Check the
    prompter text is not in the video and the sound is in sync.
 3. Open the paywall; check prices show in the local currency. Do not buy with a real card unless the
@@ -195,7 +213,8 @@ About 20 minutes each morning, by the same person, noted in one line per day (da
    `node scripts/storeClaims.js --site`, and paste them into Play's release notes and the App Store's
    "What's New" (see "Release notes" above).
 5. Build and submit through `promptly-testflight` / `promptly-play` (founder approval for submission).
-   They build the `testflight` / `play` profiles, which are release profiles: burn-in off, no AI URL.
+   `promptly-testflight` refuses to submit without the `RC_IOS_KEY` secret, and can upload a finished
+   build again by `build_id`. They build the `testflight` / `play` profiles, which are release profiles: burn-in off, no AI URL.
    Do not add `EXPO_PUBLIC_FLAG_BURN_IN` to them for a hotfix; the guard test fails on it.
 6. App Store: for S1, request an expedited review in App Store Connect (Contact us › App Review),
    one sentence on the user impact.

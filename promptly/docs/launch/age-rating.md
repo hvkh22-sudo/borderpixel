@@ -1,4 +1,4 @@
-# Age rating — draft answers (2026-11-28)
+# Age rating — draft answers (2026-11-28, updated 2026-12-25)
 
 Draft for the founder to confirm in App Store Connect (App Information → Age Rating) and in Play
 Console (Policy → App content → Content rating, IARC questionnaire). The answers describe the build as
@@ -30,6 +30,13 @@ Re-check before a build that turns the AI service on.
 | Advertising | No | |
 | Parental controls / age assurance | No | |
 | Gun or weapon references | None | |
+| Location sharing (new, November 2026) | No | |
+| Dating (new, November 2026) | No | |
+| Social media (new, November 2026) | No | |
+| Health or wellness topics (new, November 2026) | None / No | |
+| Loot boxes (new, November 2026) | No | |
+
+App Store Connect may word or group these questions differently; the answer for this app is None or No.
 
 Expected result: the lowest age rating (4+). Apple computes the rating from the answers; this table
 is a draft, not a representation made on the founder's behalf.
