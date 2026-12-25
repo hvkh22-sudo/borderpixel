@@ -3,7 +3,7 @@
     "CFBundleDisplayName": "Promptly",
     "NSCameraUsageDescription": "Promptly uses the camera to record your videos. Recordings are stored on your phone.",
     "NSMicrophoneUsageDescription": "Promptly records your voice with your video and can follow your speech to scroll the script.",
-    "NSSpeechRecognitionUsageDescription": "Voice Follow and automatic captions use speech recognition. Promptly asks for on-device processing where available.",
+    "NSSpeechRecognitionUsageDescription": "Voice Follow scrolls your script as you speak, and captions are made from your recording. If on-device recognition isn’t available, Voice Follow audio is sent to Apple.",
     "NSPhotoLibraryAddUsageDescription": "Promptly saves your exported videos to your photo library.",
     "NSPhotoLibraryUsageDescription": "Promptly saves your exported videos to your photo library."
   }

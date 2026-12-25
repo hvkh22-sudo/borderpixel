@@ -681,7 +681,7 @@ export default function RecordScreen() {
         </Text>
         <Button
           testID="record-permission-allow"
-          label={blocked ? t('record.permissionSettings') : t('record.permissionAllow')}
+          label={blocked ? t('record.permissionSettings') : t('common.continue')}
           onPress={async () => {
             // iOS: a denial is final until the user changes it in Settings.
             if (blocked && Platform.OS !== 'android') return void Linking.openSettings();

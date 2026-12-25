@@ -3,7 +3,7 @@
     "CFBundleDisplayName": "Promptly",
     "NSCameraUsageDescription": "Promptly usa la cámara para grabar tus videos. Las grabaciones se guardan en tu teléfono.",
     "NSMicrophoneUsageDescription": "Promptly graba tu voz junto con el video y puede seguir lo que dices para desplazar el guion.",
-    "NSSpeechRecognitionUsageDescription": "El Seguimiento de voz y los subtítulos automáticos usan el reconocimiento de voz. Promptly pide procesarlo en el dispositivo cuando es posible.",
+    "NSSpeechRecognitionUsageDescription": "El Seguimiento de voz desplaza el guion mientras hablas, y los subtítulos se crean a partir de tu grabación. Si no hay reconocimiento en el dispositivo, el audio del Seguimiento de voz se envía a Apple.",
     "NSPhotoLibraryAddUsageDescription": "Promptly guarda los videos que exportas en tu fototeca.",
     "NSPhotoLibraryUsageDescription": "Promptly guarda los videos que exportas en tu fototeca."
   }

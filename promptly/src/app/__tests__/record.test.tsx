@@ -11,6 +11,7 @@ import { AccessibilityInfo, AppState, Linking, Platform, StyleSheet, type TextSt
 
 import { FREE_ACCESS, LIMITS } from '../../features/monetization/entitlements';
 import { INITIAL_FIRST_RUN } from '../../features/onboarding/firstRun';
+import { setLanguage, t } from '../../localization/i18n';
 import { USAGE_VF_KEY } from '../../hooks/useBootstrap';
 import { setAnalyticsSink, type AnalyticsEvent } from '../../services/analytics';
 import { useAccess } from '../../state/access';
@@ -454,6 +455,29 @@ async function stopTakeAndSave() {
 // ---------------------------------------------------------------------------
 
 describe('Record: permission gate', () => {
+  // App Review 5.1.1(iv): the button before a system permission prompt is neutral, never "Allow".
+  it.each([
+    ['en', /allow|enable|grant/i],
+    ['he', /אישור|אשרו|אפשרו|הרשא/],
+    ['es', /permitir|autorizar|activar/i],
+    ['pt', /permitir|autorizar|ativar/i],
+    ['fr', /autoriser|activer/i],
+    ['de', /erlauben|zulassen|aktivieren/i],
+    ['ar', /سماح|تفعيل/],
+  ])('labels the button before the system prompt "Continue", not "Allow" (%s)', async (lang, allow) => {
+    setLanguage(lang);
+    try {
+      mockCam.perms = { camera: { has: false, canRequest: true }, mic: { has: false, canRequest: true } };
+      mockParams.id = (await mockRepos.scripts.create({ title: 'T', body: SCRIPT })).id;
+      await renderScreen(<RecordWithScript />);
+      const button = within(screen.getByTestId('record-permission-allow'));
+      expect(button.getByText(t('common.continue'))).toBeTruthy();
+      expect(button.queryByText(allow)).toBeNull();
+    } finally {
+      setLanguage('en');
+    }
+  });
+
   it('requests the camera, then the microphone, then shows the camera', async () => {
     mockCam.perms = { camera: { has: false, canRequest: true }, mic: { has: false, canRequest: true } };
     mockParams.id = (await mockRepos.scripts.create({ title: 'T', body: SCRIPT })).id;

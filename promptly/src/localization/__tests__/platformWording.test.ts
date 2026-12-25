@@ -60,6 +60,52 @@ describe.each(LANGS)("where the video is saved (%s)", (lang, photos, gallery) =>
   });
 });
 
+/*
+ * App Review 2.3.10: an iOS screen never names another mobile platform (and Android names no Apple one).
+ * These keys are reached on Android only: the "os_too_old" support reason and the Android API level
+ * come from Android version checks, and the audio-plan reason is chosen for Android alone.
+ */
+const ANDROID_ONLY: TKey[] = ["support.os_too_old", "diagnostics.androidApi", "diagnostics.planReasons.android_recognizer_owns_mic"];
+const OTHER_THAN_IOS = /google|android|play store|גוגל|אנדרואיד|جوجل|غوغل|أندرويد/i;
+// Case matters: a generic "app store account" is fine on Android. "אפל" must not match "אפליקציה".
+const OTHER_THAN_ANDROID = /[Aa]pple|iPhone|iPad|iCloud|App Store|Screen Time|Tiempo de uso|Tempo de Uso|Temps d’écran|Bildschirmzeit|אפל(?![א-ת])|זמן מסך|آبل|أبل|مدة استخدام الجهاز/;
+
+describe.each(LANGS)("no other platform is named (%s)", (lang) => {
+  it("names no Google or Android on iOS", () => {
+    setLanguage(lang);
+    setOS("ios");
+    const androidOnly = ANDROID_ONLY.map((key) => t(key));
+    expect(shown().filter((s) => OTHER_THAN_IOS.test(s) && !androidOnly.includes(s))).toEqual([]);
+  });
+
+  it("names no Apple product or store on Android", () => {
+    setLanguage(lang);
+    setOS("android");
+    // iOS only: shown when Apple's speech recognition reports "service-not-allowed".
+    const iosOnly = (["record.voiceServiceNotAllowed", "captions.errors.service_not_allowed"] as TKey[]).map((key) => t(key));
+    expect(shown().filter((s) => OTHER_THAN_ANDROID.test(s) && !iosOnly.includes(s))).toEqual([]);
+  });
+
+  it("keeps the iOS permission texts free of other platforms", () => {
+    const texts = Object.values((require(`../../../locales/${lang}.json`) as { ios: Record<string, string> }).ios);
+    expect(texts.filter((s) => OTHER_THAN_IOS.test(s))).toEqual([]);
+  });
+
+  // Speech Recognition may run on Apple's servers, so its permission text says where speech can go.
+  it("says in the speech permission text that speech can reach Apple", () => {
+    const { ios } = require(`../../../locales/${lang}.json`) as { ios: Record<string, string> };
+    expect(ios.NSSpeechRecognitionUsageDescription).toMatch(/Apple/);
+  });
+});
+
+it("keeps app.json's English permission texts equal to locales/en.json", () => {
+  const { expo } = require("../../../app.json");
+  const { ios } = require("../../../locales/en.json") as { ios: Record<string, string> };
+  const plugin = expo.plugins.find((p: unknown) => Array.isArray(p) && p[0] === "expo-speech-recognition")[1];
+  expect(expo.ios.infoPlist.NSSpeechRecognitionUsageDescription).toBe(ios.NSSpeechRecognitionUsageDescription);
+  expect(plugin.speechRecognitionPermission).toBe(ios.NSSpeechRecognitionUsageDescription);
+});
+
 it("asks for storage access on Android (only Android 10 and older ask), Photos on iOS", () => {
   setOS("android");
   expect(t("export.photosPermission")).toBe("Allow storage access to save your video.");
