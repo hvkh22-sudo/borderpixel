@@ -204,7 +204,7 @@ def check_info(r, app, info):
     for key in PURPOSE:
         r.check(bool(str(info.get(key, "")).strip()), f"{key} is set")
     for key, value in sorted(info.items()):
-        if key.endswith("UsageDescription") and re.search(r"expo|dev launcher|\$\(", str(value), re.I):
+        if key.endswith("UsageDescription") and re.search(r"\bexpo\b|dev launcher|\$\(", str(value), re.I):
             r.add("FAIL", f"{key} is developer text a customer or reviewer would see: {value}")
     r.check("NSBonjourServices" not in info and "NSLocalNetworkUsageDescription" not in info, "no local network keys (the Expo development client adds them)", str(info.get("NSBonjourServices")))
     dev = [s for t in info.get("CFBundleURLTypes", []) for s in t.get("CFBundleURLSchemes", []) if s.startswith("exp+")]
@@ -331,7 +331,8 @@ def check_privacy(r, app, main, imports):
 def check_dev_client(r, main):
     with open(main, "rb") as f:
         data = f.read()
-    found = [n for n in ("EXDevLauncherController", "DevMenuManager") if n.encode() in data]
+    # Expo links expo-dev-menu-interface into every build: DevMenuManagerProtocol only, no menu behind it.
+    found = sorted({m.decode() for m in re.findall(rb"EXDevLauncherController|DevMenuManager(?!Protocol)\w*", data)})
     r.check(not found, "the Expo development client is not in the release binary", str(found))
 
 

@@ -5,6 +5,7 @@
     "NSMicrophoneUsageDescription": "يسجّل Promptly الصوت مع الفيديو، ويمكنه متابعة الكلام لتمرير النص.",
     "NSSpeechRecognitionUsageDescription": "تمرّر المتابعة الصوتية النص أثناء الكلام، وتُنشأ التسميات التوضيحية من التسجيل. إذا لم يتوفر التعرّف على الكلام على الجهاز، يُرسَل صوت المتابعة الصوتية إلى Apple.",
     "NSPhotoLibraryAddUsageDescription": "يحفظ Promptly الفيديوهات المُصدَّرة في مكتبة الصور.",
-    "NSPhotoLibraryUsageDescription": "يحفظ Promptly الفيديوهات المُصدَّرة في مكتبة الصور."
+    "NSPhotoLibraryUsageDescription": "يحفظ Promptly الفيديوهات المُصدَّرة في مكتبة الصور.",
+    "NSFaceIDUsageDescription": "لا يطلب Promptly استخدام Face ID. هذا النص مطلوب لأن التخزين الآمن في التطبيق يدعمه."
   }
 }

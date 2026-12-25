@@ -5,6 +5,7 @@
     "NSMicrophoneUsageDescription": "Promptly nimmt deine Stimme mit dem Video auf und kann deiner Sprache folgen, um das Skript zu scrollen.",
     "NSSpeechRecognitionUsageDescription": "Stimm-Tracking scrollt dein Skript, während du sprichst, und Untertitel entstehen aus deiner Aufnahme. Ohne Erkennung auf dem Gerät wird der Ton von Stimm-Tracking an Apple gesendet.",
     "NSPhotoLibraryAddUsageDescription": "Promptly speichert deine exportierten Videos in deiner Fotomediathek.",
-    "NSPhotoLibraryUsageDescription": "Promptly speichert deine exportierten Videos in deiner Fotomediathek."
+    "NSPhotoLibraryUsageDescription": "Promptly speichert deine exportierten Videos in deiner Fotomediathek.",
+    "NSFaceIDUsageDescription": "Promptly fragt nicht nach Face ID. Dieser Text ist vorgeschrieben, weil der sichere Speicher der App Face ID unterstützt."
   }
 }

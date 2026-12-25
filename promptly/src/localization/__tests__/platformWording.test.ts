@@ -96,13 +96,22 @@ describe.each(LANGS)("no other platform is named (%s)", (lang) => {
     const { ios } = require(`../../../locales/${lang}.json`) as { ios: Record<string, string> };
     expect(ios.NSSpeechRecognitionUsageDescription).toMatch(/Apple/);
   });
+
+  // expo-secure-store references LAContext, so an upload without this text can be refused (ITMS-90683).
+  // The app never asks for Face ID, and the text must not suggest that it does.
+  it("has the Face ID text Apple requires", () => {
+    const { ios } = require(`../../../locales/${lang}.json`) as { ios: Record<string, string> };
+    expect(ios.NSFaceIDUsageDescription).toMatch(/Face ID/);
+  });
 });
 
 it("keeps app.json's English permission texts equal to locales/en.json", () => {
   const { expo } = require("../../../app.json");
   const { ios } = require("../../../locales/en.json") as { ios: Record<string, string> };
   const plugin = expo.plugins.find((p: unknown) => Array.isArray(p) && p[0] === "expo-speech-recognition")[1];
-  expect(expo.ios.infoPlist.NSSpeechRecognitionUsageDescription).toBe(ios.NSSpeechRecognitionUsageDescription);
+  const own = Object.entries(expo.ios.infoPlist).filter(([key]) => key.endsWith("UsageDescription"));
+  expect(own.length).toBeGreaterThanOrEqual(4);
+  for (const [key, text] of own) expect([key, text]).toEqual([key, ios[key]]);
   expect(plugin.speechRecognitionPermission).toBe(ios.NSSpeechRecognitionUsageDescription);
 });
 

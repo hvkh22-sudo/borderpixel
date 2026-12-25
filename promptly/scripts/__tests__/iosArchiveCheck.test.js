@@ -55,12 +55,9 @@ function fat(...slices) {
 
 const ORIENTATIONS = ['Portrait', 'PortraitUpsideDown', 'LandscapeLeft', 'LandscapeRight'].map((o) => `UIInterfaceOrientation${o}`);
 const LANGS = appJson.plugins.find((p) => p[0] === 'expo-localization')[1].supportedLocales.ios;
-const PURPOSE = {
-  NSCameraUsageDescription: 'Records your videos.',
-  NSMicrophoneUsageDescription: 'Records your voice.',
-  NSSpeechRecognitionUsageDescription: 'Follows your speech.',
-  NSPhotoLibraryAddUsageDescription: 'Saves your videos.',
-};
+// The app's own permission texts, so a rule that would refuse one of them fails here before a Mac build.
+const texts = (lang) => Object.fromEntries(Object.entries(require(`../../locales/${lang}.json`).ios).filter(([k]) => k.endsWith('UsageDescription')));
+const REQUIRED = ['NSCameraUsageDescription', 'NSMicrophoneUsageDescription', 'NSSpeechRecognitionUsageDescription', 'NSPhotoLibraryAddUsageDescription'];
 const goodInfo = () => ({
   CFBundleIdentifier: 'com.example.app',
   CFBundleExecutable: 'App',
@@ -80,8 +77,7 @@ const goodInfo = () => ({
   CFBundleLocalizations: LANGS,
   CFBundleIcons: { CFBundlePrimaryIcon: { CFBundleIconFiles: ['AppIcon60x60'] } },
   'CFBundleIcons~ipad': { CFBundlePrimaryIcon: { CFBundleIconFiles: ['AppIcon60x60', 'AppIcon76x76'] } },
-  NSPhotoLibraryUsageDescription: 'Saves your videos.',
-  ...PURPOSE,
+  ...texts('en'),
 });
 const frameworkInfo = { CFBundleIdentifier: 'com.example.engine', CFBundlePackageType: 'FMWK', CFBundleShortVersionString: '1.0', CFBundleVersion: '1.0', MinimumOSVersion: '15.1' };
 
@@ -93,14 +89,15 @@ describe('ios-archive-check.py', () => {
     app = path.join(root, 'App.xcarchive', 'Products', 'Applications', 'App.app');
     fs.mkdirSync(path.join(root, 'App.xcarchive', 'dSYMs', 'App.app.dSYM'), { recursive: true });
     write('Info.plist', plist.build(goodInfo()));
-    write('App', macho({ imports: ['_OBJC_CLASS_$_AVCaptureDevice', '_OBJC_CLASS_$_SFSpeechRecognizer', '_OBJC_CLASS_$_NSUserDefaults', '_statfs', '_stat', '_mach_absolute_time'] }));
+    // As in the real app: LAContext comes with expo-secure-store, and Expo links the menu's protocol into every build.
+    write('App', macho({ imports: ['_OBJC_CLASS_$_AVCaptureDevice', '_OBJC_CLASS_$_SFSpeechRecognizer', '_OBJC_CLASS_$_LAContext', '_OBJC_CLASS_$_NSUserDefaults', '_statfs', '_stat', '_mach_absolute_time'], extra: '\0DevMenuManagerProtocol\0' }));
     write('Assets.car', 'x');
     for (const f of ['AppIcon60x60@2x.png', 'AppIcon76x76@2x~ipad.png']) write(f, 'x');
     write('SplashScreen.storyboardc/Info.plist', plist.build({}));
     write('main.jsbundle', 'x');
     // The manifest app.json really declares, so a category that disappears from it fails here too.
     write('PrivacyInfo.xcprivacy', plist.build(appJson.ios.privacyManifests));
-    for (const lang of LANGS) write(`${lang}.lproj/InfoPlist.strings`, plist.build(PURPOSE));
+    for (const lang of LANGS) write(`${lang}.lproj/InfoPlist.strings`, plist.build(texts(lang)));
     write('Frameworks/engine.framework/engine', macho({ minos: '15.1' }));
     write('Frameworks/engine.framework/Info.plist', plist.build(frameworkInfo));
   });
@@ -145,12 +142,12 @@ describe('ios-archive-check.py', () => {
     failsOnly(/developer text a customer or reviewer would see|no local network keys/);
   });
 
-  it('fails when the development client itself is in the release binary', () => {
-    write('App', macho({ extra: 'EXDevLauncherController' }));
-    failsOnly(/development client is not in the release binary/);
+  it.each(['EXDevLauncherController', 'DevMenuManager'])('fails when the development client itself is in the release binary: %s', (name) => {
+    write('App', macho({ extra: `\0DevMenuManagerProtocol\0${name}\0` }));
+    failsOnly(new RegExp(`development client is not in the release binary: \\['${name}'\\]`));
   });
 
-  it.each(Object.keys(PURPOSE))('fails without %s', (key) => {
+  it.each(REQUIRED)('fails without %s', (key) => {
     info({ [key]: undefined });
     failsOnly(new RegExp(key));
   });
@@ -158,6 +155,11 @@ describe('ios-archive-check.py', () => {
   it('fails when code references a guarded API that has no purpose string (ITMS-90683)', () => {
     write('Frameworks/engine.framework/engine', macho({ minos: '15.1', imports: ['_OBJC_CLASS_$_CLLocationManager'] }));
     failsOnly(/CLLocationManager .*NSLocationWhenInUseUsageDescription.*engine\.framework/);
+  });
+
+  it('fails without the Face ID text, because expo-secure-store references LAContext (ITMS-90683)', () => {
+    info({ NSFaceIDUsageDescription: undefined });
+    failsOnly(/LAContext .*NSFaceIDUsageDescription.*App/);
   });
 
   it('fails when a required-reason API is used but not declared (ITMS-91053)', () => {

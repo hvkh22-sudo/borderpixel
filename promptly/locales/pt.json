@@ -5,6 +5,7 @@
     "NSMicrophoneUsageDescription": "O Promptly grava sua voz junto com o vídeo e pode acompanhar sua fala para rolar o roteiro.",
     "NSSpeechRecognitionUsageDescription": "A Rolagem por voz avança o roteiro enquanto você fala, e as legendas são criadas a partir da gravação. Sem reconhecimento no dispositivo, o áudio da Rolagem por voz é enviado à Apple.",
     "NSPhotoLibraryAddUsageDescription": "O Promptly salva os vídeos que você exporta na sua fototeca.",
-    "NSPhotoLibraryUsageDescription": "O Promptly salva os vídeos que você exporta na sua fototeca."
+    "NSPhotoLibraryUsageDescription": "O Promptly salva os vídeos que você exporta na sua fototeca.",
+    "NSFaceIDUsageDescription": "O Promptly não pede o Face ID. Este texto é obrigatório porque o armazenamento seguro do app é compatível com ele."
   }
 }

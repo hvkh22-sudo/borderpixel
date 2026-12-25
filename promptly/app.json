@@ -14,6 +14,7 @@
         "NSCameraUsageDescription": "Promptly uses the camera to record your videos. Recordings are stored on your phone.",
         "NSMicrophoneUsageDescription": "Promptly records your voice with your video and can follow your speech to scroll the script.",
         "NSSpeechRecognitionUsageDescription": "Voice Follow scrolls your script as you speak, and captions are made from your recording. If on-device recognition isn’t available, Voice Follow audio is sent to Apple.",
+        "NSFaceIDUsageDescription": "Promptly does not ask for Face ID. This text is required because the app’s secure storage supports it.",
         "ITSAppUsesNonExemptEncryption": false
       },
       "privacyManifests": {
