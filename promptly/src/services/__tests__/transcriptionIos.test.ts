@@ -169,6 +169,71 @@ describe('the sound given to the recognizer', () => {
     ]);
   });
 
+  // iOS 16 and 17 start over after a pause too, but the library reports only the session's own final
+  // result there: the last utterance (16), or nothing (17).
+  describe('before iOS 18', () => {
+    const { Platform } = require('react-native') as { Platform: { Version?: string } };
+    beforeEach(() => void (Platform.Version = '17.6.1'));
+    afterEach(() => void delete Platform.Version);
+    const say = (isFinal: boolean, transcript: string, segments: object[] = []) => emit('result', { isFinal, results: [{ transcript, segments }] });
+    const untimed = (text: string) => text.split(' ').map((segment) => ({ segment, startTimeMillis: 0, endTimeMillis: 0, confidence: 0 }));
+
+    it('keeps every utterance when no final result comes', async () => {
+      const { done } = await begin();
+      say(false, 'write', [word('write', 200)]);
+      say(false, 'write your script', [word('write', 200), word('your', 600), word('script', 1_000)]);
+      say(false, 'then', [word('then', 4_000)]);
+      say(false, 'then read', [word('then', 4_000), word('read', 4_400)]);
+      emit('end');
+      const r = await done;
+      expect(r.transcript).toBe('write your script then read');
+      expect(r.segments.map((s) => s.startMs)).toEqual([200, 600, 1_000, 4_000, 4_400]);
+    });
+
+    it('does not repeat the last utterance when it comes as the final result', async () => {
+      const { done } = await begin();
+      say(false, 'write your script', [word('write', 200), word('your', 600), word('script', 1_000)]);
+      say(false, 'then red', [word('then', 4_000), word('red', 4_400)]);
+      say(true, 'Then read.', [word('Then', 4_000), word('read.', 4_400)]);
+      emit('end');
+      const r = await done;
+      expect(r.transcript).toBe('write your script Then read.');
+      expect(r.segments).toHaveLength(5);
+    });
+
+    it('keeps the text of utterances without word times, and gives no times for it (they are estimated)', async () => {
+      const { done } = await begin();
+      say(false, 'write your', untimed('write your'));
+      say(false, 'right your script now', untimed('right your script now')); // revised, not a new utterance
+      say(false, 'then', untimed('then'));
+      say(false, 'then read', untimed('then read'));
+      emit('error', { error: 'no-speech', message: 'no speech' });
+      emit('end'); // iOS ends the session after the error
+      const r = await done;
+      expect(r).toEqual({ transcript: 'right your script now then read', segments: [] });
+    });
+
+    it('sees a new utterance by the missing times when only a finished one has them', async () => {
+      const { done } = await begin();
+      say(false, 'so we start', [word('so', 0), word('we', 400), word('start', 800)]);
+      say(false, 'so then', untimed('so then'));
+      say(false, 'so then read', [word('so', 3_000), word('then', 3_400), word('read', 3_800)]);
+      emit('end');
+      const r = await done;
+      expect(r.transcript).toBe('so we start so then read');
+      expect(r.segments.map((s) => s.startMs)).toEqual([0, 400, 800, 3_000, 3_400, 3_800]);
+    });
+
+    it('leaves iOS 18 as it was: only final results count', async () => {
+      Platform.Version = '18.0';
+      const { done } = await begin();
+      say(true, 'write your script', [word('write', 200), word('your', 600), word('script', 1_000)]);
+      say(false, 'then', [word('then', 4_000)]);
+      emit('end');
+      expect((await done).transcript).toBe('write your script');
+    });
+  });
+
   it('keeps a sentence that starts with the words of the one before it, said later', async () => {
     const { done } = await begin();
     emit('result', { isFinal: true, results: [{ transcript: 'So', segments: [word('So', 0)] }] });

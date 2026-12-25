@@ -726,6 +726,10 @@ describe('Captions editor', () => {
     await setupTake(); // 4 s take
     const { Platform } = require('react-native');
     jest.replaceProperty(Platform, 'OS', 'ios');
+    // iOS recognizes a WAV made from the take's sound.
+    const { PromptlyMedia } = require('../../services/nativeMedia') as typeof import('../../services/nativeMedia');
+    jest.spyOn(PromptlyMedia, 'isAvailable').mockReturnValue(true);
+    jest.spyOn(PromptlyMedia, 'extractAudioToWav').mockResolvedValue({ uri: 'file:///cache/exports/audio_1.wav', sampleRate: 16_000, durationMs: 4_000 });
     // The real iOS transcription path, driven through the speech recognition module.
     const speech = (require('expo-speech-recognition') as typeof import('expo-speech-recognition')).ExpoSpeechRecognitionModule;
     const listeners: Record<string, ((e: unknown) => void)[]> = {};

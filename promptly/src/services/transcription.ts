@@ -22,7 +22,7 @@
  * explicitly opted in to cloud recognition (not offered in v1).
  */
 import { File, FileMode } from 'expo-file-system';
-import { AudioEncodingAndroid, AudioSourceOptions, ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
+import { AudioEncodingAndroid, AudioSourceOptions, ExpoSpeechRecognitionModule, type ExpoSpeechRecognitionResult } from 'expo-speech-recognition';
 import { Platform } from 'react-native';
 
 import { RecognizedSegment } from '../features/captions/captions';
@@ -300,6 +300,32 @@ const SAME_START_MS = 100;
 /** Lower case, no punctuation: the engine revises both when it extends a result. */
 const plainWords = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, '').replace(/\s+/g, ' ').trim();
 
+/**
+ * iOS 16 and 17 can start over after a pause in the speech and then report only the last utterance as
+ * final, or nothing. On iOS 18+ the library reports every utterance as final (so partial results are
+ * ignored there); before it, the newest partial result is held and stored once the next one starts over.
+ */
+const UTTERANCES_FINAL_FROM_IOS = 18;
+const holdsPartials = () => Platform.OS === 'ios' && parseInt(String(Platform.Version), 10) < UTTERANCES_FINAL_FROM_IOS;
+
+/** Where a result starts and ends, or null when its words carry no real times. */
+function heardSpan({ segments }: ExpoSpeechRecognitionResult): { start: number; end: number } | null {
+  const timed = segments?.length > 0 && segments.every((s) => s.endTimeMillis > s.startTimeMillis);
+  return timed ? { start: segments[0]!.startTimeMillis, end: segments[segments.length - 1]!.endTimeMillis } : null;
+}
+
+/** Whether `next` is a new utterance, not a newer version of `held`. */
+function startsOver(held: ExpoSpeechRecognitionResult, next: ExpoSpeechRecognitionResult): boolean {
+  const before = heardSpan(held);
+  const after = heardSpan(next);
+  if (before && after && after.start >= before.end - SAME_START_MS) return true;
+  const was = plainWords(held.transcript);
+  const now = plainWords(next.transcript);
+  if (now.startsWith(was)) return false;
+  // Only a finished utterance has times while the next one does not; otherwise far fewer words tell.
+  return (before !== null && after === null) || now.split(' ').length * 2 <= was.split(' ').length;
+}
+
 /** Errors that mean recognition cannot run at all (or was stopped on purpose): never a partial result. */
 const HARD_ERRORS: ReadonlySet<string> = new Set(['aborted', 'not-allowed', 'service-not-allowed', 'language-not-supported']);
 
@@ -330,6 +356,59 @@ async function recognize(
     /** The last final result, and where it starts in the lists above, so a longer version can replace it. */
     let lastFinal: { text: string; firstStart: number | undefined; segmentsAt: number; transcriptsAt: number; offsetBefore: number } | null = null;
 
+    const holds = holdsPartials();
+    /** iOS 16-17: the utterance being recognized, as last reported. */
+    let held: ExpoSpeechRecognitionResult | null = null;
+    /** A stored utterance had no word times: the caller estimates the timing of the whole text. */
+    let untimed = false;
+    const heard = (): TranscriptionResult => ({ segments: untimed ? [] : segments, transcript: transcripts.join(' ') });
+
+    const add = (best: ExpoSpeechRecognitionResult) => {
+      const segs = best.segments ?? [];
+      // Some engines (seen reported for iOS 18) deliver the same final result twice; the copy
+      // would repeat the sentence later in the captions. Same text and same first timestamp = repeat.
+      // expo-speech-recognition on iOS 18 prefixes " " to every transcript after its first final
+      // result, so the copy reads " hello there": compare (and keep) the trimmed text, which also
+      // keeps that space out of the transcript and any cue estimated from it.
+      const text = best.transcript.trim();
+      const firstStart = segs[0]?.startTimeMillis;
+      if (lastFinal && lastFinal.text === text && lastFinal.firstStart === firstStart) return;
+      // A final result that starts at the same word and goes on from there contains the last one.
+      if (
+        lastFinal?.firstStart !== undefined &&
+        firstStart !== undefined &&
+        Math.abs(firstStart - lastFinal.firstStart) <= SAME_START_MS &&
+        plainWords(text).startsWith(plainWords(lastFinal.text))
+      ) {
+        segments.length = lastFinal.segmentsAt;
+        transcripts.length = lastFinal.transcriptsAt;
+        offsetMs = lastFinal.offsetBefore;
+      }
+      lastFinal = { text, firstStart, segmentsAt: segments.length, transcriptsAt: transcripts.length, offsetBefore: offsetMs };
+      if (text) transcripts.push(text);
+      const needsOffset = segs.length > 0 && segments.length > 0 && segs[0]!.startTimeMillis < offsetMs;
+      const base = needsOffset ? offsetMs : 0;
+      for (const s of segs) {
+        segments.push({
+          text: s.segment,
+          startMs: s.startTimeMillis + base,
+          endMs: s.endTimeMillis + base,
+          confidence: s.confidence,
+        });
+      }
+      const last = segments[segments.length - 1];
+      if (last) offsetMs = last.endMs;
+    };
+
+    /** Stores the held utterance: no final result will bring it. */
+    const storeHeld = () => {
+      if (!held) return;
+      const timed = heardSpan(held) !== null;
+      if (!timed) untimed = true;
+      add(timed ? held : { ...held, segments: [] });
+      held = null;
+    };
+
     const finish = (fn: () => void) => {
       if (settled) return;
       settled = true;
@@ -342,58 +421,23 @@ async function recognize(
 
     const subs = [
       ExpoSpeechRecognitionModule.addListener('result', (e) => {
-        if (!e.isFinal) return;
         const best = e.results[0];
         if (!best) return;
-        const segs = best.segments ?? [];
-        // Some engines (seen reported for iOS 18) deliver the same final result twice; the copy
-        // would repeat the sentence later in the captions. Same text and same first timestamp = repeat.
-        // expo-speech-recognition on iOS 18 prefixes " " to every transcript after its first final
-        // result, so the copy reads " hello there": compare (and keep) the trimmed text, which also
-        // keeps that space out of the transcript and any cue estimated from it.
-        const text = best.transcript.trim();
-        const firstStart = segs[0]?.startTimeMillis;
-        if (lastFinal && lastFinal.text === text && lastFinal.firstStart === firstStart) return;
-        // A final result that starts at the same word and goes on from there contains the last one.
-        if (
-          lastFinal?.firstStart !== undefined &&
-          firstStart !== undefined &&
-          Math.abs(firstStart - lastFinal.firstStart) <= SAME_START_MS &&
-          plainWords(text).startsWith(plainWords(lastFinal.text))
-        ) {
-          segments.length = lastFinal.segmentsAt;
-          transcripts.length = lastFinal.transcriptsAt;
-          offsetMs = lastFinal.offsetBefore;
-        }
-        lastFinal = { text, firstStart, segmentsAt: segments.length, transcriptsAt: transcripts.length, offsetBefore: offsetMs };
-        if (text) transcripts.push(text);
-        const needsOffset = segs.length > 0 && segments.length > 0 && segs[0]!.startTimeMillis < offsetMs;
-        const base = needsOffset ? offsetMs : 0;
-        for (const s of segs) {
-          segments.push({
-            text: s.segment,
-            startMs: s.startTimeMillis + base,
-            endMs: s.endTimeMillis + base,
-            confidence: s.confidence,
-          });
-        }
-        const last = segments[segments.length - 1];
-        if (last) offsetMs = last.endMs;
+        if (held && startsOver(held, best)) storeHeld();
+        held = holds && !e.isFinal ? best : null;
+        if (e.isFinal) add(best);
       }),
       ExpoSpeechRecognitionModule.addListener('error', (e) => {
+        storeHeld();
         if (e.error === 'no-speech' || e.error === 'speech-timeout') {
           // Same rule as 'end': text heard without word timing (Android 13, some engines) still counts.
-          finish(() =>
-            segments.length || transcripts.length
-              ? resolve({ segments, transcript: transcripts.join(' ') })
-              : reject(new TranscriptionError('no_speech')),
-          );
+          finish(() => (segments.length || transcripts.length ? resolve(heard()) : reject(new TranscriptionError('no_speech'))));
           return;
         }
         // A long take can lose minutes of recognized text to a late error (audio capture, the speech
         // process dropped while the app was away): keep what was heard; the caller reports the rest.
-        if (keepPartialOnError && segments.length && !HARD_ERRORS.has(e.error)) {
-          finish(() => resolve({ segments, transcript: transcripts.join(' '), partial: true }));
+        if (keepPartialOnError && heard().segments.length && !HARD_ERRORS.has(e.error)) {
+          finish(() => resolve({ ...heard(), partial: true }));
           return;
         }
         const code: TranscriptionErrorCode =
@@ -411,11 +455,8 @@ async function recognize(
       }),
       ExpoSpeechRecognitionModule.addListener('end', () => {
         ended = true;
-        finish(() =>
-          segments.length || transcripts.length
-            ? resolve({ segments, transcript: transcripts.join(' ') })
-            : reject(new TranscriptionError('no_speech')),
-        );
+        storeHeld();
+        finish(() => (segments.length || transcripts.length ? resolve(heard()) : reject(new TranscriptionError('no_speech'))));
       }),
     ];
 
@@ -429,7 +470,7 @@ async function recognize(
       ExpoSpeechRecognitionModule.start({
         lang: locale,
         // iOS 18+ drops earlier text at each pause. The library then reports every utterance as a final
-        // result of its own, but only sees them when partial results are on (others are ignored above).
+        // result of its own, but only sees them when partial results are on. iOS 16-17: see holdsPartials.
         interimResults: Platform.OS === 'ios',
         continuous: true,
         requiresOnDeviceRecognition: true,
