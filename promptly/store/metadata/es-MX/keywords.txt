@@ -1,1 +1,1 @@
-apuntador,guion,subtítulos,video,creador,reels,shorts,voz,autocue,grabar,discurso,srt,vlog,lectura
+apuntador,guion,video,creador,reels,shorts,autocue,grabar,discurso,srt,vlog,lectura,cámara,espejo

@@ -1,1 +1,1 @@
-Teleprompter que segue sua voz
+Segue sua voz + legendas

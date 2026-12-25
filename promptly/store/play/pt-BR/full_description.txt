@@ -3,7 +3,7 @@ Leia seu roteiro com naturalidade enquanto grava. O Promptly mostra suas palavra
 SEGUE A SUA VOZ
 • A Rolagem por voz move o roteiro enquanto você fala e espera quando você faz uma pausa
 • Ou role em um ritmo fixo que você escolhe, ou com o dedo
-• Toque em qualquer linha para ir até ela; controles remotos e teclados Bluetooth também funcionam
+• Toque em qualquer linha para ir até ela; passadores de slides e teclados também funcionam
 
 GRAVE COM CONFIANÇA
 • Câmera frontal ou traseira, contagem regressiva e modo espelho
@@ -27,7 +27,7 @@ PRIVACIDADE EM PRIMEIRO LUGAR
 • Sem estatísticas de uso e sem anúncios
 
 GRÁTIS E PRO
-Grave e exporte de graça, sem marca d'água. A Rolagem por voz é grátis nas suas primeiras 10 tomadas; o Pro libera sem limites. As assinaturas são renovadas automaticamente, a menos que sejam canceladas pelo menos 24 horas antes do fim do período; gerencie no Google Play, em Pagamentos e assinaturas.
+Grave e exporte de graça, sem marca d'água. A Rolagem por voz é grátis nas suas primeiras 10 tomadas; o Pro (mensal, anual ou uma compra única vitalícia) libera sem limites. As assinaturas são renovadas automaticamente, a menos que sejam canceladas pelo menos 24 horas antes do fim do período; gerencie no Google Play, em Pagamentos e assinaturas.
 
 Termos: https://hvkh22-sudo.github.io/borderpixel/apps/promptly/terms/
 Privacidade: https://hvkh22-sudo.github.io/borderpixel/apps/promptly/privacy/

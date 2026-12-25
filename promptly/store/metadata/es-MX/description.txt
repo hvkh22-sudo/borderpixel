@@ -3,7 +3,7 @@ Lee tu guion con naturalidad mientras grabas. Promptly pone tus palabras justo d
 SIGUE TU VOZ
 • El Seguimiento de voz mueve el guion mientras hablas y espera cuando haces una pausa
 • O desplázalo a un ritmo fijo que tú eliges, o a mano
-• Toca cualquier línea para saltar a ella; también funcionan los controles remotos y teclados Bluetooth
+• Toca cualquier línea para saltar a ella; también funcionan los controles para pasar páginas y los teclados
 
 GRABA CON CONFIANZA
 • Cámara frontal o trasera, cuenta regresiva y modo espejo
@@ -27,7 +27,7 @@ PRIVACIDAD DESDE EL DISEÑO
 • Sin estadísticas de uso y sin anuncios
 
 GRATIS Y PRO
-Graba y exporta gratis, sin marca de agua. El Seguimiento de voz es gratis en tus primeras 10 tomas; Pro lo desbloquea sin límites. Las suscripciones se renuevan automáticamente a menos que se cancelen al menos 24 horas antes del final del periodo; adminístralas en la configuración de tu cuenta del App Store.
+Graba y exporta gratis, sin marca de agua. El Seguimiento de voz es gratis en tus primeras 10 tomas; Pro (mensual, anual o una compra única de por vida) lo desbloquea sin límites. Las suscripciones se renuevan automáticamente a menos que se cancelen al menos 24 horas antes del final del periodo; adminístralas en la configuración de tu cuenta del App Store.
 
 Términos: https://hvkh22-sudo.github.io/borderpixel/apps/promptly/terms/
 Privacidad: https://hvkh22-sudo.github.io/borderpixel/apps/promptly/privacy/

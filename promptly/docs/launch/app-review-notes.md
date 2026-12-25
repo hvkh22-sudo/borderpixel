@@ -1,4 +1,4 @@
-# App Review notes (DRAFT, updated 2026-12-13)
+# App Review notes (DRAFT, updated 2026-12-25)
 
 Paste the "Notes" block into App Store Connect → App Review Information → Notes. No demo account is
 needed: the app has no sign-in. Fill in the contact fields with the founder's details.
@@ -21,14 +21,17 @@ HOW TO TEST (about 2 minutes)
 5. Tap "Export" → "Save to Photos" (allow adding photos) or "Share video". The captions are shared as a
    separate subtitle file with "Share captions (.srt)".
 The teleprompter text is shown on screen only; it is never recorded into the video.
+On iPad the camera is not available while another app shares the screen (Split View, Slide Over,
+Stage Manager), so keep the app full screen while recording.
 
 OTHER WAYS TO START A SCRIPT
 Home → "Create a video" offers: write from scratch, paste, start from a template, or import a .txt/.md
 file (from Files). Templates contain [blanks] in square brackets to fill in.
 
 VOICE FOLLOW
-On the setup screen choose "Voice Follow": the script moves as you speak. Free users get 10 Voice
-Follow takes; after that, Pro makes it unlimited. Voice Follow asks iOS for on-device speech
+Home → "Try a sample script" → on the "Set up" screen, under "Scrolling", choose "Voice Follow" →
+"Open camera": the script moves as you speak. Free users get 10 Voice Follow takes, no purchase
+or account needed; after that, Pro makes it unlimited. Voice Follow asks iOS for on-device speech
 recognition; where the speech language has no on-device model, iOS may use Apple's speech service.
 
 PERMISSIONS
@@ -40,7 +43,8 @@ Pro Monthly and Pro Annual (auto-renewing subscriptions) and Pro Lifetime (one-t
 Pro unlocks only unlimited Voice Follow in this build; everything else, including captions, the
 subtitle file and export without a watermark, is free. The paywall shows price, period and renewal
 terms next to the purchase button, with "Restore purchases", Terms of Use and Privacy Policy. It
-opens from Settings → "Subscription" → "See Pro plans", or after the free Voice Follow takes are used.
+opens from Settings (the gear on Home) → "Subscription" → "See Pro plans", or after the free Voice
+Follow takes are used. "Restore purchases" is also on that Subscription screen.
 
 PRIVACY
 No account, no ads, no analytics. Scripts and videos are stored on the device (and in the user's own

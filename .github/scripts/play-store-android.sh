@@ -9,7 +9,7 @@ L="${1:-en}"
 echo "--- Play store screenshots (11, $L)"
 if [ "$L" = "he" ]; then
   TITLE="3 הרגלים לסרטונים טובים יותר"
-  BODY="היי לכולם! היום אני רוצה לשתף שלושה הרגלים פשוטים ששינו את הדרך שבה אני מקליט סרטונים. ראשית, כתבו את התסריט לפני שלוחצים על הקלטה. שנית, קראו אותו בקול פעם אחת. ושלישית, שמרו על טייקים קצרים."
+  BODY="היי לכולם! היום אני רוצה לשתף שלושה הרגלים פשוטים ששינו את הדרך להקליט סרטונים. ראשית, כתבו את התסריט לפני שלוחצים על הקלטה. שנית, קראו אותו בקול פעם אחת. ושלישית, שמרו על טייקים קצרים."
 else
   TITLE="3 habits for better videos"
   BODY="Hey everyone! Today I want to share three simple habits that changed the way I record videos. First, write your script before you hit record. Second, read it out loud once. Third, keep your takes short and easy to fix."

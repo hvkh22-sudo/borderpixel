@@ -252,7 +252,7 @@ jobs:
           xcrun simctl spawn "$UDID" defaults write NSGlobalDomain AppleLocale he_IL
           xcrun simctl shutdown "$UDID" && xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
           xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
-          run_lang he "3 הרגלים לסרטונים טובים יותר" "היי לכולם! היום אני רוצה לשתף שלושה הרגלים פשוטים ששינו את הדרך שבה אני מקליט סרטונים. ראשית, כתבו את התסריט לפני שלוחצים על הקלטה. שנית, קראו אותו בקול פעם אחת. ושלישית, שמרו על טייקים קצרים."
+          run_lang he "3 הרגלים לסרטונים טובים יותר" "היי לכולם! היום אני רוצה לשתף שלושה הרגלים פשוטים ששינו את הדרך להקליט סרטונים. ראשית, כתבו את התסריט לפני שלוחצים על הקלטה. שנית, קראו אותו בקול פעם אחת. ושלישית, שמרו על טייקים קצרים."
           # iPad (ios.supportsTablet is true, so App Store Connect asks for 13-inch iPad shots in every
           # listed language: English, then Hebrew).
           xcrun simctl shutdown "$UDID"
@@ -268,7 +268,7 @@ jobs:
             xcrun simctl spawn "$UDID" defaults write NSGlobalDomain AppleLocale he_IL
             xcrun simctl shutdown "$UDID" && xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
             xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiBars 3 --batteryState charged --batteryLevel 100
-            run_lang ipad-he "3 הרגלים לסרטונים טובים יותר" "היי לכולם! היום אני רוצה לשתף שלושה הרגלים פשוטים ששינו את הדרך שבה אני מקליט סרטונים. ראשית, כתבו את התסריט לפני שלוחצים על הקלטה. שנית, קראו אותו בקול פעם אחת. ושלישית, שמרו על טייקים קצרים."
+            run_lang ipad-he "3 הרגלים לסרטונים טובים יותר" "היי לכולם! היום אני רוצה לשתף שלושה הרגלים פשוטים ששינו את הדרך להקליט סרטונים. ראשית, כתבו את התסריט לפני שלוחצים על הקלטה. שנית, קראו אותו בקול פעם אחת. ושלישית, שמרו על טייקים קצרים."
           else
             # The set checks below then fail the job: App Store Connect needs the iPad sets.
             echo "::error::No '$STORE_SIM_IPAD' simulator on runtime '$IOS_SIM_RUNTIME' (see above); iPad screenshots skipped"

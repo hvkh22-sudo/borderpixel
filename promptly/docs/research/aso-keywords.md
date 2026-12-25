@@ -53,8 +53,10 @@ popular app names, pricing information, or other irrelevant phrases just to game
 indexed by Apple, so repeating them in the keyword field wastes characters.
 
 - Title (30 chars): "[Brand] Teleprompter" (current draft) or "[Brand] Teleprompter & Captions".
-- Subtitle (30 chars): "Teleprompter that follows you" (current draft), "Voice-Follow Script, Captions" or "Voice Teleprompter for Reels".
-- iOS keyword field ideas: voice,tracking,scroll,captions,subtitles,srt,script,hook,reels,shorts,creator,autocue,prompter,speech,vlog.
+- Subtitle (30 chars): "Follows your voice + captions" (current, 2026-12-25). The earlier "Teleprompter that follows you"
+  repeated a word of the name, which Apple indexes once; the other six languages changed the same way.
+  "voice" and "captions" therefore left the keyword fields.
+- iOS keyword field ideas: tracking,scroll,subtitles,srt,script,hook,reels,shorts,creator,autocue,prompter,speech,vlog.
   The current fields are in `store/metadata/<locale>/keywords.txt`; `scripts/__tests__/storeMetadata.test.js` checks
   the 100-character limit, no repeat of a name or subtitle word, no trademark and no "AI", and
   `node scripts/storeClaims.js` applies the trademark and "AI" rule to every name, subtitle and keyword field.

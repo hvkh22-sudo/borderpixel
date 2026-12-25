@@ -1,1 +1,1 @@
-prompteur,script,sous-titres,vidéo,créateur,reels,shorts,voix,autocue,défilement,discours,srt,vlog
+prompteur,script,vidéo,créateur,reels,shorts,autocue,défilement,discours,srt,vlog,caméra,miroir

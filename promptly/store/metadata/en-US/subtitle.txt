@@ -1,1 +1,1 @@
-Teleprompter that follows you
+Follows your voice + captions

@@ -271,3 +271,27 @@ describe('release notes templates (B94)', () => {
     });
   });
 });
+
+// Apple indexes each word once, and the listing may promise only what the app does: it supports
+// page-turner remotes and keyboards (not any Bluetooth remote), and Pro is also a lifetime purchase.
+describe('listing wording matches the app', () => {
+  const PLAY = path.resolve(__dirname, '../../store/play');
+  const LIFETIME = { en: /lifetime/, he: /לכל החיים/, de: /Lifetime/, es: /de por vida/, fr: /à vie/, pt: /vitalícia/, ar: /مدى الحياة/ };
+  const playLocales = fs.readdirSync(PLAY).filter((d) => fs.statSync(path.join(PLAY, d)).isDirectory());
+  const files = [
+    ...locales.map((l) => [l, path.join(ROOT, l, 'description.txt')]),
+    ...playLocales.map((l) => [l, path.join(PLAY, l, 'full_description.txt')]),
+  ];
+
+  it.each(files)('%s description: no Bluetooth remote claim, names the lifetime purchase', (locale, file) => {
+    const text = fs.readFileSync(file, 'utf8');
+    expect(text).not.toMatch(/Bluetooth/i);
+    expect(text).toMatch(LIFETIME[locale.slice(0, 2)]);
+  });
+
+  it.each(locales)('%s subtitle repeats no word of the name', (locale) => {
+    const words = (f) => fs.readFileSync(path.join(ROOT, locale, f), 'utf8').trim().toLocaleLowerCase().split(/[\s,:+–—-]+/).filter(Boolean);
+    const name = new Set(words('name.txt'));
+    expect(words('subtitle.txt').filter((w) => name.has(w))).toEqual([]);
+  });
+});

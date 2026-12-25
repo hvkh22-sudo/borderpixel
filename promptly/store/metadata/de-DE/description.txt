@@ -3,7 +3,7 @@ Lies dein Skript ganz natürlich, während du aufnimmst. Promptly zeigt deine Wo
 FOLGT DEINER STIMME
 • Stimm-Tracking bewegt das Skript, während du sprichst, und wartet, wenn du eine Pause machst
 • Oder scrolle in einem festen Tempo, das du wählst, oder von Hand
-• Tippe auf eine Zeile, um dorthin zu springen; Bluetooth-Fernbedienungen und -Tastaturen funktionieren auch
+• Tippe auf eine Zeile, um dorthin zu springen; Blätter-Fernbedienungen und Tastaturen funktionieren auch
 
 ENTSPANNT AUFNEHMEN
 • Front- oder Rückkamera, Vorlauf, Spiegelmodus
@@ -27,7 +27,7 @@ DATENSCHUTZ VON ANFANG AN
 • Keine Nutzungsstatistiken und keine Werbung
 
 KOSTENLOS UND PRO
-Kostenlos aufnehmen und exportieren, ohne Wasserzeichen. Stimm-Tracking ist für deine ersten 10 Takes kostenlos; Pro schaltet es unbegrenzt frei. Abos verlängern sich automatisch, wenn sie nicht mindestens 24 Stunden vor Ende des Zeitraums gekündigt werden; verwalte sie in den Einstellungen deines App-Store-Kontos.
+Kostenlos aufnehmen und exportieren, ohne Wasserzeichen. Stimm-Tracking ist für deine ersten 10 Takes kostenlos; Pro (monatlich, jährlich oder als einmaliger Lifetime-Kauf) schaltet es unbegrenzt frei. Abos verlängern sich automatisch, wenn sie nicht mindestens 24 Stunden vor Ende des Zeitraums gekündigt werden; verwalte sie in den Einstellungen deines App-Store-Kontos.
 
 Nutzungsbedingungen: https://hvkh22-sudo.github.io/borderpixel/apps/promptly/terms/
 Datenschutz: https://hvkh22-sudo.github.io/borderpixel/apps/promptly/privacy/
