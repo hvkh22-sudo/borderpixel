@@ -31,9 +31,16 @@ do not add other promises to these texts.
 
 ## Review screenshot (each product)
 
-A screenshot of the app's upgrade screen (the Pro screen), showing the plans and the buy button. A
-temporary image can be replaced later but not removed, so upload only an image you are willing to
-replace, never one with private content.
+A screenshot of the app's upgrade screen (the Pro screen), showing the plans and the buy button. Only
+App Review sees it. Without it a product stays in "Missing Metadata", and the plans can only appear on
+the screen once the products exist, so do it in two rounds:
+
+1. **Now:** a screenshot of the Pro screen from the first TestFlight build, even if it says that
+   purchases are not available.
+2. **Before submitting:** replace it with the same screen from the build that is submitted, showing the
+   three plans with prices.
+
+An image can be replaced later but not removed, so never upload one with private content.
 
 ## Subscription group
 

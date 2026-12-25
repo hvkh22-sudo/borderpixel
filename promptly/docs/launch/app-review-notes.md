@@ -45,7 +45,8 @@ Pro unlocks only unlimited Voice Follow in this build; everything else, includin
 subtitle file and export without a watermark, is free. The paywall shows price, period and renewal
 terms next to the purchase button, with "Restore purchases", Terms of Use and Privacy Policy. It
 opens from Settings (the gear on Home) → "Subscription" → "See Pro plans", or after the free Voice
-Follow takes are used. "Restore purchases" is also on that Subscription screen.
+Follow takes are used. If the App Store does not return the plans at once, tap "Try again" there.
+"Restore purchases" is also on that Subscription screen.
 
 PRIVACY
 No account, no ads, no analytics. Scripts and videos are stored on the device (and in the user's own

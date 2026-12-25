@@ -66,3 +66,10 @@
 | 40 | שפת הדיבור | Speech language |  |
 | 41 | מינוי | Subscription |  |
 | 42 | עזרה ותמיכה | Help & support |  |
+## ההודעות של האייפון, כשהאפליקציה מבקשת הרשאה
+| מספר | הטקסט בעברית | באנגלית | הערה |
+|---|---|---|---|
+| 43 | Promptly משתמשת במצלמה כדי להקליט את הסרטונים שלכם. ההקלטות נשמרות בטלפון. | Promptly uses the camera to record your videos. Recordings are stored on your phone. |  |
+| 44 | Promptly מקליטה את הקול שלכם יחד עם הסרטון, ויכולה לעקוב אחרי הדיבור כדי לגלול את התסריט. | Promptly records your voice with your video and can follow your speech to scroll the script. |  |
+| 45 | מעקב קולי גולל את התסריט בזמן הדיבור, והכתוביות נוצרות מההקלטה. כשאין זיהוי דיבור במכשיר, הקול במעקב הקולי נשלח ל-Apple. | Voice Follow scrolls your script as you speak, and captions are made from your recording. If on-device recognition isn’t available, Voice Follow audio is sent to Apple. |  |
+| 46 | Promptly שומרת את הסרטונים שייצאתם בספריית התמונות שלכם. | Promptly saves your exported videos to your photo library. |  |

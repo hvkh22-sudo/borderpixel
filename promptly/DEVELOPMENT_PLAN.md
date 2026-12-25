@@ -1,6 +1,6 @@
 # Development plan
 
-Last updated: 2026-12-20. Statuses below cite `QUALITY_CHECKLIST.md` rows (quoted by their first
+Last updated: 2026-12-25. Statuses below cite `QUALITY_CHECKLIST.md` rows (quoted by their first
 column) or files; per-item status of the 2026-12-13 backlog is in the Status table of
 `docs/launch/autonomous-backlog-2026-12-13.md`. **Nothing in this plan has been run on a phone.**
 
@@ -81,8 +81,9 @@ mode `report`, QUALITY_CHECKLIST "Known issues / risks").
 
 ## December 2026 summary (2026-12-06 → 12-21)
 Details per night are in the QUALITY_CHECKLIST rows "Night 2026-12-06/07 additions" through "Day
-2026-12-21 additions". Current totals: 4026 app tests (`npx jest`, 256 suites) and 177 server tests
-(Vitest), all local, 2026-12-21. The latest fully green promptly-ci run is 50995362156 on 0d62e31
+2026-12-21 additions"; the release window of 2026-12-25 is the newest backlog row. Current totals: 4319
+app tests (`npx jest`, 262 suites; 1 skipped), local, 2026-12-25, and 177 server tests (Vitest),
+local, 2026-12-21 (server code unchanged since). The latest fully green promptly-ci run is 50995362156 on 0d62e31
 (every job, including android-upgrade, both android-e2e-wide variants, android-e2e-extra, ios-e2e and frame-play; it carries bug hunt rounds 25-32). All of this is Jest, CI
 emulator or CI simulator evidence; none of it was run on a phone.
 
