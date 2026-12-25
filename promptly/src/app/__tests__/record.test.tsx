@@ -275,6 +275,7 @@ jest.mock('react-native-vision-camera', () => {
         device: props.device,
         outputs: props.outputs,
         constraints: props.constraints,
+        onStarted: props.onStarted,
         onInterruptionStarted: props.onInterruptionStarted,
         onInterruptionEnded: props.onInterruptionEnded,
       } as object);
@@ -2119,6 +2120,27 @@ describe('Record: failures and interruptions', () => {
     // Promptly is full screen again: the camera resumes and the notice goes away.
     await interruptionEnded();
     expect(screen.queryByTestId('record-notice')).toBeNull();
+  });
+
+  it('iPad multitasking: the record button is off until the camera is back, and a press starts nothing', async () => {
+    useSettings.getState().setPrompter({ countdownSec: 3 });
+    await openRecord();
+    await interruptionStarted('video-device-not-available-with-multiple-foreground-apps');
+    expect(recordButton().props.accessibilityState).toMatchObject({ disabled: true });
+    await press('record-button');
+    expect(screen.queryByTestId('record-countdown')).toBeNull();
+    await interruptionEnded();
+    expect(recordButton().props.accessibilityState).toMatchObject({ disabled: false });
+    await press('record-button');
+    expect(screen.getByTestId('record-countdown')).toBeTruthy();
+  });
+
+  it('iPad multitasking: a camera that starts again without an "ended" event turns the button back on', async () => {
+    await openRecord();
+    await interruptionStarted('video-device-not-available-with-multiple-foreground-apps');
+    expect(recordButton().props.accessibilityState).toMatchObject({ disabled: true });
+    await act(async () => screen.getByTestId('camera', { includeHiddenElements: true }).props.onStarted());
+    expect(recordButton().props.accessibilityState).toMatchObject({ disabled: false });
   });
 
   it('iPad multitasking during a take: stops and keeps the take, and says why the camera stopped', async () => {

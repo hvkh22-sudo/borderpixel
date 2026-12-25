@@ -106,6 +106,8 @@ export default function RecordScreen() {
   const [elapsed, setElapsed] = useState(0);
   const [wpm, setWpm] = useState(prompter.wpm);
   const [notice, setNotice] = useState<string | null>(null);
+  /** iPadOS keeps the camera off while another app shares the screen: nothing can be recorded. */
+  const [cameraHeld, setCameraHeld] = useState(false);
   const [appActive, setAppActive] = useState(AppState.currentState !== 'background');
   const [bluetoothHintDismissed, setBluetoothHintDismissed] = useState(false);
   /** Separate audio: the recognizer failed mid-take, so the take records no sound from here on (B82). */
@@ -561,7 +563,7 @@ export default function RecordScreen() {
   const onRecordPress = () => {
     if (state.status === 'recording' || state.status === 'starting') return void stopRecording();
     if (state.status === 'countdown') return dispatch({ type: 'CANCEL_COUNTDOWN' });
-    if (state.status !== 'ready') return;
+    if (state.status !== 'ready' || cameraHeld) return;
     // Voice Follow is built from the script; starting before it loads would restart it mid-take.
     if (script === null) return;
     // Purchases not loaded yet: the answer is unknown, so a paying user is never sent to the paywall.
@@ -715,7 +717,7 @@ export default function RecordScreen() {
 
   const recording = state.status === 'recording';
   // States where a press on the record button does something (onRecordPress ignores the rest).
-  const canPress = state.status === 'ready' || state.status === 'countdown' || state.status === 'starting' || recording;
+  const canPress = (state.status === 'ready' && !cameraHeld) || state.status === 'countdown' || state.status === 'starting' || recording;
   // While the take stops and saves, the button keeps its Stop look and says what is happening.
   const showStop = recording || stoppingTake;
   const vfStatus = vf.snapshot.status;
@@ -789,7 +791,10 @@ export default function RecordScreen() {
         // Output orientation follows the UI (what the creator sees), not the raw sensor: with rotation
         // lock on, a vertical take stays vertical even if the phone tilts. Device test REC-07.
         orientationSource="interface"
-        onStarted={() => session.cameraStarted()}
+        onStarted={() => {
+          setCameraHeld(false);
+          session.cameraStarted();
+        }}
         onStopped={() => session.cameraStopped()}
         onError={(e) => {
           if (__DEV__) console.warn('camera error', e);
@@ -801,12 +806,17 @@ export default function RecordScreen() {
           const takeActive = session.hasActiveTake || session.getState().status === 'countdown';
           // iPad Split View, Slide Over or Stage Manager: the camera stays off until Promptly is the only
           // app on screen. Say so, with or without a take (the review screen says the take was cut short).
-          if (reason === 'video-device-not-available-with-multiple-foreground-apps') setNotice(t('record.cameraNeedsFullScreen'));
-          else if (takeActive) setNotice(t('record.interrupted'));
+          if (reason === 'video-device-not-available-with-multiple-foreground-apps') {
+            setNotice(t('record.cameraNeedsFullScreen'));
+            setCameraHeld(true);
+          } else if (takeActive) setNotice(t('record.interrupted'));
           // Any reason: stop a running take cleanly and keep it, or cancel the countdown.
           session.interrupt();
         }}
-        onInterruptionEnded={() => setNotice(null)}
+        onInterruptionEnded={() => {
+          setNotice(null);
+          setCameraHeld(false);
+        }}
       />
       {cameraSettings.safeZoneGuide && cameraSettings.orientation === 'portrait' && !deviceLandscape ? <SafeZoneGuide /> : null}
 
