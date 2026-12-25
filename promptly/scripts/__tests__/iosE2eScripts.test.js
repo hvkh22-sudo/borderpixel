@@ -583,7 +583,7 @@ exit 0
     // The failed round's URL and presentation log lines, read from the round's own start.
     const round2 = out.slice(out.indexOf('flow 14 round 2: FAIL'), out.indexOf('flow 14 round 3'));
     expect(round2).toMatch(/Opening URL promptly:\/\/export\/does-not-exist \(args: simctl spawn UDID-1 log show --info --start \d{4}-\d\d-\d\d \d\d:\d\d:\d\d /);
-    expect(out.match(/Opening URL promptly/g)).toHaveLength(1);
+    expect(out.match(/Opening URL \w+:\/\//g)).toHaveLength(1);
     expect(out).toMatch(/^flow 14: 3\/4 passed$/m);
     expect(out).toContain('suite round 1: exit 0');
     const md = fs.readFileSync(summary, 'utf8');

@@ -194,16 +194,16 @@ describe('caption edit history (undo)', () => {
 });
 
 describe('find and replace', () => {
-  const cues = [cue('a', 0, 1000, 'Promptly makes video easy', [
-    { text: 'Promptly', startMs: 0, endMs: 200 },
+  const cues = [cue('a', 0, 1000, 'Acme makes video easy', [
+    { text: 'Acme', startMs: 0, endMs: 200 },
     { text: 'makes', startMs: 200, endMs: 400 },
     { text: 'video', startMs: 400, endMs: 600 },
     { text: 'easy', startMs: 600, endMs: 1000 },
-  ]), cue('b', 1000, 2000, 'promptly again'), cue('c', 2000, 3000, 'nothing here')];
+  ]), cue('b', 1000, 2000, 'acme again'), cue('c', 2000, 3000, 'nothing here')];
 
   it('counts and replaces every match, ignoring case, and drops word timing only where the text changed', () => {
-    expect(countMatches(cues, 'PROMPTLY')).toBe(2);
-    const { cues: out, count } = replaceInCues(cues, 'promptly', 'Teleprompt');
+    expect(countMatches(cues, 'ACME')).toBe(2);
+    const { cues: out, count } = replaceInCues(cues, 'acme', 'Teleprompt');
     expect(count).toBe(2);
     expect(out.map((c) => c.text)).toEqual(['Teleprompt makes video easy', 'Teleprompt again', 'nothing here']);
     expect(out[0]!.words).toBeUndefined();

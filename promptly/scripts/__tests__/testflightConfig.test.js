@@ -17,7 +17,7 @@ describe('testflight config', () => {
   });
 
   it('rejects malformed or placeholder bundle ids', () => {
-    for (const bad of ['', 'promptly', 'com..app', '1com.app', 'app.promptly.placeholder', 'com.example.app ', 'com/example']) {
+    for (const bad of ['', 'promptly', 'com..app', '1com.app', 'com.example.placeholder', 'com.example.app ', 'com/example']) {
       expect(validBundleId(bad)).toBe(false);
     }
     expect(validBundleId('com.my-company.teleprompter')).toBe(true);

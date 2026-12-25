@@ -7,7 +7,7 @@ describe('playConfig', () => {
   it('accepts real packages and rejects placeholders and bad shapes', () => {
     expect(validPackage('com.example.teleprompter')).toBe(true);
     expect(validPackage('com.example_app.v2')).toBe(true);
-    for (const bad of ['app.promptly.placeholder', 'single', 'com.1abc', 'com.-x', 'com.ex ample', '', undefined]) {
+    for (const bad of ['com.example.placeholder', 'single', 'com.1abc', 'com.-x', 'com.ex ample', '', undefined]) {
       expect(validPackage(bad)).toBe(false);
     }
   });

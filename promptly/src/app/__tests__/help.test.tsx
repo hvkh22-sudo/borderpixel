@@ -58,7 +58,8 @@ describe('Contact support', () => {
     await fireEvent.press(screen.getByTestId('help-contact'));
     expect(openURL).toHaveBeenCalledTimes(1);
     const url = String(openURL.mock.calls[0]![0]);
-    expect(url).toMatch(/^mailto:help@example\.com\?subject=Promptly%20support&body=/);
+    // Encoded here, so a renamed app with a space in its name still matches.
+    expect(url.startsWith(`mailto:help@example.com?subject=${encodeURIComponent('Promptly support')}&body=`)).toBe(true);
     const body = decodeURIComponent(url.split('&body=')[1]!);
     const details = body.split('\n').filter((l) => l.includes(':'));
     expect(details.map((l) => l.split(':')[0])).toEqual(['Technical details (you can delete them)', 'App version', 'Operating system', 'Device']);
