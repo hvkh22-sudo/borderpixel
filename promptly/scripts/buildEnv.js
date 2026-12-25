@@ -29,4 +29,28 @@ function applyPublicEnv(easJson, profile, env) {
   return { eas, set };
 }
 
-module.exports = { applyPublicEnv, PUBLIC_VARS };
+/** The repository secret each value comes from. */
+const SECRET_NAMES = {
+  EXPO_PUBLIC_RC_IOS_KEY: 'RC_IOS_KEY',
+  EXPO_PUBLIC_RC_ANDROID_KEY: 'RC_ANDROID_KEY',
+};
+
+/**
+ * A build without its RevenueCat key has a paywall that cannot sell. That is fine for a test build,
+ * but an upload to a store must say so on purpose (allow_no_purchases).
+ * Env: the key itself, ACTION (the workflow's action), ALLOW_NO_PURCHASES ("true" to upload anyway).
+ * Returns null when the key is there, else { level: 'error' | 'warning', message }.
+ */
+function purchasesGate(name, env) {
+  if ((env[name] ?? '').trim()) return null;
+  const secret = SECRET_NAMES[name];
+  if (env.ACTION === 'submit' && env.ALLOW_NO_PURCHASES !== 'true') {
+    return {
+      level: 'error',
+      message: `The repository secret ${secret} is empty, so purchases would be switched off in the uploaded app. Add the secret, or set allow_no_purchases to true (request file or workflow input) to upload without purchases.`,
+    };
+  }
+  return { level: 'warning', message: `The repository secret ${secret} is empty: purchases are switched off in this build.` };
+}
+
+module.exports = { applyPublicEnv, purchasesGate, PUBLIC_VARS };

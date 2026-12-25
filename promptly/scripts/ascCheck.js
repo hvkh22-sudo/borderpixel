@@ -16,11 +16,17 @@ const FORMATS = {
   APPLE_TEAM_ID: (v) => /^[A-Z0-9]{10}$/.test(v),
 };
 
-/** One line per secret: missing, wrong format, or ok. No values. */
+/**
+ * One line per secret: missing, spaces around it, wrong format, or ok. No values.
+ * The workflow passes a secret on exactly as stored, so stray spaces fail here; only the .p8 text
+ * may have line breaks around it.
+ */
 function checkSecrets(env) {
   return Object.entries(FORMATS).map(([name, ok]) => {
-    const v = (env[name] ?? '').trim();
+    const raw = env[name] ?? '';
+    const v = raw.trim();
     if (!v) return { name, status: 'missing' };
+    if (v !== raw && name !== 'ASC_KEY_P8') return { name, status: 'has spaces or line breaks around it' };
     return { name, status: ok(v) ? 'ok' : 'wrong format' };
   });
 }

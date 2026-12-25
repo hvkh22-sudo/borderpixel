@@ -29,8 +29,21 @@ describe('ascCheck', () => {
     expect(JSON.stringify(r)).not.toContain('not a key');
   });
 
-  it('trims a pasted secret before checking it', () => {
-    expect(checkSecrets({ ...good, APPLE_TEAM_ID: ' Z9Y8X7W6V5\n' })[4].status).toBe('ok');
+  // The workflow hands the secret on exactly as stored, so a pasted space would break the build or
+  // the upload after this check had passed.
+  it('fails a secret with spaces or line breaks around it, without printing it', () => {
+    for (const name of ['EXPO_TOKEN', 'ASC_KEY_ID', 'ASC_ISSUER_ID', 'APPLE_TEAM_ID']) {
+      for (const value of [` ${good[name]}`, `${good[name]}\n`, `${good[name]}\r\n`, `\t${good[name]} `]) {
+        const r = checkSecrets({ ...good, [name]: value });
+        expect(r.find((x) => x.name === name).status).toBe('has spaces or line breaks around it');
+        expect(JSON.stringify(r)).not.toContain(good[name]);
+      }
+    }
+  });
+
+  it('accepts line breaks around the .p8 text, and reports a blank secret as missing', () => {
+    expect(checkSecrets({ ...good, ASC_KEY_P8: `\n${p8}\n` })[3].status).toBe('ok');
+    expect(checkSecrets({ ...good, APPLE_TEAM_ID: ' \n' })[4].status).toBe('missing');
   });
 
   it('signs an App Store Connect token that verifies with the key', () => {

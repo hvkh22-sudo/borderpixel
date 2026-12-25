@@ -6,7 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const { applyPublicEnv } = require('./buildEnv');
+const { applyPublicEnv, purchasesGate } = require('./buildEnv');
 
 /** Java-style package, 2+ segments, each starting with a letter; no placeholder. Play's own rule. */
 function validPackage(id) {
@@ -30,6 +30,9 @@ module.exports = { applyPlayConfig, validPackage };
 
 if (require.main === module) {
   const [pkg, keyPath] = process.argv.slice(2);
+  const gate = purchasesGate('EXPO_PUBLIC_RC_ANDROID_KEY', process.env);
+  if (gate) console.log(`::${gate.level}::${gate.message}`);
+  if (gate?.level === 'error') process.exit(1);
   const root = path.resolve(__dirname, '..');
   const read = (f) => JSON.parse(fs.readFileSync(path.join(root, f), 'utf8'));
   const { app, eas } = applyPlayConfig(read('app.json'), read('eas.json'), pkg, keyPath || undefined);
@@ -37,6 +40,6 @@ if (require.main === module) {
   // Public keys from repository secrets (passed as env by the workflow), names only in the log.
   const withEnv = applyPublicEnv(eas, 'play', process.env);
   fs.writeFileSync(path.join(root, 'eas.json'), `${JSON.stringify(withEnv.eas, null, 2)}\n`);
-  console.log(`public build values set: ${withEnv.set.length ? withEnv.set.join(', ') : 'none (purchases stay off in this build)'}`);
+  console.log(`public build values set: ${withEnv.set.length ? withEnv.set.join(', ') : 'none'}`);
   console.log(`package: ${pkg}${keyPath ? ', service account key set' : ''}`);
 }

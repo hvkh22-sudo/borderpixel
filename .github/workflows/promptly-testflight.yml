@@ -14,6 +14,10 @@
 #                  pseudo-terminal (eas-cli only creates them interactively). No Apple ID, no 2FA.
 #   build        — EAS build, no upload
 #   submit       — EAS build, then upload to TestFlight (needs asc_app_id)
+# Optional fields:
+#   allow_no_purchases  — submit stops before the build while the RC_IOS_KEY secret is empty, unless true
+#   build_id            — submit uploads this earlier EAS build instead of building (after a failed upload).
+#                         The id is in the log: "build id: ..." or the build's "See logs" address.
 # The repository and its logs are public: eas-cli output goes through redact.py (account names,
 # team names and e-mail addresses are hidden), and the checks print statuses only.
 # Nothing here is committed back: app.json / eas.json are patched only inside the runner.
@@ -45,6 +49,15 @@ on:
         type: choice
         default: INDIVIDUAL
         options: [INDIVIDUAL, COMPANY_OR_ORGANIZATION]
+      allow_no_purchases:
+        description: 'submit: upload even though the RevenueCat key secret is empty (the app cannot sell)'
+        required: false
+        type: boolean
+        default: false
+      build_id:
+        description: 'submit: id of an EAS build to upload again, without building'
+        required: false
+        type: string
 
 concurrency:
   group: promptly-testflight
@@ -60,7 +73,8 @@ env:
 jobs:
   testflight:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    # A build can wait hours in Expo's free queue. 360 minutes is GitHub's maximum.
+    timeout-minutes: 360
     defaults:
       run:
         shell: bash
@@ -81,13 +95,17 @@ jobs:
           IN_BUNDLE: ${{ inputs.bundle_id }}
           IN_ASC: ${{ inputs.asc_app_id }}
           IN_TEAM: ${{ inputs.apple_team_type }}
+          IN_ALLOW_NO_PURCHASES: ${{ inputs.allow_no_purchases }}
+          IN_BUILD_ID: ${{ inputs.build_id }}
         run: |
           if [ "$EVENT" = "push" ]; then
             f=../.github/testflight-request.json
             ACTION=$(jq -r '.action // "check"' "$f"); BUNDLE=$(jq -r '.bundle_id // ""' "$f")
             ASC=$(jq -r '.asc_app_id // ""' "$f"); TEAM=$(jq -r '.apple_team_type // "INDIVIDUAL"' "$f")
+            ALLOW=$(jq -r '.allow_no_purchases // false' "$f"); BUILD_ID=$(jq -r '.build_id // ""' "$f")
           else
             ACTION=$IN_ACTION; BUNDLE=$IN_BUNDLE; ASC=$IN_ASC; TEAM=${IN_TEAM:-INDIVIDUAL}
+            ALLOW=${IN_ALLOW_NO_PURCHASES:-false}; BUILD_ID=${IN_BUILD_ID:-}
           fi
           case "$ACTION" in check|credentials|build|submit) ;; *) echo "::error::unknown action: $ACTION"; exit 1;; esac
           case "$TEAM" in INDIVIDUAL|COMPANY_OR_ORGANIZATION) ;; *) echo "::error::unknown team type: $TEAM"; exit 1;; esac
@@ -99,8 +117,19 @@ jobs:
           if [ -n "$ASC" ] && ! [[ "$ASC" =~ ^[0-9]{6,}$ ]]; then
             echo "::error::asc_app_id must be the numeric Apple ID of the app"; exit 1; fi
           if [ "$ACTION" = "submit" ] && [ -z "$ASC" ]; then echo "::error::submit needs asc_app_id (create the app in App Store Connect first)"; exit 1; fi
+          case "$ALLOW" in true|false) ;; *) echo "::error::allow_no_purchases must be true or false"; exit 1;; esac
+          re_uuid='^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$'
+          if [ -n "$BUILD_ID" ]; then
+            [[ "$BUILD_ID" =~ $re_uuid ]] || { echo "::error::build_id must be the id (UUID) of an EAS build"; exit 1; }
+            [ "$ACTION" = "submit" ] || { echo "::error::build_id is only for action submit"; exit 1; }
+          fi
           echo "action: $ACTION, bundle id: ${BUNDLE:-none}, team type: $TEAM, app id: ${ASC:+set}"
-          { echo "action=$ACTION"; echo "bundle=$BUNDLE"; echo "asc=$ASC"; echo "team=$TEAM"; } >> "$GITHUB_OUTPUT"
+          { echo "action=$ACTION"; echo "bundle=$BUNDLE"; echo "asc=$ASC"; echo "team=$TEAM"; echo "allow_no_purchases=$ALLOW"; echo "build_id=$BUILD_ID"; } >> "$GITHUB_OUTPUT"
+          # An upload of an earlier build: the upload step takes its id from here instead of the build step.
+          if [ -n "$BUILD_ID" ]; then
+            echo "EAS_BUILD_ID=$BUILD_ID" >> "$GITHUB_ENV"
+            echo "::warning::Uploading an earlier build as it is: no new build, and it keeps the values it was built with."
+          fi
 
       - name: Check the secrets and the Apple key (read-only, statuses only)
         env:
@@ -133,12 +162,14 @@ jobs:
       - if: steps.req.outputs.action != 'check'
         run: npm ci --no-audit --no-fund
 
-      - name: Apply bundle id (and App Store Connect app id)
+      - name: Apply the bundle id (and App Store Connect app id)
         if: steps.req.outputs.action != 'check'
         env:
           BUNDLE_ID: ${{ steps.req.outputs.bundle }}
           ASC_APP_ID: ${{ steps.req.outputs.asc }}
-          # Optional; without it the build has purchases switched off. Copied into eas.json in the runner.
+          ACTION: ${{ steps.req.outputs.action }}
+          ALLOW_NO_PURCHASES: ${{ steps.req.outputs.allow_no_purchases }}
+          # Without it the build has purchases switched off, and submit stops unless allow_no_purchases.
           EXPO_PUBLIC_RC_IOS_KEY: ${{ secrets.RC_IOS_KEY }}
         run: node scripts/testflightConfig.js "$BUNDLE_ID" "$ASC_APP_ID"
 
@@ -173,7 +204,7 @@ jobs:
           python3 -u ../.github/scripts/eas-credentials-pty.py "$EAS_CLI" testflight
 
       - name: Build for the App Store (EAS Build, ~30–40 min)
-        if: steps.req.outputs.action == 'build' || steps.req.outputs.action == 'submit'
+        if: (steps.req.outputs.action == 'build' || steps.req.outputs.action == 'submit') && steps.req.outputs.build_id == ''
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           EXPO_ASC_API_KEY_PATH: ${{ runner.temp }}/asc_key.p8
@@ -197,9 +228,15 @@ jobs:
           EXPO_ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           EXPO_ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           EXPO_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          EXPO_APPLE_TEAM_TYPE: ${{ steps.req.outputs.team }}
         run: |
           set -o pipefail
           eas submit --platform ios --profile testflight --id "$EAS_BUILD_ID" --non-interactive --wait 2>&1 | python3 -u ../.github/scripts/redact.py
+
+      - name: How to upload this build again without building it
+        if: failure() && steps.req.outputs.action == 'submit' && env.EAS_BUILD_ID != ''
+        run: |
+          echo "::notice::The build is kept on Expo (about 30 days). After fixing the problem, run submit with build_id $EAS_BUILD_ID"
 
       - name: Remove the key file
         if: always()

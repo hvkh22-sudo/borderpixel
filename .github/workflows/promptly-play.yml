@@ -14,6 +14,10 @@
 #   check   — read-only: are the secrets there and well-formed, does the Expo token work (no build)
 #   build   — EAS build, no upload
 #   submit  — EAS build, then upload to internal testing as a draft (not for the very first release)
+# Optional fields:
+#   allow_no_purchases  — submit stops before the build while the RC_ANDROID_KEY secret is empty, unless true
+#   build_id            — submit uploads this earlier EAS build instead of building (after a failed upload).
+#                         The id is in the log: "build id: ..." or the build's "See logs" address.
 # The repository and its logs are public: eas-cli output goes through redact.py.
 # Nothing here is committed back: app.json / eas.json are patched only inside the runner.
 name: promptly-play
@@ -33,6 +37,15 @@ on:
         required: false
         type: boolean
         default: false
+      allow_no_purchases:
+        description: 'submit: upload even though the RevenueCat key secret is empty (the app cannot sell)'
+        required: false
+        type: boolean
+        default: false
+      build_id:
+        description: 'submit: id of an EAS build to upload again, without building'
+        required: false
+        type: string
 
 concurrency:
   group: promptly-play
@@ -45,7 +58,8 @@ permissions:
 jobs:
   play:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    # A build can wait hours in Expo's free queue. 360 minutes is GitHub's maximum.
+    timeout-minutes: 360
     defaults:
       run:
         shell: bash
@@ -64,12 +78,16 @@ jobs:
           EVENT: ${{ github.event_name }}
           IN_PACKAGE: ${{ inputs.package }}
           IN_SUBMIT: ${{ inputs.submit }}
+          IN_ALLOW_NO_PURCHASES: ${{ inputs.allow_no_purchases }}
+          IN_BUILD_ID: ${{ inputs.build_id }}
         run: |
           if [ "$EVENT" = "push" ]; then
             f=../.github/play-request.json
             ACTION=$(jq -r '.action // "check"' "$f"); PACKAGE=$(jq -r '.package // ""' "$f")
+            ALLOW=$(jq -r '.allow_no_purchases // false' "$f"); BUILD_ID=$(jq -r '.build_id // ""' "$f")
           else
             PACKAGE=$IN_PACKAGE; if [ "$IN_SUBMIT" = "true" ]; then ACTION=submit; else ACTION=build; fi
+            ALLOW=${IN_ALLOW_NO_PURCHASES:-false}; BUILD_ID=${IN_BUILD_ID:-}
           fi
           case "$ACTION" in check|build|submit) ;; *) echo "::error::unknown action: $ACTION"; exit 1;; esac
           if [ "$ACTION" != "check" ]; then
@@ -78,8 +96,19 @@ jobs:
             [[ "$PACKAGE" =~ $re_pkg ]] \
               || { echo "::error::package must look like com.example.app (lowercase letters, digits, dots)"; exit 1; }
           fi
+          case "$ALLOW" in true|false) ;; *) echo "::error::allow_no_purchases must be true or false"; exit 1;; esac
+          re_uuid='^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$'
+          if [ -n "$BUILD_ID" ]; then
+            [[ "$BUILD_ID" =~ $re_uuid ]] || { echo "::error::build_id must be the id (UUID) of an EAS build"; exit 1; }
+            [ "$ACTION" = "submit" ] || { echo "::error::build_id is only for action submit"; exit 1; }
+          fi
           echo "action: $ACTION, package: ${PACKAGE:-none}"
-          { echo "action=$ACTION"; echo "package=$PACKAGE"; } >> "$GITHUB_OUTPUT"
+          { echo "action=$ACTION"; echo "package=$PACKAGE"; echo "allow_no_purchases=$ALLOW"; echo "build_id=$BUILD_ID"; } >> "$GITHUB_OUTPUT"
+          # An upload of an earlier build: the upload step takes its id from here instead of the build step.
+          if [ -n "$BUILD_ID" ]; then
+            echo "EAS_BUILD_ID=$BUILD_ID" >> "$GITHUB_ENV"
+            echo "::warning::Uploading an earlier build as it is: no new build, and it keeps the values it was built with."
+          fi
 
       - name: Check secrets are present (names only)
         env:
@@ -88,9 +117,12 @@ jobs:
           ACTION: ${{ steps.req.outputs.action }}
         run: |
           missing=0
-          if [ -n "$EXPO_TOKEN" ]; then echo "EXPO_TOKEN: set"; else echo "::error::Repository secret EXPO_TOKEN is not set"; missing=1; fi
+          if [ -z "$EXPO_TOKEN" ]; then echo "::error::Repository secret EXPO_TOKEN is not set"; missing=1
+          elif [[ "$EXPO_TOKEN" =~ ^[[:space:]]|[[:space:]]$ ]]; then
+            echo "::error::Repository secret EXPO_TOKEN has spaces or line breaks around it"; missing=1
+          else echo "EXPO_TOKEN: set"; fi
           if [ -n "$GOOGLE_SERVICE_ACCOUNT_JSON" ]; then
-            printf '%s' "$GOOGLE_SERVICE_ACCOUNT_JSON" | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{const k=JSON.parse(d);process.exit(k.type==="service_account"&&k.private_key?0:1)}catch{process.exit(1)}})' \
+            printf '%s' "$GOOGLE_SERVICE_ACCOUNT_JSON" | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{const k=JSON.parse(d);process.exit(k.type==="service_account"&&k.private_key&&k.client_email?0:1)}catch{process.exit(1)}})' \
               && echo "GOOGLE_SERVICE_ACCOUNT_JSON: set, looks like a service account key" \
               || { echo "::error::GOOGLE_SERVICE_ACCOUNT_JSON is set but is not a service account key"; missing=1; }
           elif [ "$ACTION" = "submit" ]; then echo "::error::Upload needs the GOOGLE_SERVICE_ACCOUNT_JSON secret"; missing=1
@@ -123,7 +155,7 @@ jobs:
         run: |
           umask 077
           printf '%s' "$GOOGLE_SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/play_key.json"
-          node -e 'const k=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); if(k.type!=="service_account"||!k.private_key) process.exit(1)' "$RUNNER_TEMP/play_key.json" \
+          node -e 'const k=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); if(k.type!=="service_account"||!k.private_key||!k.client_email) process.exit(1)' "$RUNNER_TEMP/play_key.json" \
             || { echo "::error::GOOGLE_SERVICE_ACCOUNT_JSON is not a service account key"; exit 1; }
 
       - name: Apply the package name (and key path)
@@ -131,7 +163,8 @@ jobs:
         env:
           PACKAGE: ${{ steps.req.outputs.package }}
           ACTION: ${{ steps.req.outputs.action }}
-          # Optional; without it the build has purchases switched off. Copied into eas.json in the runner.
+          ALLOW_NO_PURCHASES: ${{ steps.req.outputs.allow_no_purchases }}
+          # Without it the build has purchases switched off, and submit stops unless allow_no_purchases.
           EXPO_PUBLIC_RC_ANDROID_KEY: ${{ secrets.RC_ANDROID_KEY }}
         run: |
           if [ "$ACTION" = "submit" ]; then node scripts/playConfig.js "$PACKAGE" "$RUNNER_TEMP/play_key.json"
@@ -146,7 +179,7 @@ jobs:
           eas init --non-interactive --force 2>&1 | python3 ../.github/scripts/redact.py
 
       - name: Build the App Bundle (EAS Build, ~20–40 min)
-        if: steps.req.outputs.action != 'check'
+        if: steps.req.outputs.action != 'check' && steps.req.outputs.build_id == ''
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
@@ -159,6 +192,11 @@ jobs:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         # This run's build by id (not --latest: another build finishing meanwhile must not be uploaded).
         run: eas submit --platform android --profile play --id "$EAS_BUILD_ID" --non-interactive --wait 2>&1 | python3 ../.github/scripts/redact.py
+
+      - name: How to upload this build again without building it
+        if: failure() && steps.req.outputs.action == 'submit' && env.EAS_BUILD_ID != ''
+        run: |
+          echo "::notice::The build is kept on Expo (about 30 days). After fixing the problem, run submit with build_id $EAS_BUILD_ID"
 
       - name: Remove the key file
         if: always()
