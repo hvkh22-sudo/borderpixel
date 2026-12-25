@@ -67,3 +67,20 @@ describe('approved privacy wording', () => {
     samples.forEach((s, i) => expect(s).toMatch(OLD_CLAIM[i]));
   });
 });
+
+// App Review guideline 5.1.1(i): the policy names who gets the data, what protection they owe it,
+// how long it is kept and how to have it deleted, with the same 30 days as the support pages.
+describe('privacy policy page', () => {
+  const page = (p) => fs.readFileSync(path.join(ROOT, '..', 'apps', 'promptly', p, 'index.html'), 'utf8');
+
+  it('covers recipients, protection, retention and deletion', () => {
+    const text = page('privacy');
+    for (const name of ['RevenueCat', 'Apple', 'Google']) expect(text).toContain(name);
+    expect(text).toMatch(/must protect it at least as well as this policy/);
+    expect(text).toMatch(/purchase record for that ID until you ask us to delete it/);
+    expect(text).toMatch(/keep it until you ask us to delete it/);
+    expect(text).toMatch(/within 30 days/);
+    expect(page('support')).toMatch(/Within 30 days/);
+    expect(page('he/support')).toContain('תוך 30 יום');
+  });
+});
