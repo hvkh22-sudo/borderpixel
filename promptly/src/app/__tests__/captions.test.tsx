@@ -122,6 +122,15 @@ async function setupTake() {
 }
 
 describe('Captions editor', () => {
+  it('switches the audio session to playback when the screen opens', async () => {
+    const setMode = jest.spyOn(require('expo-audio') as typeof import('expo-audio'), 'setAudioModeAsync');
+    await setupTake();
+    const Captions = require('../captions/[id]').default;
+    await renderScreen(<Captions />);
+    await waitFor(() => expect(setMode).toHaveBeenCalledWith({ allowsRecording: false, playsInSilentMode: true }));
+    setMode.mockRestore();
+  });
+
   it('generates captions with script spelling and saves them', async () => {
     const r = await setupTake();
     mockTranscribe.mockResolvedValue({

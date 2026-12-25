@@ -16,13 +16,14 @@
  * tests pin that the new screen shows its own script. A param change on the mounted screen itself
  * is covered in record.test.tsx ("Record: script loading").
  */
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Text } from 'react-native';
 
 import type { FinalizeInput, FinalizeResult } from '../../features/recording/finalizeTake';
 import { FREE_ACCESS } from '../../features/monetization/entitlements';
+import { preparePlaybackAudio } from '../../services/playbackAudio';
 import { useAccess } from '../../state/access';
 import { useSettings } from '../../state/settings';
 import { ThemeProvider } from '../../theme/ThemeProvider';
@@ -61,6 +62,8 @@ jest.mock('../../features/recording/finalizeTake', () => ({
   finalizeTake: (input: FinalizeInput) => new Promise<FinalizeResult>((resolve) => mockFinalize.pending.push({ input, resolve })),
 }));
 jest.mock('expo-keep-awake', () => ({ useKeepAwake: jest.fn() }));
+const mockSetAudioMode = jest.fn(() => Promise.resolve());
+jest.mock('expo-audio', () => ({ setAudioModeAsync: (...a: []) => mockSetAudioMode(...a) }));
 jest.mock('react-native-vision-camera', () => {
   const React = jest.requireActual('react');
   const { View } = jest.requireActual('react-native');
@@ -74,22 +77,20 @@ jest.mock('react-native-vision-camera', () => {
     },
     useCameraPermission: () => granted,
     useMicrophonePermission: () => granted,
-    useVideoOutput: () =>
-      React.useMemo(
-        () => ({
-          createRecorder: async (settings: { filePath: string }) => {
-            let finished: ((path: string, reason: string) => void) | null = null;
-            return {
-              startRecording: async (onFinished: (path: string, reason: string) => void) => {
-                finished = onFinished;
-              },
-              // The native recorder reports "finished" asynchronously after stop resolves.
-              stopRecording: async () => void Promise.resolve().then(() => finished?.(settings.filePath, 'stopped')),
-            };
-          },
-        }),
-        [],
-      ),
+    VisionCamera: {
+      createVideoOutput: () => ({
+        createRecorder: async (settings: { filePath: string }) => {
+          let finished: ((path: string, reason: string) => void) | null = null;
+          return {
+            startRecording: async (onFinished: (path: string, reason: string) => void) => {
+              finished = onFinished;
+            },
+            // The native recorder reports "finished" asynchronously after stop resolves.
+            stopRecording: async () => void Promise.resolve().then(() => finished?.(settings.filePath, 'stopped')),
+          };
+        },
+      }),
+    },
   };
 });
 // The real Teleprompter animates with Reanimated; a stand-in shows which script Record is prompting.
@@ -113,6 +114,7 @@ beforeEach(async () => {
   mockRepos = await createRepos();
   mockFinalize.pending = [];
   mockCam.isActive = [];
+  mockSetAudioMode.mockClear();
   useSettings.getState().reset();
   useSettings.getState().hydrate({ onboardingDone: true });
   useSettings.getState().setPrompter({ countdownSec: 0, mode: 'timed' });
@@ -131,6 +133,8 @@ function Layout() {
 
 function TakeStub() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  // As the take screen does.
+  useFocusEffect(preparePlaybackAudio);
   return <Text testID="take-screen">{`take:${id}`}</Text>;
 }
 
@@ -199,6 +203,8 @@ it('replaces Record with the take as before when nothing covered it', async () =
   await waitFor(() => expect(stackRouteNames(r)).toEqual(['index', 'take/[id]']));
   expect(stackRoutes(r)[1]!.params).toMatchObject({ id: 'rec1', audioIssue: '1' });
   expect(screen.getByTestId('take-screen')).toHaveTextContent('take:rec1');
+  // Record let go of the audio session before the take screen asked for playback.
+  expect(mockSetAudioMode).toHaveBeenCalledWith({ allowsRecording: false, playsInSilentMode: true });
 });
 
 it('turns the camera off while another screen covers Record before a take, and back on after', async () => {

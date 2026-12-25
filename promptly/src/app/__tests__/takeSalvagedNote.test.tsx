@@ -112,3 +112,11 @@ it('a take recovered at startup after the app really closed keeps its text', asy
   // Never deleted automatically: the user decides.
   expect(mockDeleteFile).not.toHaveBeenCalled();
 });
+
+it('switches the audio session to playback when the take screen opens', async () => {
+  const setMode = jest.spyOn(require('expo-audio') as typeof import('expo-audio'), 'setAudioModeAsync');
+  const Take = require('../take/[id]').default;
+  await renderScreen(<Take />);
+  await waitFor(() => expect(setMode).toHaveBeenCalledWith({ allowsRecording: false, playsInSilentMode: true }));
+  setMode.mockRestore();
+});

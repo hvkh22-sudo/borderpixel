@@ -17,7 +17,6 @@ import {
   type Constraint,
   useCameraPermission,
   useMicrophonePermission,
-  useVideoOutput,
   VisionCamera,
 } from 'react-native-vision-camera';
 
@@ -35,6 +34,7 @@ import { targetResolution } from '../../features/recording/presets';
 import { isBusy, remainingRecordSeconds } from '../../features/recording/recordingMachine';
 import type { SavedTake, TakeOptions } from '../../features/recording/recordingSession';
 import { useRecordingSession } from '../../features/recording/useRecordingSession';
+import { useTakeVideoOutput } from '../../features/recording/useTakeVideoOutput';
 import { canStepFontSize, stepFontSize } from '../../features/teleprompter/fontSizeStep';
 import { acceptRecordToggle, mapRemoteKey } from '../../features/teleprompter/remoteKeys';
 import { clampWpm, MAX_WPM, MIN_WPM } from '../../features/teleprompter/scrollModel';
@@ -65,6 +65,7 @@ import { logDiagnostic } from '../../services/diagnosticsLog';
 import { useDiagnosticsOverrides } from '../../services/diagnosticsOverrides';
 import { availableBytes } from '../../services/files';
 import { PromptlyMedia } from '../../services/nativeMedia';
+import { holdRecordingAudio } from '../../services/playbackAudio';
 import { speechPermissionDeniedKey } from '../../services/speechEngine';
 import { useAccess } from '../../state/access';
 import { useSettings, type ScrollMode } from '../../state/settings';
@@ -152,9 +153,12 @@ export default function RecordScreen() {
     mediaModuleAvailable: PromptlyMedia.isAvailable(),
   });
 
+  // The camera owns the audio session while this screen is mounted.
+  useEffect(() => holdRecordingAudio(), []);
+
   const camPerm = useCameraPermission();
   const micPerm = useMicrophonePermission();
-  const videoOutput = useVideoOutput({
+  const videoOutput = useTakeVideoOutput(cameraKey, {
     // Stable constants (portrait = CommonResolutions.FHD_16_9 / HD_16_9, landscape = swapped) so the
     // output is never recreated mid-take when the phone rotates.
     targetResolution: targetResolution(cameraSettings.orientation, cameraSettings.resolution),

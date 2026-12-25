@@ -42,6 +42,8 @@ class MockRecorder {
   onFinished: Finished | null = null;
   onError: ((e: Error) => void) | null = null;
   stopCalls = 0;
+  /** The video output that created this recorder. */
+  output: unknown;
   constructor(readonly filePath: string) {}
   async startRecording(onFinished: Finished, onError: (e: Error) => void) {
     this.onFinished = onFinished;
@@ -249,6 +251,18 @@ jest.mock('react-native-vision-camera', () => {
   const status = (p: Perm) => (p.has ? 'authorized' : p.canRequest ? 'not-determined' : 'denied');
   return {
     VisionCamera: {
+      createVideoOutput: (opts: { enableAudio?: boolean }) => {
+        mockCam.outputOptions.push(opts);
+        const output = {
+          createRecorder: async (settings: { filePath: string }) => {
+            const r = new MockRecorder(settings.filePath);
+            r.output = output;
+            mockCam.recorders.push(r);
+            return r;
+          },
+        };
+        return output;
+      },
       get cameraPermissionStatus() {
         return status(mockCam.perms.camera);
       },
@@ -262,6 +276,7 @@ jest.mock('react-native-vision-camera', () => {
       outputs?: unknown[];
       constraints?: unknown[];
       onStarted?: () => void;
+      onError?: (e: Error) => void;
       onInterruptionStarted?: (reason: string) => void;
       onInterruptionEnded?: () => void;
     }) => {
@@ -276,25 +291,13 @@ jest.mock('react-native-vision-camera', () => {
         outputs: props.outputs,
         constraints: props.constraints,
         onStarted: props.onStarted,
+        onError: props.onError,
         onInterruptionStarted: props.onInterruptionStarted,
         onInterruptionEnded: props.onInterruptionEnded,
       } as object);
     },
     useCameraPermission: () => usePerm('camera'),
     useMicrophonePermission: () => usePerm('mic'),
-    useVideoOutput: (opts: { enableAudio?: boolean }) => {
-      mockCam.outputOptions.push(opts);
-      return React.useMemo(
-        () => ({
-          createRecorder: async (settings: { filePath: string }) => {
-            const r = new MockRecorder(settings.filePath);
-            mockCam.recorders.push(r);
-            return r;
-          },
-        }),
-        [],
-      );
-    },
   };
 });
 
@@ -2888,5 +2891,54 @@ describe('Record: side safe-area insets in a tall window', () => {
     expect(pad('top')).toBe(24);
     // The portrait controls row is sized for the width inside the insets.
     expect(layoutSpy).toHaveBeenLastCalledWith(expect.objectContaining({ width: 300 - 48, landscape: false }));
+  });
+});
+
+describe('Record: the camera retry gets a new video output', () => {
+  const camera = () => screen.getByTestId('camera');
+  const output = () => (camera().props.outputs as unknown[])[0];
+
+  it('never attaches one output to two camera sessions, and the next take records with the new one', async () => {
+    await openRecord('timed');
+    const first = output();
+    await startTake();
+    await stopTakeAndSave();
+    // Renders, the take included, keep the same output.
+    expect(mockCam.outputOptions).toHaveLength(1);
+    expect(output()).toBe(first);
+    expect(recorder().output).toBe(first);
+  });
+
+  it('after a camera error and Retry', async () => {
+    await openRecord('timed');
+    const first = output();
+    await act(async () => camera().props.onError(new Error('session failed')));
+    await press('record-camera-retry');
+
+    const second = output();
+    expect(second).not.toBe(first);
+    expect(mockCam.outputOptions).toHaveLength(2);
+    expect(mockCam.outputOptions[1]).toEqual(mockCam.outputOptions[0]);
+    expect(camera().props.constraints[0]).toEqual({ resolutionBias: second });
+    await startTake();
+    expect(recorder().output).toBe(second);
+  });
+});
+
+describe('Record: the audio session stays with the camera', () => {
+  it('a take screen opened over Record does not switch it to playback', async () => {
+    const audio = require('expo-audio') as typeof import('expo-audio');
+    const setMode = jest.spyOn(audio, 'setAudioModeAsync');
+    const { preparePlaybackAudio } = require('../../services/playbackAudio') as typeof import('../../services/playbackAudio');
+    await openRecord('timed');
+    await startTake();
+
+    preparePlaybackAudio();
+    expect(setMode).not.toHaveBeenCalled();
+
+    await screen.unmount();
+    preparePlaybackAudio();
+    expect(setMode).toHaveBeenCalledTimes(1);
+    setMode.mockRestore();
   });
 });

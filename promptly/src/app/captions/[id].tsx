@@ -78,6 +78,7 @@ import { track } from '../../services/analytics';
 import { support } from '../../services/deviceSupport';
 import { logDiagnostic } from '../../services/diagnosticsLog';
 import { getRepositories } from '../../services/db';
+import { preparePlaybackAudio } from '../../services/playbackAudio';
 import { recordingFile } from '../../services/files';
 import { ensureSpeechPermission, speechPermissionDeniedKey } from '../../services/speechEngine';
 import { TranscriptionError, transcribeRecording } from '../../services/transcription';
@@ -284,6 +285,8 @@ export default function CaptionsEditor() {
     }
   }, [player]);
   useFocusEffect(useCallback(() => pausePlayer, [pausePlayer]));
+  // Recording leaves the iOS audio session playing through the earpiece.
+  useFocusEffect(preparePlaybackAudio);
 
   useEffect(() => {
     void (async () => {

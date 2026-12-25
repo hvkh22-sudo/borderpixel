@@ -30,6 +30,7 @@ import { formatClock, formatDateTime, t } from "../../localization/i18n";
 import { getRepositories } from "../../services/db";
 import { support } from "../../services/deviceSupport";
 import { logDiagnostic } from "../../services/diagnosticsLog";
+import { preparePlaybackAudio } from "../../services/playbackAudio";
 import { deleteRecordingFile, recordingFile } from "../../services/files";
 import { useAccess } from "../../state/access";
 import { useFirstRun } from "../../state/firstRun";
@@ -108,6 +109,8 @@ export default function Take() {
       [],
     ),
   );
+  // Recording leaves the iOS audio session playing through the earpiece.
+  useFocusEffect(preparePlaybackAudio);
   // One captions editor / export screen per tap (two stacked caption editors could save over each other).
   const once = useSingleFlight();
   const { data, error, reload } = useFocusData(async () => {
