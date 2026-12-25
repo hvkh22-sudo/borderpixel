@@ -1,0 +1,225 @@
+# Fills the App Store product page from the repository with EAS Metadata: the texts of promptly/store/metadata
+# and, when a screenshots run is named, its framed pictures. It never sends the app to App Review.
+# What a push overwrites and what stays by hand: promptly/docs/launch/store-page-push.md.
+#
+# Started by editing .github/store-page-request.json on the work branch (workflow_dispatch alone
+# cannot start a workflow that is not on the default branch), or by hand once it is on main.
+# Actions:
+#   check  — no secrets, no contact with Apple or Expo: build the page, lint it, print what a push would fill
+#   push   — the same, then write the page to App Store Connect. Needs bundle_id, app_name (exactly the
+#            text of store/metadata/en-US/name.txt) and the secrets listed in promptly-testflight.yml.
+# The repository and its logs are public: eas-cli output goes through redact.py.
+# Nothing here is committed back: store.config.json and the bundle id exist only inside the runner.
+name: promptly-store-page
+
+on:
+  push:
+    branches: [claude/youthful-volta-vdsr0x]
+    paths: ['.github/store-page-request.json']
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'check | push'
+        required: true
+        type: choice
+        default: check
+        options: [check, push]
+      bundle_id:
+        description: 'iOS bundle id of the app (for push)'
+        required: false
+        type: string
+      app_name:
+        description: 'App Store name, exactly as in store/metadata/en-US/name.txt (for push)'
+        required: false
+        type: string
+      locales:
+        description: 'Languages to fill, separated by commas'
+        required: false
+        type: string
+        default: en-US,he
+      screenshots_run:
+        description: 'Number of a successful promptly-store-screenshots run (empty: texts only)'
+        required: false
+        type: string
+
+concurrency:
+  group: promptly-store-page
+  cancel-in-progress: false
+
+# Least privilege: read the repository, and the artifacts of its runs.
+permissions:
+  contents: read
+  actions: read
+
+env:
+  EAS_CLI: '27.11.0'
+  DISABLE_EAS_ANALYTICS: '1'  # without it every eas command, also in check, sends a usage event to Expo
+
+jobs:
+  store-page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60  # a push waits for Apple to process each picture
+    defaults:
+      run:
+        shell: bash
+        working-directory: promptly
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: promptly/package-lock.json
+
+      - name: Read the request (file on push, inputs by hand)
+        id: req
+        env:
+          EVENT: ${{ github.event_name }}
+          IN_ACTION: ${{ inputs.action }}
+          IN_BUNDLE: ${{ inputs.bundle_id }}
+          IN_NAME: ${{ inputs.app_name }}
+          IN_LOCALES: ${{ inputs.locales }}
+          IN_SHOTS: ${{ inputs.screenshots_run }}
+        run: |
+          if [ "$EVENT" = "push" ]; then
+            f=../.github/store-page-request.json
+            ACTION=$(jq -r '.action // "check"' "$f"); BUNDLE=$(jq -r '.bundle_id // ""' "$f"); NAME=$(jq -r '.app_name // ""' "$f")
+            LOCALES=$(jq -r '.locales // ""' "$f"); SHOTS=$(jq -r '.screenshots_run // ""' "$f")
+          else
+            ACTION=$IN_ACTION; BUNDLE=$IN_BUNDLE; NAME=$IN_NAME; LOCALES=$IN_LOCALES; SHOTS=$IN_SHOTS
+          fi
+          LOCALES=${LOCALES:-en-US,he}
+          # Shape checks before anything reaches $GITHUB_OUTPUT (a newline could add outputs).
+          case "$ACTION" in check|push) ;; *) echo "::error::action must be check or push"; exit 1;; esac
+          re_bundle='^[A-Za-z][A-Za-z0-9-]*(\.[A-Za-z0-9][A-Za-z0-9-]*)+$'
+          re_locales='^[a-z]{2}(-[A-Z]{2})?(,[a-z]{2}(-[A-Z]{2})?)*$'
+          if [ -n "$BUNDLE" ] && ! [[ "$BUNDLE" =~ $re_bundle ]]; then
+            echo "::error::bundle_id must look like com.example.app"; exit 1; fi
+          if [[ "$NAME" =~ [[:cntrl:]] ]]; then echo "::error::app_name must be one line"; exit 1; fi
+          if ! [[ "$LOCALES" =~ $re_locales ]]; then echo "::error::locales must look like en-US,he"; exit 1; fi
+          if [ -n "$SHOTS" ] && ! [[ "$SHOTS" =~ ^[0-9]{1,19}$ ]]; then
+            echo "::error::screenshots_run must be the number in the address of the run"; exit 1; fi
+          if [ "$ACTION" = "push" ] && { [ -z "$BUNDLE" ] || [ -z "$NAME" ]; }; then
+            echo "::error::push needs bundle_id and app_name"; exit 1; fi
+          echo "action: $ACTION, languages: $LOCALES, screenshots from run: ${SHOTS:-none}, bundle id: ${BUNDLE:-none}"
+          { echo "action=$ACTION"; echo "bundle=$BUNDLE"; echo "name=$NAME"; echo "locales=$LOCALES"; echo "shots=$SHOTS"; } >> "$GITHUB_OUTPUT"
+
+      - name: Check that screenshots_run is a successful promptly-store-screenshots run of this repository
+        if: steps.req.outputs.shots != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ steps.req.outputs.shots }}
+        run: |
+          want=".github/workflows/promptly-store-screenshots.yml success $GITHUB_REPOSITORY"
+          got=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" \
+            --jq '[(.path | split("@")[0]), .conclusion, .head_repository.full_name] | join(" ")') || got=
+          if [ "$got" != "$want" ]; then
+            echo "::error::run $RUN is not a successful promptly-store-screenshots run of this repository"; exit 1; fi
+
+      - name: Download its framed screenshots
+        if: steps.req.outputs.shots != ''
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: promptly-store-screenshots-framed
+          path: promptly/store-assets/out
+          run-id: ${{ steps.req.outputs.shots }}
+          github-token: ${{ github.token }}
+
+      # eas-cli keeps the picture at Apple when name and size in bytes are the same, whatever is in it. With its
+      # checksum in the name (01-1234567890.png) every changed picture counts as new; the order stays.
+      - name: Put each screenshot's checksum into its name
+        if: steps.req.outputs.shots != ''
+        run: |
+          for f in store-assets/out/*/*/*.png; do mv "$f" "${f%.png}-$(cksum < "$f" | cut -d ' ' -f 1).png"; done
+
+      - name: Build the page; for a push, also check the App Store name and the bundle id
+        env:
+          ACTION: ${{ steps.req.outputs.action }}
+          BUNDLE_ID: ${{ steps.req.outputs.bundle }}
+          APP_NAME: ${{ steps.req.outputs.name }}
+          LOCALES: ${{ steps.req.outputs.locales }}
+          SHOTS: ${{ steps.req.outputs.shots }}
+        run: |
+          args=("--locales=$LOCALES")
+          if [ -n "$SHOTS" ]; then args+=(--shots=store-assets/out); fi
+          if [ "$ACTION" = "push" ]; then args+=(--push "--app-name=$APP_NAME" "--bundle-id=$BUNDLE_ID"); fi
+          node scripts/storePage.js "${args[@]}"
+
+      # eas-cli comes from a lockfile, as in promptly-testflight.yml.
+      - name: Install the locked eas-cli
+        run: |
+          npm ci --prefix ../.github/tools/eas-cli --ignore-scripts --no-audit --no-fund
+          echo "$GITHUB_WORKSPACE/.github/tools/eas-cli/node_modules/.bin" >> "$GITHUB_PATH"
+          v=$(../.github/tools/eas-cli/node_modules/.bin/eas --version | grep -o "eas-cli/[0-9.]* .*" | tail -n 1)
+          case "$v" in "eas-cli/$EAS_CLI "*) echo "$v";; *) echo "::error::eas-cli is $v, expected $EAS_CLI (update .github/tools/eas-cli)"; exit 1;; esac
+
+      # metadata:lint ends with exit code 0 for a wrong file too: the line it prints decides.
+      - name: Check the page with eas metadata:lint
+        run: |
+          eas metadata:lint --profile testflight 2>&1 | tee "$RUNNER_TEMP/lint.log"
+          grep -q 'Store configuration is valid' "$RUNNER_TEMP/lint.log" || { echo "::error::the page has a mistake, see the lines above"; exit 1; }
+
+      # ---- From here on only for push: these steps use the secrets.
+      - name: Check the secrets and the Apple key (read-only, statuses only)
+        if: steps.req.outputs.action == 'push'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          BUNDLE_ID: ${{ steps.req.outputs.bundle }}
+        run: node scripts/ascCheck.js
+
+      # eas-cli reads the app config, which needs the app's packages, and finds the app at Apple by bundle id.
+      - name: Install the app's packages and apply the bundle id
+        if: steps.req.outputs.action == 'push'
+        env:
+          BUNDLE_ID: ${{ steps.req.outputs.bundle }}
+        run: |
+          npm ci --no-audit --no-fund
+          node scripts/testflightConfig.js "$BUNDLE_ID" > /dev/null
+
+      - name: Write the App Store Connect key to a temp file
+        if: steps.req.outputs.action == 'push'
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          umask 077
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/asc_key.p8"
+          grep -q 'BEGIN PRIVATE KEY' "$RUNNER_TEMP/asc_key.p8" || { echo "::error::ASC_KEY_P8 does not look like a .p8 key"; exit 1; }
+
+      - name: Link the EAS project (creates it on first run)
+        if: steps.req.outputs.action == 'push'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -o pipefail
+          eas init --non-interactive --force 2>&1 | python3 -u ../.github/scripts/redact.py
+
+      # metadata:push ends with exit code 0 even when Apple refused a field: the line it prints decides.
+      # Twice, because eas-cli creates a language that is new to the page without its texts and still reports
+      # success (apple-utils createLocalizationAsync sends only the language). The second push fills them.
+      # "Video preview not found" is expected, it is how storePage.js keeps the videos in App Store Connect.
+      - name: Write the page to App Store Connect
+        if: steps.req.outputs.action == 'push'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EXPO_ASC_API_KEY_PATH: ${{ runner.temp }}/asc_key.p8
+          EXPO_ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          EXPO_ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          EXPO_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          EXPO_APPLE_TEAM_TYPE: INDIVIDUAL  # required by eas-cli; only in-house teams are treated differently
+        run: |
+          set -o pipefail
+          for round in 1 2; do
+            echo "Round $round of 2 (a language that is new to the page gets its texts in the second one)"
+            eas metadata:push --profile testflight --non-interactive 2>&1 | grep --line-buffered -v 'Video preview not found' \
+              | python3 -u ../.github/scripts/redact.py | tee "$RUNNER_TEMP/push.log"
+            grep -q 'Store configuration is synced with the app stores' "$RUNNER_TEMP/push.log" || {
+              echo "::error::Apple did not take everything, see the lines above. Part of the page may already be filled: fix it and push again."; exit 1; }
+          done
+
+      - name: Remove the key file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/asc_key.p8"

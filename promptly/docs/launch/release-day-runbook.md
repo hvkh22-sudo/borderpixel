@@ -63,7 +63,7 @@ has a `review-status.md`, and nothing from them is pasted before a native speake
 Limits are checked by `scripts/__tests__/storeMetadata.test.js`, and `node scripts/storeClaims.js --site`
 checks the texts against the release builds.
 
-**App Store Connect**
+**App Store Connect** (`store-page-push.md`: the workflow `promptly-store-page` can fill the texts and screenshots)
 | Field | Where | File |
 |---|---|---|
 | Name | App Information (per language) | `store/metadata/<locale>/name.txt` |

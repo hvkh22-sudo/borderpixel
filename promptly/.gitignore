@@ -59,6 +59,9 @@ server/eval/results/
 
 # Store marketing images rendered by scripts/store-screenshots/frame.py
 /store-assets/out/
+
+# App Store page built by scripts/storePage.js (texts come from store/metadata)
+/store.config.json
 __pycache__/
 
 # Jest coverage reports

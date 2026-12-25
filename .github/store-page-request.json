@@ -1,0 +1,9 @@
+{
+  "_comment": "Edit and push on the work branch to start promptly-store-page. action: check (no secrets, changes nothing) | push (overwrites the App Store page; needs bundle_id and app_name, the exact text of promptly/store/metadata/en-US/name.txt). screenshots_run: number of a successful promptly-store-screenshots run, empty for texts only. Bump request to re-run. See promptly/docs/launch/store-page-push.md.",
+  "request": 1,
+  "action": "check",
+  "bundle_id": "",
+  "app_name": "",
+  "locales": "en-US,he",
+  "screenshots_run": ""
+}
