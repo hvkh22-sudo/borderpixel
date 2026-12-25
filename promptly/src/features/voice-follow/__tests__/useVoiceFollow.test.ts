@@ -45,6 +45,11 @@ async function startedHook() {
   return result;
 }
 
+/** iOS retries 'network' and 'audio-capture': emit until the engine gives up (10 retries with separate audio). */
+async function emitLastingError(error: string) {
+  for (let i = 0; i <= 10; i++) await act(async () => emit('error', { error, message: '' }));
+}
+
 describe('useVoiceFollow.stop', () => {
   it('waits for the last audio file when its audioend comes well after Stop (Android final result)', async () => {
     const result = await startedHook();
@@ -114,7 +119,7 @@ describe('useVoiceFollow.failedBeforeSpeech', () => {
     "'%s' right after the start is a failed start",
     async (error) => {
       const hook = await startedHook();
-      await act(async () => emit('error', { error, message: '' }));
+      await emitLastingError(error);
       expect(hook.current.failedBeforeSpeech()).toBe(true);
     },
   );
@@ -129,7 +134,8 @@ describe('useVoiceFollow.failedBeforeSpeech', () => {
   it('a failure after the recognizer heard words is not a failed start', async () => {
     const hook = await startedHook();
     await act(async () => emit('result', result('hello')));
-    await act(async () => emit('error', { error: 'network', message: '' }));
+    await emitLastingError('network');
+    expect(hook.current.snapshot.status).toBe('error');
     expect(hook.current.failedBeforeSpeech()).toBe(false);
   });
 

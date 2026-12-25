@@ -470,13 +470,14 @@ export default function RecordScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.status, countdown]);
 
+  // Android only (on iOS the recognizer's audio session leaves Bluetooth mics out, see speechEngine).
   // Voice Follow with Bluetooth audio connected: the recognizer may hear the headset mic (lag, missed
   // words). While a Voice Follow take is ready to start, re-read on every return to 'active' (also from
   // 'inactive': Control Center never backgrounds the app) and on a light interval, so connecting or
   // disconnecting headphones on this screen updates the hint. Never polled during a countdown or take.
   const [bluetoothAudio, setBluetoothAudio] = useState(false);
   const bluetoothRecheckRef = useRef<(() => void) | null>(null);
-  const watchBluetooth = voice && appActive && state.status === 'ready';
+  const watchBluetooth = Platform.OS === 'android' && voice && appActive && state.status === 'ready';
   useEffect(() => {
     if (!watchBluetooth) return;
     // A synchronous, read-only native query (audio route / device list): cheap at this interval.

@@ -2,7 +2,7 @@
  * (B34), and a copyable technical report that needs no hidden menu (B36). */
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import * as Clipboard from 'expo-clipboard';
-import { Linking } from 'react-native';
+import { Linking, Platform } from 'react-native';
 
 import { renderScreen } from './testUtils';
 
@@ -49,6 +49,21 @@ describe('Help FAQ', () => {
     }
     expect(screen.getByText(/YouTube, LinkedIn, X and Vimeo/)).toBeTruthy();
     expect(screen.getByText(/You get 10 free takes with Voice Follow/)).toBeTruthy();
+  });
+});
+
+describe('Bluetooth mic answer', () => {
+  it('says Voice Follow does not use a Bluetooth mic on iOS', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    await renderScreen(<Help />);
+    expect(screen.getByText(/With Voice Follow on, Promptly doesn’t use Bluetooth mics/)).toBeTruthy();
+    expect(screen.queryByText(/lag or missed words/)).toBeNull();
+  });
+
+  it('keeps the lag advice on Android', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await renderScreen(<Help />);
+    expect(screen.getByText(/lag or missed words/)).toBeTruthy();
   });
 });
 

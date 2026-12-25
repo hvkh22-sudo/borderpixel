@@ -19,7 +19,7 @@ jest.mock('expo-speech-recognition', () => ({
     },
   },
   AVAudioSessionCategory: {},
-  AVAudioSessionCategoryOptions: {},
+  AVAudioSessionCategoryOptions: { mixWithOthers: 'mixWithOthers', allowBluetooth: 'allowBluetooth', defaultToSpeaker: 'defaultToSpeaker' },
   AVAudioSessionMode: {},
 }));
 
@@ -122,6 +122,64 @@ describe('ExpoSpeechEngine', () => {
     expect(errors).toHaveBeenCalledWith('unknown', '');
   });
 
+  describe.each([
+    ['audio-capture', false, 3],
+    ['audio-capture', true, 10],
+    ['network', false, 3],
+    ['network', true, 10],
+  ])("'%s' (separate audio: %s)", (error, persistAudio, retries) => {
+    const { Platform } = require('react-native') as typeof import('react-native');
+    const takeOpts = persistAudio ? { ...opts, persistAudio, audioFilePrefix: 'file:///docs/recordings/take_1', recordingStartedAt: 0 } : opts;
+
+    async function begin() {
+      const engine = new ExpoSpeechEngine(() => {});
+      const errors = jest.fn();
+      engine.onEnd(() => {});
+      engine.onError(errors);
+      await engine.start(takeOpts);
+      return errors;
+    }
+
+    it('is retried on iOS with the same caps and backoff, then reported as it is', async () => {
+      jest.replaceProperty(Platform, 'OS', 'ios');
+      const errors = await begin();
+      for (let i = 1; i <= retries; i++) {
+        emit('error', { error, message: 'm' });
+        emit('end');
+        const backoff = Math.min(2000, 300 * i);
+        jest.advanceTimersByTime(backoff - 1);
+        expect(start).toHaveBeenCalledTimes(i);
+        jest.advanceTimersByTime(1);
+        expect(start).toHaveBeenCalledTimes(1 + i);
+      }
+      expect(errors).not.toHaveBeenCalled();
+      emit('error', { error, message: 'm' });
+      expect(errors).toHaveBeenCalledWith(error, 'm');
+      emit('end');
+      jest.advanceTimersByTime(2000);
+      expect(start).toHaveBeenCalledTimes(1 + retries);
+    });
+
+    it('is reported at once on Android', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android');
+      const errors = await begin();
+      emit('error', { error, message: 'm' });
+      expect(errors).toHaveBeenCalledWith(error, 'm');
+      emit('end');
+      jest.advanceTimersByTime(2000);
+      expect(start).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  // A headset mic would take over from the phone's mic once the session applies, mid-take.
+  it('does not let a Bluetooth headset take the microphone (iOS audio session)', async () => {
+    await new ExpoSpeechEngine().start(opts);
+    expect((start.mock.calls[0]![0] as { iosCategory: { categoryOptions: string[] } }).iosCategory.categoryOptions).toEqual([
+      'mixWithOthers',
+      'defaultToSpeaker',
+    ]);
+  });
+
   it('ignores a late error from a session that was already stopped', async () => {
     const engine = new ExpoSpeechEngine();
     const errors = jest.fn();
@@ -162,8 +220,8 @@ describe('ExpoSpeechEngine', () => {
     emit('end');
     await active.stop();
     await idle.start(opts);
-    emit('error', { error: 'network', message: '' });
-    expect(idleErrors).toHaveBeenCalledWith('network', '');
+    emit('error', { error: 'service-not-allowed', message: '' });
+    expect(idleErrors).toHaveBeenCalledWith('service-not-allowed', '');
     expect(activeErrors).toHaveBeenCalledTimes(1);
   });
 

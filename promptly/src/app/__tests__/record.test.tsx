@@ -862,7 +862,7 @@ describe('Record: labels, roles and live regions (B87)', () => {
     await act(async () => mockSpeech.emit('result', { isFinal: false, results: [{ transcript: 'hello and welcome to the channel' }] }));
     expect((await screen.findByText('Following')).props.accessibilityLiveRegion).toBe('polite');
     await waitFor(() => expect(spoken()).toContain('Following'));
-    await act(async () => mockSpeech.emit('error', { error: 'network', message: 'offline' }));
+    await act(async () => mockSpeech.emit('error', { error: 'interrupted', message: 'offline' }));
     const msg = 'Voice Follow stopped for this take. Scroll by hand to keep going.';
     expect((await screen.findByText(msg)).props.accessibilityLiveRegion).toBe('polite');
     await waitFor(() => expect(spoken()).toContain(msg));
@@ -1257,8 +1257,10 @@ describe('Record: Voice Follow (iOS)', () => {
     await waitFor(() => expect(mockPrompter.props!.followCharOffset).toBeLessThanOrEqual(target));
     expect(mockPrompter.props!.followCharOffset).toBeGreaterThan(SCRIPT.lastIndexOf(' ', target - 2));
 
-    // Recognizer failure: message shown, recording continues.
-    await act(async () => mockSpeech.emit('error', { error: 'network', message: 'offline' }));
+    // Recognizer failure that outlasts the retries: message shown, recording continues.
+    for (let i = 0; i <= 10 && !screen.queryByText('Voice Follow stopped for this take. Scroll by hand to keep going.'); i++) {
+      await act(async () => mockSpeech.emit('error', { error: 'network', message: 'offline' }));
+    }
     expect(await screen.findByText('Voice Follow stopped for this take. Scroll by hand to keep going.')).toBeTruthy();
     expect(screen.getByTestId('record-timer')).toBeTruthy();
     expect(recorder().stopCalls).toBe(0);
@@ -1319,6 +1321,19 @@ describe('Record: Voice Follow (iOS)', () => {
   });
 
   describe('Bluetooth audio hint', () => {
+    // iOS never records from the headset mic (see speechEngine), so the hint is Android only.
+    it('is not shown on iOS', async () => {
+      jest.replaceProperty(Platform, 'OS', 'ios');
+      mockMedia.bluetooth = true;
+      await openRecord('voice');
+      await advance(2000);
+      expect(screen.queryByTestId('record-bluetooth-hint')).toBeNull();
+      expect(mockMedia.bluetoothChecks).toBe(0);
+    });
+
+    beforeEach(() => {
+      jest.replaceProperty(Platform, 'OS', 'android');
+    });
     afterEach(() => {
       mockMedia.bluetooth = false;
     });
@@ -1479,7 +1494,7 @@ describe('Record: Voice Follow (iOS)', () => {
     it('a failure after the recognizer heard words still counts the saved take', async () => {
       await startFollowing();
       await act(async () => mockSpeech.emit('result', { isFinal: false, results: [{ transcript: 'hello and welcome' }] }));
-      await act(async () => mockSpeech.emit('error', { error: 'network', message: 'offline' }));
+      await act(async () => mockSpeech.emit('error', { error: 'interrupted', message: 'offline' }));
       await stopAndSave();
       expect(await usedNow()).toBe(1);
     });
@@ -1653,7 +1668,7 @@ describe('Record: Voice Follow without speech permission', () => {
     await openRecord('voice');
     await startTake();
     await waitFor(() => expect(mockSpeech.start).toHaveBeenCalled());
-    await act(async () => mockSpeech.emit('error', { error: 'network', message: 'offline' }));
+    await act(async () => mockSpeech.emit('error', { error: 'interrupted', message: 'offline' }));
     expect(await screen.findByText(VF_STOPPED)).toBeTruthy();
     expect(screen.queryByTestId('record-vf-permission-settings')).toBeNull();
     await press('record-button');
@@ -1811,7 +1826,7 @@ describe('Record: readable status texts over the camera (B85)', () => {
     await waitFor(() => expect(mockSpeech.start).toHaveBeenCalled());
     expect(worstContrast('Listening', 'record-vf-status')).toBeGreaterThanOrEqual(AA.text);
     // The amber error status too.
-    await act(async () => mockSpeech.emit('error', { error: 'network', message: 'offline' }));
+    await act(async () => mockSpeech.emit('error', { error: 'interrupted', message: 'offline' }));
     const msg = 'Voice Follow stopped for this take. Scroll by hand to keep going.';
     await screen.findByText(msg);
     expect(worstContrast(msg, 'record-vf-status')).toBeGreaterThanOrEqual(AA.text);
@@ -2727,7 +2742,7 @@ describe('Record: remaining time and text size (B114)', () => {
     await act(async () => mockSpeech.emit('result', { isFinal: false, results: [{ transcript: 'hello and welcome to the channel today' }] }));
     await waitFor(() => expect(remaining()).toHaveTextContent('0:04 left')); // 9 words left
     // Voice Follow stopped: the position is no longer known.
-    await act(async () => mockSpeech.emit('error', { error: 'network', message: 'offline' }));
+    await act(async () => mockSpeech.emit('error', { error: 'interrupted', message: 'offline' }));
     await waitFor(() => expect(remaining()).toBeNull());
   });
 

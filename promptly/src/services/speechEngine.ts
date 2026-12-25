@@ -51,6 +51,14 @@ const BENIGN_ERRORS = new Set(['no-speech', 'speech-timeout', 'aborted', 'nomatc
  * a few times before Voice Follow reports an error.
  */
 const TRANSIENT_ERRORS = new Set(['busy', 'client', 'too-many-requests']);
+/**
+ * The same kind of hiccup under iOS names: a busy input, a route change, Apple error 203 and every
+ * unknown error arrive as 'audio-capture'; a restarted speech process (1101, 1107) as 'network'.
+ * The library sends 'end' after each, so the same restart path retries them.
+ */
+const IOS_TRANSIENT_ERRORS = new Set(['audio-capture', 'network']);
+const isTransient = (error: string): boolean =>
+  TRANSIENT_ERRORS.has(error) || (Platform.OS === 'ios' && IOS_TRANSIENT_ERRORS.has(error));
 const MAX_TRANSIENT_RETRIES = 3;
 /** With separate audio the recognizer is the take's only microphone: try harder before giving up. */
 const MAX_TRANSIENT_RETRIES_PERSISTING = 10;
@@ -123,11 +131,12 @@ export class ExpoSpeechEngine implements SpeechEngine {
       addsPunctuation: false,
       recordingOptions: o.persistAudio ? persistOptions(o.audioFilePrefix, this.audioIndex++) : undefined,
       iosTaskHint: 'dictation',
+      // No allowBluetooth: this session applies after recording has started, so a headset mic
+      // (low quality) could take over from the phone's mic in the middle of the take.
       iosCategory: {
         category: AVAudioSessionCategory.playAndRecord,
         categoryOptions: [
           AVAudioSessionCategoryOptions.mixWithOthers,
-          AVAudioSessionCategoryOptions.allowBluetooth,
           AVAudioSessionCategoryOptions.defaultToSpeaker,
         ],
         mode: AVAudioSessionMode.videoRecording,
@@ -182,7 +191,7 @@ export class ExpoSpeechEngine implements SpeechEngine {
       // (two Record screens stacked by a deep link).
       if (!this.running && !this.nativeActive) return;
       const maxRetries = this.lastOptions?.persistAudio ? MAX_TRANSIENT_RETRIES_PERSISTING : MAX_TRANSIENT_RETRIES;
-      if (TRANSIENT_ERRORS.has(e.error) && this.running && this.transientErrors < maxRetries) {
+      if (isTransient(e.error) && this.running && this.transientErrors < maxRetries) {
         this.transientErrors++;
         return; // the session's 'end' restarts it, with backoff
       }
