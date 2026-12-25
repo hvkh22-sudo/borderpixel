@@ -1,0 +1,86 @@
+# Builds the app for a REAL iPhone and iPad (iphoneos SDK, arm64, Release, `xcodebuild archive`),
+# unsigned. promptly-ci builds only for the simulator, so a pod without a device slice, a compile error
+# in device-only code or a bad Info.plist would first show up in Expo's cloud during the first
+# TestFlight upload (30-40 minutes per try) or in an e-mail from Apple after it.
+# .github/scripts/ios-archive-check.py then reads the archive the way App Store Connect does.
+#
+# No secrets, no signing, no upload; the result cannot be installed on a phone.
+# Runs when something native changes, or by hand. The project name is read from the generated
+# workspace, so a rename of the app (scripts/rename.js) needs no change here.
+name: promptly-ios-device
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/youthful-volta-vdsr0x]
+    paths:
+      - .github/workflows/promptly-ios-device.yml
+      - .github/scripts/ios-archive-check.py
+      - promptly/app.json
+      - promptly/package-lock.json
+      - promptly/plugins/**
+      - promptly/modules/**
+      - promptly/locales/**
+
+concurrency:
+  group: promptly-ios-device-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: promptly
+
+jobs:
+  device-archive:
+    runs-on: macos-26
+    timeout-minutes: 100  # a cold build; no ccache on purpose: this runs only when native inputs change
+    env:
+      # The same exact Xcode as promptly-ci ios-build (B65); bump them together.
+      XCODE_VERSION: '26.6'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - name: Select Xcode
+        working-directory: .
+        run: bash .github/scripts/select-xcode.sh
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: promptly/package-lock.json
+      - run: npm ci
+      - run: npx expo prebuild --platform ios --no-install --clean
+      - name: Pod install
+        working-directory: promptly/ios
+        # The job's read-only token instead of anonymous git clones (see promptly-ci, "Pod install").
+        env:
+          GH_READ_TOKEN: ${{ github.token }}
+        run: |
+          git config --global url."https://x-access-token:${GH_READ_TOKEN}@github.com/".insteadOf "https://github.com/"
+          pod install
+      - name: Archive for a real device (unsigned)
+        working-directory: promptly/ios
+        run: |
+          WORKSPACE=$(ls -d *.xcworkspace)
+          SCHEME=${WORKSPACE%.xcworkspace}
+          echo "workspace $WORKSPACE, scheme $SCHEME"
+          xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -archivePath build/App.xcarchive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive > build.log 2>&1 \
+            || { grep -n -E 'error:|fatal|Could not resolve|Undefined symbol' -A12 build.log | head -250; tail -n 40 build.log; exit 1; }
+          tail -n 5 build.log
+      - name: Read the archive like an App Store upload
+        working-directory: promptly/ios
+        run: python3 -I ../../.github/scripts/ios-archive-check.py build/App.xcarchive --summary "$GITHUB_STEP_SUMMARY"
+      - name: Keep the build log on failure
+        if: failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: promptly-ios-device-build-log
+          path: |
+            promptly/ios/build.log
+            promptly/ios/Podfile.lock
+          retention-days: 7
+          if-no-files-found: ignore
