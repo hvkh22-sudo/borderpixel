@@ -795,6 +795,7 @@ export const en = {
       reportOnly: 'Report only (not counted in the result)',
       check: {
         input: 'Test clip',
+        inputAudioTiming: 'Clip sound can be read, at the right time',
         burnIn: 'Burn-in finished',
         burnInSize: 'Burn-in keeps the size',
         burnInDuration: 'Burn-in keeps the length',

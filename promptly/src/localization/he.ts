@@ -807,6 +807,7 @@ export const he: Strings = {
       reportOnly: 'לדיווח בלבד (לא נספר בתוצאה)',
       check: {
         input: 'קליפ הבדיקה',
+        inputAudioTiming: 'אפשר לקרוא את הקול של הקליפ, בזמן הנכון',
         burnIn: 'הצריבה הסתיימה',
         burnInSize: 'הצריבה שומרת על הגודל',
         burnInDuration: 'הצריבה שומרת על האורך',

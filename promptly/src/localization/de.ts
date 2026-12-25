@@ -806,6 +806,7 @@ export const de: Strings = {
       reportOnly: 'Nur zur Info (zählt nicht zum Ergebnis)',
       check: {
         input: 'Testclip',
+        inputAudioTiming: 'Ton des Clips ist lesbar, zur richtigen Zeit',
         burnIn: 'Einbrennen abgeschlossen',
         burnInSize: 'Einbrennen behält die Größe',
         burnInDuration: 'Einbrennen behält die Länge',

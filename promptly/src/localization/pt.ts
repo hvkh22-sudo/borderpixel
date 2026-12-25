@@ -804,6 +804,7 @@ export const pt: Strings = {
       reportOnly: 'Só informativo (não conta no resultado)',
       check: {
         input: 'Clipe de teste',
+        inputAudioTiming: 'O som do clipe pode ser lido, no tempo certo',
         burnIn: 'Legendas embutidas com sucesso',
         burnInSize: 'Embutir mantém o tamanho',
         burnInDuration: 'Embutir mantém a duração',

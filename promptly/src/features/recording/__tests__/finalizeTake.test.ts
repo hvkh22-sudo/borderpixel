@@ -13,6 +13,8 @@ const mockRepoFail = { add: false, replace: false };
 const mockAddRace: { row: { id: string; fileName: string; status: string } | null } = { row: null };
 const mockMux = jest.fn<Promise<string>, [string, { uri: string; offsetMs: number }[], string]>();
 const mockMuxAvailable = { value: true };
+/** What the native module says about a finished file. */
+const mockVideoInfo = jest.fn<Promise<{ hasAudio: boolean }>, [string]>();
 const mockLog = jest.fn();
 const mockCancel = jest.fn();
 /** AppState as finalizeTake sees it: the current state and the 'change' listeners it registered. */
@@ -117,6 +119,7 @@ jest.mock('../../../services/diagnosticsLog', () => ({ logDiagnostic: (...a: unk
 jest.mock('../../../services/nativeMedia', () => ({
   PromptlyMedia: {
     isAvailable: () => mockMuxAvailable.value,
+    getVideoInfo: (uri: string) => mockVideoInfo(uri),
     muxAudio: (v: string, s: { uri: string; offsetMs: number }[], o: string) => ({ promise: mockMux(v, s, o), cancel: mockCancel }),
   },
 }));
@@ -144,6 +147,7 @@ beforeEach(() => {
   mockAddRace.row = null;
   mockMuxAvailable.value = true;
   mockMux.mockReset();
+  mockVideoInfo.mockReset().mockResolvedValue({ hasAudio: true });
   mockLog.mockReset();
   appState.current = 'active';
   appState.listeners.clear();
@@ -207,6 +211,54 @@ describe('finalizeTake', () => {
     const r = await finalizeTake(base);
     expect(r.recordingId).toBe('recovered-row');
     expect(mockRecordings).toHaveLength(1);
+  });
+
+  // iOS: the camera records the sound while Voice Follow shares the microphone. If the file comes out
+  // without a sound track, the take says so instead of looking like a normal one.
+  describe('a take that should have the camera sound (iOS)', () => {
+    beforeEach(() => {
+      jest.replaceProperty(Platform, 'OS', 'ios');
+      mockFs.set(`${REC}/take_1.mov`, 100);
+    });
+    const take = { ...base, filePath: '/docs/recordings/take_1.mov' };
+
+    it('is marked as having no sound when the file has no sound track', async () => {
+      mockVideoInfo.mockResolvedValue({ hasAudio: false });
+      await finalizeTake(take);
+      expect(mockVideoInfo).toHaveBeenCalledWith(`${REC}/take_1.mov`);
+      expect(mockRecordings[0]).toMatchObject({ fileName: 'take_1.mov', status: 'ready', audioMissing: true });
+      expect(mockLog).toHaveBeenCalledWith('recording', 'no_sound_track');
+    });
+
+    it('is saved as usual when the file has sound, or cannot be checked', async () => {
+      await finalizeTake(take);
+      expect(mockRecordings[0]?.audioMissing).toBe(false);
+      mockRecordings.length = 0;
+      mockVideoInfo.mockRejectedValue(new Error('unreadable'));
+      await finalizeTake(take);
+      expect(mockRecordings[0]?.audioMissing).toBe(false);
+    });
+
+    it('is saved without the check when it hangs', async () => {
+      jest.useFakeTimers();
+      try {
+        mockVideoInfo.mockReturnValue(new Promise(() => {}));
+        const saving = finalizeTake(take);
+        await jest.advanceTimersByTimeAsync(3_000);
+        await saving;
+        expect(mockRecordings[0]?.audioMissing).toBe(false);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('is not checked on Android, where the camera records the sound as before', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android');
+      mockFs.set(`${REC}/take_1.mp4`, 100);
+      await finalizeTake(base);
+      expect(mockVideoInfo).not.toHaveBeenCalled();
+      expect(mockRecordings[0]?.audioMissing).toBe(false);
+    });
   });
 
   describe('Android separate audio', () => {

@@ -191,6 +191,11 @@ async function finalizeNamed(input: FinalizeInput, id: string, inPlace: string |
     }
   }
 
+  // iOS, sound recorded by the camera while Voice Follow may share the microphone: a file without a
+  // sound track is saved as such, instead of looking like a normal take.
+  const soundLost = Platform.OS === 'ios' && !input.expectSeparateAudio && input.separateAudio.length === 0 && (await lacksSoundTrack(raw.uri));
+  if (soundLost) logDiagnostic('recording', 'no_sound_track');
+
   const repos = await getRepositories();
   // Idempotent: a take that was already registered (e.g. salvaged after a stop timeout and
   // then reported finished) is never added twice.
@@ -205,11 +210,24 @@ async function finalizeNamed(input: FinalizeInput, id: string, inPlace: string |
     width: null,
     height: null,
     status: input.status ?? 'ready',
-    audioMissing: audioMergeFailed,
+    audioMissing: audioMergeFailed || soundLost,
   });
   // Home, still mounted under the record and Take screens, counts the new take before it is uncovered.
   useSession.getState().takesChanged();
   return { recordingId: saved.id, audioMergeFailed };
+}
+
+/** Longest wait for the sound-track check: saving the take never depends on it. */
+const SOUND_CHECK_TIMEOUT_MS = 3_000;
+
+/** True only when the finished file is known to have no sound track. */
+async function lacksSoundTrack(uri: string): Promise<boolean> {
+  if (!PromptlyMedia.isAvailable()) return false;
+  try {
+    return (await withTimeout(PromptlyMedia.getVideoInfo(uri), SOUND_CHECK_TIMEOUT_MS, () => {})).hasAudio === false;
+  } catch {
+    return false;
+  }
 }
 
 /** The recognizer's timing file next to the take (`<base>_audio.json`), or null when absent or unreadable. */
@@ -361,7 +379,7 @@ async function withTimeout<T>(promise: Promise<T>, ms: number, onTimeout: () => 
   const timeout = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => {
       onTimeout();
-      reject(new Error('mux timed out'));
+      reject(new Error('timed out'));
     }, ms);
   });
   try {

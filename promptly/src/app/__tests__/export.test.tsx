@@ -279,6 +279,20 @@ describe('Export', () => {
     expect(mockJob.started).toBe(0);
   });
 
+  // iOS takes are .mov: declared as MP4, expo-sharing would hand over a copy renamed to take.mov.mp4.
+  it.each([
+    ['take.mov', { mimeType: 'video/quicktime', UTI: 'com.apple.quicktime-movie' }],
+    ['take2.mp4', { mimeType: 'video/mp4', UTI: 'public.mpeg-4' }],
+  ])('shares %s with the type of the file', async (fileName, type) => {
+    const r = await mockRepos.recordings.add({ scriptId: null, fileName, durationMs: 4000, width: null, height: null, status: 'ready' });
+    mockParams.id = r.id;
+    jest.mocked(require('expo-sharing').shareAsync).mockResolvedValue(undefined);
+    const Export = require('../export/[id]').default;
+    await renderScreen(<Export />);
+    await fireEvent.press(await screen.findByTestId('export-share-video'));
+    await waitFor(() => expect(require('expo-sharing').shareAsync).toHaveBeenCalledWith(`file:///docs/${fileName}`, type));
+  });
+
   // Bug hunt: captions stored with every text cleared shared a 0-byte SRT, said "Caption text
   // copied" with nothing copied and turned burn-in on with nothing to draw.
   it('treats captions saved with blank text as no captions: no SRT, no copy, no burn-in', async () => {

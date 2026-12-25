@@ -808,6 +808,7 @@ export const fr: Strings = {
       reportOnly: 'Pour information (non compté dans le résultat)',
       check: {
         input: 'Clip de test',
+        inputAudioTiming: 'Le son du clip est lisible, au bon moment',
         burnIn: 'Incrustation terminée',
         burnInSize: 'L’incrustation conserve la taille',
         burnInDuration: 'L’incrustation conserve la durée',

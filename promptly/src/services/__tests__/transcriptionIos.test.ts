@@ -1,6 +1,8 @@
 /**
  * iOS captions must stay on the device: a language without an on-device model is refused instead of
- * letting the recognizer fall back to Apple's servers.
+ * letting the recognizer fall back to Apple's servers. The recognizer gets the take's sound as a WAV:
+ * expo-speech-recognition opens files with AVAudioFile, which cannot read a movie on iOS (it then
+ * ends as "no speech" with no error).
  */
 import { TranscriptionError, transcribeRecording } from '../transcription';
 
@@ -8,12 +10,34 @@ const mockStart = jest.fn();
 const mockListeners: Record<string, ((e: unknown) => void)[]> = {};
 const emit = (name: string, e: unknown = {}) => (mockListeners[name] ?? []).slice().forEach((cb) => cb(e));
 let mockOnDevice: boolean | null = false;
+let mockAvailable = true;
+const mockExtract = jest.fn();
+const mockFiles = new Set<string>();
+const WAV = 'file:///cache/exports/audio_1.wav';
 
 jest.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 jest.mock('../nativeMedia', () => ({
-  PromptlyMedia: { isAvailable: () => true, supportsOnDeviceSpeech: () => mockOnDevice },
+  PromptlyMedia: {
+    isAvailable: () => mockAvailable,
+    supportsOnDeviceSpeech: () => mockOnDevice,
+    extractAudioToWav: (...a: unknown[]) => mockExtract(...a),
+  },
 }));
-jest.mock('expo-file-system', () => ({ File: class {}, FileMode: {} }));
+jest.mock('expo-file-system', () => ({
+  File: class {
+    uri: string;
+    constructor(u: string) {
+      this.uri = u;
+    }
+    get exists() {
+      return mockFiles.has(this.uri);
+    }
+    delete() {
+      mockFiles.delete(this.uri);
+    }
+  },
+  FileMode: {},
+}));
 jest.mock('expo-speech-recognition', () => ({
   ExpoSpeechRecognitionModule: {
     start: (...a: unknown[]) => mockStart(...a),
@@ -27,14 +51,131 @@ jest.mock('expo-speech-recognition', () => ({
   },
 }));
 
-beforeEach(() => mockStart.mockClear());
+beforeEach(() => {
+  mockStart.mockClear();
+  mockAvailable = true;
+  mockFiles.clear();
+  mockExtract.mockReset().mockImplementation(async () => {
+    mockFiles.add(WAV);
+    return { uri: WAV, sampleRate: 16_000, durationMs: 4_000 };
+  });
+});
 
 it('refuses a language with no on-device recognizer and never starts recognition', async () => {
   mockOnDevice = false;
   const err = await transcribeRecording('file:///docs/take.mp4', 'he-IL').catch((e: unknown) => e);
   expect(err).toBeInstanceOf(TranscriptionError);
   expect((err as TranscriptionError).code).toBe('language_not_supported');
+  expect(mockExtract).not.toHaveBeenCalled();
   expect(mockStart).not.toHaveBeenCalled();
+});
+
+describe('the sound given to the recognizer', () => {
+  const word = (text: string, start: number) => ({ segment: text, startTimeMillis: start, endTimeMillis: start + 300, confidence: 0.9 });
+  /** Starts a transcription and returns once the recognizer runs (`done` is its result). */
+  const begin = async () => {
+    mockOnDevice = true;
+    const done = transcribeRecording('file:///docs/take.mov', 'en-US');
+    await new Promise((r) => setTimeout(r, 0));
+    return { done };
+  };
+
+  it('is a 16 kHz WAV taken from the movie, never the movie itself, and the WAV is deleted afterwards', async () => {
+    mockOnDevice = true;
+    const p = transcribeRecording('file:///docs/take.mov', 'en-US');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(mockExtract).toHaveBeenCalledWith('file:///docs/take.mov', 16_000);
+    expect(mockStart).toHaveBeenCalledWith(expect.objectContaining({ audioSource: { uri: WAV } }));
+    emit('result', { isFinal: true, results: [{ transcript: 'hello', segments: [word('hello', 0)] }] });
+    expect(mockFiles.has(WAV)).toBe(true); // still being read
+    emit('end');
+    expect((await p).transcript).toBe('hello');
+    expect(mockFiles.size).toBe(0);
+  });
+
+  it('is deleted after a failure too', async () => {
+    mockOnDevice = true;
+    const p = transcribeRecording('file:///docs/take.mov', 'en-US').catch((e: { code: string }) => e.code);
+    await new Promise((r) => setTimeout(r, 0));
+    emit('error', { error: 'network', message: 'network' });
+    emit('end');
+    expect(await p).toBe('failed');
+    expect(mockFiles.size).toBe(0);
+  });
+
+  it.each(['NoAudioTrack', 'ERR_NO_AUDIO_TRACK'])('reports a take without a sound track as no_audio (%s)', async (code) => {
+    mockOnDevice = true;
+    mockExtract.mockRejectedValueOnce(Object.assign(new Error('The recording has no audio track'), { code }));
+    const err = await transcribeRecording('file:///docs/take.mov', 'en-US').catch((e: unknown) => e);
+    expect((err as TranscriptionError).code).toBe('no_audio');
+    expect(mockStart).not.toHaveBeenCalled();
+  });
+
+  it('needs the native media module', async () => {
+    mockOnDevice = true;
+    mockAvailable = false;
+    const err = await transcribeRecording('file:///docs/take.mov', 'en-US').catch((e: unknown) => e);
+    expect((err as TranscriptionError).code).toBe('unsupported_device');
+  });
+
+  it('returns at once on Cancel during the extraction and deletes the late WAV', async () => {
+    mockOnDevice = true;
+    let finish: (v: unknown) => void = () => {};
+    mockExtract.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+    const ac = new AbortController();
+    const p = transcribeRecording('file:///docs/take.mov', 'en-US', { signal: ac.signal }).catch((e: { code: string }) => e.code);
+    await Promise.resolve();
+    ac.abort();
+    expect(await p).toBe('cancelled');
+    mockFiles.add('file:///cache/late.wav');
+    finish({ uri: 'file:///cache/late.wav', sampleRate: 16_000, durationMs: 1000 });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(mockFiles.size).toBe(0);
+    expect(mockStart).not.toHaveBeenCalled();
+  });
+
+  // iOS 18+ drops earlier text at each pause; the library then reports every utterance as its own
+  // final result, but only when partial results are requested.
+  it('asks for partial results and keeps every utterance of a take with pauses', async () => {
+    const { done } = await begin();
+    expect(mockStart).toHaveBeenCalledWith(expect.objectContaining({ interimResults: true, continuous: true }));
+    emit('result', { isFinal: false, results: [{ transcript: 'first', segments: [word('first', 0)] }] });
+    emit('result', { isFinal: true, results: [{ transcript: 'first part', segments: [word('first', 0), word('part', 400)] }] });
+    emit('result', { isFinal: false, results: [{ transcript: ' second', segments: [word('second', 3_000)] }] });
+    emit('result', { isFinal: true, results: [{ transcript: ' second part', segments: [word('second', 3_000), word('part', 3_400)] }] });
+    emit('end');
+    const r = await done;
+    expect(r.transcript).toBe('first part second part');
+    expect(r.segments.map((s) => s.startMs)).toEqual([0, 400, 3_000, 3_400]);
+  });
+
+  // Should an iOS version report utterances cumulatively, the longer result replaces the shorter one.
+  it('does not repeat text when a later final result contains the earlier one', async () => {
+    const { done } = await begin();
+    emit('result', { isFinal: true, results: [{ transcript: 'Hello there.', segments: [word('Hello', 100), word('there.', 500)] }] });
+    emit('result', {
+      isFinal: true,
+      results: [{ transcript: ' Hello there, how are you?', segments: [word('Hello', 140), word('there,', 500), word('how', 2_000), word('are', 2_300), word('you?', 2_600)] }],
+    });
+    emit('end');
+    const r = await done;
+    expect(r.transcript).toBe('Hello there, how are you?');
+    expect(r.segments.map((s) => [s.text, s.startMs])).toEqual([
+      ['Hello', 140],
+      ['there,', 500],
+      ['how', 2_000],
+      ['are', 2_300],
+      ['you?', 2_600],
+    ]);
+  });
+
+  it('keeps a sentence that starts with the words of the one before it, said later', async () => {
+    const { done } = await begin();
+    emit('result', { isFinal: true, results: [{ transcript: 'So', segments: [word('So', 0)] }] });
+    emit('result', { isFinal: true, results: [{ transcript: ' So we start', segments: [word('So', 2_000), word('we', 2_300), word('start', 2_600)] }] });
+    emit('end');
+    expect((await done).transcript).toBe('So So we start');
+  });
 });
 
 it('starts on-device recognition when the language is supported', async () => {

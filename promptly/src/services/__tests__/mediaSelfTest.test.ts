@@ -142,7 +142,7 @@ beforeEach(() => {
   mockInfo['burnin-rtl.mp4'] = { ...good, durationMs: 2010 };
   mockInfo['burnin-highlight.mp4'] = { ...good, durationMs: 2010 };
   mockInfo['mux.mp4'] = { ...good, durationMs: 2000 };
-  mockBeeps = { 'burnin.mp4': [1000], 'mux.mp4': [700] };
+  mockBeeps = { 'clip.mp4': [1000], 'burnin.mp4': [1000], 'mux.mp4': [700] };
 });
 
 const byId = (checks: { id: string; ok: boolean; detail: string }[]) => Object.fromEntries(checks.map((c) => [c.id, c]));
@@ -194,13 +194,47 @@ describe('runMediaSelfTest', () => {
     expect(PromptlyMedia.muxAudio).toHaveBeenCalledWith('file:///cache/selftest/clip.mp4', [{ uri: 'file:///cache/selftest/beep.wav', offsetMs: 500 }], 'file:///cache/selftest/mux.mp4');
   });
 
-  it('skips audio decoding on iOS (no extractor there)', async () => {
+  // Captions on iOS depend on this: the recognizer cannot read a movie, only the WAV taken from it.
+  it('reads the sound of the clip and of the merged video on iOS too', async () => {
     mockOs = 'ios';
     const r = await runMediaSelfTest();
-    const ids = r.checks.map((c) => c.id);
-    expect(ids).not.toContain('burnInAudioTiming');
-    expect(ids).not.toContain('muxAudioTiming');
+    expect(r.checks.map((c) => c.id)).toEqual([
+      'input',
+      'inputAudioTiming',
+      'burnIn',
+      'burnInSize',
+      'burnInDuration',
+      'burnInAudio',
+      'burnInAudioTiming',
+      'mux',
+      'muxDuration',
+      'muxAudio',
+      'muxAudioTiming',
+      'muxOldAudioRemoved',
+    ]);
     expect(r.checks.every((c) => c.ok)).toBe(true);
+    expect([...mockFiles.keys()].filter((k) => k.endsWith('.wav') && k.includes('/exports/'))).toEqual([]);
+  });
+
+  it('fails on iOS when the sound cannot be read, and still runs the rest', async () => {
+    mockOs = 'ios';
+    mockSimulator = true;
+    const { PromptlyMedia } = jest.requireMock('../nativeMedia');
+    PromptlyMedia.extractAudioToWav.mockRejectedValueOnce(new Error('ExtractFailed'));
+    const r = await runMediaSelfTest();
+    const c = byId(r.checks);
+    expect(c.inputAudioTiming).toEqual({ id: 'inputAudioTiming', ok: false, detail: 'ExtractFailed' });
+    expect(c.muxAudioTiming!.ok).toBe(true);
+    expect(r.text).toMatch(/^media self-test \(ios\): FAIL 1\n/);
+  });
+
+  it('fails on iOS when the sound comes out late', async () => {
+    mockOs = 'ios';
+    mockSimulator = true;
+    mockBeeps['clip.mp4'] = [1048];
+    const c = byId((await runMediaSelfTest()).checks);
+    expect(c.inputAudioTiming).toMatchObject({ ok: false });
+    expect(c.inputAudioTiming!.detail).toContain('+48 ms');
   });
 
   it('skips the burn-in on the iOS Simulator and still checks the mux', async () => {
@@ -210,7 +244,7 @@ describe('runMediaSelfTest', () => {
     PromptlyMedia.burnInCaptions.mockClear();
     const r = await runMediaSelfTest();
     expect(PromptlyMedia.burnInCaptions).not.toHaveBeenCalled();
-    expect(r.checks.map((c) => c.id)).toEqual(['input', 'burnIn', 'mux', 'muxDuration', 'muxAudio']);
+    expect(r.checks.map((c) => c.id)).toEqual(['input', 'inputAudioTiming', 'burnIn', 'mux', 'muxDuration', 'muxAudio', 'muxAudioTiming', 'muxOldAudioRemoved']);
     expect(r.text).toMatch(/^media self-test \(ios\): PASS\n/);
     expect(r.text).toContain('SKIP burnIn: iOS Simulator');
     expect(mockFiles.has('file:///cache/selftest/burnin.mp4')).toBe(false);

@@ -17,6 +17,7 @@ import { Text } from "../../components/Text";
 import { burnInPayload } from "../../features/captions/burnIn";
 import { hasCaptionText, toSrt } from "../../features/captions/captions";
 import { checkFeature } from "../../features/monetization/entitlements";
+import { videoShareType } from "../../features/recording/fileType";
 import { captionPlainText, srtFileName } from "../../features/takes/takeFiles";
 import {
   shouldShowPendingUpgradeMoment,
@@ -298,10 +299,7 @@ export default function ExportScreen() {
       } else {
         keepCopy = true;
         setStatus({ kind: "idle" });
-        await Sharing.shareAsync(uri, {
-          mimeType: "video/mp4",
-          UTI: "public.mpeg-4",
-        });
+        await Sharing.shareAsync(uri, videoShareType(uri));
       }
       track({
         name: "export_completed",

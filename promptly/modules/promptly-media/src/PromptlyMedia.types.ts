@@ -74,7 +74,10 @@ export interface PromptlyMediaNativeModule {
   getVideoInfo(uri: string): Promise<VideoInfo>;
   /** Renders captions onto a copy of the video. Never modifies the input. */
   burnInCaptions(jobId: string, inputUri: string, outputUri: string, cues: NativeCue[], style: NativeCaptionStyle): Promise<string>;
-  /** Android: decode the audio track to mono 16-bit PCM WAV. */
+  /**
+   * Decode the first audio track to a mono 16-bit PCM WAV (captions: the recognizers cannot read a
+   * movie). Rejects with code "NoAudioTrack" (iOS: "ERR_NO_AUDIO_TRACK") when there is none.
+   */
   extractAudioToWav(inputUri: string, outputUri: string, sampleRate: number): Promise<WavResult>;
   /**
    * Combine a video-only file with audio recorded separately (Voice Follow:

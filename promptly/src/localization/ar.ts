@@ -809,6 +809,7 @@ export const ar: Strings = {
       reportOnly: 'للعلم فقط (لا يُحتسب في النتيجة)',
       check: {
         input: 'مقطع الاختبار',
+        inputAudioTiming: 'يمكن قراءة صوت المقطع، في الوقت الصحيح',
         burnIn: 'اكتمل الطبع',
         burnInSize: 'الطبع يحافظ على الأبعاد',
         burnInDuration: 'الطبع يحافظ على المدة',

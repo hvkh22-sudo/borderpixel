@@ -28,6 +28,7 @@ import { Text } from '../../components/Text';
 import { checkFeature } from '../../features/monetization/entitlements';
 import { FirstTakeTip } from '../../features/onboarding/FirstTakeTip';
 import { LANDSCAPE_CONTROLS_WIDTH, RECORD_BUTTON_SIZE, recordControlsLayout, STACK_GAP, WPM_CAPTION_MAX_SCALE } from '../../features/recording/controlsLayout';
+import { takeFileType } from '../../features/recording/fileType';
 import { SafeZoneGuide } from '../../features/recording/SafeZoneGuide';
 import { usesSeparateAudio } from '../../features/platform/audioStrategy';
 import { targetResolution } from '../../features/recording/presets';
@@ -158,7 +159,7 @@ export default function RecordScreen() {
     // output is never recreated mid-take when the phone rotates.
     targetResolution: targetResolution(cameraSettings.orientation, cameraSettings.resolution),
     enableAudio: !separateAudio,
-    fileType: 'mp4',
+    fileType: takeFileType(deviceFacts().os),
   });
 
   // Constraints are listed by priority. <Camera> adds its own preview output before ours and appends

@@ -11,6 +11,7 @@ import type { CameraVideoOutput } from 'react-native-vision-camera';
 
 import { logDiagnostic } from '../../services/diagnosticsLog';
 import { availableBytes, fileSizeAt, recordingPathFor } from '../../services/files';
+import { takeFileType } from './fileType';
 import { finalizeTake } from './finalizeTake';
 import type { RecordingState } from './recordingMachine';
 import { RecordingSession, type RecordingSessionDeps } from './recordingSession';
@@ -24,8 +25,7 @@ function productionDeps(videoOutput: CameraVideoOutput, callbacks: RecordingSess
   return {
     createRecorder: (settings) => videoOutput.createRecorder(settings),
     finalize: finalizeTake,
-    // mp4 on both platforms (Android always writes mp4; iOS output is configured with fileType 'mp4').
-    newRecordingPath: () => recordingPathFor(`take_${randomUUID()}.mp4`),
+    newRecordingPath: () => recordingPathFor(`take_${randomUUID()}.${takeFileType(Platform.OS)}`),
     availableBytes,
     fileSize: fileSizeAt,
     now: Date.now,

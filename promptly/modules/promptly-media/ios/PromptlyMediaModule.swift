@@ -5,7 +5,6 @@ import Speech
 import UIKit
 
 // NOTE: Written against AVFoundation APIs available on iOS 16.4+ (Expo SDK 58 minimum).
-// Not yet compiled in CI — see QUALITY_CHECKLIST.md "Native module verification".
 
 struct WordTimingRecord: Record {
   @Field var startMs: Double = 0
@@ -131,9 +130,9 @@ public final class PromptlyMediaModule: Module {
       return try await self.burnIn(jobId: jobId, input: try Self.url(inputUri), output: try Self.url(outputUri), cues: cues, style: style)
     }
 
-    AsyncFunction("extractAudioToWav") { (_: String, _: String, _: Int) async throws -> [String: Any] in
-      // iOS speech recognition reads the movie directly; not needed.
-      throw Exception(name: "Unsupported", description: "extractAudioToWav is Android-only")
+    // Captions: the recognizer opens files with AVAudioFile, which cannot read a movie on iOS.
+    AsyncFunction("extractAudioToWav") { (inputUri: String, outputUri: String, sampleRate: Int) async throws -> [String: Any] in
+      return try await Self.extractWav(input: try Self.url(inputUri), output: try Self.url(outputUri), sampleRate: sampleRate)
     }
 
     AsyncFunction("muxAudio") {
@@ -298,6 +297,127 @@ public final class PromptlyMediaModule: Module {
     session.outputFileType = .mp4
     session.shouldOptimizeForNetworkUse = true
     return try await runExport(jobId: jobId, session: session, output: output)
+  }
+
+  /// Decodes the first audio track to a mono 16-bit PCM WAV at `sampleRate`, on the movie's own timeline.
+  private static func extractWav(input: URL, output: URL, sampleRate: Int) async throws -> [String: Any] {
+    let asset = AVURLAsset(url: input)
+    guard let track = try await asset.loadTracks(withMediaType: .audio).first else {
+      throw Exception(name: "NoAudioTrack", description: "The recording has no audio track")
+    }
+    let duration = CMTimeGetSeconds(try await asset.load(.duration))
+    let maxFrames = duration.isFinite ? Int((duration + 1) * Double(sampleRate)) : 0
+    let frames = try writeWav(from: track, of: asset, to: output, sampleRate: sampleRate, maxFrames: maxFrames)
+    return [
+      "uri": output.absoluteString,
+      "sampleRate": sampleRate,
+      "durationMs": Double(frames) / Double(sampleRate) * 1000,
+    ]
+  }
+
+  /// Writes the track's sound to a WAV file and returns the number of samples. Where the track has no
+  /// sound (a late start, or a gap longer than 20 ms) silence is written, up to `maxFrames` in all, so a
+  /// word's time in the WAV is its time in the movie. Samples before the movie's start are dropped.
+  private static func writeWav(
+    from track: AVAssetTrack, of asset: AVAsset, to output: URL, sampleRate: Int, maxFrames: Int
+  ) throws -> Int {
+    let reader = try AVAssetReader(asset: asset)
+    // The reader decodes, mixes down to one channel and converts the sample rate.
+    let decoded = AVAssetReaderTrackOutput(track: track, outputSettings: [
+      AVFormatIDKey: kAudioFormatLinearPCM,
+      AVSampleRateKey: sampleRate,
+      AVNumberOfChannelsKey: 1,
+      AVLinearPCMBitDepthKey: 16,
+      AVLinearPCMIsFloatKey: false,
+      AVLinearPCMIsBigEndianKey: false,
+      AVLinearPCMIsNonInterleaved: false,
+    ])
+    decoded.alwaysCopiesSampleData = false
+    guard reader.canAdd(decoded) else {
+      throw Exception(name: "ExtractFailed", description: "The audio track cannot be decoded")
+    }
+    reader.add(decoded)
+    guard reader.startReading() else {
+      throw Exception(name: "ExtractFailed", description: reader.error?.localizedDescription ?? "Could not start reading")
+    }
+
+    try? FileManager.default.createDirectory(at: output.deletingLastPathComponent(), withIntermediateDirectories: true)
+    // Room for the header, which is written last, when the length is known.
+    guard FileManager.default.createFile(atPath: output.path, contents: Data(count: 44)) else {
+      throw Exception(name: "ExtractFailed", description: "The audio file could not be created")
+    }
+    let file = try FileHandle(forWritingTo: output)
+    var complete = false
+    defer {
+      try? file.close()
+      // A half-written WAV (wrong header sizes) must not be left behind for a later read.
+      if !complete { try? FileManager.default.removeItem(at: output) }
+    }
+    try file.seekToEnd()
+
+    var frames = 0
+    var reading = true
+    while reading {
+      // Each buffer is freed before the next one: a long take must not add up in memory.
+      try autoreleasepool {
+        guard let sample = decoded.copyNextSampleBuffer() else {
+          reading = false
+          return
+        }
+        guard var pcm = try pcmData(of: sample) else { return }
+        let time = CMSampleBufferGetPresentationTimeStamp(sample)
+        if time.isNumeric {
+          let at = Int((CMTimeGetSeconds(time) * Double(sampleRate)).rounded())
+          if frames == 0, at < 0 {
+            pcm = Data(pcm.dropFirst(min(-at * 2, pcm.count)))
+          }
+          let silence = min(at, maxFrames) - frames
+          if silence > sampleRate / 50 {
+            try file.write(contentsOf: Data(count: silence * 2))
+            frames += silence
+          }
+        }
+        try file.write(contentsOf: pcm)
+        frames += pcm.count / 2
+      }
+    }
+    guard reader.status == .completed else {
+      throw Exception(name: "ExtractFailed", description: reader.error?.localizedDescription ?? "The audio could not be read")
+    }
+    try file.seek(toOffset: 0)
+    try file.write(contentsOf: wavHeader(dataBytes: frames * 2, sampleRate: sampleRate))
+    complete = true
+    return frames
+  }
+
+  /// The samples of a decoded buffer; nil for a buffer without any (a marker).
+  private static func pcmData(of sample: CMSampleBuffer) throws -> Data? {
+    guard let block = CMSampleBufferGetDataBuffer(sample) else { return nil }
+    let length = CMBlockBufferGetDataLength(block)
+    guard length > 0 else { return nil }
+    var pcm = Data(count: length)
+    let status = pcm.withUnsafeMutableBytes { (bytes: UnsafeMutableRawBufferPointer) -> OSStatus in
+      guard let base = bytes.baseAddress else { return kCMBlockBufferBadPointerParameterErr }
+      return CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: length, destination: base)
+    }
+    guard status == kCMBlockBufferNoErr else {
+      throw Exception(name: "ExtractFailed", description: "The audio could not be copied (\(status))")
+    }
+    return pcm
+  }
+
+  private static func wavHeader(dataBytes: Int, sampleRate: Int) -> Data {
+    func le32(_ v: Int) -> [UInt8] { (0..<4).map { UInt8(truncatingIfNeeded: v >> (8 * $0)) } }
+    func le16(_ v: Int) -> [UInt8] { (0..<2).map { UInt8(truncatingIfNeeded: v >> (8 * $0)) } }
+    var h = Data("RIFF".utf8)
+    h.append(contentsOf: le32(36 + dataBytes))
+    h.append(contentsOf: Array("WAVEfmt ".utf8))
+    // PCM, one channel, 16 bits.
+    h.append(contentsOf: le32(16) + le16(1) + le16(1))
+    h.append(contentsOf: le32(sampleRate) + le32(sampleRate * 2) + le16(2) + le16(16))
+    h.append(contentsOf: Array("data".utf8))
+    h.append(contentsOf: le32(dataBytes))
+    return h
   }
 
   /// Runs an export with onProgress events and cancel(jobId) support; returns the output URL string.

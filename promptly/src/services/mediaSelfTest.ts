@@ -64,7 +64,7 @@ async function fixture(moduleId: number, name: string, dir: Directory): Promise<
   return dest;
 }
 
-/** Android only: decode a file's audio and return mono samples. */
+/** Decodes a file's audio, as captions do with a take, and returns mono samples. */
 async function audioSamples(uri: string): Promise<{ samples: Float32Array; sampleRate: number }> {
   const wav = await PromptlyMedia.extractAudioToWav(uri, 16_000);
   const file = new File(wav.uri);
@@ -168,6 +168,18 @@ export async function runMediaSelfTest(onStep?: (step: 'prepare' | 'burnIn' | 'm
   }
   const android = Platform.OS === 'android';
 
+  // iOS: captions need the take's sound as a WAV, at the right time. On the Simulator this and the
+  // mux below are the only runs of that native code; Android covers it through the burn-in.
+  if (!android && input.hasAudio) {
+    step('audio');
+    try {
+      const a = await audioSamples(clip.uri);
+      checks.push(timingCheck('inputAudioTiming', CLIP_BEEP_MS, findToneOnsetMs(a.samples, a.sampleRate)));
+    } catch (e) {
+      checks.push({ id: 'inputAudioTiming', ok: false, detail: errorText(e) });
+    }
+  }
+
   // Burn-in: one caption over the whole clip, default style and position.
   // Not on the iOS Simulator: there Core Animation's simulator renderer crashes the app inside
   // AVVideoCompositionCoreAnimationTool (Apple frames only, IOSurface "API Misuse", CI 2026-12-09).
@@ -181,7 +193,7 @@ export async function runMediaSelfTest(onStep?: (step: 'prepare' | 'burnIn' | 'm
       checks.push({ id: 'burnIn', ok: true, detail: 'finished' });
       const info = await PromptlyMedia.getVideoInfo(dest.uri);
       checks.push(...checkBurnIn(input, info));
-      if (android && info.hasAudio) {
+      if (info.hasAudio) {
         step('audio');
         const a = await audioSamples(dest.uri);
         checks.push(timingCheck('burnInAudioTiming', CLIP_BEEP_MS, findToneOnsetMs(a.samples, a.sampleRate)));
@@ -199,7 +211,7 @@ export async function runMediaSelfTest(onStep?: (step: 'prepare' | 'burnIn' | 'm
     checks.push({ id: 'mux', ok: true, detail: 'finished' });
     const info = await PromptlyMedia.getVideoInfo(dest.uri);
     checks.push(...checkMux(input, info));
-    if (android && info.hasAudio) {
+    if (info.hasAudio) {
       step('audio');
       const a = await audioSamples(dest.uri);
       const expected = MUX_OFFSET_MS + WAV_BEEP_MS;

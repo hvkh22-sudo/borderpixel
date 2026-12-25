@@ -10,7 +10,8 @@ Source of the item: `DEVELOPMENT_PLAN.md`, "Candidate P1 work": "Segmented recor
 
 Can a take survive a hard stop of the app in the middle of recording: a crash, the OS killing the app
 for memory, the user swiping it away from the app switcher, or the battery dying? Today the app
-records straight into `documents/recordings/take_<uuid>.mp4`, and orphan recovery registers any file
+records straight into `documents/recordings/take_<uuid>` (`.mov` on iOS since 2026-12-25, see option 1;
+`.mp4` on Android), and orphan recovery registers any file
 it finds there on the next launch (see `recording-reliability.md`). A file without a finished index,
 though, may not play. Recovery then registers a take that cannot be watched.
 
@@ -23,7 +24,7 @@ cleanly, so the file is finalized. The gap is only the abrupt stop where no nati
 | Platform and path | Container behaviour when the process dies mid-take | Source |
 |---|---|---|
 | iOS, default VisionCamera output (`AVCaptureMovieFileOutput`, what Promptly uses) | Apple: a QuickTime movie without a sample table is unreadable; `movieFragmentInterval` (default **10 s**) writes movie fragments so an unfinished file "is still usable (up to the point where the last fragment was written)". VisionCamera does not change this property (no `movieFragmentInterval` anywhere in its iOS source), so the default applies. | [Apple: movieFragmentInterval][apple-mfi], [Apple: AVCaptureMovieFileOutput][apple-mfo] |
-| iOS, same output with an `.mp4` file (Promptly sets `fileType: 'mp4'` in `record/[id].tsx`) | **Unclear.** Apple documents fragments for QuickTime movie files. A widely cited Stack Overflow answer says `.mp4` is "an extension that doesn't support fragment writing" and suggests `.mov`. No Apple statement either way was found. So the current mp4 takes may get **no** fragment protection. | [Stack Overflow answer (mirror)][so-mov] |
+| iOS, same output with an `.mp4` file (what Promptly did until 2026-12-25) | **Unclear.** Apple documents fragments for QuickTime movie files. A widely cited Stack Overflow answer says `.mp4` is "an extension that doesn't support fragment writing" and suggests `.mov`. No Apple statement either way was found. So mp4 takes may get **no** fragment protection. Developers also report that `.mp4` files longer than one fragment interval (10 s) come out **without sound**, and that `.mov` or turning fragments off fixes it. | [Stack Overflow answer (mirror)][so-mov] |
 | iOS, VisionCamera "persistent recorder" (`enablePersistentRecorder: true`) | Switches to `AVCaptureVideoDataOutput` + `AVAssetWriter` (`HybridFrameRecorder.swift`). That writer sets `shouldOptimizeForNetworkUse = false` and no `movieFragmentInterval`, so it writes no fragments. **Not crash-safer**; its purpose is to keep recording while switching cameras. | VisionCamera `CameraVideoOutput.nitro.ts` (5.0.11 on [unpkg][vc-spec]), `ios/Hybrid Objects/HybridCameraFactory.swift` |
 | Android, VisionCamera on CameraX `Recorder` (default and persistent) | CameraX writes a regular MP4 with the index (moov) at the end. No public CameraX option for fragmented output was found. CameraX developers report missing-moov files when the app is killed before finalization, and the reply in that thread is that little can be done once the process is gone. `asPersistentRecording()` only means the recording survives lifecycle events and camera rebinding. It does not change the file format. | [CameraX group: killing the app before finalization][cx-kill], [CameraX: PendingRecording.asPersistentRecording][cx-persist], [CameraX video capture architecture][cx-arch] |
 
@@ -69,21 +70,21 @@ From `src/specs/outputs/Recorder.nitro.ts` (installed 5.2.3) and the v5 docs:
    about 40 s, relaunch, and try to play the recovered take. Record the result in
    `QUALITY_CHECKLIST.md`. On iOS, repeat once with a `.mov` build (Diagnostics or a dev build) to
    test option 1.
-3. **If the iOS mp4 take is unplayable and the `.mov` one plays:** option 1 is a small, contained
-   change worth doing as a P1 after launch (or before, if the founder wants it). It is a format change
-   that users see in file names and shares, so the founder decides.
+3. **Option 1 is done (2026-12-25), before any device test**, because of the lost-sound reports above:
+   a silent take would break the core promise, and `.mov` is what the iPhone's own camera writes. Shared
+   takes are `.mov` files on iOS; captioned exports and merged takes stay `.mp4`. Not tested on a phone.
 4. **Option 2 only with evidence:** for example, support reports or diagnostics showing recovered takes
    that do not play, especially on Android. Plan it then as its own milestone with device testing.
    Options 3 and 4 are not recommended for v1.
 
 Founder decision needed (**F19**): whether to schedule step 2 (device test, no code), and later
-option 1 (iOS `.mov`) and/or option 2 (rolling segments). "Take mode" (line-by-line recording with
+option 2 (rolling segments). "Take mode" (line-by-line recording with
 stitching, also in F19) would reuse the stitching from option 2. If both are wanted, build the
 native concat once.
 
 ## Effort and risk summary
 
-- Option 1: S, low risk, iOS only, needs one device test to justify it.
+- Option 1: done; needs one device test (a take longer than 10 s has sound to its end).
 - Option 2: L, medium-high risk to recording quality, both platforms, needs several device rounds.
 - Everything here: **not tested on a device**. The container behaviour above is from Apple's and
   Google's documentation, community reports and VisionCamera's source, not from a run of this app.

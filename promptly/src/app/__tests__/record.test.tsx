@@ -1097,7 +1097,8 @@ describe('Record: timed take', () => {
   it('counts down, records, stops, saves the take and opens it', async () => {
     useSettings.getState().setPrompter({ countdownSec: 3 });
     const s = await openRecord();
-    expect(mockCam.outputOptions.at(-1)).toMatchObject({ enableAudio: true, fileType: 'mp4' });
+    // iOS: .mov, because movie fragments (written every 10 s) belong to the QuickTime format.
+    expect(mockCam.outputOptions.at(-1)).toMatchObject({ enableAudio: true, fileType: 'mov' });
 
     await press('record-button');
     expect(screen.getByTestId('record-countdown')).toHaveTextContent('3', { exact: false });
@@ -1110,7 +1111,7 @@ describe('Record: timed take', () => {
     await waitFor(() => expect(screen.getByTestId('record-timer')).toBeTruthy());
     expect(screen.queryByTestId('record-countdown')).toBeNull();
     expect(mockPrompter.props?.playing).toBe(true); // timed scrolling starts with the take
-    expect(recorder().filePath).toBe('/docs/recordings/take_uuid1.mp4');
+    expect(recorder().filePath).toBe('/docs/recordings/take_uuid1.mov');
 
     await advance(2600);
     expect(screen.getByTestId('record-timer')).toHaveTextContent('0:02', { exact: false });
@@ -1118,7 +1119,7 @@ describe('Record: timed take', () => {
     const route = await stopTakeAndSave();
     const rows = await mockRepos.recordings.list();
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ scriptId: s.id, fileName: 'take_uuid1.mp4', status: 'ready' });
+    expect(rows[0]).toMatchObject({ scriptId: s.id, fileName: 'take_uuid1.mov', status: 'ready' });
     expect(rows[0]!.durationMs).toBeGreaterThanOrEqual(2600);
     expect(route).toBe(`/take/${rows[0]!.id}`);
 
@@ -2045,7 +2046,7 @@ describe('Record: failures and interruptions', () => {
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
     const rows = await mockRepos.recordings.list();
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ status: 'recovered', fileName: 'take_uuid1.mp4' });
+    expect(rows[0]).toMatchObject({ status: 'recovered', fileName: 'take_uuid1.mov' });
     expect(mockRouter.replace).toHaveBeenCalledWith(`/take/${rows[0]!.id}?notice=interrupted`);
     expect(events.map((e) => e.name)).toContain('recording_failed');
   });

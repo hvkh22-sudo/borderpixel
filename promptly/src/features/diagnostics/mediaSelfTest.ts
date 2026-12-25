@@ -27,6 +27,8 @@ export const TIMING_TOLERANCE_MS = 40;
 
 export type SelfTestCheckId =
   | 'input'
+  /** iOS: the clip's own sound, read the way captions read a take. */
+  | 'inputAudioTiming'
   | 'burnIn'
   | 'burnInSize'
   | 'burnInDuration'

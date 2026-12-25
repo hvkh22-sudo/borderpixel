@@ -1,13 +1,14 @@
 /**
  * Caption transcription of a finished recording, on-device first.
  *
- * iOS: SFSpeechURLRecognitionRequest reads the audio track of the recorded
- * movie directly (via expo-speech-recognition `audioSource`).
- * Android: SpeechRecognizer only accepts raw PCM/WAV via EXTRA_AUDIO_SOURCE
- * (API 33+), so the audio track is first decoded to WAV by the local
- * `promptly-media` native module. Word segments are reported on Android 14+
- * with the on-device Google service only; otherwise timing is estimated and
- * flagged so word highlighting is not offered.
+ * The take's sound is first decoded to a 16 kHz mono WAV by the local
+ * `promptly-media` native module, because neither recognizer reads a movie:
+ * on iOS expo-speech-recognition opens the file with AVAudioFile, which fails
+ * on video files and then ends as "no speech" without an error; on Android
+ * SpeechRecognizer only accepts raw PCM/WAV via EXTRA_AUDIO_SOURCE (API 33+).
+ * Word segments are reported on Android 14+ with the on-device Google service
+ * only; otherwise timing is estimated and flagged so word highlighting is not
+ * offered.
  *
  * Long takes: on Android the WAV is split into ~50 s chunks (1 s overlap) in
  * JS and recognized one after another, then merged on the take's timeline
@@ -37,6 +38,7 @@ import {
   type ChunkResult,
   type TranscriptGap,
 } from '../features/captions/longTake';
+import type { WavResult } from '../../modules/promptly-media';
 import { PromptlyMedia } from './nativeMedia';
 
 export type TranscriptionErrorCode =
@@ -85,16 +87,23 @@ export async function transcribeRecording(videoUri: string, locale: string, opts
     if (PromptlyMedia.supportsOnDeviceSpeech(locale) === false) {
       throw new TranscriptionError('language_not_supported', 'no on-device recognizer for this language');
     }
+    if (!PromptlyMedia.isAvailable()) throw new TranscriptionError('unsupported_device', 'promptly-media module missing');
+    if (signal?.aborted) throw new TranscriptionError('cancelled');
     onProgress?.(1, 1);
-    const { partial, ...result } = await recognize({ uri: videoUri }, locale, signal, true);
-    // An error cut the run short: the rest of the take failed, whatever its length.
-    // Otherwise short takes often end in silence; only long ones risk the engine giving up.
-    const gap = partial
-      ? failedTail(result.segments, durationMs)
-      : durationMs > IOS_PREMATURE_CHECK_MIN_MS
-        ? detectPrematureEnd(result.segments, durationMs)
-        : null;
-    return gap ? { ...result, gaps: [gap] } : result;
+    const wav = await extractWav(videoUri, signal);
+    try {
+      const { partial, ...result } = await recognize({ uri: wav.uri }, locale, signal, true);
+      // An error cut the run short: the rest of the take failed, whatever its length.
+      // Otherwise short takes often end in silence; only long ones risk the engine giving up.
+      const gap = partial
+        ? failedTail(result.segments, durationMs)
+        : durationMs > IOS_PREMATURE_CHECK_MIN_MS
+          ? detectPrematureEnd(result.segments, durationMs)
+          : null;
+      return gap ? { ...result, gaps: [gap] } : result;
+    } finally {
+      safeDelete(new File(wav.uri));
+    }
   }
   if (!PromptlyMedia.isAvailable()) throw new TranscriptionError('unsupported_device', 'promptly-media module missing');
   // A file audioSource only works with the on-device recognizer (requiresOnDeviceRecognition below);
@@ -104,14 +113,7 @@ export async function transcribeRecording(videoUri: string, locale: string, opts
     throw new TranscriptionError('unsupported_device', 'no on-device speech recognizer');
   }
   if (signal?.aborted) throw new TranscriptionError('cancelled');
-  // Extraction can't be stopped natively; Cancel returns at once and the late WAV is deleted.
-  const wav = await untilAborted(PromptlyMedia.extractAudioToWav(videoUri, 16_000), signal, (late) => safeDelete(new File(late.uri))).catch(
-    (e: unknown) => {
-      // promptly-media (Android) rejects a movie without an audio track with code "NoAudioTrack".
-      if ((e as { code?: unknown } | null)?.code === 'NoAudioTrack') throw new TranscriptionError('no_audio', (e as Error).message);
-      throw e;
-    },
-  );
+  const wav = await extractWav(videoUri, signal);
   const wavFile = new File(wav.uri);
   const handle = wavFile.open(FileMode.ReadOnly);
   try {
@@ -177,6 +179,18 @@ export async function transcribeRecording(videoUri: string, locale: string, opts
     handle.close();
     safeDelete(wavFile);
   }
+}
+
+/** promptly-media's code for a movie without a sound track: as thrown on Android, and as Expo spells it on iOS. */
+const NO_AUDIO_TRACK_CODES: ReadonlySet<unknown> = new Set(['NoAudioTrack', 'ERR_NO_AUDIO_TRACK']);
+
+/** The take's sound as a 16 kHz mono WAV in the cache; the caller deletes it. */
+async function extractWav(videoUri: string, signal: AbortSignal | undefined): Promise<WavResult> {
+  // Extraction can't be stopped natively; Cancel returns at once and the late WAV is deleted.
+  return untilAborted(PromptlyMedia.extractAudioToWav(videoUri, 16_000), signal, (late) => safeDelete(new File(late.uri))).catch((e: unknown) => {
+    if (NO_AUDIO_TRACK_CODES.has((e as { code?: unknown } | null)?.code)) throw new TranscriptionError('no_audio', (e as Error).message);
+    throw e;
+  });
 }
 
 /** The part of the take after the last recognized word, when a run errored there (iOS). */
@@ -281,6 +295,11 @@ function awaitSessionEnd(): Promise<void> {
   return p;
 }
 
+/** The engine may move the first word a little when it extends a result. */
+const SAME_START_MS = 100;
+/** Lower case, no punctuation: the engine revises both when it extends a result. */
+const plainWords = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, '').replace(/\s+/g, ' ').trim();
+
 /** Errors that mean recognition cannot run at all (or was stopped on purpose): never a partial result. */
 const HARD_ERRORS: ReadonlySet<string> = new Set(['aborted', 'not-allowed', 'service-not-allowed', 'language-not-supported']);
 
@@ -308,7 +327,8 @@ async function recognize(
     // Segment timestamps are relative to each final result's session on some
     // engines; we offset by the end of the previous final result when needed.
     let offsetMs = 0;
-    let lastFinal: { text: string; firstStart: number | undefined } | null = null;
+    /** The last final result, and where it starts in the lists above, so a longer version can replace it. */
+    let lastFinal: { text: string; firstStart: number | undefined; segmentsAt: number; transcriptsAt: number; offsetBefore: number } | null = null;
 
     const finish = (fn: () => void) => {
       if (settled) return;
@@ -334,7 +354,18 @@ async function recognize(
         const text = best.transcript.trim();
         const firstStart = segs[0]?.startTimeMillis;
         if (lastFinal && lastFinal.text === text && lastFinal.firstStart === firstStart) return;
-        lastFinal = { text, firstStart };
+        // A final result that starts at the same word and goes on from there contains the last one.
+        if (
+          lastFinal?.firstStart !== undefined &&
+          firstStart !== undefined &&
+          Math.abs(firstStart - lastFinal.firstStart) <= SAME_START_MS &&
+          plainWords(text).startsWith(plainWords(lastFinal.text))
+        ) {
+          segments.length = lastFinal.segmentsAt;
+          transcripts.length = lastFinal.transcriptsAt;
+          offsetMs = lastFinal.offsetBefore;
+        }
+        lastFinal = { text, firstStart, segmentsAt: segments.length, transcriptsAt: transcripts.length, offsetBefore: offsetMs };
         if (text) transcripts.push(text);
         const needsOffset = segs.length > 0 && segments.length > 0 && segs[0]!.startTimeMillis < offsetMs;
         const base = needsOffset ? offsetMs : 0;
@@ -397,7 +428,9 @@ async function recognize(
     try {
       ExpoSpeechRecognitionModule.start({
         lang: locale,
-        interimResults: false,
+        // iOS 18+ drops earlier text at each pause. The library then reports every utterance as a final
+        // result of its own, but only sees them when partial results are on (others are ignored above).
+        interimResults: Platform.OS === 'ios',
         continuous: true,
         requiresOnDeviceRecognition: true,
         addsPunctuation: true,

@@ -10,6 +10,7 @@ type Listener = (e: unknown) => void;
 const mockListeners: Record<string, Listener[]> = {};
 const mockFiles = new Map<string, Uint8Array>();
 const mockStarted: string[] = [];
+const mockInterim: unknown[] = [];
 let mockSession = 0;
 /** Part file names whose write() fails (disk full) after leaving a partial file behind. */
 let mockWriteFails: (uri: string) => boolean = () => false;
@@ -84,8 +85,9 @@ jest.mock('expo-speech-recognition', () => ({
       mockSession++; // the aborted session sends nothing more but its "end"
       setTimeout(() => [...(mockListeners.end ?? [])].forEach((l) => l({})), 0);
     }),
-    start: ({ audioSource }: { audioSource: { uri: string } }) => {
+    start: ({ audioSource, interimResults }: { audioSource: { uri: string }; interimResults: boolean }) => {
       mockStarted.push(audioSource.uri);
+      mockInterim.push(interimResults);
       const session = ++mockSession;
       const out = mockScript(audioSource.uri);
       setTimeout(() => {
@@ -153,6 +155,8 @@ it('writes each part as a valid WAV of the planned length', async () => {
   };
   await transcribeRecording('file:///docs/take.mp4', 'en-US');
   expect(sizes).toEqual([44 + 50_000 * 32, 44 + 50_000 * 32, 44 + 22_000 * 32]);
+  // Partial results are only needed on iOS (see transcriptionIos.test.ts).
+  expect(mockInterim.slice(-3)).toEqual([false, false, false]);
 });
 
 it('reports a failed part as a gap instead of failing the whole take', async () => {
