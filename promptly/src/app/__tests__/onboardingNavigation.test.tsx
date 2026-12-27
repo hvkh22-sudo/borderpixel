@@ -1,19 +1,23 @@
 /*
  * The welcome screen's "Get started" against Expo Router's real stack (not a mocked router).
- * A normal first run is [onboarding]: Home's <Redirect href="/onboarding"/> replaces itself.
+ * On a first run Home draws the welcome screen itself: the stack is [index] from the first frame.
  * The verbelo://onboarding link opens over Home (warm), and on a cold start the root layout's
  * initialRouteName 'index' puts Home under it, so the stack is [index, onboarding]. "Get started"
  * must leave exactly one Home either way, not [index, index] where Back shows a stale second Home.
  */
-import { Redirect, router, Stack } from 'expo-router';
-import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
-import { Text } from 'react-native';
+import { router, Stack } from 'expo-router';
+import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { AccessibilityInfo } from 'react-native';
 
 import { useSettings } from '../../state/settings';
 import { ThemeProvider } from '../../theme/ThemeProvider';
+import Home from '../index';
 import Onboarding from '../onboarding';
+import { createRepos } from './testUtils';
 
+let mockRepos: Awaited<ReturnType<typeof createRepos>>;
 jest.mock('../../services/analytics', () => ({ track: jest.fn() }));
+jest.mock('../../services/db', () => ({ getRepositories: () => Promise.resolve(mockRepos) }));
 
 function Layout() {
   return (
@@ -21,13 +25,6 @@ function Layout() {
       <Stack />
     </ThemeProvider>
   );
-}
-
-/** Home as the app has it: redirect to the welcome screen until onboarding is done. */
-function Home() {
-  const onboardingDone = useSettings((s) => s.onboardingDone);
-  if (!onboardingDone) return <Redirect href="/onboarding" />;
-  return <Text testID="home">Home</Text>;
 }
 
 const routes = {
@@ -41,18 +38,28 @@ type NavState = { routes: { name: string; state?: NavState }[] };
 const stackRouteNames = (state: NavState | undefined) => state?.routes[0]?.state?.routes.map((r) => r.name);
 
 describe('Onboarding "Get started" (real router)', () => {
+  beforeEach(async () => {
+    mockRepos = await createRepos();
+  });
   afterEach(() => useSettings.getState().set({ onboardingDone: true }));
 
-  it('first run: replaces the welcome screen with Home', async () => {
+  it('first run: the welcome screen gives way to Home in place', async () => {
     useSettings.getState().set({ onboardingDone: false });
+    const focus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => undefined);
     const r = await renderRouter(routes, { initialUrl: '/' });
-    expect(stackRouteNames(r.getRouterState() as NavState | undefined)).toEqual(['onboarding']);
+    // [index], not [onboarding]: no navigation has to land before something shows (blank start on CI).
+    expect(stackRouteNames(r.getRouterState() as NavState | undefined)).toEqual(['index']);
     await fireEvent.press(screen.getByTestId('onboarding-start'));
     expect(useSettings.getState().onboardingDone).toBe(true);
-    expect(screen.getByTestId('home')).toBeTruthy();
+    expect(screen.getByTestId('home-create')).toBeTruthy();
     expect(r.getPathname()).toBe('/');
     expect(stackRouteNames(r.getRouterState() as NavState | undefined)).toEqual(['index']);
     expect(router.canGoBack()).toBe(false);
+    // A screen reader moves to Home's title, once: the button it was on is gone.
+    // renderRouter turns on fake timers.
+    await act(async () => jest.advanceTimersByTime(400));
+    expect(focus.mock.calls.map((c) => c[1])).toEqual(['focus']);
+    focus.mockRestore();
   });
 
   it('verbelo://onboarding link: returns to the Home under it instead of stacking a second Home', async () => {
@@ -60,7 +67,7 @@ describe('Onboarding "Get started" (real router)', () => {
     const r = await renderRouter(routes, { initialUrl: '/onboarding' });
     expect(stackRouteNames(r.getRouterState() as NavState | undefined)).toEqual(['index', 'onboarding']);
     await fireEvent.press(screen.getByTestId('onboarding-start'));
-    expect(screen.getByTestId('home')).toBeTruthy();
+    expect(screen.getByTestId('home-create')).toBeTruthy();
     expect(r.getPathname()).toBe('/');
     // A replace here would leave [index, index]: Back from Home would show Home again.
     expect(stackRouteNames(r.getRouterState() as NavState | undefined)).toEqual(['index']);

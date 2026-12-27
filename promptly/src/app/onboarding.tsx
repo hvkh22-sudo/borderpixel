@@ -40,9 +40,9 @@ export default function Onboarding() {
   const finish = () => {
     useSettings.getState().set({ onboardingDone: true });
     track({ name: 'onboarding_completed' });
-    // Return to the Home already under a verbelo://onboarding link (warm, or cold start via
-    // initialRouteName 'index') instead of replacing this screen with a second Home. On a normal
-    // first run Home's Redirect replaced itself, so there is no Home and dismissTo replaces this screen.
+    // On a first run Home itself draws this screen, so the setting above is enough and dismissTo stays
+    // where it is. Opened by a verbelo://onboarding link (warm, or cold start via initialRouteName
+    // 'index') it returns to the Home underneath instead of stacking a second one.
     router.dismissTo('/');
   };
   return (

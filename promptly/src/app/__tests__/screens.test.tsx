@@ -22,10 +22,6 @@ jest.mock('expo-router', () => {
     useIsFocused: () => true,
     useLocalSearchParams: () => mockParams,
     useFocusEffect: (cb: () => void | (() => void)) => React.useEffect(cb, [cb]),
-    Redirect: ({ href }: { href: string }) => {
-      mockPush(`redirect:${href}`);
-      return null;
-    },
     Stack: { Screen: () => null },
   };
 });
@@ -40,11 +36,13 @@ beforeEach(async () => {
 });
 
 describe('Home', () => {
-  it('redirects to onboarding on first run', async () => {
+  it('shows the welcome screen itself on first run, with no navigation', async () => {
     useSettings.getState().hydrate({ onboardingDone: false });
     const Home = require('../index').default;
     await renderScreen(<Home />);
-    expect(mockPush).toHaveBeenCalledWith('redirect:/onboarding');
+    expect(screen.getByTestId('onboarding-start')).toBeTruthy();
+    expect(screen.queryByTestId('home-create')).toBeNull();
+    expect(mockPush).not.toHaveBeenCalled();
   });
 
   it('shows the empty state and creates a sample script', async () => {

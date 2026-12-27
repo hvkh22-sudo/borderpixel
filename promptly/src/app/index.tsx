@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Redirect, router, useIsFocused } from 'expo-router';
-import { useEffect, useMemo, useRef } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { router, useIsFocused } from 'expo-router';
+import { useEffect, useMemo, useRef, type ComponentRef } from 'react';
+import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { decorative } from '../components/a11y';
@@ -29,6 +29,7 @@ import { useSettings } from '../state/settings';
 import { useDurationWpm } from '../state/speakingRate';
 import { useTheme } from '../theme/ThemeProvider';
 import { radius, readable, spacing } from '../theme/tokens';
+import Onboarding from './onboarding';
 
 export default function Home() {
   const { colors } = useTheme();
@@ -106,7 +107,22 @@ export default function Home() {
   // (navigation bar on edge-to-edge Android, home indicator on iPhone) so it still scrolls behind it.
   const insets = useSafeAreaInsets();
 
-  if (!onboardingDone) return <Redirect href="/onboarding" />;
+  // "Get started" swaps the welcome screen for Home with no screen change, so a screen reader is moved to
+  // Home's title (the button it was on is gone). Not on an ordinary start. As in Sheet.
+  const titleRef = useRef<ComponentRef<typeof View>>(null);
+  const welcomed = useRef(!onboardingDone);
+  useEffect(() => {
+    if (!onboardingDone || !welcomed.current) return;
+    welcomed.current = false;
+    const timer = setTimeout(() => {
+      if (titleRef.current) AccessibilityInfo.sendAccessibilityEvent(titleRef.current, 'focus');
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [onboardingDone]);
+
+  // First run: the welcome screen is drawn here, not reached with a <Redirect>. A redirect draws nothing
+  // until its navigation lands, and on one iOS simulator start it never showed (blank for over 90 s).
+  if (!onboardingDone) return <Onboarding />;
 
   const trySample = async () => {
     const repos = await getRepositories();
@@ -135,9 +151,9 @@ export default function Home() {
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={styles.topBar}>
-        <Text variant="title" accessibilityRole="header">
-          {APP_NAME}
-        </Text>
+        <View ref={titleRef} accessible accessibilityRole="header" accessibilityLabel={APP_NAME}>
+          <Text variant="title">{APP_NAME}</Text>
+        </View>
         <View style={styles.row}>
           <IconButton testID="home-takes" icon="film-outline" label={t('home.takes')} onPress={once(() => router.push('/takes'), 'open_takes')} />
           <IconButton testID="home-settings" icon="settings-outline" label={t('home.settings')} onPress={once(() => router.push('/settings'), 'open_settings')} />
