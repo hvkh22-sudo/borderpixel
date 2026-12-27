@@ -9,7 +9,8 @@
 #   push   — the same, then write the page to App Store Connect. Needs bundle_id, app_name (exactly the
 #            text of store/metadata/en-US/name.txt) and the secrets listed in promptly-testflight.yml.
 # The repository and its logs are public: eas-cli output goes through redact.py.
-# Nothing here is committed back: store.config.json and the bundle id exist only inside the runner.
+# Nothing here is committed back: store.config.json exists only inside the runner. bundle_id must be the
+# app's own, the one in promptly/app.json; any other id stops the run.
 name: promptly-store-page
 
 on:

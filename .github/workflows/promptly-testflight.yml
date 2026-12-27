@@ -37,7 +37,7 @@ on:
         default: check
         options: [check, credentials, build, submit]
       bundle_id:
-        description: 'iOS bundle id, e.g. com.example.teleprompter (not needed for check)'
+        description: 'iOS bundle id: com.borderpixel.teleprompter (must be the one in app.json; not needed for check)'
         required: false
         type: string
       asc_app_id:

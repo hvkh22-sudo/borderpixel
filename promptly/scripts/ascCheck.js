@@ -3,10 +3,12 @@
  * never a value, an account name or an app name (the repository and its logs are public).
  *
  * Env: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8, APPLE_TEAM_ID, EXPO_TOKEN (presence only here),
- *      BUNDLE_ID (optional: is it registered with Apple yet?).
+ *      BUNDLE_ID (optional: is it registered with Apple yet? Any id but the app's own fails).
  * Usage: node scripts/ascCheck.js   (exit 1 when something is missing or refused)
  */
 const crypto = require('crypto');
+
+const { idProblem } = require('./buildEnv');
 
 const FORMATS = {
   EXPO_TOKEN: (v) => v.length >= 20,
@@ -73,6 +75,13 @@ async function main(env = process.env) {
     console.log(`${r.status === 'ok' ? 'PASS' : 'FAIL'} ${r.name}: ${r.status}`);
     if (r.status !== 'ok') failed = true;
   }
+  // A check that passes with a mistyped id would promise that the next build takes it. It does not.
+  const bundleId = (env.BUNDLE_ID ?? '').trim();
+  const wrongId = bundleId ? idProblem('bundle_id', bundleId, require('../app.json').expo.ios.bundleIdentifier) : null;
+  if (wrongId) {
+    console.log(`FAIL ${wrongId}`);
+    failed = true;
+  }
   const keyOk = ['ASC_KEY_ID', 'ASC_ISSUER_ID', 'ASC_KEY_P8'].every((n) => FORMATS[n]((env[n] ?? '').trim()));
   if (!keyOk) {
     console.log('--- App Store Connect API: not tried (key secrets missing or malformed)');
@@ -92,8 +101,7 @@ async function main(env = process.env) {
   const certs = await ascGet(token, '/v1/certificates?limit=1');
   console.log(`${certs.status === 200 ? 'PASS' : 'FAIL'} ${explainStatus('list certificates', certs.status)}`);
   if (certs.status !== 200) failed = true;
-  const bundleId = (env.BUNDLE_ID ?? '').trim();
-  if (bundleId) {
+  if (bundleId && !wrongId) {
     const ids = await ascGet(token, `/v1/bundleIds?filter[identifier]=${encodeURIComponent(bundleId)}&limit=1`);
     if (ids.status === 200) console.log(`INFO bundle id ${bundleId}: ${ids.count ? 'already registered' : 'not registered yet (EAS registers it)'}`);
     else console.log(`FAIL ${explainStatus('look up the bundle id', ids.status)}`);
@@ -101,7 +109,7 @@ async function main(env = process.env) {
   return failed ? 1 : 0;
 }
 
-module.exports = { checkSecrets, ascToken, explainStatus };
+module.exports = { checkSecrets, ascToken, explainStatus, main };
 
 if (require.main === module) {
   main().then(

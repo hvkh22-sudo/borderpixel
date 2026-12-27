@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const { checkSecrets, ascToken, explainStatus } = require('../ascCheck');
+const { checkSecrets, ascToken, explainStatus, main } = require('../ascCheck');
 
 const { privateKey, publicKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
 const p8 = privateKey.export({ type: 'pkcs8', format: 'pem' });
@@ -56,6 +56,21 @@ describe('ascCheck', () => {
     const ok = crypto.verify('sha256', Buffer.from(`${h}.${p}`), { key: publicKey, dsaEncoding: 'ieee-p1363' }, Buffer.from(s, 'base64url'));
     expect(ok).toBe(true);
     expect(Buffer.from(s, 'base64url')).toHaveLength(64);
+  });
+
+  // Without key secrets nothing is sent to Apple, so this runs offline.
+  it("fails a check whose bundle id is not the app's own, and says which one is", async () => {
+    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+    const own = require('../../app.json').expo.ios.bundleIdentifier;
+    const said = async (id) => {
+      log.mockClear();
+      await main({ BUNDLE_ID: id });
+      return log.mock.calls.map((c) => c[0]).filter((l) => l.includes('bundle_id'));
+    };
+    expect(await said(`${own}x`)).toEqual([`FAIL bundle_id is "${own}x", but app.json says "${own}". It can never change after the first upload.`]);
+    expect(await said(own)).toEqual([]);
+    expect(await said('')).toEqual([]);
+    log.mockRestore();
   });
 
   it('explains the statuses that decide the next step', () => {

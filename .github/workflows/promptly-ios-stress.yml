@@ -78,6 +78,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           IN_RUN: ${{ inputs.run_id }}
+          PICK_AFTER_RUN: '52144437606'  # builds up to this run have another app id (see promptly-ci.yml)
         run: |
           RUN="$IN_RUN"
           if [ -n "$RUN" ] && ! [[ "$RUN" =~ ^[0-9]+$ ]]; then echo "::error::run_id must be a number"; exit 1; fi

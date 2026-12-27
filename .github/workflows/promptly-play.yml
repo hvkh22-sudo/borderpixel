@@ -5,7 +5,8 @@
 #   GOOGLE_SERVICE_ACCOUNT_JSON   — only for upload: the JSON key of a Google Cloud service account
 #                                   invited in Play Console (Users and permissions) with release rights
 #   RC_ANDROID_KEY                — RevenueCat public SDK key (goog_...); submit needs it unless allow_no_purchases
-# The package name is an input (chosen once by the founder; it can never change for a Play app).
+# The package name is an input that must be the app's own, the one in promptly/app.json (it can never
+# change for a Play app); any other package stops the run.
 # Signing: EAS creates and keeps the upload keystore on the first build (no interactive step needed).
 # FIRST RELEASE: Google accepts the very first upload of a new app only through Play Console, so run
 # the first time with submit off, download the .aab from the EAS build page, and upload it in
@@ -30,7 +31,7 @@ on:
   workflow_dispatch:
     inputs:
       package:
-        description: 'Android package, e.g. com.example.teleprompter'
+        description: 'Android package: com.borderpixel.teleprompter (must be the one in app.json)'
         required: true
         type: string
       submit:
