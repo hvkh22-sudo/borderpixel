@@ -9,7 +9,7 @@
 # The flow clears app data so onboarding shows again, and checks Hebrew text is on screen.
 # Run on its own (excluded from a full run by the "hebrew" tag):
 #   maestro test .maestro/07-hebrew-rtl.yaml
-appId: app.promptly.placeholder
+appId: com.borderpixel.teleprompter
 tags:
   - hebrew
 ---

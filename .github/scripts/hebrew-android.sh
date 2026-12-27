@@ -19,7 +19,7 @@ set_locale he-IL
 echo "system locale: $(adb shell getprop persist.sys.locale)"
 # The first launch after the zygote restart can be slow enough to miss launch.yaml's assert, leaving the
 # launcher on screen: warm the app up once, and give the flow one retry.
-adb shell monkey -p app.promptly.placeholder -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 ; sleep 15
+adb shell monkey -p com.borderpixel.teleprompter -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 ; sleep 15
 mkdir -p e2e/he
 if maestro test .maestro/07-hebrew-rtl.yaml --test-output-dir e2e/out-he; then H07=0
 else
@@ -48,7 +48,7 @@ for f in 01-first-run 06-paywall 10-ai-hidden 15-settings-persist; do
     # capture's app-start, JS and ANR lines from around the failure (android-e2e.sh writes e2e/logcat.txt).
     sh ../.github/scripts/print-e2e-diagnostics.sh e2e/out-he-core
     echo "--- logcat around the failure (app start, JS, ANR; last 80 matching lines of e2e/logcat.txt)"
-    grep -E "ActivityTaskManager: (START|Displayed)|ActivityManager: (Start proc|Killing|Process)|ANR in|ReactNativeJS|AndroidRuntime|SplashScreen|${APP:-app.promptly.placeholder}" e2e/logcat.txt 2>/dev/null | tail -n 80 || true
+    grep -E "ActivityTaskManager: (START|Displayed)|ActivityManager: (Start proc|Killing|Process)|ANR in|ReactNativeJS|AndroidRuntime|SplashScreen|${APP:-com.borderpixel.teleprompter}" e2e/logcat.txt 2>/dev/null | tail -n 80 || true
   fi
   [ "$KIND" = gating ] && gate "hebrew-$f" "$RC"
 done

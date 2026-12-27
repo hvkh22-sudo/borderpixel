@@ -1,7 +1,7 @@
 # Scripts: create by typing, rename via the title, search, folder create + move,
 # delete + undo, then clean up (script and folder removed).
 # English UI only (the confirm button of the folder-delete alert is matched by text).
-appId: app.promptly.placeholder
+appId: com.borderpixel.teleprompter
 tags:
   - core
 ---

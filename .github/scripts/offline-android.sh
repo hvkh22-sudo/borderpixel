@@ -7,7 +7,7 @@
 # the script is interrupted.
 # Run from promptly/ on a booted emulator with the app installed. Flow 01 clears the app's data, so
 # run it after anything that needs data made earlier. Called by promptly-upgrade.yml today.
-APP=app.promptly.placeholder
+APP=com.borderpixel.teleprompter
 OUT=e2e/offline
 mkdir -p "$OUT"
 

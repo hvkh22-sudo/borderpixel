@@ -3,7 +3,7 @@
 # Env SHOT (required) prefixes the screenshot names, e.g. SHOT=dark.
 # CLEARS APP DATA. Run on its own (excluded from a full run by the "tour" tag):
 #   maestro test -e SHOT=dark .maestro/08-tour.yaml
-appId: app.promptly.placeholder
+appId: com.borderpixel.teleprompter
 tags:
   - tour
 ---

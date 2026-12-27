@@ -1,6 +1,6 @@
 # Settings: speech languages are listed by name (not codes); Delete all my data returns to Home.
 # Runs on a fresh install, so the deletion removes only the sample data this flow created.
-appId: app.promptly.placeholder
+appId: com.borderpixel.teleprompter
 tags:
   - core
 ---

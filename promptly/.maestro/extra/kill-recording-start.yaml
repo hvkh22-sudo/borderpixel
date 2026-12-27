@@ -3,7 +3,7 @@
 # pressure) and kill-recording-after.yaml relaunches it. Steps copied from shared/record-timed-take.yaml
 # up to the recording timer (that helper also stops the take, which must not happen here).
 # Camera flow (the emulator's virtual camera). Gating since N1 (2026-12-18). Android emulator only.
-appId: app.promptly.placeholder
+appId: com.borderpixel.teleprompter
 ---
 - runFlow:
     file: ../shared/launch.yaml

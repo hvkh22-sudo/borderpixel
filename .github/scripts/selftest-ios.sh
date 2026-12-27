@@ -28,7 +28,7 @@ mkdir -p e2e-ios/selftest
 # Nothing left from an earlier local run may pass a gate below.
 rm -f e2e-ios/selftest/report.txt e2e-ios/selftest/host-check.txt e2e-ios/selftest/host-check-not-run
 [ -f screenshots/16-selftest.png ] && cp screenshots/16-selftest.png e2e-ios/selftest/screenshot-16-selftest.png
-C=$(xcrun simctl get_app_container "$UDID" app.promptly.placeholder data 2>/dev/null)
+C=$(xcrun simctl get_app_container "$UDID" com.borderpixel.teleprompter data 2>/dev/null)
 D="$C/Library/Caches/selftest"
 echo "--- app report ($D/report.txt)"
 cat "$D/report.txt" 2>/dev/null || echo "(no report file)"

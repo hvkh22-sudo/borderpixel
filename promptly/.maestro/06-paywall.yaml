@@ -3,7 +3,7 @@
 # Selects only by testID, so it also runs in Hebrew (hebrew-android.sh, ios-e2e.sh).
 # Tapping Terms / Privacy (leaves the app) is in 06-paywall-links.yaml; the offline state is checked
 # by .github/scripts/offline-android.sh with offline/paywall-offline.yaml.
-appId: app.promptly.placeholder
+appId: com.borderpixel.teleprompter
 # he-core: ios-e2e.sh runs the four Hebrew core flows (01, 06, 10, 15) in one Maestro run and
 # gates each from its JUnit report (junit-gate.py reads this tag to know which flows to expect).
 tags:

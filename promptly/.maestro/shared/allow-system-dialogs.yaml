@@ -1,7 +1,7 @@
 # Accept OS permission dialogs if any appear (camera, microphone, speech, Photos).
 # launchApp already grants permissions, so normally nothing shows and every step is skipped.
 # Run it twice in a row to cover camera + microphone prompts.
-appId: app.promptly.placeholder
+appId: com.borderpixel.teleprompter
 ---
 # Android 11+ permission controller buttons.
 - runFlow:

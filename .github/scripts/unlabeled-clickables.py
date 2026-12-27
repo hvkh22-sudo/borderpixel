@@ -28,7 +28,7 @@ exits 0 (also on unreadable input, which it reports as a warning). It never chan
 
 Usage: unlabeled-clickables.py [--app-package PKG] [--ios] SCREEN=FILE [SCREEN=FILE ...]
   SCREEN names the screen in the output; FILE holds the `maestro hierarchy` JSON for it.
-  --app-package (default app.promptly.placeholder): resource-ids `PKG:id/...` count as the app's own.
+  --app-package (default com.borderpixel.teleprompter): resource-ids `PKG:id/...` count as the app's own.
   --ios: the iOS candidate rule above (default: Android, the `clickable` flag).
 Run on Android CI by .github/scripts/a11y-hierarchy-android.sh and on the iOS Simulator by
 .github/scripts/a11y-hierarchy-ios.sh (promptly-ios-stress); tested by
@@ -138,7 +138,7 @@ def describe(node):
 
 def main(argv):
     args = argv[1:]
-    app_package = "app.promptly.placeholder"
+    app_package = "com.borderpixel.teleprompter"
     ios = False
     while args and args[0] in ("--app-package", "--ios"):
         if args[0] == "--ios":

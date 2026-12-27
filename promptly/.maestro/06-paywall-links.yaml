@@ -14,7 +14,7 @@
 # the other waits keep their limits and ios-e2e.sh keeps the warm-up. Those two waits stayed under
 # half of 35 s in 6 ios-e2e runs in a row, so the --non-gating exemption was dropped on 2026-12-20.
 # Drop the tag (and fold it into 06) only after it has passed there.
-appId: app.promptly.placeholder
+appId: com.borderpixel.teleprompter
 tags:
   - new
 ---

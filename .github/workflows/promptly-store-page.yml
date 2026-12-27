@@ -172,13 +172,9 @@ jobs:
         run: node scripts/ascCheck.js
 
       # eas-cli reads the app config, which needs the app's packages, and finds the app at Apple by bundle id.
-      - name: Install the app's packages and apply the bundle id
+      - name: Install the app's packages
         if: steps.req.outputs.action == 'push'
-        env:
-          BUNDLE_ID: ${{ steps.req.outputs.bundle }}
-        run: |
-          npm ci --no-audit --no-fund
-          node scripts/testflightConfig.js "$BUNDLE_ID" > /dev/null
+        run: npm ci --no-audit --no-fund
 
       - name: Write the App Store Connect key to a temp file
         if: steps.req.outputs.action == 'push'

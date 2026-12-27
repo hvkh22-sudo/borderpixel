@@ -14,7 +14,7 @@ const GATE = path.join(REPO, '.github', 'scripts', 'junit-gate.py');
 const read = (rel) => fs.readFileSync(path.join(REPO, rel), 'utf8');
 const code = (text) => text.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
 
-const flow = (tags) => `appId: app.promptly.placeholder\n${tags.length ? `tags:\n${tags.map((t) => `  - ${t}`).join('\n')}\n` : ''}---\n- launchApp\n`;
+const flow = (tags) => `appId: com.borderpixel.teleprompter\n${tags.length ? `tags:\n${tags.map((t) => `  - ${t}`).join('\n')}\n` : ''}---\n- launchApp\n`;
 const junit = (cases) =>
   `<?xml version="1.0"?>\n<testsuites><testsuite name="t">${cases
     .map(([name, result, status]) => `<testcase name="${name}"${status ? ` status="${status}"` : ''}>${result === 'FAIL' ? '<failure message="Element not found"/>' : result === 'ERROR' ? '<error message="crash"/>' : result === 'SKIP' ? '<skipped/>' : ''}</testcase>`)
@@ -33,7 +33,7 @@ function workspace() {
   fs.writeFileSync(path.join(flows, '20-ipad.yaml'), flow(['new'])); // outside the workspace globs
   fs.writeFileSync(path.join(flows, '08-he-new.yaml'), flow(['new', 'hebrew'])); // config excludes hebrew: never runs
   // `tags:` after the header is a step list, not the flow's tags.
-  fs.writeFileSync(path.join(flows, '09-body-tags.yaml'), 'appId: app.promptly.placeholder\n---\n- launchApp\ntags:\n  - new\n');
+  fs.writeFileSync(path.join(flows, '09-body-tags.yaml'), 'appId: com.borderpixel.teleprompter\n---\n- launchApp\ntags:\n  - new\n');
   fs.mkdirSync(path.join(flows, 'shared'));
   fs.writeFileSync(path.join(flows, 'shared', 'launch.yaml'), flow(['new']));
   return { dir, flows };
@@ -129,7 +129,7 @@ describe('junit-gate.py', () => {
 describe('junit-gate.py reads tags the way Maestro does (quoted, commented, any indentation)', () => {
   // Maestro's `--include-tags new` runs these flows, so the gate must expect them: before, only an exact
   // `  - new` line counted and a failure of such a flow was ignored.
-  const header = (tagLines) => `appId: app.promptly.placeholder\ntags:\n${tagLines.join('\n')}\n---\n- launchApp\n`;
+  const header = (tagLines) => `appId: com.borderpixel.teleprompter\ntags:\n${tagLines.join('\n')}\n---\n- launchApp\n`;
   function tolerantWorkspace() {
     const ws = workspace();
     fs.writeFileSync(path.join(ws.flows, '15-commented-tag.yaml'), header(['  - new  # promoted 2026-12-20']));

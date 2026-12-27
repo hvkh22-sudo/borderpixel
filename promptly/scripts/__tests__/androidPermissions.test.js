@@ -12,7 +12,7 @@ const { AD_ID, manifestPackage, usesPermissions, expectedPermissions, permission
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const appJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'app.json'), 'utf8'));
-const PKG = 'app.promptly.placeholder';
+const PKG = 'com.borderpixel.teleprompter';
 
 const manifest = (extra = '') => `<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"

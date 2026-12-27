@@ -68,4 +68,12 @@ function purchasesGate(name, env) {
   return { level: 'warning', message: `The repository secret ${secret} is empty: ${effect}.` };
 }
 
-module.exports = { applyPublicEnv, purchasesGate, PUBLIC_VARS };
+/**
+ * What is wrong with the app id of a release request, or null. It must be the app's own (app.json), letter for
+ * letter: a store never lets an app change it after the first upload, so a typo has to stop before one.
+ */
+function idProblem(field, given, own) {
+  return given === own ? null : `${field} is "${given ?? ''}", but app.json says "${own}". It can never change after the first upload.`;
+}
+
+module.exports = { applyPublicEnv, purchasesGate, idProblem, PUBLIC_VARS };

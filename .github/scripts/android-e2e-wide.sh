@@ -18,7 +18,7 @@
 # No `set -e`: every check and diagnostic runs whatever failed before it.
 
 VARIANT=${1:?usage: android-e2e-wide.sh api35|tablet}
-APP=app.promptly.placeholder
+APP=com.borderpixel.teleprompter
 OUT=e2e-wide/$VARIANT
 RESULTS=$OUT/results.txt
 mkdir -p "$OUT/shots"

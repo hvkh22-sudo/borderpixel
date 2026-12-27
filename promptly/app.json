@@ -9,7 +9,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "app.promptly.placeholder",
+      "bundleIdentifier": "com.borderpixel.teleprompter",
       "infoPlist": {
         "NSCameraUsageDescription": "Promptly uses the camera to record your videos. Recordings are stored on your phone.",
         "NSMicrophoneUsageDescription": "Promptly records your voice with your video and can follow your speech to scroll the script.",
@@ -87,7 +87,7 @@
       }
     },
     "android": {
-      "package": "app.promptly.placeholder",
+      "package": "com.borderpixel.teleprompter",
       "adaptiveIcon": {
         "backgroundColor": "#6D5EF5",
         "foregroundImage": "./assets/android-icon-foreground.png",

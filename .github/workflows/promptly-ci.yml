@@ -379,6 +379,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PICK_BEFORE_RUN: ${{ github.run_id }}
+          # The app got its permanent id on 2026-12-27. To Android, every build up to this run is another
+          # app, so there is nothing to upgrade from. Do not move this for a later id change: that change
+          # must fail here, because it would cut every user off from their recordings and from updates.
+          PICK_AFTER_RUN: '52144437606'
         run: |
           OLD=$(sh .github/scripts/pick-artifact-run.sh promptly-android-test-apk "$GITHUB_SHA")
           if [ -z "$OLD" ]; then
@@ -429,7 +433,7 @@ jobs:
           script: |
             mkdir -p e2e/upgrade e2e/offline
             sh ../.github/scripts/upgrade-android.sh ; echo $? > e2e/upgrade/exit-code
-            NEW_APK=$(find ../apk-new -maxdepth 1 -name '*.apk' | head -n 1) ; adb install -r "$NEW_APK" >/dev/null 2>&1 || { echo "offline pass: clean install of the newer APK (the upgrade step left it off)"; adb uninstall app.promptly.placeholder >/dev/null 2>&1; adb install "$NEW_APK"; } || echo "offline pass: the newer APK did not install"
+            NEW_APK=$(find ../apk-new -maxdepth 1 -name '*.apk' | head -n 1) ; adb install -r "$NEW_APK" >/dev/null 2>&1 || { echo "offline pass: clean install of the newer APK (the upgrade step left it off)"; adb uninstall com.borderpixel.teleprompter >/dev/null 2>&1; adb install "$NEW_APK"; } || echo "offline pass: the newer APK did not install"
             sh ../.github/scripts/offline-android.sh
             sh ../.github/scripts/print-failure-shots.sh e2e/offline
       # The gate: fails unless the upgrade path printed PASS (a missing result fails too).

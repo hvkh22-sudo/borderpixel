@@ -7,7 +7,7 @@
 # row: the Library, searched for that title, must list no script.
 # NEW: gating in the `--include-tags new` step of android-e2e.sh (gate new-flows, since 2026-12-15) and
 # ios-e2e.sh (since 2026-12-16); to make it a core flow, drop `new` and list it in config.yaml's flowsOrder.
-appId: app.promptly.placeholder
+appId: com.borderpixel.teleprompter
 tags:
   - new
 ---

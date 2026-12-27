@@ -9,7 +9,7 @@
 # the link is requested once more (late alerts, see the comment in the loop).
 # Android shows no such dialog for our scheme: its steps are the previous ones, unchanged (flow 14
 # gates on Android).
-appId: app.promptly.placeholder
+appId: com.borderpixel.teleprompter
 ---
 - evalScript: ${output.linkAlertSeen = false}
 - evalScript: ${output.linkRerequests = 0}

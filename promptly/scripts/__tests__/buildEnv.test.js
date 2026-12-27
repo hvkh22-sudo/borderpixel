@@ -4,6 +4,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const { applyPublicEnv, purchasesGate } = require('../buildEnv');
 
+const { expo: app } = require('../../app.json');
 const eas = { build: { testflight: { env: { EXPO_PUBLIC_FLAG_BURN_IN: 'on' } }, play: {} } };
 
 describe('public build values from CI secrets', () => {
@@ -84,19 +85,25 @@ describe('a store upload without a purchases key', () => {
 
   // The two config scripts as CI runs them, on a copy so the repository files are never touched.
   describe.each([
-    ['testflightConfig.js', 'com.example.app', 'RC_IOS_KEY', 'appl_AbCdEf123456'],
-    ['playConfig.js', 'com.example.app', 'RC_ANDROID_KEY', 'goog_AbCdEf123456'],
+    ['testflightConfig.js', app.ios.bundleIdentifier, 'RC_IOS_KEY', 'appl_AbCdEf123456'],
+    ['playConfig.js', app.android.package, 'RC_ANDROID_KEY', 'goog_AbCdEf123456'],
   ])('%s', (script, id, secret, key) => {
-    const run = (env) => {
+    const run = (env, asked = id) => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'store-config-'));
       fs.mkdirSync(path.join(dir, 'scripts'));
       for (const f of [script, 'buildEnv.js']) fs.copyFileSync(path.join(__dirname, '..', f), path.join(dir, 'scripts', f));
       for (const f of ['app.json', 'eas.json']) fs.copyFileSync(path.join(__dirname, '../..', f), path.join(dir, f));
-      const r = spawnSync(process.execPath, [path.join(dir, 'scripts', script), id], { env: { PATH: process.env.PATH, ...env }, encoding: 'utf8' });
-      const app = fs.readFileSync(path.join(dir, 'app.json'), 'utf8');
+      const r = spawnSync(process.execPath, [path.join(dir, 'scripts', script), asked], { env: { PATH: process.env.PATH, ...env }, encoding: 'utf8' });
       fs.rmSync(dir, { recursive: true, force: true });
-      return { code: r.status, out: r.stdout + r.stderr, patched: app.includes(`"${id}"`) };
+      // The id is the last line, printed once eas.json is written.
+      return { code: r.status, out: r.stdout + r.stderr, patched: r.stdout.trim().endsWith(`: ${id}`) };
     };
+
+    it.each(['com.example.app', '', `${id}s`, id.toUpperCase()])('refuses the id "%s": only the app\'s own may reach a store', (asked) => {
+      const r = run({ ACTION: 'submit', [`EXPO_PUBLIC_${secret}`]: key }, asked);
+      expect(r.code).toBe(1);
+      expect(r.out).toBe(`::error::${script === 'playConfig.js' ? 'package' : 'bundle_id'} is "${asked}", but app.json says "${id}". It can never change after the first upload.\n`);
+    });
 
     it('fails an upload before anything is patched', () => {
       const r = run({ ACTION: 'submit' });

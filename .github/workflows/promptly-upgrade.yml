@@ -39,6 +39,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           IN_NEW: ${{ inputs.new_run_id }}
           IN_OLD: ${{ inputs.old_run_id }}
+          PICK_AFTER_RUN: '52144437606'  # builds up to this run have another app id (see promptly-ci.yml)
         run: |
           for r in "$IN_NEW" "$IN_OLD"; do
             if [ -n "$r" ] && ! [[ "$r" =~ ^[0-9]+$ ]]; then echo "::error::run ids must be numbers"; exit 1; fi
@@ -93,7 +94,7 @@ jobs:
           script: |
             mkdir -p e2e/upgrade e2e/offline
             sh ../.github/scripts/upgrade-android.sh ; echo $? > e2e/upgrade/exit-code
-            NEW_APK=$(find ../apk-new -maxdepth 1 -name '*.apk' | head -n 1) ; adb install -r "$NEW_APK" >/dev/null 2>&1 || { echo "offline pass: clean install of the newer APK (the upgrade step left it off)"; adb uninstall app.promptly.placeholder >/dev/null 2>&1; adb install "$NEW_APK"; } || echo "offline pass: the newer APK did not install"
+            NEW_APK=$(find ../apk-new -maxdepth 1 -name '*.apk' | head -n 1) ; adb install -r "$NEW_APK" >/dev/null 2>&1 || { echo "offline pass: clean install of the newer APK (the upgrade step left it off)"; adb uninstall com.borderpixel.teleprompter >/dev/null 2>&1; adb install "$NEW_APK"; } || echo "offline pass: the newer APK did not install"
             sh ../.github/scripts/offline-android.sh
             sh ../.github/scripts/print-failure-shots.sh e2e/offline
       - name: Report (non-gating)

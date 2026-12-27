@@ -3,7 +3,7 @@
 # TITLE and BODY are the sample script shown in the shots (scripts/store-screenshots/manifest-simulator.json).
 # CLEARS APP DATA. Run on its own (excluded from full runs by the "store" tag), e.g.
 #   maestro test -e LANG_TAG=en -e TITLE="..." -e BODY="..." .maestro/11-store.yaml
-appId: app.promptly.placeholder
+appId: com.borderpixel.teleprompter
 tags:
   - store
 ---

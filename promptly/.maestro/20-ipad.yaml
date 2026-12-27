@@ -9,7 +9,7 @@
 # out if that ever changes. CI runs it on an iPad Simulator in both orientations from
 # .github/scripts/ios-e2e.sh, gating as `ipad-flow20` since 2026-12-15 (B49; see that script):
 #   maestro test -e ORIENT=LANDSCAPE_LEFT -e SHOT=ipad-landscape .maestro/20-ipad.yaml
-appId: app.promptly.placeholder
+appId: com.borderpixel.teleprompter
 tags:
   - ipad
 ---

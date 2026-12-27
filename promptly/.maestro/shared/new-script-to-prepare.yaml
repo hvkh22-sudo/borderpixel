@@ -1,6 +1,6 @@
 # From Home: create a blank script, type a short text, open the recording setup.
 # Ends on the Prepare (setup) screen.
-appId: app.promptly.placeholder
+appId: com.borderpixel.teleprompter
 ---
 - runFlow: open-create.yaml
 - tapOn:

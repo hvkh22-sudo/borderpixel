@@ -2,7 +2,7 @@
 # android-e2e-extra.sh pushes the fixtures from .maestro/fixtures/ to /sdcard/Download first.
 # System UI is matched by its English text and content description ("Show roots" is the menu button),
 # which is allowed for OS screens (see .maestro/README.md). Android emulator only.
-appId: app.promptly.placeholder
+appId: com.borderpixel.teleprompter
 ---
 - extendedWaitUntil:
     visible:

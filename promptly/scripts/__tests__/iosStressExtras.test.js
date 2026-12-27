@@ -63,7 +63,7 @@ case "$*" in
 t = time.time() + int(sys.argv[1]) / 1000
 print(datetime.datetime.fromtimestamp(t).strftime("%Y-%m-%d %H:%M:%S.%f")[:-3] + " I  Promptly[42:1] [com.facebook.react.log:javascript] [startup] first-render")' "$d" >> "$FAKE_LOG"
     fi
-    echo "app.promptly.placeholder: 4242"
+    echo "com.borderpixel.teleprompter: 4242"
     exit "\${FAKE_LAUNCH_RC:-0}" ;;
   *) exit 0 ;;
 esac

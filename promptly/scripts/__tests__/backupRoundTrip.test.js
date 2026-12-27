@@ -2,7 +2,7 @@
  * B53: the backup round-trip step in android-e2e-extra.sh.
  *
  * On run 49360909000 (job 151928162322) the step printed
- *   Package app.promptly.placeholder with result: Backup is not allowed
+ *   Package com.borderpixel.teleprompter with result: Backup is not allowed
  *   Package @pm@ with result: Success
  * and still went on to the restore check, because a bare `grep -i success` matched the @pm@ line.
  * The app was not allowed because the step force-stopped it first: Android skips packages in the
@@ -33,7 +33,7 @@ function successCheck(block) {
 
 const NOT_ALLOWED = [
   'Running incremental backup for 1 requested packages.',
-  'Package app.promptly.placeholder with result: Backup is not allowed',
+  'Package com.borderpixel.teleprompter with result: Backup is not allowed',
   'Package @pm@ with result: Success',
   'Backup finished with result: Success',
   'Success',
@@ -41,7 +41,7 @@ const NOT_ALLOWED = [
 
 const BACKED_UP = [
   'Running incremental backup for 1 requested packages.',
-  'Package app.promptly.placeholder with result: Success',
+  'Package com.borderpixel.teleprompter with result: Success',
   'Package @pm@ with result: Success',
   'Backup finished with result: Success',
 ].join('\n');
@@ -65,7 +65,7 @@ describe('B53 backup round-trip step', () => {
       fs.writeFileSync(path.join(dir, 'b53', 'backupnow.txt'), output);
       try {
         execFileSync('sh', ['-c', `${grep[0]} >/dev/null`], {
-          env: { ...process.env, OUT: dir, APP: 'app.promptly.placeholder' },
+          env: { ...process.env, OUT: dir, APP: 'com.borderpixel.teleprompter' },
         });
         return true;
       } catch {

@@ -1,5 +1,5 @@
 # If the onboarding screen is showing, finish it. Ends on Home, with Home's data loaded.
-appId: app.promptly.placeholder
+appId: com.borderpixel.teleprompter
 ---
 - runFlow:
     when:

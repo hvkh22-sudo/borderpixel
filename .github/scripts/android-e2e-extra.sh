@@ -46,7 +46,7 @@
 # runs first, because it restarts adbd.
 # No `set -e`: every check and diagnostic runs whatever failed before it.
 
-APP=app.promptly.placeholder
+APP=com.borderpixel.teleprompter
 DATA=/data/data/$APP
 OUT=e2e-extra
 RESULTS=$OUT/results.txt

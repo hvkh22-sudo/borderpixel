@@ -1,7 +1,7 @@
 # B53 (2 of 2): after `pm clear` and `bmgr restore` (android-e2e-extra.sh). The script created in
 # backup-before.yaml must be back with its text, and onboarding must not come back (settings restored).
 # Gating since N1 (2026-12-18), android-e2e-extra.sh. Android emulator only.
-appId: app.promptly.placeholder
+appId: com.borderpixel.teleprompter
 ---
 - runFlow: ../shared/launch.yaml
 - takeScreenshot: screenshots/extra-b53-2-after-restore-launch

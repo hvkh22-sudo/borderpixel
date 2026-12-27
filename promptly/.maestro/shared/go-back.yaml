@@ -1,6 +1,6 @@
 # Navigate back one screen on either platform.
 # Android: system back. iOS has no back key: tap the header back button, else edge-swipe.
-appId: app.promptly.placeholder
+appId: com.borderpixel.teleprompter
 ---
 - runFlow:
     when:

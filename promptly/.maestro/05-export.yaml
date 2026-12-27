@@ -5,7 +5,7 @@
 # Camera-tagged: on Android it runs in the camera group (.github/scripts/android-e2e.sh), gating since
 # 2026-12-15 (gate camera-05-export, one retry like flows 03/04/18) after every Android run since its B47
 # steps were added passed it first try; not on iOS (no camera in the simulator).
-appId: app.promptly.placeholder
+appId: com.borderpixel.teleprompter
 tags:
   - core
   - camera

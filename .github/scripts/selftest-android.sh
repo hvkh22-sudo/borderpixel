@@ -14,7 +14,7 @@ echo "self-test flow exit: $FLOW"
 mkdir -p e2e/selftest
 [ -f screenshots/16-selftest.png ] && cp screenshots/16-selftest.png e2e/selftest/screenshot-16-selftest.png
 adb root >/dev/null 2>&1 ; sleep 3 ; adb wait-for-device
-D=/data/data/app.promptly.placeholder/cache/selftest
+D=/data/data/com.borderpixel.teleprompter/cache/selftest
 echo "--- app report ($D/report.txt)"
 adb shell cat "$D/report.txt" 2>/dev/null | tr -d '\r' > e2e/selftest/report.txt
 if grep -q '^media self-test' e2e/selftest/report.txt; then cat e2e/selftest/report.txt; else echo "(no report file)"; fi

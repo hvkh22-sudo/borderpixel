@@ -2,7 +2,7 @@
 # Starts from a clean install and creates one script the same way flow 02 does. Lives outside the
 # top-level flows, so `maestro test .maestro/` never picks it up. NEW, NON-GATING.
 # Uses only testIDs that older builds already had (same steps as 02's create section).
-appId: app.promptly.placeholder
+appId: com.borderpixel.teleprompter
 ---
 - runFlow:
     file: ../shared/launch.yaml

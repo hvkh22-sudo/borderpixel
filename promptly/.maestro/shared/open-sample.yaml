@@ -1,7 +1,7 @@
 # Home → "Try a sample script" → Setup screen.
 # The first-take checklist appears after start-up and can shift the button while it is being
 # tapped (seen on the iOS Simulator), so tap again if Setup did not open.
-appId: app.promptly.placeholder
+appId: com.borderpixel.teleprompter
 ---
 # At large text sizes the button sits below the first-run card, so scroll to it.
 - extendedWaitUntil:

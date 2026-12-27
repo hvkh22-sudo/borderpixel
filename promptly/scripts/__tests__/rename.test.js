@@ -2,6 +2,8 @@ const fs = require('fs');
 const path = require('path');
 const { replaceName, replaceIds, updateAppJson, parseArgs, xcodeName, replaceXcodeName, replaceFilePrefix, targets, plan } = require('../rename');
 
+const ID = require('../../app.json').expo.ios.bundleIdentifier;
+
 describe('rename', () => {
   it('replaces the visible name as a whole word only', () => {
     expect(replaceName('Promptly Pro unlocks more', 'ReadyTake')).toBe('ReadyTake Pro unlocks more');
@@ -11,7 +13,7 @@ describe('rename', () => {
   });
 
   it('replaces the app id and the deep-link scheme', () => {
-    const yaml = 'appId: app.promptly.placeholder\n- openLink: promptly://export/x\n# promptly-media stays';
+    const yaml = `appId: ${ID}\n- openLink: promptly://export/x\n# promptly-media stays`;
     expect(replaceIds(yaml, 'readytake', 'com.example.readytake')).toBe(
       'appId: com.example.readytake\n- openLink: readytake://export/x\n# promptly-media stays',
     );
@@ -22,14 +24,15 @@ describe('rename', () => {
   // The slug names the EAS project, which holds the build numbers: a new slug would start again at build 1,
   // and App Store Connect refuses a build number it already has for the version.
   it('sets name, scheme and both store ids in app.json, and leaves the slug and the rest', () => {
-    const app = { expo: { name: 'Promptly', slug: 'promptly', scheme: 'promptly', ios: { bundleIdentifier: 'app.promptly.placeholder', supportsTablet: true }, android: { package: 'app.promptly.placeholder', versionCode: 3 } } };
+    const app = { expo: { name: 'Promptly', slug: 'promptly', scheme: 'promptly', ios: { bundleIdentifier: ID, supportsTablet: true }, android: { package: ID, versionCode: 3 } } };
     const out = updateAppJson(app, { name: 'ReadyTake', scheme: 'readytake', id: 'com.example.readytake' });
     expect(out.expo).toEqual({ name: 'ReadyTake', slug: 'promptly', scheme: 'readytake', ios: { bundleIdentifier: 'com.example.readytake', supportsTablet: true }, android: { package: 'com.example.readytake', versionCode: 3 } });
     expect(app.expo.name).toBe('Promptly');
   });
 
-  it('refuses bad or missing arguments and defaults to a dry run', () => {
-    expect(parseArgs(['--name', 'ReadyTake', '--scheme', 'readytake', '--id', 'com.example.readytake'])).toEqual({ write: false, name: 'ReadyTake', scheme: 'readytake', id: 'com.example.readytake' });
+  it('refuses bad or missing arguments, and defaults to a dry run that keeps the store id', () => {
+    expect(parseArgs(['--name', 'ReadyTake', '--scheme', 'readytake'])).toEqual({ write: false, name: 'ReadyTake', scheme: 'readytake', id: ID });
+    expect(parseArgs(['--name', 'ReadyTake', '--scheme', 'readytake', '--id', 'com.example.readytake']).id).toBe('com.example.readytake');
     expect(() => parseArgs(['--name', 'Promptly', '--scheme', 'x1', '--id', 'com.a.b'])).toThrow('--name');
     expect(() => parseArgs(['--name', 'A', '--scheme', 'Bad', '--id', 'com.a.b'])).toThrow('--scheme');
     expect(() => parseArgs(['--name', 'A', '--scheme', 'abc', '--id', 'app.promptly.placeholder'])).toThrow('--id');
@@ -73,8 +76,8 @@ describe('rename', () => {
     const root = path.resolve(__dirname, '../..');
     const { nameFiles, ciFiles } = targets();
     const covered = [...nameFiles, ...ciFiles, path.join(root, 'app.json')];
-    const left = covered.filter((f) => /Promptly(?![A-Za-z])|app\.promptly\.placeholder|promptly-scripts-/.test(changes.get(f) ?? fs.readFileSync(f, 'utf8')));
-    expect(left).toEqual([]);
+    const after = (f) => changes.get(f) ?? fs.readFileSync(f, 'utf8');
+    expect(covered.filter((f) => /Promptly(?![A-Za-z])|promptly-scripts-/.test(after(f)) || after(f).includes(ID))).toEqual([]);
     for (const rel of ['src/localization/he.ts', 'src/storage/backup.ts', 'src/services/diagnostics.ts', '../.github/workflows/promptly-ci.yml', 'server/wrangler.toml']) {
       expect(covered).toContain(path.join(root, rel));
     }

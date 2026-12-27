@@ -18,7 +18,7 @@
 # android-e2e-extra.sh reads the names, probes the saved file for an audio stream (ffprobe) and prints
 # the result line "VF-E2E Voice Follow take". Report only (not a gate). Android emulator only.
 # No claim about recognition quality.
-appId: app.promptly.placeholder
+appId: com.borderpixel.teleprompter
 ---
 - runFlow:
     file: ../shared/launch.yaml

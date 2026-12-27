@@ -171,7 +171,7 @@ jobs:
       - if: steps.req.outputs.action != 'check'
         run: npm ci --no-audit --no-fund
 
-      - name: Apply the bundle id (and App Store Connect app id)
+      - name: Apply the App Store Connect app id, after checking the bundle id
         if: steps.req.outputs.action != 'check'
         env:
           BUNDLE_ID: ${{ steps.req.outputs.bundle }}

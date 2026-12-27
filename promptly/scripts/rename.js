@@ -2,15 +2,18 @@
  * One-command rename for when the founder picks the final name (docs/launch/rename-checklist.md).
  * Dry run by default: prints what would change, file by file. `--write` applies it.
  *
- *   node scripts/rename.js --name "ReadyTake" --scheme readytake --id com.example.readytake [--write]
+ *   node scripts/rename.js --name "ReadyTake" --scheme readytake [--write]
+ *
+ * The store id is permanent and stays (DECISIONS.md D13). Only if a store refuses it before the first upload:
+ * --id com.example.readytake.
  *
  * Changes:
  *   - the visible name "Promptly" (whole word only: PromptlyMedia, promptly-media stay) in src/,
  *     app.json (iOS permission texts), locales, the store texts, the site pages, the image scripts
  *     and the E2E flows;
- *   - app.json: name, scheme, iOS bundle id and Android package;
- *   - CI, E2E and server/wrangler.toml: the app id and promptly:// links, and the Xcode project name
- *     (workspace, scheme, .app, process name) as Expo prebuild derives it from the name;
+ *   - app.json: name and scheme;
+ *   - CI and E2E: promptly:// links, and the Xcode project name (workspace, scheme, .app, process name)
+ *     as Expo prebuild derives it from the name;
  *   - the backup export's file name (not its format, so older backups still import);
  *   - the tests that expect any of the above.
  * Internal identifiers (the native module, promptly.db, product ids, docs) are left alone on purpose. So is
@@ -24,7 +27,7 @@ const ROOT = path.resolve(__dirname, '..');
 const REPO = path.resolve(ROOT, '..');
 const OLD_NAME = 'Promptly';
 const OLD_SCHEME = 'promptly';
-const OLD_ID = 'app.promptly.placeholder';
+const OLD_ID = require('../app.json').expo.ios.bundleIdentifier;
 
 function validName(n) {
   // No apostrophe: the name is written inside single-quoted strings. A Latin letter: the Hebrew and
@@ -102,21 +105,13 @@ function targets() {
   return { nameFiles: nameFiles.filter((p) => !ciFiles.includes(p)), ciFiles };
 }
 
-/** Log filters in the CI scripts that match the app by a piece of its id. */
-function replaceIdFilters(text, id) {
-  return text
-    .split("'app.promptly'").join(`'${id}'`)
-    .split('grep -i promptly').join(`grep -i -F ${id}`)
-    .split('|promptly|').join(`|${id}|`);
-}
-
 function plan({ name, scheme, id }) {
   const { nameFiles, ciFiles } = targets();
   const project = xcodeName(name);
   const changes = [];
   for (const f of [...nameFiles, ...ciFiles]) {
     const before = fs.readFileSync(f, 'utf8');
-    let after = ciFiles.includes(f) ? replaceXcodeName(replaceIdFilters(before, id), project) : before;
+    let after = ciFiles.includes(f) ? replaceXcodeName(before, project) : before;
     after = replaceFilePrefix(replaceIds(replaceName(after, name), scheme, id), scheme);
     if (after !== before) changes.push({ file: f, after });
   }
@@ -128,7 +123,7 @@ function plan({ name, scheme, id }) {
 }
 
 function parseArgs(argv) {
-  const out = { write: false };
+  const out = { write: false, id: OLD_ID };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--write') out.write = true;

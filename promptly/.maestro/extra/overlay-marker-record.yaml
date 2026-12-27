@@ -5,7 +5,7 @@
 # (.github/scripts/overlay-check.py). EMULATOR EVIDENCE ONLY: the virtual camera is not a phone camera
 # pipeline; the real-device check stays in F12.
 # Camera flow. Gating since N1 (2026-12-18), android-e2e-extra.sh. Android emulator only.
-appId: app.promptly.placeholder
+appId: com.borderpixel.teleprompter
 ---
 - runFlow:
     file: ../shared/launch.yaml

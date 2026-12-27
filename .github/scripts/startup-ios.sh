@@ -29,7 +29,7 @@ if [ "$1" = --median ]; then
   exit 0
 fi
 UDID=$1
-BUNDLE=${2:-app.promptly.placeholder}
+BUNDLE=${2:-com.borderpixel.teleprompter}
 HERE=$(cd "$(dirname "$0")" && pwd)
 MARKER='[startup] first-render'
 RUNS=${STARTUP_RUNS:-5}

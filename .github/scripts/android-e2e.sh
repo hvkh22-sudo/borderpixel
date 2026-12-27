@@ -18,7 +18,7 @@
 # android-e2e-extra.sh since N9 (2026-12-18): this job used 48-53 of its 60 minutes with them.
 # No `set -e`: every diagnostic below must run whatever failed before it.
 
-APP=app.promptly.placeholder
+APP=com.borderpixel.teleprompter
 # Crash lines of any process (printed for context, as before).
 CRASH="FATAL EXCEPTION|E/AndroidRuntime|Fatal signal|F/DEBUG|Process $APP .* has died"
 # Crash lines that name our app's process (Java crash "Process: <pkg>", native tombstone
@@ -78,7 +78,7 @@ adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
 adb shell cat /sdcard/ui.xml | grep -o -E '(text|resource-id)="[^"]+"' | head -40
 
 echo "--- smoke: crashes / JS errors"
-adb logcat -d -v brief | grep -E 'FATAL|AndroidRuntime|ReactNativeJS|ReactNative|SoLoader|Expo|promptly|Unable|Exception' | grep -v -E 'GoogleApiManager|Finsky' | tail -n 150
+adb logcat -d -v brief | grep -E 'FATAL|AndroidRuntime|ReactNativeJS|ReactNative|SoLoader|Expo|com.borderpixel.teleprompter|Unable|Exception' | grep -v -E 'GoogleApiManager|Finsky' | tail -n 150
 
 # --- core flows (gating)
 (adb logcat -v time > e2e/logcat.txt &)

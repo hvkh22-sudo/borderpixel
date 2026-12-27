@@ -6,7 +6,7 @@
 # The extra-checks emulator keeps its English system language.
 # Camera flow: records its own ~8 s take with the emulator's virtual camera.
 # Gating since N1 (2026-12-18). Run by .github/scripts/android-e2e-extra.sh (Android emulator only).
-appId: app.promptly.placeholder
+appId: com.borderpixel.teleprompter
 ---
 # Not ../shared/launch.yaml: that grants every permission, media library included.
 - launchApp:

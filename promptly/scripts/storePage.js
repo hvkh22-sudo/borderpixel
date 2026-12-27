@@ -17,8 +17,8 @@ const fs = require('fs');
 const path = require('path');
 const { parseArgs } = require('util');
 
+const { idProblem } = require('./buildEnv');
 const { RULES, pngInfo, setProblems } = require('./store-screenshots/checkShots');
-const { validBundleId } = require('./testflightConfig');
 
 const ROOT = path.resolve(__dirname, '..');
 
@@ -148,8 +148,8 @@ function pushProblems({ appName, bundleId }, root = ROOT) {
   if (!appName || appName !== name) {
     problems.push(`app_name is "${appName ?? ''}" but store/metadata/en-US/name.txt says "${name}": a push needs the App Store name the founder chose, the same in both, letter for letter`);
   }
-  if (!validBundleId(bundleId)) problems.push(`bundle_id is "${bundleId ?? ''}": a push needs the real bundle id of the app, not the placeholder`);
-  return problems;
+  const wrongId = idProblem('bundle_id', bundleId, JSON.parse(read(root, 'app.json')).expo.ios.bundleIdentifier);
+  return wrongId ? [...problems, wrongId] : problems;
 }
 
 module.exports = { build, pushProblems, DEVICES, EAS_CLI_READ, PREVIEW_TYPES, TEXTS };

@@ -230,7 +230,7 @@ describe('ios-link-log.sh (B62 follow-up)', () => {
 echo "$*" > "$XCRUN_ARGS"
 cat <<'EOF'
 2026-12-14 23:57:30.1 Df Promptly[1:2] [com.apple.dt.xctest:Default] Received request to open url query (error: (null))
-2026-12-14 23:57:31.2 Df SpringBoard[3:4] [com.apple.SpringBoard:Application] Opening URL promptly://export/does-not-exist for app.promptly.placeholder
+2026-12-14 23:57:31.2 Df SpringBoard[3:4] [com.apple.SpringBoard:Application] Opening URL promptly://export/does-not-exist for com.borderpixel.teleprompter
 2026-12-14 23:57:31.9 E  Promptly[1:2] (UIKitCore) Attempt to present <RNSScreen: 0x1> on <UIViewController: 0x2> which is already presenting
 2026-12-14 23:57:31.95 I  Promptly[1:2] [com.facebook.react.log:native] Sending \`url\` with no listeners registered.
 2026-12-14 23:57:31.96 Df Promptly[1:2] (UIKitCore) Attempt to present while a presentation is in progress

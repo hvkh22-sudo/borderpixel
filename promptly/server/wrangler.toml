@@ -25,9 +25,9 @@ DAILY_BUDGET_USD = "5"         # hard daily spend cap across all users
 # unverified *free* requests; paying users are capped by UNVERIFIED_PAID_PER_DAY instead.
 INTEGRITY_MODE = "report"
 APPLE_TEAM_ID = ""             # 10-char Team ID (App ID prefix) — fill in before enforce
-IOS_BUNDLE_ID = "app.promptly.placeholder"
+IOS_BUNDLE_ID = "com.borderpixel.teleprompter"
 APP_ATTEST_ALLOW_DEVELOPMENT = "false"
-ANDROID_PACKAGE = "app.promptly.placeholder"
+ANDROID_PACKAGE = "com.borderpixel.teleprompter"
 ANDROID_CERT_SHA256 = ""       # Play app-signing cert SHA-256, base64url, comma-separated
 UNVERIFIED_PAID_PER_DAY = "30"
 

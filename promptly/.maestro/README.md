@@ -165,9 +165,8 @@ used as a pause.
 2. Android phone: enable Developer options → USB debugging, connect by USB, accept the prompt,
    check `adb devices` lists it.
 3. Install the **development build** of Promptly on the phone (see
-   `docs/testing/device-poc-runbook.md` §2). The app id is the placeholder
-   `app.promptly.placeholder` (same on iOS and Android). If it changes in `app.json`, update
-   `appId:` in every `.yaml` file here.
+   `docs/testing/device-poc-runbook.md` §2). The app id is
+   `com.borderpixel.teleprompter` (same on iOS and Android, permanent), as in `appId:` in every `.yaml` file here.
 
 ## Each run
 
@@ -220,7 +219,7 @@ Maestro has no in-flow locale command; the locale is a device setting
 On a physical Android phone either switch the phone language to Hebrew, or on Android 13+ try
 (unverified for this app, which declares no Android per-app locale list):
 ```bash
-adb shell cmd locale set-app-locales app.promptly.placeholder --locales he-IL
+adb shell cmd locale set-app-locales com.borderpixel.teleprompter --locales he-IL
 ```
 Then force-stop and reopen Promptly so the layout flips to right-to-left. Switch back afterwards
 (`--locales en-US`, or the phone's language setting).

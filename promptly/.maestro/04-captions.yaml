@@ -2,7 +2,7 @@
 # Tolerates both "not supported on this device" and generation errors (e.g. no speech
 # heard): it screenshots the message and ends without failing.
 # Speak during the recording so there is something to transcribe.
-appId: app.promptly.placeholder
+appId: com.borderpixel.teleprompter
 tags:
   - core
   - camera

@@ -3,7 +3,7 @@
 # nothing; the Library must then hold exactly one copy. The result alert is matched by its English
 # text (src/localization/en.ts privacy.importDone / privacy.importNothing): English UI only, like 02.
 # Gating since N1 (2026-12-18). Run by .github/scripts/android-e2e-extra.sh (Android emulator only).
-appId: app.promptly.placeholder
+appId: com.borderpixel.teleprompter
 ---
 # Cleared app data: the first import must find nothing of the fixture's.
 - runFlow:

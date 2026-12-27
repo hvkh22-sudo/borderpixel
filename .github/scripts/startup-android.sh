@@ -4,7 +4,7 @@
 # Run from promptly/ with the emulator up and the app installed, while adb is connected (not while
 # adbd restarts after `adb root`). Since N9 (2026-12-18) android-e2e-extra.sh runs it, near its end;
 # android-e2e, which used 48-53 of its 60 minutes, no longer does.
-PKG=app.promptly.placeholder
+PKG=com.borderpixel.teleprompter
 echo "--- cold start (am start -W, 5 runs, report only)"
 TIMES=""
 i=1

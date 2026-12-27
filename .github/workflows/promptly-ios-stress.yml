@@ -126,7 +126,7 @@ jobs:
           xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
           (cd app && ditto -x -k Promptly-sim.zip .)
           xcrun simctl install "$UDID" app/Promptly.app
-          xcrun simctl launch "$UDID" app.promptly.placeholder ; sleep 20
+          xcrun simctl launch "$UDID" com.borderpixel.teleprompter ; sleep 20
           bash .github/scripts/ios-stress.sh "$UDID" "$PROBE_ROUNDS" "$SUITE_ROUNDS" "$FLOW14_ROUNDS"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         if: always() && steps.pick.outputs.run != ''

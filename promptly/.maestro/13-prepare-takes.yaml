@@ -1,6 +1,6 @@
 # Without the camera: the Takes list opens (empty: it says what to do), then on the recording setup
 # the scrolling modes and presets respond. Runs on emulators and the iOS Simulator; records nothing.
-appId: app.promptly.placeholder
+appId: com.borderpixel.teleprompter
 tags:
   - core
 ---

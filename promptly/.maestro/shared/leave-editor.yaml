@@ -4,7 +4,7 @@
 # time only while the editor body is still on screen, never a third time; callers then wait for the
 # screen they expect, so a Back that really fails still fails the flow. Not hideKeyboard: on Android it
 # presses Back when no keyboard is up.
-appId: app.promptly.placeholder
+appId: com.borderpixel.teleprompter
 ---
 - runFlow: go-back.yaml
 - extendedWaitUntil:

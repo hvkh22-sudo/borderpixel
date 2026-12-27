@@ -1,7 +1,7 @@
 # From the Prepare screen: Timed mode, 3 s countdown, record about 8 s, stop.
 # Ends on the take preview. Env SHOT_PREFIX (required) names the screenshots.
 # Pauses use an optional wait on the id "maestro-wait-never-present", which never exists.
-appId: app.promptly.placeholder
+appId: com.borderpixel.teleprompter
 ---
 # The first-visit setup tip can push the mode selector below the fold. Centered: on iOS a row clipped
 # under the Open camera footer still counts as visible (scripts/__tests__/prepareModeScroll.test.js).

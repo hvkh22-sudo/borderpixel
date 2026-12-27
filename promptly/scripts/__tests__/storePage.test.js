@@ -38,7 +38,7 @@ const page = (options) => build({ locales: LOCALES, shots: path.join(root, 'shot
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'store-page-'));
   fs.cpSync(path.join(ROOT, 'store/metadata'), path.join(root, 'store/metadata'), { recursive: true });
-  put('app.json', JSON.stringify({ expo: { version: '1.0.0' } }));
+  put('app.json', JSON.stringify({ expo: { version: '1.0.0', ios: { bundleIdentifier: 'com.example.app' } } }));
   for (const lang of ['en', 'he']) {
     for (const [size, px] of Object.entries(PIXELS)) for (const n of [1, 2, 3, 4, 5]) put(`shots/${lang}/${size}/0${n}.png`, png(...px));
   }
@@ -145,7 +145,7 @@ describe('storePage.js: the guards', () => {
   };
   const NAME = text('en-US', 'name');
 
-  it('let a push through with the exact App Store name and a real bundle id', () => {
+  it("let a push through with the exact App Store name and the app's own bundle id", () => {
     const r = cli('--shots=shots', '--push', `--app-name=${NAME}`, '--bundle-id=com.example.app');
     expect(r).toMatchObject({ status: 0, errors: [] });
     expect(JSON.parse(r.config)).toEqual(page().config);
@@ -155,8 +155,7 @@ describe('storePage.js: the guards', () => {
     ['no name', '', 'com.example.app', '::error::app_name is ""'],
     ['the name in other letters', NAME.toLowerCase(), 'com.example.app', '::error::app_name is'],
     ['the name and one more sign', `${NAME}.`, 'com.example.app', '::error::app_name is'],
-    // Not the app's own placeholder id: rename.js writes the real id over that one, here too.
-    ['a placeholder bundle id', NAME, 'com.example.placeholder', '::error::bundle_id is "com.example.placeholder"'],
+    ['the bundle id of another app', NAME, 'com.example.other', '::error::bundle_id is "com.example.other", but app.json says "com.example.app"'],
     ['no bundle id', NAME, '', '::error::bundle_id is ""'],
   ])('stop a push with %s, and leave no page behind', (_what, name, bundleId, message) => {
     expect(cli('--push', `--app-name=${name}`, `--bundle-id=${bundleId}`)).toEqual({ status: 1, errors: [expect.stringContaining(message)], config: null });

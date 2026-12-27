@@ -33,12 +33,12 @@ case "$*" in
   "shell getprop ro.build.version.sdk") echo 35 ;;
   "shell wm size") echo "Physical size: 1080x2400" ;;
   "shell pidof "*) echo 1234 ;;
-  *"bmgr backupnow"*) echo "Package app.promptly.placeholder with result: \${FAKE_BACKUP_RESULT:-Success}" ;;
+  *"bmgr backupnow"*) echo "Package com.borderpixel.teleprompter with result: \${FAKE_BACKUP_RESULT:-Success}" ;;
   *"bmgr list sets"*) echo "  1 : fake" ;;
-  "shell ls /data/data/app.promptly.placeholder/cache/b53-excluded-probe.txt") exit 1 ;;
-  *"ls -t "*) echo /data/data/app.promptly.placeholder/files/recordings/take.mp4 ;;
+  "shell ls /data/data/com.borderpixel.teleprompter/cache/b53-excluded-probe.txt") exit 1 ;;
+  *"ls -t "*) echo /data/data/com.borderpixel.teleprompter/files/recordings/take.mp4 ;;
   # VF-E2E: the takes written after the marker (FAKE_VF_TAKES="" for none).
-  *" -newer "*) for t in \${FAKE_VF_TAKES-/data/data/app.promptly.placeholder/files/recordings/take.mp4 /data/data/app.promptly.placeholder/files/recordings/take_av.mp4}; do echo "$t"; done ;;
+  *" -newer "*) for t in \${FAKE_VF_TAKES-/data/data/com.borderpixel.teleprompter/files/recordings/take.mp4 /data/data/com.borderpixel.teleprompter/files/recordings/take_av.mp4}; do echo "$t"; done ;;
   # VF-E2E: the app's SQLite database is $FAKE_VF_DB (no WAL files); without it the pull fails.
   "pull "*SQLite/promptly.db-*) exit 1 ;;
   "pull "*SQLite/promptly.db" "*) [ -n "$FAKE_VF_DB" ] || exit 1; set -- $*; cp "$FAKE_VF_DB" "$3" ;;
@@ -185,16 +185,16 @@ describe('android-e2e-extra.sh gates B51, B53-B56 (N1)', () => {
   // no line from that window. A failed flow now prints its app-start, JS and ANR lines at the end.
   it("prints a failed flow's app-start, JS and ANR logcat lines", () => {
     const lines = [
-      '12-21 12:43:43.100 I/ActivityTaskManager(  544): START u0 {cmp=app.promptly.placeholder/.MainActivity}',
+      '12-21 12:43:43.100 I/ActivityTaskManager(  544): START u0 {cmp=com.borderpixel.teleprompter/.MainActivity}',
       '12-21 12:43:44.000 I/ReactNativeJS( 9001): Running "main"',
-      '12-21 12:44:30.000 E/ActivityManager(  544): ANR in app.promptly.placeholder',
+      '12-21 12:44:30.000 E/ActivityManager(  544): ANR in com.borderpixel.teleprompter',
       '12-21 12:44:31.000 D/SomethingElse( 1): unrelated noise',
     ].join('\n');
     const r = runScript('android-e2e-extra.sh', [], { FAKE_MAESTRO_FAIL: 'kill-recording-start.yaml', FAKE_FLOW_LOGCAT: lines });
     expect(r.out).toContain('--- logcat during failed flow b54-start (app start, JS, ANR; last 120 matching lines)');
-    expect(r.out).toContain('START u0 {cmp=app.promptly.placeholder/.MainActivity}');
+    expect(r.out).toContain('START u0 {cmp=com.borderpixel.teleprompter/.MainActivity}');
     expect(r.out).toContain('ReactNativeJS( 9001): Running "main"');
-    expect(r.out).toContain('ANR in app.promptly.placeholder');
+    expect(r.out).toContain('ANR in com.borderpixel.teleprompter');
     expect(r.out).not.toContain('unrelated noise');
     expect(r.gates['b54-killed']).toBe('1');
   }, 60000);
@@ -347,7 +347,7 @@ describe('android-e2e-extra.sh VF-E2E Voice Follow take (report only)', () => {
     try {
       const r = runScript('android-e2e-extra.sh', [], {
         FAKE_VF_DB: db,
-        FAKE_VF_TAKES: '/data/data/app.promptly.placeholder/files/recordings/take.mp4',
+        FAKE_VF_TAKES: '/data/data/com.borderpixel.teleprompter/files/recordings/take.mp4',
         FAKE_VF_SHOTS: 'extra-vf-2-recording-pill extra-vf-3-recording-later-audio-stopped extra-vf-4-take',
       });
       expect(r.out).toContain(
@@ -418,7 +418,7 @@ describe('android-e2e-extra.sh VF-E2E Voice Follow take (report only)', () => {
 
   it('the flow file selects Voice Follow, records, stops, and screenshots the pill and the take screen without asserting them', () => {
     const [header, steps] = yaml.loadAll(read('promptly/.maestro/extra/voice-follow-take.yaml'));
-    expect(header.appId).toBe('app.promptly.placeholder');
+    expect(header.appId).toBe('com.borderpixel.teleprompter');
     const flat = [];
     const walk = (list) => {
       for (const st of list) {

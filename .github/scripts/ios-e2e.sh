@@ -24,7 +24,7 @@ GATES="selftest-flow16 selftest-report new-flows hebrew-07 hebrew-01-first-run h
 rm -rf e2e-ios/gates e2e-ios/junit
 
 APP=ios/build/Build/Products/Release-iphonesimulator/Promptly.app
-BUNDLE=app.promptly.placeholder
+BUNDLE=com.borderpixel.teleprompter
 # B65: one exact simulator model and runtime (set in promptly-ci.yml ios-e2e; these defaults match it).
 IOS_SIM_RUNTIME=${IOS_SIM_RUNTIME:-iOS 26.5}
 IOS_SIM_IPHONE=${IOS_SIM_IPHONE:-iPhone 17 Pro}
@@ -42,7 +42,7 @@ xcrun simctl bootstatus "$UDID" -b || echo "::warning::simctl bootstatus failed 
 xcrun simctl install "$UDID" "$APP" || { echo "::error::could not install Promptly.app on the iPhone simulator"; exit 1; }
 mkdir -p e2e-ios e2e-ios/junit
 xcrun simctl launch "$UDID" "$BUNDLE" ; sleep 20
-echo "--- smoke: app process" ; xcrun simctl spawn "$UDID" launchctl list | grep -i promptly || echo "NOT RUNNING"
+echo "--- smoke: app process" ; xcrun simctl spawn "$UDID" launchctl list | grep -i -F com.borderpixel.teleprompter || echo "NOT RUNNING"
 xcrun simctl io "$UDID" screenshot e2e-ios/launch.png || true
 
 # --- Core flows (gating) ---

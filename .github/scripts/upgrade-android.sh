@@ -8,7 +8,7 @@
 #      (upgrade/after.yaml). A broken migration or a renamed storage key fails here.
 # Run from promptly/ by android-emulator-runner. Exit 0 only when all three steps passed; the result
 # line is also written to e2e/upgrade/result.txt. No `set -e`: diagnostics run whatever failed.
-APP=app.promptly.placeholder
+APP=com.borderpixel.teleprompter
 OUT=e2e/upgrade
 mkdir -p "$OUT"
 

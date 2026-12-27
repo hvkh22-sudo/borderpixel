@@ -23,7 +23,7 @@
 #        one per finished run: taps (t) and lost taps (l) per bucket of the time from the moment the
 #        source screen was seen to the end of the tap step: under 3 s, 3-5 s, 5-10 s, 10 s or more.
 #        In delayed mode the 3 s wait is part of that time. No tally file = the run did not finish.
-appId: app.promptly.placeholder
+appId: com.borderpixel.teleprompter
 ---
 - runFlow: ../shared/launch.yaml
 - runFlow: ../shared/skip-onboarding.yaml

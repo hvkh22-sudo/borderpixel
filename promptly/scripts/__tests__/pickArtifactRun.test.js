@@ -40,11 +40,19 @@ describe('pick-artifact-run.sh', () => {
   it('prints nothing and exits 0 when no run qualifies', () => {
     const r = run(['promptly-android-test-apk', 'aaa'], { PICK_BEFORE_RUN: '150' });
     expect(r).toMatchObject({ status: 0, out: '' });
-    expect(r.err).toMatch(/in a run before 150/);
+    expect(r.err).toMatch(/other than aaa, before run 150$/m);
   });
 
-  it('refuses a PICK_BEFORE_RUN that is not a run id', () => {
+  it('PICK_AFTER_RUN: only runs started after the given run, together with the other filters', () => {
+    expect(run(['promptly-android-test-apk', 'ccc'], { PICK_AFTER_RUN: '199' }).out).toBe('200');
+    const r = run(['promptly-android-test-apk', 'ccc'], { PICK_BEFORE_RUN: '300', PICK_AFTER_RUN: '200' });
+    expect(r).toMatchObject({ status: 0, out: '' });
+    expect(r.err).toMatch(/other than ccc, before run 300, after run 200$/m);
+  });
+
+  it('refuses a PICK_BEFORE_RUN or PICK_AFTER_RUN that is not a run id', () => {
     expect(run(['promptly-android-test-apk'], { PICK_BEFORE_RUN: '1;x' }).status).toBe(2);
+    expect(run(['promptly-android-test-apk'], { PICK_AFTER_RUN: 'x' }).status).toBe(2);
   });
 });
 
