@@ -16,6 +16,10 @@ tags:
     element:
       id: settings-version
     direction: DOWN
+# iOS takes a tap on a list that is still moving as "stop scrolling", and five taps are exactly enough:
+# one lost tap and Diagnostics stays closed (probably run 51700223078). So the list settles first.
+- waitForAnimationToEnd:
+    timeout: 5000
 # The unlock needs 5 taps, each within 1.5 s of the previous one: one command, no settle wait between.
 - tapOn:
     id: settings-version

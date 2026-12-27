@@ -736,6 +736,7 @@ describe('selftest-ios.sh gates (IOS-GATES)', () => {
       xcrun: `[ "$2" = get_app_container ] && echo "${container}"; exit 0`,
       // The only python3 call that can happen here is the host check (no crash report under HOME).
       python3: `printf '%s\\n' "$FAKE_HOST"`,
+      sh: 'echo "ran: $*"',
     };
     if (ffmpeg) fakes.ffmpeg = 'exit 0';
     const bin = sandboxBin(path.join(tmp, 'bin'), ['cat', 'cp', 'grep', 'tee', 'rm', 'mkdir', 'ls', 'head'], fakes);
@@ -762,6 +763,7 @@ describe('selftest-ios.sh gates (IOS-GATES)', () => {
     expect(r.stdout).toContain('media self-test report (gating): PASS');
     expect(r.stdout).toContain('host check (gating): PASS');
     expect(r.stdout).not.toContain('::warning::');
+    expect(r.stdout).not.toContain('print-e2e-diagnostics.sh');
   });
 
   it('fails the report gate on a FAIL report, a missing report, or only a stale one from an earlier run', () => {
@@ -787,6 +789,7 @@ describe('selftest-ios.sh gates (IOS-GATES)', () => {
     expect(gate('selftest-host-check')).toBe('1');
     expect(gate('selftest-report')).toBe('0');
     expect(r.stdout).toContain('host check (gating): FAIL');
+    expect(r.stdout).toContain('ran: ../.github/scripts/print-e2e-diagnostics.sh e2e-ios/out-selftest');
   });
 
   it('without ffmpeg: a ::warning::, the check DID NOT RUN, no host gate file, a marker; the report still gates', () => {

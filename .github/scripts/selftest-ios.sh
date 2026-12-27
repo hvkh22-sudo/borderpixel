@@ -16,6 +16,8 @@ maestro --device "$UDID" test .maestro/16-media-selftest.yaml --test-output-dir 
 FLOW=$?
 echo "self-test flow exit: $FLOW"
 mkdir -p e2e-ios/gates && echo "$FLOW" > e2e-ios/gates/selftest-flow16
+# The failed step's screenshot and commands go to the log: the artifact cannot be opened everywhere.
+[ "$FLOW" = 0 ] || sh ../.github/scripts/print-e2e-diagnostics.sh e2e-ios/out-selftest
 # A native crash ends the flow without a result: print the crashing thread of the newest report.
 IPS=$(ls -t ~/Library/Logs/DiagnosticReports/Promptly*.ips 2>/dev/null | head -n 1)
 if [ -n "$IPS" ] && [ "$IPS" -nt .maestro/16-media-selftest.yaml ]; then

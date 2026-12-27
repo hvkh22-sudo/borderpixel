@@ -59,6 +59,9 @@ tags:
     element:
       id: settings-version
     direction: DOWN
+# The list settles first, as in 16-media-selftest.yaml: a tap on a moving list only stops it.
+- waitForAnimationToEnd:
+    timeout: 5000
 # 5 taps, each within 1.5 s of the previous one: one command (as in 16-media-selftest.yaml).
 - tapOn:
     id: settings-version

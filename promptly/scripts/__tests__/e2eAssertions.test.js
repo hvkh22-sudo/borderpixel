@@ -9,6 +9,8 @@
  * - Flow 19 (safe zone, gates safe-zone-he/en): the switch was tapped blind. Its setting is persisted,
  *   so a run that starts with the guide on turned it off and still passed. The flow turns it on only
  *   when it is off, then asserts the switch is checked.
+ * - Flows 12 and 16 (the hidden gesture): five taps are exactly enough, and iOS uses the first tap on a list
+ *   that still moves to stop it. The list settles before the taps.
  *
  * Maestro matches `text` as a whole-string regex (Java syntax) against an element's text, hint or
  * accessibility text; `(?s)` lets `.` cross the line breaks of a multi-line TextInput value.
@@ -17,6 +19,7 @@ const fs = require('fs');
 const path = require('path');
 const yaml = require('js-yaml');
 const { en } = require('../../src/localization/en');
+const { DIAGNOSTICS_TAPS, DIAGNOSTICS_TAP_WINDOW_MS } = require('../../src/features/diagnostics/tapUnlock');
 const { templateById } = require('../../src/features/scripts/templates');
 
 const root = path.join(__dirname, '..', '..');
@@ -40,6 +43,17 @@ const maestroMatches = (pattern, value) => {
 
 /** True when a Maestro command is marked `optional: true` (a gate must not be). */
 const isOptional = (cmd) => Boolean(cmd && cmd.optional);
+
+describe('flows 12 and 16: the five taps that open Diagnostics', () => {
+  it.each(['12-licenses-diagnostics.yaml', '16-media-selftest.yaml'])('%s lets the list settle right before them', (file) => {
+    const list = steps(file);
+    const taps = list.findIndex((s) => s.tapOn && s.tapOn.id === 'settings-version');
+    expect(list[taps].tapOn.repeat).toBe(DIAGNOSTICS_TAPS);
+    expect(list[taps].tapOn.delay).toBeLessThan(DIAGNOSTICS_TAP_WINDOW_MS);
+    expect(list[taps - 1].waitForAnimationToEnd.timeout).toBeGreaterThan(0);
+    expect(list[taps - 2].scrollUntilVisible.element.id).toBe('settings-version');
+  });
+});
 
 describe('flow 17: the pause-mark check looks at the script body', () => {
   const list = steps('17-templates-marks.yaml');
