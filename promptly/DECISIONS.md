@@ -98,7 +98,7 @@ native-speaker review (F15).
 
 ### D13 — Permanent app id `com.borderpixel.teleprompter` (2026-12-27)
 - Approved by the founder for both stores: the iOS bundle identifier and the Android package (`app.json`).
-  It carries no product name, so the final name stays open. No store lets an app change it after the first
+  It carries no product name, so it did not depend on the name (chosen later the same day, D14). No store lets an app change it after the first
   upload.
 - Guards: `testflightConfig.js`, `playConfig.js` and `storePage.js` stop when the id of a release request is
   not, letter for letter, the one in `app.json`, and they no longer write an id into `app.json`.
@@ -113,8 +113,20 @@ native-speaker review (F15).
 - Tested locally: Jest, typecheck, server tests, `expo prebuild` for both platforms in a throwaway copy (the
   id is in the Xcode project and in `build.gradle`), and a rename rehearsal that kept the id. Not on a device.
 
+### D14 — The app is named Verbelo (2026-12-27)
+- Founder decision. `scripts/rename.js --name Verbelo --scheme verbelo` applied it in 136 files: the visible
+  name in seven languages, the iOS permission texts, the store texts, the site pages, the deep-link scheme
+  (`verbelo://`) and the Xcode project name used by CI. The feature graphic and the social image were redrawn.
+- Unchanged on purpose: the app id (D13), the EAS slug `promptly` (it counts the build numbers), the folder
+  and workflow names, `promptly.db`, the backup format id and the RevenueCat product ids
+  (`promptly_pro_monthly`, `promptly_pro_annual`, `promptly_lifetime`).
+- Not a trademark clearance: the name check was a web and store search with a medium risk rating. The founder
+  searches both stores on a phone before the name goes into App Store Connect.
+- Still to do: the store screenshots need a fresh run with the name; the public pages on `main` still show
+  "Promptly" until the founder approves another push there; the name is set by hand in App Store Connect,
+  RevenueCat and Play Console.
+
 ## Business decisions pending founder approval
-- Final name (conflict: an App Store app "Promptly Pro Teleprompter" exists — see research).
 - Prices ($6.99 / $34.99 / $59.99 proposed) and trial.
 - AI model and allowances; enabling billable AI.
 - Analytics provider (none wired; events go to a no-op sink in release).

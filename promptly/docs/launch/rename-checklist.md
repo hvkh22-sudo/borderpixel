@@ -1,4 +1,8 @@
-# Rename checklist (for when the final name is chosen)
+# Rename checklist
+
+**Done on 2026-12-27: the app is named Verbelo** (`DECISIONS.md` D14). The rest of this page is how the
+rename was made, kept for the case that a store refuses the name before submission. Since the rename the
+visible name in the files is "Verbelo", so "Promptly" below means the name at that time.
 
 "Promptly" is a working name. The name can change until the app is submitted for review. The bundle id
 and the Android package are decided and permanent: `com.borderpixel.teleprompter` (founder, 2026-12-27,

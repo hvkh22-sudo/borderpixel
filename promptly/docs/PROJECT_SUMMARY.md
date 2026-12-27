@@ -35,7 +35,8 @@ and iPad are unverified.
 ## 1. Product
 - **What:** a teleprompter + video app for short-form creators (TikTok / Reels / Shorts / YouTube).
   The script scrolls right under the front camera while you record; the text never appears in the
-  video. "Promptly" is a working name, not final.
+  video. The name is Verbelo (final, 2026-12-27); "Promptly" was the working name and remains in
+  folder names and internal ids.
 - **Fixed founder decisions:**
   1. Audience: people talking to their phone camera.
   2. Three strategic capabilities: Voice Follow (script follows your speech), automatic captions,
@@ -270,7 +271,6 @@ and iPad are unverified.
    group.
 3. **Play Console** account (one-time registration fee) and the app.
 4. **Decisions:**
-   - final name;
    - prices;
    - legal review of the published pages (the wording itself was decided on 2026-12-13);
    - age-rating answers;
