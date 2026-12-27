@@ -18,7 +18,7 @@
 # for the old task then fired during the new start and killed the starting process ("Destroy timeout of
 # remove-task", "start not valid, killing pid=...", run 50937030013 B53), leaving only the system splash
 # for the whole 90 s wait. Stopping and clearing first, then waiting 3 s, lets that timeout fire while no
-# Promptly process exists. iOS keeps the single launchApp clearState.
+# Verbelo process exists. iOS keeps the single launchApp clearState.
 appId: com.borderpixel.teleprompter
 ---
 - runFlow:
@@ -59,16 +59,16 @@ appId: com.borderpixel.teleprompter
     when:
       true: ${typeof METRO_URL !== 'undefined' && METRO_URL !== ''}
     commands:
-      - openLink: exp+promptly://expo-development-client/?url=${METRO_URL}
+      - openLink: exp+verbelo://expo-development-client/?url=${METRO_URL}
 
-# iOS: a 'Open in "Promptly"?' alert from an earlier flow's link can come up minutes late, over this
+# iOS: a 'Open in "Verbelo"?' alert from an earlier flow's link can come up minutes late, over this
 # launch (B62, stress run 49437208539). Cancel it, never confirm it: Open would deliver that old link.
 # The screenshot marks it; ios-e2e.sh / ios-stress.sh count the marks.
 - runFlow:
     when:
       platform: iOS
       visible:
-        text: 'Open in .Promptly.\?'
+        text: 'Open in .Verbelo.\?'
     commands:
       - takeScreenshot: e2e/out/late-link-alert-cancelled
       - tapOn:

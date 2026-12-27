@@ -398,7 +398,7 @@ async function installedOnDeviceLocales(): Promise<string[] | null> {
 }
 
 /**
- * Whether Voice Follow asks for on-device recognition for a take in `locale` ("Promptly requests
+ * Whether Voice Follow asks for on-device recognition for a take in `locale` ("Verbelo requests
  * on-device processing where available", privacy screen and policy). On iOS it is always asked for:
  * the library applies it only when the recognizer for the chosen speech language supports it
  * (ExpoSpeechRecognizer.prepareRequest), while supportsOnDeviceRecognition() checks the phone's

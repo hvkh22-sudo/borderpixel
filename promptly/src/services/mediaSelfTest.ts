@@ -189,7 +189,7 @@ export async function runMediaSelfTest(onStep?: (step: 'prepare' | 'burnIn' | 'm
   } else {
     step('burnIn');
     try {
-      const dest = await burnInTo(clip, dir, 'burnin.mp4', [{ id: 'selftest', startMs: 0, endMs: 2000, text: 'Promptly self-test' }], 'clean', false);
+      const dest = await burnInTo(clip, dir, 'burnin.mp4', [{ id: 'selftest', startMs: 0, endMs: 2000, text: 'Verbelo self-test' }], 'clean', false);
       checks.push({ id: 'burnIn', ok: true, detail: 'finished' });
       const info = await PromptlyMedia.getVideoInfo(dest.uri);
       checks.push(...checkBurnIn(input, info));

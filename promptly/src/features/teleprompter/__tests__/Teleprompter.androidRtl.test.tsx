@@ -41,7 +41,7 @@ const ui = (script: string, ref?: React.Ref<TeleprompterHandle>, highlight?: num
 describe('lineNeedsRlm', () => {
   it('only Latin-first lines of a right-to-left script', () => {
     expect(lineNeedsRlm('iPhone הוא שלי', 'rtl')).toBe(true);
-    expect(lineNeedsRlm('  "Promptly" שלום', 'rtl')).toBe(true);
+    expect(lineNeedsRlm('  "Verbelo" שלום', 'rtl')).toBe(true);
     expect(lineNeedsRlm('שלום iPhone', 'rtl')).toBe(false);
     expect(lineNeedsRlm('2024!', 'rtl')).toBe(false);
     expect(lineNeedsRlm('', 'rtl')).toBe(false);

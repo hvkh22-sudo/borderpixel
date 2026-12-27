@@ -1,5 +1,5 @@
 /**
- * Promptly design tokens. Original palette: calm ink surfaces, one violet
+ * Verbelo design tokens. Original palette: calm ink surfaces, one violet
  * brand accent, and a warm red reserved exclusively for recording state.
  */
 export const palette = {

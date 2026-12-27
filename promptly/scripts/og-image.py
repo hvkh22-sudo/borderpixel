@@ -30,7 +30,7 @@ img.paste(icon, (100, (H - ICON) // 2), mask)
 title = ImageFont.truetype(str(FONTS / 'Inter-Bold.otf'), 92)
 sub = ImageFont.truetype(str(FONTS / 'Inter-Regular.otf'), 44)
 x = 420
-draw.text((x, 190), 'Promptly', font=title, fill=WHITE)
+draw.text((x, 190), 'Verbelo', font=title, fill=WHITE)
 draw.text((x, 314), 'Teleprompter that', font=sub, fill=SOFT)
 draw.text((x, 370), 'follows your voice', font=sub, fill=SOFT)
 

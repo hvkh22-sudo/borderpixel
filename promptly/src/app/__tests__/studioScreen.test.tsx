@@ -238,7 +238,7 @@ describe('Studio results and quota (bug hunt round 3)', () => {
     await renderScreen(<Studio />);
     await fireEvent.changeText(screen.getByLabelText('What is the video about?'), 'Something');
     await fireEvent.press(screen.getByLabelText('Generate'));
-    expect(await screen.findByText(/one-time AI script credits included with Promptly Lifetime/)).toBeTruthy();
+    expect(await screen.findByText(/one-time AI script credits included with Verbelo Lifetime/)).toBeTruthy();
     expect(router.push).not.toHaveBeenCalled();
   });
 

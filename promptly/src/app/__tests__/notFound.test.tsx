@@ -1,4 +1,4 @@
-/* Unknown promptly:// paths (B50): the app's own not-found screen, not Expo Router's "Unmatched Route". */
+/* Unknown verbelo:// paths (B50): the app's own not-found screen, not Expo Router's "Unmatched Route". */
 import { fireEvent, screen } from '@testing-library/react-native';
 
 import { setLanguage } from '../../localization/i18n';

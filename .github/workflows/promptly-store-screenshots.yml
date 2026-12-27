@@ -167,17 +167,17 @@ jobs:
       - name: Build for simulator (unsigned)
         working-directory: promptly/ios
         run: |
-          xcodebuild -workspace Promptly.xcworkspace -scheme Promptly -configuration Release \
+          xcodebuild -workspace Verbelo.xcworkspace -scheme Verbelo -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || { grep -n -E 'error:' -A8 build.log | head -120; tail -n 40 build.log; exit 1; }
       # Same zip layout as promptly-ci's promptly-ios-sim-app, so the capture jobs unpack either.
       - name: Keep the simulator app
         working-directory: promptly/ios
-        run: ditto -c -k --keepParent build/Build/Products/Release-iphonesimulator/Promptly.app Promptly-sim.zip
+        run: ditto -c -k --keepParent build/Build/Products/Release-iphonesimulator/Verbelo.app Verbelo-sim.zip
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: promptly-store-sim-app
-          path: promptly/ios/Promptly-sim.zip
+          path: promptly/ios/Verbelo-sim.zip
           retention-days: 3
           if-no-files-found: error
 
@@ -221,8 +221,8 @@ jobs:
           CI_RUN: ${{ needs.app.outputs.run }}
         run: |
           mkdir -p ios/build/Build/Products/Release-iphonesimulator
-          ditto -x -k ios-sim-app/Promptly-sim.zip ios/build/Build/Products/Release-iphonesimulator
-          test -d ios/build/Build/Products/Release-iphonesimulator/Promptly.app || { echo "::error::Promptly.app missing from the simulator app artifact"; exit 1; }
+          ditto -x -k ios-sim-app/Verbelo-sim.zip ios/build/Build/Products/Release-iphonesimulator
+          test -d ios/build/Build/Products/Release-iphonesimulator/Verbelo.app || { echo "::error::Verbelo.app missing from the simulator app artifact"; exit 1; }
           if [ -n "$CI_RUN" ]; then echo "app: promptly-ci run $CI_RUN, commit $GITHUB_SHA"; else echo "app: built in this run, commit $GITHUB_SHA"; fi
       # B102: Maestro 2.13.0 from the official release zip, sha256-pinned and cached; the action fails
       # unless `maestro --version` prints 2.13.0, and puts it on PATH for later steps (was curl | bash).
@@ -237,7 +237,7 @@ jobs:
           xcrun simctl list devices | grep "$UDID"
           xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
           xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
-          xcrun simctl install "$UDID" ios/build/Build/Products/Release-iphonesimulator/Promptly.app
+          xcrun simctl install "$UDID" ios/build/Build/Products/Release-iphonesimulator/Verbelo.app
           mkdir -p store
           # One retry; a set that only the retry produced is flagged with a warning (the count checks
           # below fail on a set that failed twice).
@@ -262,7 +262,7 @@ jobs:
             xcrun simctl list devices | grep "$UDID"
             xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
             xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiBars 3 --batteryState charged --batteryLevel 100
-            xcrun simctl install "$UDID" ios/build/Build/Products/Release-iphonesimulator/Promptly.app
+            xcrun simctl install "$UDID" ios/build/Build/Products/Release-iphonesimulator/Verbelo.app
             run_lang ipad-en "3 habits for better videos" "Hey everyone! Today I want to share three simple habits that changed the way I record videos. First, write your script before you hit record. Second, read it out loud once. Third, keep your takes short and easy to fix."
             xcrun simctl spawn "$UDID" defaults write NSGlobalDomain AppleLanguages -array he en
             xcrun simctl spawn "$UDID" defaults write NSGlobalDomain AppleLocale he_IL
@@ -343,8 +343,8 @@ jobs:
           CI_RUN: ${{ needs.app.outputs.run }}
         run: |
           mkdir -p ios/build/Build/Products/Release-iphonesimulator
-          ditto -x -k ios-sim-app/Promptly-sim.zip ios/build/Build/Products/Release-iphonesimulator
-          test -d ios/build/Build/Products/Release-iphonesimulator/Promptly.app || { echo "::error::Promptly.app missing from the simulator app artifact"; exit 1; }
+          ditto -x -k ios-sim-app/Verbelo-sim.zip ios/build/Build/Products/Release-iphonesimulator
+          test -d ios/build/Build/Products/Release-iphonesimulator/Verbelo.app || { echo "::error::Verbelo.app missing from the simulator app artifact"; exit 1; }
           if [ -n "$CI_RUN" ]; then echo "app: promptly-ci run $CI_RUN, commit $GITHUB_SHA"; else echo "app: built in this run, commit $GITHUB_SHA"; fi
       # B102: Maestro 2.13.0 from the official release zip, sha256-pinned and cached; the action fails
       # unless `maestro --version` prints 2.13.0, and puts it on PATH for later steps (was curl | bash in capture-intl.sh).

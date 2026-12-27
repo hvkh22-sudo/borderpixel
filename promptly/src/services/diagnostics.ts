@@ -45,7 +45,7 @@ export async function collectDiagnostics(currentSpeechLocale: string): Promise<D
   return {
     generatedAt: Date.now(),
     app: {
-      name: Constants.expoConfig?.name ?? 'Promptly',
+      name: Constants.expoConfig?.name ?? 'Verbelo',
       version: Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? '—',
       build: Application.nativeBuildVersion ?? '—',
       runtime: `${Constants.executionEnvironment ?? 'unknown'}, sdk ${Constants.expoConfig?.sdkVersion ?? '—'}, ${__DEV__ ? 'debug' : 'release'}`,

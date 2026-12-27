@@ -1,5 +1,5 @@
 /**
- * AI Script Studio client. Talks only to Promptly's own proxy; no provider
+ * AI Script Studio client. Talks only to Verbelo's own proxy; no provider
  * key ever ships in the app. Scripts are sent only when the user taps an AI
  * action (disclosed in the Studio UI and privacy policy).
  */

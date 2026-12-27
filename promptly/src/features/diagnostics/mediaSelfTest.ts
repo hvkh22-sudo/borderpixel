@@ -63,7 +63,7 @@ export interface SelfTestCheck {
  * two in step.
  */
 /** Mostly Hebrew but starting with a Latin word, so burnInPayload prefixes an RLM. */
-export const SELFTEST_RTL_CUE: Cue = { id: 'selftest-rtl', startMs: 0, endMs: 2000, text: 'Promptly שלום לכולם היום' };
+export const SELFTEST_RTL_CUE: Cue = { id: 'selftest-rtl', startMs: 0, endMs: 2000, text: 'Verbelo שלום לכולם היום' };
 /**
  * Word timing that stays valid (one word per space-separated token), burned with a style that has
  * a highlight colour: 'one' is lit from 0 to 500 ms, 'four' from 1500 ms (host check: 0.25 s vs 1.75 s).

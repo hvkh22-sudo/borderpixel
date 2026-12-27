@@ -1,4 +1,4 @@
-"""Generates Promptly's original app icons from code (reproducible, no external assets).
+"""Generates Verbelo's original app icons from code (reproducible, no external assets).
 
 Glyph: three rounded "script lines" — the middle one is the bright reading line with a small
 record dot — on the brand violet. Run: python3 scripts/generate-icons.py

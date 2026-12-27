@@ -1839,9 +1839,9 @@ describe('Record: readable status texts over the camera (B85)', () => {
 
 describe('Record: small UX fixes (B99)', () => {
   it.each([
-    [{ camera: true, mic: false }, 'Microphone', 'Promptly needs the microphone to record your voice. Recordings are stored on your phone.'],
-    [{ camera: false, mic: true }, 'Camera', 'Promptly needs the camera to record your video. Recordings are stored on your phone.'],
-    [{ camera: false, mic: false }, 'Camera and microphone', 'Promptly needs the camera and microphone to record your video. Recordings are stored on your phone.'],
+    [{ camera: true, mic: false }, 'Microphone', 'Verbelo needs the microphone to record your voice. Recordings are stored on your phone.'],
+    [{ camera: false, mic: true }, 'Camera', 'Verbelo needs the camera to record your video. Recordings are stored on your phone.'],
+    [{ camera: false, mic: false }, 'Camera and microphone', 'Verbelo needs the camera and microphone to record your video. Recordings are stored on your phone.'],
   ])('the permission screen names what is missing (%o)', async (granted, title, body) => {
     mockCam.perms = { camera: { has: granted.camera, canRequest: !granted.camera }, mic: { has: granted.mic, canRequest: !granted.mic } };
     mockParams.id = (await mockRepos.scripts.create({ title: 'T', body: SCRIPT })).id;
@@ -2123,8 +2123,8 @@ describe('Record: failures and interruptions', () => {
   });
 
   // iPad Split View, Slide Over or Stage Manager with another app: AVCaptureSession stops the camera
-  // with this reason until Promptly is the only app on screen again.
-  const FULL_SCREEN = 'The camera works only while Promptly is full screen. Close the other app to record.';
+  // with this reason until Verbelo is the only app on screen again.
+  const FULL_SCREEN = 'The camera works only while Verbelo is full screen. Close the other app to record.';
   const INTERRUPTED = 'Recording was interrupted. Record again when you’re ready.';
   const interruptionStarted = (reason: string) =>
     act(async () => screen.getByTestId('camera', { includeHiddenElements: true }).props.onInterruptionStarted(reason));
@@ -2136,7 +2136,7 @@ describe('Record: failures and interruptions', () => {
     expect(screen.getByTestId('record-notice')).toBeTruthy();
     expect(screen.getByText(FULL_SCREEN)).toBeTruthy();
     expect(screen.queryByText(INTERRUPTED)).toBeNull();
-    // Promptly is full screen again: the camera resumes and the notice goes away.
+    // Verbelo is full screen again: the camera resumes and the notice goes away.
     await interruptionEnded();
     expect(screen.queryByTestId('record-notice')).toBeNull();
   });

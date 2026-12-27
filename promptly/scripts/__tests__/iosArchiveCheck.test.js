@@ -241,6 +241,6 @@ describe('promptly-ios-device.yml', () => {
     expect(text).not.toMatch(/secrets\./);
     expect(wf.permissions).toEqual({ contents: 'read' });
     expect(archive).toMatch(/WORKSPACE=\$\(ls -d \*\.xcworkspace\)/);
-    expect(job.steps.map((s) => s.run ?? '').join('\n')).not.toMatch(/Promptly\./);
+    expect(job.steps.map((s) => s.run ?? '').join('\n')).not.toMatch(/Verbelo\./);
   });
 });

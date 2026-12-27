@@ -1,7 +1,7 @@
 /*
  * The welcome screen's "Get started" against Expo Router's real stack (not a mocked router).
  * A normal first run is [onboarding]: Home's <Redirect href="/onboarding"/> replaces itself.
- * The promptly://onboarding link opens over Home (warm), and on a cold start the root layout's
+ * The verbelo://onboarding link opens over Home (warm), and on a cold start the root layout's
  * initialRouteName 'index' puts Home under it, so the stack is [index, onboarding]. "Get started"
  * must leave exactly one Home either way, not [index, index] where Back shows a stale second Home.
  */
@@ -55,7 +55,7 @@ describe('Onboarding "Get started" (real router)', () => {
     expect(router.canGoBack()).toBe(false);
   });
 
-  it('promptly://onboarding link: returns to the Home under it instead of stacking a second Home', async () => {
+  it('verbelo://onboarding link: returns to the Home under it instead of stacking a second Home', async () => {
     useSettings.getState().set({ onboardingDone: true });
     const r = await renderRouter(routes, { initialUrl: '/onboarding' });
     expect(stackRouteNames(r.getRouterState() as NavState | undefined)).toEqual(['index', 'onboarding']);

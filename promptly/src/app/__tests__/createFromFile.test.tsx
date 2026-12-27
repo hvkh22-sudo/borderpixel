@@ -93,7 +93,7 @@ it('pastes a clip with U+0000 without passing the NUL to storage, keeping spaces
 describe('paste when iOS denies clipboard access', () => {
   const os = Platform.OS;
   const DENIED =
-    'Promptly couldn’t read the clipboard. Allow pasting from other apps in Settings, or long-press in a script’s text and tap Paste.';
+    'Verbelo couldn’t read the clipboard. Allow pasting from other apps in Settings, or long-press in a script’s text and tap Paste.';
   const clipboard = () => require('expo-clipboard') as { getStringAsync: jest.Mock; hasStringAsync: jest.Mock };
   let said: jest.SpyInstance;
   beforeEach(() => {

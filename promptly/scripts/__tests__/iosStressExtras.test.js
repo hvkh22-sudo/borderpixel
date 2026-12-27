@@ -61,7 +61,7 @@ case "$*" in
     if [ -n "$d" ] && [ "$d" != none ]; then
       python3 -c 'import sys, time, datetime
 t = time.time() + int(sys.argv[1]) / 1000
-print(datetime.datetime.fromtimestamp(t).strftime("%Y-%m-%d %H:%M:%S.%f")[:-3] + " I  Promptly[42:1] [com.facebook.react.log:javascript] [startup] first-render")' "$d" >> "$FAKE_LOG"
+print(datetime.datetime.fromtimestamp(t).strftime("%Y-%m-%d %H:%M:%S.%f")[:-3] + " I  Verbelo[42:1] [com.facebook.react.log:javascript] [startup] first-render")' "$d" >> "$FAKE_LOG"
     fi
     echo "com.borderpixel.teleprompter: 4242"
     exit "\${FAKE_LAUNCH_RC:-0}" ;;

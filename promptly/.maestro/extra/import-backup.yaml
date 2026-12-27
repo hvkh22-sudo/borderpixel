@@ -50,7 +50,7 @@ appId: com.borderpixel.teleprompter
       PICK_TAG: "backup-2"
 - extendedWaitUntil:
     visible:
-      text: "Everything in this file is already in Promptly\\."
+      text: "Everything in this file is already in Verbelo\\."
     timeout: 15000
 - takeScreenshot: screenshots/extra-b56-4-backup-second-import
 - tapOn:

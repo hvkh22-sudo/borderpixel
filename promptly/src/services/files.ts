@@ -313,7 +313,7 @@ function sizeOrZero(f: File): number {
 }
 
 /** A plain-text scripts backup (`backupFileName` in storage/backup.ts): it holds every script. */
-const SCRIPTS_BACKUP_NAME = /^promptly-scripts-.*\.json$/i;
+const SCRIPTS_BACKUP_NAME = /^verbelo-scripts-.*\.json$/i;
 /** When this app session started: a copy written since then may still be open in a share sheet. */
 const SESSION_START = Date.now();
 

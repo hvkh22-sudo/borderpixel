@@ -327,7 +327,7 @@ describe("Arabic copy addresses nobody", () => {
 });
 
 // A label takes its paragraph direction from its first strong character, so a Hebrew or Arabic
-// value that opens with a Latin brand ("Promptly", "AI Studio", "SRT", "iOS:") is laid out
+// value that opens with a Latin brand ("Verbelo", "AI Studio", "SRT", "iOS:") is laid out
 // left-to-right and reads in scrambled order. Such values start with U+200F (RLM), per plural form.
 describe("RTL values that open with a Latin word", () => {
   const RLM = "\u200F";
@@ -345,10 +345,10 @@ describe("RTL values that open with a Latin word", () => {
   }
 
   it("detects a Latin opening behind placeholders, digits and punctuation", () => {
-    expect(opensLatin("Promptly צריכה גישה")).toBe(true);
+    expect(opensLatin("Verbelo צריכה גישה")).toBe(true);
     expect(opensLatin("{n}fps")).toBe(true);
     expect(opensLatin("  (iOS: הקלטה")).toBe(true);
-    expect(opensLatin(`${RLM}Promptly צריכה גישה`)).toBe(false);
+    expect(opensLatin(`${RLM}Verbelo צריכה גישה`)).toBe(false);
     expect(opensLatin("ה-AI לא הגיב")).toBe(false);
     expect(opensLatin("{n} דקות")).toBe(false);
     expect(opensLatin("12 · ~5")).toBe(false);

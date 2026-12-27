@@ -1,5 +1,5 @@
-# Open a promptly:// link and wait for an element (by testID) on the screen it leads to.
-# Env: LINK, EXPECT_ID. Same iOS "Open in Promptly?" handling as open-link.yaml (B62), with an id
+# Open a verbelo:// link and wait for an element (by testID) on the screen it leads to.
+# Env: LINK, EXPECT_ID. Same iOS "Open in Verbelo?" handling as open-link.yaml (B62), with an id
 # instead of a text, so it works in every UI language.
 appId: com.borderpixel.teleprompter
 ---

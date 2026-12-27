@@ -1,4 +1,4 @@
-# Maestro workspace config for Promptly.
+# Maestro workspace config for Verbelo.
 # Run from promptly/:  maestro test .maestro/
 # Only the top-level flows (01-…, 10-…) run; helpers in shared/ are called with runFlow.
 flows:

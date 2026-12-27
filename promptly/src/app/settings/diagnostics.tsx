@@ -1,6 +1,6 @@
 /**
  * Hidden diagnostics screen for device testing: tap the version text in
- * Settings 5 times, or open promptly://settings/diagnostics. Shows device
+ * Settings 5 times, or open verbelo://settings/diagnostics. Shows device
  * facts and feature decisions, the recent error log and per-device test
  * overrides, and copies a plain-text report (no user content) to paste into a
  * chat with Claude.

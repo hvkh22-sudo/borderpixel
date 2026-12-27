@@ -38,7 +38,7 @@ const flagList = (f: Record<string, boolean>) =>
 export function formatDiagnosticsReport(d: DiagnosticsData): string {
   const lines: string[] = [];
   const push = (...l: string[]) => lines.push(...l);
-  push(`Promptly diagnostics report (${new Date(d.generatedAt).toISOString()})`, '');
+  push(`Verbelo diagnostics report (${new Date(d.generatedAt).toISOString()})`, '');
 
   push('[App]');
   push(`name: ${d.app.name}`, `version: ${d.app.version}`, `build: ${d.app.build}`, `runtime: ${d.app.runtime}`, '');
