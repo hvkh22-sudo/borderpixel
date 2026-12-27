@@ -14,7 +14,7 @@ G1–G8); testers = `docs/launch/beta-kit-2026-12-08.md`; listing = `docs/launch
   open S1 bugs. Voice Follow claims limited to the phones and languages that passed.
 - Final name, icon, prices and launch price set entered in RevenueCat and both stores — **needs founder approval**.
 - Store submission (iOS + Play), set to **manual release** so the founder picks the launch day — **needs founder approval**.
-- Support email: decided 2026-12-13, the founder's address (`src/services/config.ts:36` default); legal pages reachable (GitHub Pages serves `apps/promptly/` only after the branch is merged to `main`, see `submission-open-items.md`).
+- Support email: decided 2026-12-13, the founder's address (`src/services/config.ts:36` default); legal pages reachable (on `main` since 2026-12-27, see `submission-open-items.md`).
 - Social handles reserved for the final name; 6+ videos pre-recorded whose gates have passed.
 
 ## Channels

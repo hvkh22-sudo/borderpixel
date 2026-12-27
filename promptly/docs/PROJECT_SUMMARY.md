@@ -276,8 +276,9 @@ and iPad are unverified.
    - headline wording ("Never lose your place" is an absolute promise);
    - "Photos" vs "Gallery" on Android.
 5. **Device testing** via TestFlight (`docs/testing/founder-checklist-he.md`). This is the real gate.
-6. **Live legal pages:** not served yet. `apps/promptly/` exists only on the working branch, not on
-   `main`, which GitHub Pages last deployed (`docs/launch/submission-open-items.md`, "Verify").
+6. **Live legal pages:** `apps/promptly/` has been on `main` since 2026-12-27 (`7d09ec3`, approved by the
+   founder) and GitHub Pages deployed it. Opening each link on a phone is still to do
+   (`docs/launch/submission-open-items.md`, "Verify").
 
 Decided on 2026-12-13 and no longer open: iPad is supported; the support e-mail is the founder's
 address.

@@ -14,13 +14,12 @@ this cloud environment. The order of work is in `release-checklist-he.md`.
   (`docs/testing/android-play-he.md`).
 
 ## Verify
-- **Legal pages are live: NOT YET (checked 2026-12-25).** The app links to
+- **Legal pages: on the site since 2026-12-27, not opened in a browser yet.** The founder approved publishing
+  `apps/promptly/` (that folder only): `main` is `7d09ec3`, and the "pages build and deployment" run
+  52143445810 succeeded. The app and the store texts link to
   `https://hvkh22-sudo.github.io/borderpixel/apps/promptly/{privacy,terms,support}/` (`src/services/config.ts`).
-  `origin/main` is still `b4c5b02` and has no `apps/promptly/`; it exists only on the working branch, so
-  unless Pages serves another branch the three URLs return 404. github.io cannot be reached from this
-  environment. Fix (founder action): merge the Promptly branch into `main`, or point Pages at a branch
-  that has `apps/promptly/`, then open each link in a browser and expect 200. App Store Connect needs the
-  Privacy Policy URL and a Support URL; Play needs the privacy URL.
+  github.io cannot be reached from this environment, so the founder opens each link once on a phone. The
+  pages carry the temporary name; after the final name they need another update on `main`, with a new approval.
 - **Products in App Store Connect** match the app: Pro Monthly + Pro Annual in one subscription group,
   Pro Lifetime non-consumable; no AI credit pack while AI is off; no intro offer (the paywall doesn't show
   trial terms).

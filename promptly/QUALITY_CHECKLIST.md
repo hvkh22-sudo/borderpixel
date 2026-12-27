@@ -88,4 +88,4 @@ Legend: ✅ verified · 🟡 implemented, not verified on device · ⬜ not star
 
 ## Store readiness
 ⬜ name · 🟡 original icon generated (`scripts/generate-icons.py`); reviewed on the iOS Simulator home screen and the Android emulator launcher, light and dark (B108, promptly-ci run 49773486685: ios-e2e job 153348175952, android-e2e-extra job 153349778564; decoded from the log SHOT blocks on 2026-12-18): the mark is centred and inside the adaptive-icon circle, legible in both modes; iOS shows the same icon in dark mode (no dark variant, which iOS does not require). Not seen on a phone · 🟡 listing drafts · 🟡 privacy policy draft ·
-⬜ products configured · ⬜ privacy labels/data safety form · 🟡 support channel (decided: the founder's address; the support page is not live yet).
+⬜ products configured · ⬜ privacy labels/data safety form · 🟡 support channel (decided: the founder's address; the support page is on the site since 2026-12-27, not opened in a browser yet).

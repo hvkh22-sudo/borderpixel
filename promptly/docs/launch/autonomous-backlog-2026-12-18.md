@@ -160,7 +160,7 @@ Batching (critic's advice): an iOS cycle takes about 85 min and an Android cycle
 | B41 | FAQ free-takes answer and the counting point | F6: the founder chooses whether a free take is counted at Voice Follow start or at save. After that it is S and autonomous. |
 | B105 | Re-run iOS jobs once when no macOS runner is acquired | Needs a new workflow with actions: write on GITHUB_TOKEN; it was deferred for founder approval, and the repo's Actions settings return 403 from here. |
 | PAY-A2 | Subscription name, duration and auto-renew on each paywall plan option | A paywall copy and disclosure change in 7 locales; it waits for the founder's paywall decisions (F5, F3 prices, F11-style wording calls). |
-| LEGAL-PAGES-LIVE | Privacy, terms and support URLs actually served (A8/C1/E5) | A merge to main or a Pages source change publishes the site: a founder decision. github.io cannot be reached from here. |
+| LEGAL-PAGES-LIVE | Privacy, terms and support URLs actually served (A8/C1/E5) | Done 2026-12-27: approved by the founder, `main` 7d09ec3, Pages deployed. Opening the links in a browser is the founder's (github.io cannot be reached from here). |
 | B83 | Free-take counter that survives reinstall (Keychain) | Founder privacy decision. |
 | B89 | Landscape takes | A scope change, and it needs a phone. |
 | B85/B86-phone | Contrast over bright scenes and large-text clipping on a real phone | A real phone (F12). |

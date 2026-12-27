@@ -78,7 +78,7 @@ tracking, Analytics) and Android Data safety "App interactions (optional, Analyt
 - "Promptly requests on-device processing where it is available": unchanged; true by design, not
   verified per language on devices.
 
-## 6. Draft changes of 2026-12-25 (await the founder's approval)
+## 6. Changes of 2026-12-25 (on `main` since 2026-12-27, approved by the founder)
 
 `apps/promptly/privacy/index.html` is now dated December 25, 2026. This replaces the dates in the
 header above. Added for guideline 5.1.1(i): who receives data and that they must protect it at least

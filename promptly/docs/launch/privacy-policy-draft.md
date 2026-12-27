@@ -1,7 +1,7 @@
 # Privacy policy — draft (requires legal review before publication)
 
-Last updated: December 13, 2026 (wording approved by the founder on 2026-12-13). **Superseded:** the page
-to publish is `apps/promptly/privacy/index.html`, which was extended on 2026-12-25 and awaits approval;
+Last updated: December 13, 2026 (wording approved by the founder on 2026-12-13). **Superseded:** the public
+page is `apps/promptly/privacy/index.html`, extended on 2026-12-25 and on `main` since 2026-12-27;
 the changes are listed in `legal-updates-2026-12-08.md` §6. See also `privacy-consistency-2026-12-10.md`.
 
 **Summary:** Promptly works without an account. Scripts, recordings, captions and settings are stored
