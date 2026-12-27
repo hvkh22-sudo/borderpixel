@@ -96,6 +96,23 @@ existing repository (which also hosts an unrelated BorderPixel static site, left
 Jest only; not checked on a device. The new wording in es, pt, fr, de, ar and he has not had a
 native-speaker review (F15).
 
+### D13 — Permanent app id `com.borderpixel.teleprompter` (2026-12-27)
+- Approved by the founder for both stores: the iOS bundle identifier and the Android package (`app.json`).
+  It carries no product name, so the final name stays open. No store lets an app change it after the first
+  upload.
+- Guards: `testflightConfig.js`, `playConfig.js` and `storePage.js` stop when the id of a release request is
+  not, letter for letter, the one in `app.json`, and they no longer write an id into `app.json`.
+  `testflightConfig.test.js` pins the value. `rename.js` keeps the id (`--id` exists only for the case that a
+  store refuses it before the first upload).
+- Android upgrade test: builds up to promptly-ci run 52144437606 carry the old placeholder id, which Android
+  treats as a different app, so `PICK_AFTER_RUN` leaves them out (`promptly-ci.yml`, `promptly-upgrade.yml`).
+  Until an older build with the new id exists the job says "Upgrade path not run". A later id change must
+  fail that gate: it would cut users off from their recordings and from updates.
+- Not part of this decision: nothing was uploaded, no app record was created, and the id is not registered
+  with Apple or Google yet. Apple confirms that the id is free only at the first signing run.
+- Tested locally: Jest, typecheck, server tests, `expo prebuild` for both platforms in a throwaway copy (the
+  id is in the Xcode project and in `build.gradle`), and a rename rehearsal that kept the id. Not on a device.
+
 ## Business decisions pending founder approval
 - Final name (conflict: an App Store app "Promptly Pro Teleprompter" exists — see research).
 - Prices ($6.99 / $34.99 / $59.99 proposed) and trial.

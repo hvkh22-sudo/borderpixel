@@ -82,7 +82,7 @@ Requirements checked against these:
 
 | # | Item | Status | Evidence / gap |
 |---|---|---|---|
-| E1 | Bundle ID / package | **GAP** | `app.promptly.placeholder` in `app.json`. The final name is not decided (store-listing-draft.md). |
+| E1 | Bundle ID / package | **DONE (2026-12-27)** | `com.borderpixel.teleprompter` in `app.json` for both platforms, approved by the founder (`DECISIONS.md` D13); the release scripts stop on any other id. Not registered with Apple or Google yet: that happens at the first signing run and the first Play upload. The final name is a separate, open decision (store-listing-draft.md). |
 | E2 | Review notes | **DONE (2026-12-13)** | `docs/launch/app-review-notes.md`, rewritten for the launch build (AI off, captions as SRT, Voice Follow free for 10 takes) and guarded by `scripts/__tests__/appReviewNotes.test.js`. |
 | E3 | Store description claims | **VERIFY** | "follows your voice" and "on your device" still need device evidence. The privacy claim now reads "Your scripts and videos are stored on your phone" (approved 2026-12-13), and `node scripts/storeClaims.js --site` reports 0 conflicts for every release profile (gating step in CI). |
 | E4 | Subscription disclosure in the store description (Apple places it in the description or EULA field) | **GAP** | Draft line exists in store-listing-draft.md. The final text needs prices, period, renewal, and the Terms and Privacy URLs. |

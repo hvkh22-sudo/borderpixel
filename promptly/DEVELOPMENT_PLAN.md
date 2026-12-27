@@ -63,7 +63,7 @@ Founder-owned items are listed with their backlog ID (`docs/launch/autonomous-ba
    Android emulator evidence only).
 2. **Credentials and builds (F2):** the 5 GitHub secrets, then the TestFlight and Play internal runs.
 3. **Store setup (F1, F3, F8):** first the Paid Apps Agreement (products cannot be tested before it is Active); final name
-   and bundle ID, RevenueCat products and prices, console forms. Also the EU trader declaration (address, phone and e-mail
+   (the bundle ID and package are decided: `com.borderpixel.teleprompter`, D13), RevenueCat products and prices, console forms. Also the EU trader declaration (address, phone and e-mail
    become public in the EU; fallback: release without EU countries) and, for RevenueCat, the App Store In-App Purchase key
    (Users and Access → Integrations → In-App Purchase; not the App Store Connect API key).
 4. **Legal pages:** on the site since 2026-12-27 (`main` 7d09ec3); the founder opens each URL once
@@ -81,9 +81,9 @@ mode `report`, QUALITY_CHECKLIST "Known issues / risks").
 
 ## December 2026 summary (2026-12-06 → 12-21)
 Details per night are in the QUALITY_CHECKLIST rows "Night 2026-12-06/07 additions" through "Day
-2026-12-21 additions"; the newest backlog rows are 2026-12-25 and 2026-12-27. Current totals: 4321
+2026-12-21 additions"; the newest backlog rows are 2026-12-25 and 2026-12-27. Current totals: 4327
 app tests (`npx jest`, 262 suites; 1 skipped), local, 2026-12-27, and 177 server tests (Vitest),
-local, 2026-12-21 (server code unchanged since). The latest fully green promptly-ci run is 51439744975 on 6dd3a76
+local, 2026-12-27 (only the app ids in `wrangler.toml` changed). The latest fully green promptly-ci run is 51439744975 on 6dd3a76
 (every job, including android-upgrade, both android-e2e-wide variants, android-e2e-extra, ios-e2e and frame-play). All of this is Jest, CI
 emulator or CI simulator evidence; none of it was run on a phone.
 

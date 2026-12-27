@@ -167,7 +167,7 @@ Batching (critic's advice): an iOS cycle takes about 85 min and an Android cycle
 | B117 | Native media fixes (iOS passthrough mux, AAC offset, cancel decode, Android focus) | Native behaviour must be confirmed on a phone; F14 sequencing. |
 | B119 | Behaviour-preserving refactors | Post-launch by design; it conflicts with the screen items. |
 | B122 | Clear the 'native review pending' flags | F15 native-speaker sign-offs. |
-| F1 | Final name, bundle ID and package | Founder naming decision. |
+| F1 | Final name (bundle ID and package decided 2026-12-27: `com.borderpixel.teleprompter`, `DECISIONS.md` D13) | Founder naming decision. |
 | F2 | Production secrets, App ID capabilities (App Attest), TestFlight/Play internal | Founder credentials and upload approval. |
 | F3 | RevenueCat, store products, prices, subscription group, sandbox matrix (A5, A10, B6, E4) | Founder prices and store accounts, plus a phone. |
 | F4 | What Pro contains in v1 | Founder answer. |

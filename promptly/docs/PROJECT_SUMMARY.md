@@ -263,11 +263,12 @@ and iPad are unverified.
   - move integrity to `enforce`.
 
 ## 7. Blocked on the founder (accounts, money, decisions)
-1. **GitHub secrets** (Expo token, App Store Connect API key, team id), the **bundle id**, and the
-   one-time **`eas credentials`** step.
+1. **GitHub secrets** (Expo token, App Store Connect API key, team id) and the one-time
+   **`eas credentials`** step. The bundle id and the Android package are decided:
+   `com.borderpixel.teleprompter` (2026-12-27, `DECISIONS.md` D13).
 2. **App Store Connect:** create the app. **RevenueCat:** create the products and the subscription
    group.
-3. **Play Console** account (one-time registration fee), the app, and the package name.
+3. **Play Console** account (one-time registration fee) and the app.
 4. **Decisions:**
    - final name;
    - prices;

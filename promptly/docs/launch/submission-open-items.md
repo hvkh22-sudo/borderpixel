@@ -27,7 +27,8 @@ this cloud environment. The order of work is in `release-checklist-he.md`.
   goes to review (`revenuecat-setup-he.md`).
 
 ## Decide
-- **Name, prices, bundle id**; age rating answers (draft in `age-rating.md`). Still open.
+- **Name, prices**; age rating answers (draft in `age-rating.md`). Still open. The bundle id and the Android
+  package are decided: `com.borderpixel.teleprompter` (2026-12-27, `DECISIONS.md` D13).
 - **Trader status** (above).
 - **Legal review** of the published privacy and terms pages. The wording was decided 2026-12-13
   (`privacy-consistency-2026-12-10.md`); the legal review is still open.

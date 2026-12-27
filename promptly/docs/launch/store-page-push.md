@@ -23,7 +23,8 @@ Review. `release-day-runbook.md` names the file to copy from for each field.
 Edit `.github/store-page-request.json`, raise `request` by one, and push the file to the work branch.
 1. **Check** (`"action": "check"`) uses no secret, contacts neither Apple nor Expo and changes nothing. The
    log lists every field with its length, or says what is wrong.
-2. **Push** (`"action": "push"`, with `bundle_id` and `app_name`). Before it: the app exists in App Store
+2. **Push** (`"action": "push"`, with `bundle_id` and `app_name`). `bundle_id` must be the app's own,
+   `com.borderpixel.teleprompter` (the one in `app.json`): any other id stops the run. Before it: the app exists in App Store
    Connect, a `promptly-testflight` check is green (same secrets), and `app_name` is letter for letter the
    text of `store/metadata/en-US/name.txt`. After it: read the page once, and set the file back to `check`.
 3. **Screenshots:** put the number of a successful `promptly-store-screenshots` run (it is in the address of
