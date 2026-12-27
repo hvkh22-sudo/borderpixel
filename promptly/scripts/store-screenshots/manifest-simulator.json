@@ -117,31 +117,38 @@
       "file": "4-home.png",
       "en": {
         "headline": "All your scripts in one place",
-        "subline": "No account needed. Your scripts and videos are stored on your phone."
+        "subline": "No account needed. Your scripts and videos are stored on your phone.",
+        "sublineIpad": "No account needed. Your scripts and videos are stored on your iPad."
       },
       "he": {
         "headline": "כל התסריטים במקום אחד",
-        "subline": "אין צורך בחשבון. התסריטים והסרטונים שלכם נשמרים בטלפון."
+        "subline": "אין צורך בחשבון. התסריטים והסרטונים שלכם נשמרים בטלפון.",
+        "sublineIpad": "אין צורך בחשבון. התסריטים והסרטונים שלכם נשמרים באייפד."
       },
       "es": {
         "headline": "Todos tus guiones en un lugar",
-        "subline": "No necesitas una cuenta. Tus guiones y videos se guardan en tu teléfono."
+        "subline": "No necesitas una cuenta. Tus guiones y videos se guardan en tu teléfono.",
+        "sublineIpad": "No necesitas una cuenta. Tus guiones y videos se guardan en tu iPad."
       },
       "pt": {
         "headline": "Seus roteiros em um só lugar",
-        "subline": "Não precisa de conta. Seus roteiros e vídeos ficam guardados no seu celular."
+        "subline": "Não precisa de conta. Seus roteiros e vídeos ficam guardados no seu celular.",
+        "sublineIpad": "Não precisa de conta. Seus roteiros e vídeos ficam guardados no seu iPad."
       },
       "fr": {
         "headline": "Tous vos scripts, réunis",
-        "subline": "Aucun compte requis. Vos scripts et vos vidéos sont stockés sur votre téléphone."
+        "subline": "Aucun compte requis. Vos scripts et vos vidéos sont stockés sur votre téléphone.",
+        "sublineIpad": "Aucun compte requis. Vos scripts et vos vidéos sont stockés sur votre iPad."
       },
       "de": {
         "headline": "Alle Skripte an einem Ort",
-        "subline": "Kein Konto nötig. Deine Skripte und Videos werden auf deinem Handy gespeichert."
+        "subline": "Kein Konto nötig. Deine Skripte und Videos werden auf deinem Handy gespeichert.",
+        "sublineIpad": "Kein Konto nötig. Deine Skripte und Videos werden auf deinem iPad gespeichert."
       },
       "ar": {
         "headline": "كل النصوص في مكان واحد",
-        "subline": "لا حاجة إلى حساب. تُحفظ النصوص والفيديوهات على الهاتف."
+        "subline": "لا حاجة إلى حساب. تُحفظ النصوص والفيديوهات على الهاتف.",
+        "sublineIpad": "لا حاجة إلى حساب. تُحفظ النصوص والفيديوهات على الـ iPad."
       }
     },
     {

@@ -1,7 +1,7 @@
 {
   "ios": {
     "CFBundleDisplayName": "Promptly",
-    "NSCameraUsageDescription": "يستخدم Promptly الكاميرا لتسجيل الفيديوهات. تُحفظ التسجيلات على الهاتف.",
+    "NSCameraUsageDescription": "يستخدم Promptly الكاميرا لتسجيل الفيديوهات. تُحفظ التسجيلات على هذا الجهاز.",
     "NSMicrophoneUsageDescription": "يسجّل Promptly الصوت مع الفيديو، ويمكنه متابعة الكلام لتمرير النص.",
     "NSSpeechRecognitionUsageDescription": "تمرّر المتابعة الصوتية النص أثناء الكلام، وتُنشأ التسميات التوضيحية من التسجيل. إذا لم يتوفر التعرّف على الكلام على الجهاز، يُرسَل صوت المتابعة الصوتية إلى Apple.",
     "NSPhotoLibraryAddUsageDescription": "يحفظ Promptly الفيديوهات المُصدَّرة في مكتبة الصور.",

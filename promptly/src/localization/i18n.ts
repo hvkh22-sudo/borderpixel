@@ -6,6 +6,9 @@
  *
  * Per-platform wording: a key "<name>Android" next to "<name>" replaces it on Android (a FAQ entry
  * uses "aAndroid" next to "a"). Screens keep asking for "<name>"; `t()` and `faqItems()` pick.
+ *
+ * Per-device wording: the dictionaries say "phone". On an iPad `t()` and `faqItems()` say "iPad" instead
+ * (TABLET_WORDING), so a text never names a device the reader is not holding.
  */
 import { Platform } from "react-native";
 
@@ -20,6 +23,38 @@ import { pt } from "./pt";
 type Dict = Strings;
 
 const dictionaries: Record<string, Dict> = { en, he, es, pt, fr, de, ar };
+
+/**
+ * The word for the phone in each language, and what replaces it on an iPad. In order: the forms whose
+ * article or ending changes with the word come before the bare word.
+ */
+const TABLET_WORDING: Record<string, [RegExp, string][]> = {
+  en: [[/\bphone\b/g, "iPad"]],
+  he: [[/טלפון/g, "אייפד"]],
+  es: [[/teléfono/g, "iPad"]],
+  pt: [[/celular|telefone/g, "iPad"]],
+  fr: [
+    [/\bdu téléphone/g, "de l’iPad"],
+    [/\bau téléphone/g, "à l’iPad"],
+    [/\bLe téléphone/g, "L’iPad"],
+    [/\ble téléphone/g, "l’iPad"],
+    [/\bce téléphone/g, "cet iPad"],
+    [/\bnouveau téléphone/g, "nouvel iPad"],
+    [/téléphone/g, "iPad"],
+  ],
+  de: [[/Handys|Telefons/g, "iPads"], [/Handy|Telefon/g, "iPad"]],
+  ar: [[/للهاتف/g, "للـ iPad"], [/الهاتف/g, "الـ iPad"], [/هاتف/g, "iPad"]],
+};
+
+function isTablet(): boolean {
+  return Platform.OS === "ios" && Platform.isPad === true;
+}
+
+/** `text` as it reads on this device; `language` is the dictionary it came from. */
+function forDevice(text: string, language: string): string {
+  if (!isTablet()) return text;
+  return (TABLET_WORDING[language] ?? []).reduce((s, [word, tablet]) => s.replace(word, tablet), text);
+}
 
 /** UI languages the app ships (ISO 639-1). Portuguese is written for Brazil (pt-BR). */
 export const UI_LANGUAGES = Object.keys(dictionaries);
@@ -111,13 +146,12 @@ const PLURAL_SEPARATOR = "||";
 
 export function t(key: TKey, params?: Record<string, string | number>): string {
   const android = Platform.OS === "android" ? `${key}Android` : null;
+  const own =
+    (android ? lookup(active, android) : undefined) ?? lookup(active, key);
   const found =
-    (android ? lookup(active, android) : undefined) ??
-    lookup(active, key) ??
-    (android ? lookup(en, android) : undefined) ??
-    lookup(en, key);
+    own ?? (android ? lookup(en, android) : undefined) ?? lookup(en, key);
   if (typeof found !== "string") return key;
-  let raw = found;
+  let raw = forDevice(found, own === undefined ? "en" : activeLanguage);
   if (raw.includes(PLURAL_SEPARATOR)) {
     const forms = raw.split(PLURAL_SEPARATOR);
     raw = (params?.n === 1 ? forms[0] : forms[forms.length - 1]) ?? raw;
@@ -136,8 +170,11 @@ export function strings(): Dict {
 /** The Help FAQ in the active language, worded for this platform. */
 export function faqItems(): { q: string; a: string }[] {
   return active.help.faq.map((item) => ({
-    q: item.q,
-    a: Platform.OS === "android" && "aAndroid" in item ? item.aAndroid : item.a,
+    q: forDevice(item.q, activeLanguage),
+    a: forDevice(
+      Platform.OS === "android" && "aAndroid" in item ? item.aAndroid : item.a,
+      activeLanguage,
+    ),
   }));
 }
 

@@ -77,6 +77,30 @@ describe('export shot: the Google Play sizes name the Gallery', () => {
 
   it('frame.py draws sublinePlay on the Play sizes', () => {
     const frame = fs.readFileSync(path.join(DIR, 'frame.py'), 'utf8');
-    expect(frame).toContain('copy.get("sublinePlay", copy["subline"]) if size_key.startswith("play")');
+    expect(frame).toContain('variant = "sublinePlay" if size_key.startswith("play") else');
+    expect(frame).toContain('subline = copy.get(variant, copy["subline"])');
+  });
+});
+
+// Founder, 2026-12-27: nothing shown on an iPad says "phone". frame.py uses sublineIpad for the iPad size.
+describe('iPad captions', () => {
+  const PHONE = /\bphone|טלפון|teléfono|celular|téléphone|Handy|هاتف/;
+  const dir = require('path').join(__dirname, '..');
+  it.each(['manifest.json', 'manifest-simulator.json'])('%s: a caption that names the phone has an iPad wording', (file) => {
+    const manifest = JSON.parse(require('fs').readFileSync(require('path').join(dir, file), 'utf8'));
+    const copies = manifest.shots.flatMap((shot) => Object.values(shot).filter((c) => c && typeof c === 'object' && c.subline));
+    const named = copies.filter((c) => PHONE.test(`${c.headline} ${c.subline}`));
+    expect(named).toHaveLength(7);
+    for (const c of named) {
+      expect(PHONE.test(c.headline)).toBe(false);
+      expect(c.sublineIpad).toMatch(/iPad|אייפד/);
+      expect(PHONE.test(c.sublineIpad)).toBe(false);
+    }
+    expect(copies.filter((c) => c.sublineIpad && !named.includes(c))).toEqual([]);
+  });
+
+  it('frame.py picks it for the iPad size only', () => {
+    const src = require('fs').readFileSync(require('path').join(dir, 'frame.py'), 'utf8');
+    expect(src).toContain('"sublineIpad" if size_key == "ios-13" else "subline"');
   });
 });
