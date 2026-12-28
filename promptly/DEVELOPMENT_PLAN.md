@@ -66,7 +66,7 @@ Founder-owned items are listed with their backlog ID (`docs/launch/autonomous-ba
    (the bundle ID and package are decided: `com.borderpixel.teleprompter`, D13), RevenueCat products and prices, console forms. Also the EU trader declaration (address, phone and e-mail
    become public in the EU; fallback: release without EU countries) and, for RevenueCat, the App Store In-App Purchase key
    (Users and Access → Integrations → In-App Purchase; not the App Store Connect API key).
-4. **Legal pages:** on the site since 2026-12-27 (`main` 7d09ec3); the founder opens each URL once
+4. **Legal pages:** on the site since 2026-12-27 (`main` 7d09ec3; as Verbelo since 2026-12-28, ef59fda); the founder opens each URL once
    (`docs/launch/submission-open-items.md`, "Verify").
 5. **Product decisions F5, F6 and F11:** decided and implemented on 2026-12-23 (`DECISIONS.md` D12;
    Jest only, not checked on a device). F4 and F7 (Pro contents, caption styles when burn-in returns) were decided
