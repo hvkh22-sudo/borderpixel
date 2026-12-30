@@ -35,6 +35,15 @@ describe('App Review notes', () => {
     expect([...notes].length).toBeLessThanOrEqual(4000);
   });
 
+  it("name the app as the store does, not by its old working name", () => {
+    expect(flat).toContain(require('../../app.json').expo.name);
+    expect(flat).not.toMatch(/Promptly/i);
+  });
+
+  it('say that Voice Follow starts with the recording, not with the camera', () => {
+    expect(flat).toMatch(/"Open camera" → tap the red button and read the script aloud/);
+  });
+
   it('quote only UI labels that exist in en.ts', () => {
     const quoted = [...notes.matchAll(/"([^"\n]+)"/g)].map((m) => m[1]);
     expect(quoted.length).toBeGreaterThan(5);

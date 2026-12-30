@@ -18,7 +18,7 @@ do not add other promises to these texts.
 3. In that group create the monthly and the yearly subscription. They give the same thing, so put
    both on the same subscription level.
 4. **In-App Purchases:** create the lifetime product as Non-consumable.
-5. For each of the three: set availability and price (price: the founder decides), add the
+5. For each of the three: set availability and price (below; decided 2026-12-30, no trial), add the
    localizations, and add the review screenshot.
 6. **RevenueCat:** add the App Store In-App Purchase key (App Store Connect → Users and Access →
    Integrations → In-App Purchase; it is not the App Store Connect API key). Import the three products,
@@ -64,7 +64,7 @@ Reference name (only you see it): `Pro`. Leave the app name option of the group 
 - Type: Auto-renewable subscription (in the group)
 - Duration: 1 month
 - RevenueCat: package `$rc_monthly`, entitlement `pro`
-- Price: the founder decides
+- Price: USD 6.99
 
 | Language | Display name | Chars | Description | Chars |
 |---|---|---|---|---|
@@ -83,7 +83,7 @@ Reference name (only you see it): `Pro`. Leave the app name option of the group 
 - Type: Auto-renewable subscription (in the group)
 - Duration: 1 year
 - RevenueCat: package `$rc_annual`, entitlement `pro`
-- Price: the founder decides
+- Price: USD 34.99
 
 | Language | Display name | Chars | Description | Chars |
 |---|---|---|---|---|
@@ -102,7 +102,7 @@ Reference name (only you see it): `Pro`. Leave the app name option of the group 
 - Type: Non-consumable (not in the group)
 - Duration: none (bought once)
 - RevenueCat: package `$rc_lifetime`, entitlement `pro`
-- Price: the founder decides
+- Price: USD 59.99
 
 | Language | Display name | Chars | Description | Chars |
 |---|---|---|---|---|

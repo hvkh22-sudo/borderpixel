@@ -16,8 +16,8 @@ do not keep it after the issue is closed.
 ## 1. "The script shows in my video"
 **EN:** Thanks for writing. The script is drawn only on your screen; the camera records without it.
 If you see the text in a video, it most likely came from a screen recording rather than from
-Promptly's own record button. Could you tell me how the video was made, and your phone model? If it
-was recorded with Promptly, this is a serious bug and I'll fix it first.
+Verbelo's own record button. Could you tell me how the video was made, and your phone model? If it
+was recorded with Verbelo, this is a serious bug and I'll fix it first.
 
 **HE:** תודה שכתבתם. התסריט מוצג רק על המסך, והמצלמה מקליטה בלעדיו. אם הטקסט מופיע בסרטון, כנראה
 שהסרטון הוקלט בהקלטת מסך ולא בכפתור ההקלטה של האפליקציה. תוכלו לספר איך הסרטון נוצר ובאיזה טלפון?
@@ -46,20 +46,20 @@ languages. Which language was the video in?
 
 ## 4. "No sound in my take"
 **EN:** Sorry about that. Open the take and look for "Restore sound"; it rebuilds the sound from the
-saved audio when it can. Please also check Promptly has microphone permission (phone Settings ›
-Promptly). If it keeps happening, tell me your phone model and which mode you used (Timed, Manual or
+saved audio when it can. Please also check Verbelo has microphone permission (phone Settings ›
+Verbelo). If it keeps happening, tell me your phone model and which mode you used (Timed, Manual or
 Voice Follow).
 
-**HE:** מצטער על זה. פתחו את הטייק וחפשו "שחזור הקול". הכפתור בונה מחדש את הקול מהשמע שנשמר, כשאפשר.
+**HE:** מצטערים על זה. פתחו את הטייק וחפשו "שחזור הקול". הכפתור בונה מחדש את הקול מהשמע שנשמר, כשאפשר.
 כדאי גם לבדוק שלאפליקציה יש הרשאת מיקרופון (בהגדרות של הטלפון). אם זה חוזר, כתבו לי את דגם הטלפון
 ובאיזה מצב הקלטתם: בקצב קבוע, ידני או מעקב קולי.
 
 ## 5. "I paid but I don't have Pro"
-**EN:** Sorry for the trouble. Please open Settings › Subscription › "See Pro plans" and, on the Promptly Pro screen, tap "Restore purchases", signed
+**EN:** Sorry for the trouble. Please open Settings › Subscription › "See Pro plans" and, on the Verbelo Pro screen, tap "Restore purchases", signed
 in with the same Apple ID / Google account you paid with. If Pro still doesn't show, reply with the
 date of purchase and the plan; no card details are needed. I can see purchases by date and plan.
 
-**HE:** מצטער על התקלה. פתחו הגדרות › מינוי › "לתוכניות Pro", ובמסך Promptly Pro הקישו "שחזור רכישות", כשאתם מחוברים לאותו חשבון Apple /
+**HE:** מצטערים על התקלה. פתחו הגדרות › מינוי › "לתוכניות Pro", ובמסך Verbelo Pro הקישו "שחזור רכישות", כשאתם מחוברים לאותו חשבון Apple /
 Google ששילמתם ממנו. אם Pro עדיין לא מופיע, כתבו לי את תאריך הרכישה ואת סוג התוכנית. לא צריך פרטי
 כרטיס.
 
@@ -80,39 +80,39 @@ the store: on iPhone at reportaproblem.apple.com, on Android in Google Play › 
 "התחלה מתבנית" נותן 8 מבנים מוכנים למילוי.
 
 ## 8. "I lost my scripts" / moving to a new phone
-**EN:** Sorry to hear that. Promptly has no account, so your scripts are stored on your phone, and in
+**EN:** Sorry to hear that. Verbelo has no account, so your scripts are stored on your phone, and in
 your phone's backups if you have them turned on (iCloud or a computer backup on iPhone, Google backup or
 device transfer on Android). If the scripts disappeared after a reset or on a new phone, restoring that
 backup can bring them back. To move them yourself, use Settings › Privacy & data › "Export my scripts" on
 the old phone and "Import scripts" on the new one; nothing is overwritten. Recordings are not in that
 file: export the takes you want to keep to Photos/Gallery first. On Android, the Google backup holds up
-to 25 MB per app, so with recordings it may skip Promptly's data.
+to 25 MB per app, so with recordings it may skip Verbelo's data.
 
-**HE:** מצטער לשמוע. ל-Promptly אין חשבון, ולכן התסריטים נשמרים בטלפון, ובגיבויים של הטלפון אם הם
+**HE:** מצטערים לשמוע. ל-Verbelo אין חשבון, ולכן התסריטים נשמרים בטלפון, ובגיבויים של הטלפון אם הם
 מופעלים אצלכם (גיבוי iCloud או גיבוי למחשב באייפון, גיבוי Google או העברה ממכשיר למכשיר באנדרואיד). אם
 התסריטים נעלמו אחרי איפוס או בטלפון חדש, שחזור הגיבוי הזה יכול להחזיר אותם. כדי להעביר אותם בעצמכם:
 הגדרות › פרטיות ונתונים › "ייצוא התסריטים שלי" בטלפון הישן, ואז "ייבוא תסריטים" בטלפון החדש. שום דבר
 לא נדרס. ההקלטות לא נכללות בקובץ, אז קודם ייצאו לתמונות או לגלריה את הטייקים שרוצים לשמור. באנדרואיד,
-הגיבוי ל-Google מוגבל ל-25MB לכל אפליקציה, כך שעם הקלטות הוא עשוי לדלג על הנתונים של Promptly.
+הגיבוי ל-Google מוגבל ל-25MB לכל אפליקציה, כך שעם הקלטות הוא עשוי לדלג על הנתונים של Verbelo.
 
 ## 9. Bug report thanks (generic)
 **EN:** Thank you, this helps a lot. I've reproduced it [/ I'm looking into it] and the fix will come in
 the next update. I'll write back when it's out.
 
-**HE:** תודה רבה, זה עוזר מאוד. הצלחתי לשחזר את זה [/ אני בודק את זה], והתיקון יגיע בעדכון הבא. אכתוב
+**HE:** תודה רבה, זה עוזר מאוד. הצלחנו לשחזר את זה [/ אנחנו בודקים את זה], והתיקון יגיע בעדכון הבא. נכתוב
 לכם כשהוא ייצא.
 
 ## 10. "My free Voice Follow takes ran out"
 **EN:** Thanks for trying Voice Follow! The first 10 takes with Voice Follow are free; each recording
-started with Voice Follow uses one. After that, Voice Follow is part of Promptly Pro. Everything else
+started with Voice Follow uses one. After that, Voice Follow is part of Verbelo Pro. Everything else
 is free in the current version: Manual and Timed scrolling, recording, captions, caption styles and export. Deleting your data
-doesn't reset the count. If you already bought Pro, open the Promptly Pro screen and tap "Restore
+doesn't reset the count. If you already bought Pro, open the Verbelo Pro screen and tap "Restore
 purchases".
 
 **HE:** תודה שניסיתם את המעקב הקולי! 10 הטייקים הראשונים עם מעקב קולי הם בחינם, וכל הקלטה שמתחילה עם
-מעקב קולי סופרת טייק אחד. אחרי זה, מעקב קולי הוא חלק מ-Promptly Pro. כל השאר נשאר בחינם: גלילה ידנית
+מעקב קולי סופרת טייק אחד. אחרי זה, מעקב קולי הוא חלק מ-Verbelo Pro. כל השאר בחינם בגרסה הנוכחית: גלילה ידנית
 ובקצב קבוע, הקלטה, כתוביות, סגנונות כתוביות וייצוא. מחיקת הנתונים לא מאפסת את הספירה. אם כבר קניתם
-Pro, פתחו את מסך Promptly Pro והקישו "שחזור רכישות".
+Pro, פתחו את מסך Verbelo Pro והקישו "שחזור רכישות".
 
 Before sending: the count lives in the app's key-value store and survives "Delete all my data" by
 design (`src/app/record/[id].tsx` increments it when a Voice Follow take starts). Do not mention

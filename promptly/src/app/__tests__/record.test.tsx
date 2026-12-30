@@ -593,11 +593,33 @@ describe('Record: permission gate', () => {
     expect(mockCam.requests).toEqual(['camera']);
   });
 
+  // App Review 5.1.1(iv): no way around the system prompt from the screen that explains it.
+  it('iOS, not asked yet: only Continue; Back comes after the request or when it is blocked', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    mockCam.perms = { camera: { has: false, canRequest: true }, mic: { has: false, canRequest: true } };
+    mockCam.grantOnRequest.camera = false;
+    mockParams.id = (await mockRepos.scripts.create({ title: 'T', body: SCRIPT })).id;
+    await renderScreen(<RecordWithScript />);
+    expect(screen.getByTestId('record-permission-allow')).toBeTruthy();
+    expect(screen.queryByTestId('record-permission-back')).toBeNull();
+    await press('record-permission-allow');
+    expect(mockCam.requests).toEqual(['camera']);
+    expect(await screen.findByTestId('record-permission-back')).toBeTruthy();
+  });
+
+  it('Android, not asked yet: Back is there, as before', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    mockCam.perms = { camera: { has: false, canRequest: true }, mic: { has: false, canRequest: true } };
+    mockParams.id = (await mockRepos.scripts.create({ title: 'T', body: SCRIPT })).id;
+    await renderScreen(<RecordWithScript />);
+    expect(screen.getByTestId('record-permission-back')).toBeTruthy();
+  });
+
   // The gate is always black (ink950), but a ghost Back took the theme's primaryText: in Light that is
   // violet600, 3.41:1 on black for 15 pt text (needs 4.5:1).
   it.each(['light', 'dark'] as const)('Back is readable on the black gate in %s appearance', async (appearance) => {
     useSettings.getState().set({ appearance });
-    mockCam.perms = { camera: { has: false, canRequest: true }, mic: { has: false, canRequest: true } };
+    mockCam.perms = { camera: { has: false, canRequest: false }, mic: { has: false, canRequest: false } };
     mockParams.id = (await mockRepos.scripts.create({ title: 'T', body: SCRIPT })).id;
     await renderScreen(<RecordWithScript />);
     const back = screen.getByTestId('record-permission-back');

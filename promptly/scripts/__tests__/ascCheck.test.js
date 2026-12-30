@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const { checkSecrets, ascToken, explainStatus, main } = require('../ascCheck');
+const { checkSecrets, bundleIdLines, ascToken, explainStatus, main } = require('../ascCheck');
 
 const { privateKey, publicKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
 const p8 = privateKey.export({ type: 'pkcs8', format: 'pem' });
@@ -71,6 +71,25 @@ describe('ascCheck', () => {
     expect(await said(own)).toEqual([]);
     expect(await said('')).toEqual([]);
     log.mockRestore();
+  });
+
+  // eas-cli registers a missing id itself, without the capability, and the build then fails at signing.
+  describe('the App ID', () => {
+    const own = 'com.example.app';
+    const answer = (identifier, types) => ({
+      data: [{ id: 'B1', attributes: { identifier }, relationships: { bundleIdCapabilities: { data: types.map((_, i) => ({ id: `C${i}` })) } } }],
+      included: [...types.map((capabilityType, i) => ({ type: 'bundleIdCapabilities', id: `C${i}`, attributes: { capabilityType } })),
+        { type: 'bundleIdCapabilities', id: 'other', attributes: { capabilityType: 'DECLARED_AGE_RANGE' } }],
+    });
+    it('fails when it is not registered, also when only a longer id is', () => {
+      for (const body of [{ data: [] }, answer(`${own}.dev`, ['DECLARED_AGE_RANGE'])]) {
+        expect(bundleIdLines(own, body)).toEqual([expect.stringMatching(/^FAIL .*not registered yet.*Declared Age Range/)]);
+      }
+    });
+    it('passes with the capability, and warns when its own list does not show it', () => {
+      expect(bundleIdLines(own, answer(own, ['IN_APP_PURCHASE', 'DECLARED_AGE_RANGE'])).map((l) => l.slice(0, 4))).toEqual(['PASS', 'PASS']);
+      expect(bundleIdLines(own, answer(own, ['IN_APP_PURCHASE'])).map((l) => l.slice(0, 4))).toEqual(['PASS', 'WARN']);
+    });
   });
 
   it('explains the statuses that decide the next step', () => {

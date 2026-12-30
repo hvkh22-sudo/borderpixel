@@ -38,6 +38,16 @@ tags:
       id: "(record-notice|record-close|record-permission-allow)"
     timeout: 20000
 - takeScreenshot: screenshots/20-${SHOT}-2-record
+# Not asked yet (iOS): the gate has no Back until the system prompt was answered.
+- runFlow:
+    when:
+      visible:
+        id: record-permission-allow
+      notVisible:
+        id: record-permission-back
+    commands:
+      - tapOn:
+          id: record-permission-allow
 - runFlow:
     when:
       visible:

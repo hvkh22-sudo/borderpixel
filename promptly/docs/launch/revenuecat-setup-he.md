@@ -1,19 +1,20 @@
-# הגדרת רכישות (RevenueCat והחנויות) (מעודכן 25.12)
+# הגדרת רכישות (RevenueCat והחנויות) (מעודכן 30.12)
 
 האפליקציה שואלת את RevenueCat מי Pro. כדי שרכישה תעבוד, השמות בחנות וב-RevenueCat צריכים להיות
-**בדיוק** כמו בקוד (`src/features/monetization/entitlements.ts`). המחירים עוד לא הוחלטו, וההחלטה שלכם.
+**בדיוק** כמו בקוד (`src/features/monetization/entitlements.ts`). המחירים
+הוחלטו ב-30.12.2026, בלי תקופת ניסיון (Introductory Offer לא מוסיפים).
 
 **לפני הכול:** החוזה בתשלום, המס והבנק ב-App Store Connect צריכים להיות פעילים. בלעדיהם המוצרים לא
 נטענים, גם לא בבדיקה (שלב 1 ב-`release-checklist-he.md`).
 
 ## השמות שהקוד מצפה להם
-| מה | מזהה (להעתיק בדיוק) | סוג בחנות |
-|---|---|---|
-| Pro חודשי | `promptly_pro_monthly` | מינוי מתחדש (Auto-renewable), חודש |
-| Pro שנתי | `promptly_pro_annual` | מינוי מתחדש, שנה. באותה קבוצת מינויים של החודשי |
-| לכל החיים | `promptly_lifetime` | רכישה חד-פעמית (Non-consumable) |
-| זכאות (Entitlement) ב-RevenueCat | `pro` | שלושת המוצרים מחוברים אליה |
-| Offering ב-RevenueCat | מסומן **Current** | חבילות: Monthly ‏(`$rc_monthly`), Annual ‏(`$rc_annual`), Lifetime ‏(`$rc_lifetime`) |
+| מה | מזהה (להעתיק בדיוק) | סוג בחנות | מחיר (ארה"ב) |
+|---|---|---|---|
+| Pro חודשי | `promptly_pro_monthly` | מינוי מתחדש (Auto-renewable), חודש | $6.99 |
+| Pro שנתי | `promptly_pro_annual` | מינוי מתחדש, שנה. באותה קבוצת מינויים של החודשי | $34.99 |
+| לכל החיים | `promptly_lifetime` | רכישה חד-פעמית (Non-consumable) | $59.99 |
+| זכאות (Entitlement) ב-RevenueCat | `pro` | שלושת המוצרים מחוברים אליה | |
+| Offering ב-RevenueCat | מסומן **Current** | חבילות: Monthly ‏(`$rc_monthly`), Annual ‏(`$rc_annual`), Lifetime ‏(`$rc_lifetime`) | |
 
 - את `promptly_ai_credits_100` לא יוצרים בגרסה הראשונה (ה-AI כבוי).
 - אם שם האפליקציה משתנה, **לא** משנים את המזהים. הם פנימיים, והמשתמשים לא רואים אותם.
@@ -21,7 +22,14 @@
 ## שלבים
 1. **חוזה פעיל:** לוודא ש-Paid Apps Agreement במצב Active.
 2. **מוצרים ב-App Store Connect:** יוצרים את שלושת המוצרים, עם שם, תיאור קצר, מחיר וצילום מסך לבדיקה
-   (Review screenshot), עד שכל אחד במצב Ready to Submit. בלי צילום המוצר נשאר במצב Missing Metadata.
+   (Review screenshot), עד שכל אחד במצב Ready to Submit. אם משהו חסר, המוצר נשאר במצב Missing Metadata.
+   - **קודם הקבוצה:** ב-Subscriptions יוצרים קבוצת מינויים אחת, ומוסיפים לה שם בכל שפה (Localization).
+     בלי שם לקבוצה המינויים נשארים ב-Missing Metadata, גם אם הכול מולא. בתוכה יוצרים את החודשי ואת
+     השנתי, ושמים את שניהם באותה רמה (Level).
+   - **לכל החיים** יוצרים ב-In-App Purchases, לא בקבוצה.
+   - **זמינות (Availability):** כל המדינות, כולל ארצות הברית. אם משחררים בלי האיחוד האירופי, מורידים אותו גם כאן.
+   - כל השמות והתיאורים להעתקה, בשבע שפות: `../../store/in-app-purchases.md`.
+   - **איך מגיעים למסך Pro:** הגדרות ← "מינוי" ← "לתוכניות Pro".
    - **הצילום הראשון זמני:** צילום של מסך Pro מהבנייה הראשונה ב-TestFlight. גם אם כתוב בו "רכישות לא
      זמינות כרגע", זה בסדר לשלב הזה.
    - **לפני ההגשה מחליפים אותו:** צילום של אותו מסך מהבנייה שמגישים, עם שלוש התוכניות והמחירים (שלב 8).

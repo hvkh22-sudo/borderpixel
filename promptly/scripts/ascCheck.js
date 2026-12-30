@@ -3,7 +3,8 @@
  * never a value, an account name or an app name (the repository and its logs are public).
  *
  * Env: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8, APPLE_TEAM_ID, EXPO_TOKEN (presence only here),
- *      BUNDLE_ID (optional: is it registered with Apple yet? Any id but the app's own fails).
+ *      BUNDLE_ID (optional, the app's own id from app.json when empty; any other id fails). It must be
+ *      registered with Apple: eas-cli would register a missing one itself, without Declared Age Range.
  * Usage: node scripts/ascCheck.js   (exit 1 when something is missing or refused)
  */
 const crypto = require('crypto');
@@ -60,12 +61,26 @@ async function ascGet(token, path) {
   const res = await fetch(`https://api.appstoreconnect.apple.com${path}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
-  let count = null;
-  if (res.ok) {
-    const body = await res.json();
-    count = Array.isArray(body.data) ? body.data.length : null;
-  }
-  return { status: res.status, count };
+  return { status: res.status, body: res.ok ? await res.json() : null };
+}
+
+/**
+ * What Apple's answer to `bundleIds?include=bundleIdCapabilities` means. The filter also returns ids that
+ * only contain the one asked for, so the exact one is picked. Apple does not document a capability type
+ * for Declared Age Range, so a list without one is a warning to look by eye, not a failure.
+ */
+function bundleIdLines(bundleId, body) {
+  const own = (body?.data ?? []).find((d) => d.attributes?.identifier === bundleId);
+  const where = 'docs/launch/age-signal.md';
+  if (!own) return [`FAIL bundle id ${bundleId}: not registered yet. Register it by hand with the Declared Age Range capability, before the first signing (${where})`];
+  const linked = new Set((own.relationships?.bundleIdCapabilities?.data ?? []).map((c) => c.id));
+  const types = (body.included ?? []).filter((c) => c.type === 'bundleIdCapabilities' && linked.has(c.id)).map((c) => String(c.attributes?.capabilityType));
+  return [
+    `PASS bundle id ${bundleId}: registered`,
+    types.some((c) => /AGE/.test(c) && /RANGE/.test(c))
+      ? 'PASS Declared Age Range: on'
+      : `WARN Declared Age Range: Apple's list does not show it. Open the id on developer.apple.com and check that it is ticked (${where})`,
+  ];
 }
 
 async function main(env = process.env) {
@@ -76,8 +91,9 @@ async function main(env = process.env) {
     if (r.status !== 'ok') failed = true;
   }
   // A check that passes with a mistyped id would promise that the next build takes it. It does not.
-  const bundleId = (env.BUNDLE_ID ?? '').trim();
-  const wrongId = bundleId ? idProblem('bundle_id', bundleId, require('../app.json').expo.ios.bundleIdentifier) : null;
+  const ownId = require('../app.json').expo.ios.bundleIdentifier;
+  const bundleId = (env.BUNDLE_ID ?? '').trim() || ownId;
+  const wrongId = idProblem('bundle_id', bundleId, ownId);
   if (wrongId) {
     console.log(`FAIL ${wrongId}`);
     failed = true;
@@ -101,15 +117,16 @@ async function main(env = process.env) {
   const certs = await ascGet(token, '/v1/certificates?limit=1');
   console.log(`${certs.status === 200 ? 'PASS' : 'FAIL'} ${explainStatus('list certificates', certs.status)}`);
   if (certs.status !== 200) failed = true;
-  if (bundleId && !wrongId) {
-    const ids = await ascGet(token, `/v1/bundleIds?filter[identifier]=${encodeURIComponent(bundleId)}&limit=1`);
-    if (ids.status === 200) console.log(`INFO bundle id ${bundleId}: ${ids.count ? 'already registered (its Declared Age Range capability must be on, docs/launch/age-signal.md)' : 'not registered yet: register it with the Declared Age Range capability before the first signing (docs/launch/age-signal.md)'}`);
-    else console.log(`FAIL ${explainStatus('look up the bundle id', ids.status)}`);
+  if (!wrongId) {
+    const ids = await ascGet(token, `/v1/bundleIds?filter[identifier]=${encodeURIComponent(bundleId)}&include=bundleIdCapabilities&limit=200`);
+    const lines = ids.status === 200 ? bundleIdLines(bundleId, ids.body) : [`FAIL ${explainStatus('look up the bundle id', ids.status)}`];
+    for (const line of lines) console.log(line);
+    if (lines.some((l) => l.startsWith('FAIL'))) failed = true;
   }
   return failed ? 1 : 0;
 }
 
-module.exports = { checkSecrets, ascToken, explainStatus, main };
+module.exports = { checkSecrets, bundleIdLines, ascToken, explainStatus, main };
 
 if (require.main === module) {
   main().then(

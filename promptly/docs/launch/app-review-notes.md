@@ -1,4 +1,4 @@
-# App Review notes (DRAFT, updated 2026-12-25)
+# App Review notes (DRAFT, updated 2026-12-30)
 
 Paste the "Notes" block into App Store Connect → App Review Information → Notes. No demo account is
 needed: the app has no sign-in. Fill in the contact fields with the founder's details.
@@ -9,7 +9,7 @@ and no claim the launch build does not back (burn-in, AI, opt-in analytics, the 
 ## Notes (paste-ready, ≤ 4000 characters)
 
 ```
-Promptly is a teleprompter camera for people who record talking-head videos. There is no account or
+Verbelo is a teleprompter camera for people who record talking-head videos. There is no account or
 sign-in; recording, captions and export work offline on the device. It runs on iPhone and iPad.
 
 HOW TO TEST (about 2 minutes)
@@ -30,8 +30,8 @@ file (from Files). Templates contain [blanks] in square brackets to fill in.
 
 VOICE FOLLOW
 Home → the red camera button next to the sample script (or "Try a sample script" if there is none)
-→ on the "Set up" screen, under "Scrolling", choose "Voice Follow" → "Open camera": the script moves
-as you speak. Free users get 10 Voice Follow takes, no purchase
+→ on the "Set up" screen, under "Scrolling", choose "Voice Follow" → "Open camera" → tap the
+red button and read the script aloud: after the countdown it moves as you speak. Free users get 10 Voice Follow takes, no purchase
 or account needed; after that, Pro makes it unlimited. Voice Follow asks iOS for on-device speech
 recognition; where the speech language has no on-device model, iOS may use Apple's speech service.
 
@@ -40,7 +40,7 @@ Camera and Microphone when the camera opens; Speech Recognition when Voice Follo
 used; Photo Library (add only) when saving a video. Each prompt explains why.
 
 PURCHASES
-Pro Monthly and Pro Annual (auto-renewing subscriptions) and Pro Lifetime (one-time, non-consumable).
+Pro Monthly and Pro Yearly (auto-renewing subscriptions) and Pro Lifetime (one-time, non-consumable).
 Pro unlocks only unlimited Voice Follow in this build; everything else, including captions, the
 subtitle file and export without a watermark, is free. The paywall shows price, period and renewal
 terms next to the purchase button, with "Restore purchases", Terms of Use and Privacy Policy. It

@@ -37,7 +37,9 @@
      **Declared Age Range**. בלי הסימון החתימה צפויה להיכשל. ההסבר: `../launch/age-signal.md`.
 5. **חתימה חד-פעמית (אצלי):** GitHub יוצר את אישור החתימה ואת הפרופיל עם המפתח. אם זה נכשל, הדרך
    החלופית היא כ-10 דקות במחשב שלכם דרך Remote Control.
-6. **אפליקציה ב-App Store Connect (פעם אחת):** Apps ← ‎+‎ ← New App ← iOS. ממלאים שם ושפה, בוחרים את
+6. **אפליקציה ב-App Store Connect (פעם אחת):** Apps ← ‎+‎ ← New App ← iOS. ממלאים שם:
+   `Verbelo Teleprompter` (אחרי בדיקת השם, שלב 4 ב-`../launch/release-checklist-he.md`; אם Apple אומרת שהשם תפוס,
+   עוצרים וכותבים לי), שפה: English (U.S.), בוחרים את
    המזהה `com.borderpixel.teleprompter` מהרשימה, ממלאים SKU כלשהו ולוחצים Create. ב-App Information מעתיקים את ה-**Apple ID** (מספר)
    ושולחים לי.
 7. **בנייה ראשונה והעלאה (אצלי, באישורכם):** בענן של Expo, ואחר כך Apple מעבדת את הגרסה.

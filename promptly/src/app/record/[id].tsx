@@ -102,6 +102,8 @@ export default function RecordScreen() {
   // Deleted script, stale link or unreadable storage: no recording under a blank prompter.
   const missing = current != null && current.body === null;
   const [cameraKey, setCameraKey] = useState(0);
+  // iOS permission gate: a request ended without an answer that closes the gate (see record-permission-back).
+  const [permissionAsked, setPermissionAsked] = useState(false);
   const [position, setPosition] = useState(cameraSettings.position);
   const [playing, setPlaying] = useState(false);
   const [countdown, setCountdown] = useState(0);
@@ -712,11 +714,16 @@ export default function RecordScreen() {
             const cam = camPerm.hasPermission || (await ask(camPerm, 'camera'));
             const mic = micPerm.hasPermission || (cam && (await ask(micPerm, 'microphone')));
             if (blocked && !(cam && mic)) void Linking.openSettings();
+            setPermissionAsked(true);
           }}
         />
-        {/* Secondary, not ghost: the gate is black in every theme, and a ghost label takes the theme's
+        {/* App Review guideline 5.1.1(iv): on iOS a screen shown before the system prompt must lead to it, so
+            Back appears only once the prompt cannot come (blocked) or was already asked for.
+            Secondary, not ghost: the gate is black in every theme, and a ghost label takes the theme's
             primaryText (violet600 in Light, 3.4:1 on black). Secondary draws its own readable fill. */}
-        <Button testID="record-permission-back" label={t('common.back')} variant="secondary" onPress={() => router.back()} />
+        {(Platform.OS !== 'ios' || blocked || permissionAsked) && (
+          <Button testID="record-permission-back" label={t('common.back')} variant="secondary" onPress={() => router.back()} />
+        )}
       </SafeAreaView>
     );
   }
