@@ -81,9 +81,9 @@ mode `report`, QUALITY_CHECKLIST "Known issues / risks").
 
 ## December 2026 summary (2026-12-06 → 12-21)
 Details per night are in the QUALITY_CHECKLIST rows "Night 2026-12-06/07 additions" through "Day
-2026-12-21 additions"; the newest backlog rows are 2026-12-25 and 2026-12-27. Current totals: 4359
-app tests (`npx jest`, 263 suites; 1 skipped), local, 2026-12-27, and 177 server tests (Vitest),
-local, 2026-12-27 (only the app ids in `wrangler.toml` changed). The latest fully green promptly-ci run is 52189724803 on a2663ac
+2026-12-21 additions"; the newest backlog rows are 2026-12-25 to 2026-12-30. Current totals: 4360
+app tests (`npx jest`, 263 suites; 1 skipped), 2026-12-30, and 177 server tests (Vitest),
+local, 2026-12-27 (only the app ids in `wrangler.toml` changed). The latest fully green promptly-ci run is 52736160467 on 53cf48f
 (every job, including android-upgrade, both android-e2e-wide variants, android-e2e-extra, ios-e2e and frame-play). All of this is Jest, CI
 emulator or CI simulator evidence; none of it was run on a phone.
 
