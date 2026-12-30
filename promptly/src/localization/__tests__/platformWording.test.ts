@@ -68,7 +68,7 @@ describe.each(LANGS)("where the video is saved (%s)", (lang, photos, gallery) =>
 const ANDROID_ONLY: TKey[] = ["support.os_too_old", "diagnostics.androidApi", "diagnostics.planReasons.android_recognizer_owns_mic"];
 const OTHER_THAN_IOS = /google|android|play store|גוגל|אנדרואיד|جوجل|غوغل|أندرويد/i;
 // Case matters: a generic "app store account" is fine on Android. "אפל" must not match "אפליקציה".
-const OTHER_THAN_ANDROID = /[Aa]pple|iPhone|iPad|iCloud|App Store|Screen Time|Tiempo de uso|Tempo de Uso|Temps d’écran|Bildschirmzeit|אפל(?![א-ת])|זמן מסך|آبل|أبل|مدة استخدام الجهاز/;
+const OTHER_THAN_ANDROID = /[Aa]pple|iPhone|iPad|iCloud|App Store|Screen Time|Tiempo de uso|Tiempo en pantalla|Tempo de Uso|Temps d’écran|Bildschirmzeit|אפל(?![א-ת])|זמן מסך|آبل|أبل|مدة استخدام الجهاز/;
 
 describe.each(LANGS)("no other platform is named (%s)", (lang) => {
   it("names no Google or Android on iOS", () => {

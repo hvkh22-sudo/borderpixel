@@ -18,7 +18,7 @@ DES SOUS-TITRES EN QUELQUES MINUTES
 VOS SCRIPTS, BIEN RANGÉS
 • Collez ou rédigez vos scripts, partez d’un modèle ou importez un fichier .txt ou .md
 • Classez-les en dossiers et faites une recherche
-• Marquez les pauses et les mots à appuyer directement dans le script
+• Marquez les pauses et les mots à accentuer directement dans le script
 • Exportez et importez une sauvegarde quand vous le souhaitez
 
 CONFIDENTIEL PAR CONCEPTION

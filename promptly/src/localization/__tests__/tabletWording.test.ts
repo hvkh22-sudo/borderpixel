@@ -65,7 +65,7 @@ describe("the iPad wording reads as a sentence", () => {
     ["en", "record.bluetoothHint", "Bluetooth headphones are connected. If Voice Follow lags or misses words, disconnect them and use the iPad’s mic."],
     ["he", "onboarding.privacy", "בלי חשבון. התסריטים והסרטונים שלכם נשמרים באייפד."],
     ["he", "takes.storageNote", "הגדלים הם של קובצי הווידאו באייפד הזה. אי אפשר לבטל מחיקה של טייק."],
-    ["es", "takes.storageNote", "Los tamaños son de los archivos de vídeo en este iPad. Eliminar una toma no se puede deshacer."],
+    ["es", "takes.storageNote", "Los tamaños son de los archivos de video en este iPad. Eliminar una toma no se puede deshacer."],
     ["pt", "onboarding.privacy", "Não precisa de conta. Seus roteiros e vídeos ficam guardados no seu iPad."],
     ["fr", "micCheck.quietDetail", "Tenez l’iPad ou le micro un peu plus près, ou vérifiez que le bon micro est connecté."],
     ["fr", "record.bluetoothHint", "Un casque Bluetooth est connecté. Si le Suivi vocal prend du retard ou saute des mots, déconnectez-le et utilisez le micro de l’iPad."],

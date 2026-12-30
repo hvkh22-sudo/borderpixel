@@ -58,7 +58,7 @@ câmera, e elas nunca aparecem no vídeo.
 • Grave em 1080p com contagem regressiva, modo espelho e texto ajustável
 • Legendas feitas no seu dispositivo e alinhadas ao roteiro: edite e exporte como arquivo SRT junto com o vídeo
 • Não precisa de conta. Seus roteiros e vídeos ficam guardados no seu celular.
-• Grave e exporte de graça, sem marca d'água. A Rolagem por voz é grátis nas suas primeiras 10 tomadas; o Pro libera sem limites.
+• Grave e exporte de graça, sem marca d'água. A Rolagem por voz é grátis nas suas primeiras 10 tomadas; o Pro libera o uso ilimitado.
 
 **Subscription disclosure (pt-BR):** preço, período, renovação automática, cancelamento até 24 horas
 antes da renovação, gerenciamento nas configurações da conta da loja, links para os Termos e a
