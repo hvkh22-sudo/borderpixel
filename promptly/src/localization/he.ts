@@ -364,7 +364,6 @@ export const he: Strings = {
     permissionBodyMic: '\u200FVerbelo צריכה גישה למיקרופון כדי להקליט את הקול. ההקלטות נשמרות בטלפון.',
     permissionBodyCamera: '\u200FVerbelo צריכה גישה למצלמה כדי להקליט את הסרטון. ההקלטות נשמרות בטלפון.',
     permissionSettings: 'פתיחת ההגדרות',
-    speechPermissionBody: 'מעקב קולי מאזין לדיבור שלכם כדי לגלול את התסריט. האודיו מעובד במכשיר כשהדבר נתמך.',
     noCamera: 'אין מצלמה זמינה.',
     remaining: 'נותרו {time}',
     textSmaller: 'טקסט קטן יותר',

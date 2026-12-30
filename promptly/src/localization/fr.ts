@@ -365,7 +365,6 @@ export const fr: Strings = {
     permissionBodyMic: 'Verbelo a besoin du micro pour enregistrer votre voix. Les enregistrements sont stockés sur votre téléphone.',
     permissionBodyCamera: 'Verbelo a besoin de la caméra pour filmer votre vidéo. Les enregistrements sont stockés sur votre téléphone.',
     permissionSettings: 'Ouvrir les réglages',
-    speechPermissionBody: 'Le Suivi vocal écoute votre voix pour faire avancer le script. L’audio est traité sur votre appareil lorsque c’est possible.',
     noCamera: 'Aucune caméra disponible.',
     remaining: 'Reste {time}',
     textSmaller: 'Texte plus petit',

@@ -94,7 +94,7 @@ and iPad are unverified.
   - recovery of takes left behind when the app was killed;
   - mic check before recording;
   - "Restore sound" for takes saved without audio.
-  - Bluetooth headphones hint before a Voice Follow take; optional platform safe-zone guide;
+  - Bluetooth headphones hint before a Voice Follow take (Android only); optional platform safe-zone guide;
   - best take + a private note per take; record shortcut on the Home script card.
 - **Captions:**
   - on-device transcription, with long takes handled in chunks on Android;

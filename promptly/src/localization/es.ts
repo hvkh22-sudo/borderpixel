@@ -363,7 +363,6 @@ export const es: Strings = {
     permissionBodyMic: 'Verbelo necesita el micrófono para grabar tu voz. Las grabaciones se guardan en tu teléfono.',
     permissionBodyCamera: 'Verbelo necesita la cámara para grabar tu video. Las grabaciones se guardan en tu teléfono.',
     permissionSettings: 'Abrir Configuración',
-    speechPermissionBody: 'El Seguimiento de voz escucha lo que dices para mover el guion. El audio se procesa en tu dispositivo cuando es posible.',
     noCamera: 'No hay ninguna cámara disponible.',
     remaining: 'Quedan {time}',
     textSmaller: 'Texto más pequeño',

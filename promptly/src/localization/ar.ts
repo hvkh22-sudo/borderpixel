@@ -366,7 +366,6 @@ export const ar: Strings = {
     permissionBodyMic: 'يحتاج Verbelo إلى الميكروفون لتسجيل الصوت. تُحفظ التسجيلات على الهاتف.',
     permissionBodyCamera: 'يحتاج Verbelo إلى الكاميرا لتسجيل الفيديو. تُحفظ التسجيلات على الهاتف.',
     permissionSettings: 'فتح الإعدادات',
-    speechPermissionBody: 'تستمع المتابعة الصوتية إلى الكلام لتحريك النص. تتم معالجة الصوت على الجهاز حيثما كان ذلك مدعومًا.',
     noCamera: 'لا تتوفر أي كاميرا.',
     remaining: 'المتبقي {time}',
     textSmaller: 'نص أصغر',

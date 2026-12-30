@@ -362,7 +362,7 @@ jobs:
           path: promptly/store
           retention-days: 30
 
-  # Framing runs on Linux: frame.py's fonts (DejaVu, FreeSans for Hebrew) are Linux paths.
+  # Framing runs on Linux: frame.py's fonts (Inter; FreeSans for Hebrew, DejaVu for Arabic) are Linux paths.
   frame:
     needs: [app, screenshots, screenshots-intl]
     if: always()
@@ -399,7 +399,7 @@ jobs:
           # One failing package source (e.g. a 403 from packages.microsoft.com) makes `apt-get update` exit 100;
           # the Ubuntu lists it fetched still install these, and a failed install still fails the step.
           sudo apt-get update -qq || echo "::warning::apt-get update exited $? (a package source failed); installing from the lists it fetched"
-          sudo apt-get install -y -qq fonts-dejavu-core fonts-freefont-ttf libfribidi0 >/dev/null
+          sudo apt-get install -y -qq fonts-inter fonts-dejavu-core fonts-freefont-ttf libfribidi0 >/dev/null
           python3 -m pip install --quiet Pillow==12.0.0
           FRAME_RC=0
           LANGS="en he"

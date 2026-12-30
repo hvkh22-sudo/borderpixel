@@ -22,6 +22,7 @@ import { fetchPackages, purchase, restore, type PaywallPackages } from '../servi
 import { useAccess } from '../state/access';
 import { useTheme } from '../theme/ThemeProvider';
 import { radius, readable, spacing } from '../theme/tokens';
+import { useReadableGutter } from '../theme/useReadableGutter';
 import { recognizerSettled, useRecheckUntil } from '../hooks/useRecheckUntil';
 
 type PlanKey = 'monthly' | 'annual' | 'lifetime';
@@ -45,6 +46,7 @@ export default function Paywall() {
   const { trigger } = useLocalSearchParams<{ trigger?: string }>();
   const { colors } = useTheme();
   const { fontScale, height } = useWindowDimensions();
+  const gutter = useReadableGutter();
   const inlinePurchase = fontScale > INLINE_PURCHASE_FONT_SCALE || height < INLINE_PURCHASE_MAX_HEIGHT;
   const access = useAccess((s) => s.access);
   const accessLoaded = useAccess((s) => s.loaded);
@@ -307,7 +309,7 @@ export default function Paywall() {
       <View style={styles.close}>
         <IconButton testID="paywall-close" icon="close" label={t('common.close')} onPress={() => router.back()} />
       </View>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: spacing.xl + gutter }]}>
         <Text testID="paywall-title" variant="display" accessibilityRole="header">
           {t('paywall.title')}
         </Text>
@@ -401,7 +403,7 @@ export default function Paywall() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   close: { alignItems: 'flex-end', paddingHorizontal: spacing.sm },
-  content: { padding: spacing.xl, gap: spacing.lg, ...readable },
+  content: { padding: spacing.xl, gap: spacing.lg },
   benefits: { gap: spacing.md },
   // Top-aligned: at large text sizes a benefit wraps and a centered check drifts to the middle.
   benefit: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },

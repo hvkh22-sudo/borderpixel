@@ -348,7 +348,6 @@ export const en = {
     permissionBodyMic: 'Verbelo needs the microphone to record your voice. Recordings are stored on your phone.',
     permissionBodyCamera: 'Verbelo needs the camera to record your video. Recordings are stored on your phone.',
     permissionSettings: 'Open Settings',
-    speechPermissionBody: 'Voice Follow listens to your speech to move the script. Audio is processed on your device where supported.',
     noCamera: 'No camera is available.',
     remaining: '{time} left',
     textSmaller: 'Smaller text',

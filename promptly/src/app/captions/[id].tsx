@@ -87,6 +87,7 @@ import { useSettings } from '../../state/settings';
 import type { Recording } from '../../storage/repositories';
 import { useTheme } from '../../theme/ThemeProvider';
 import { MAX_FONT_SCALE, radius, readable, spacing, touchTarget } from '../../theme/tokens';
+import { useReadableGutter } from '../../theme/useReadableGutter';
 import { recognizerSettled, useRecheckUntil } from '../../hooks/useRecheckUntil';
 
 type Phase = 'idle' | 'working' | 'ready' | 'error';
@@ -149,6 +150,7 @@ export default function CaptionsEditor() {
   useRecheckUntil(captionsSettled);
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors } = useTheme();
+  const gutter = useReadableGutter();
   // The header grows with the text size, so offset the keyboard by its measured height (as Screen does).
   const headerHeight = useContext(HeaderHeightContext) ?? 90;
   const speechLocale = useSettings((s) => s.speechLocale);
@@ -838,7 +840,7 @@ export default function CaptionsEditor() {
           data={phase === 'ready' ? cues : []}
           keyExtractor={(c) => c.id}
           ListHeaderComponent={header}
-          contentContainerStyle={styles.list}
+          contentContainerStyle={[styles.list, { paddingHorizontal: spacing.lg + gutter }]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
           extraData={`${timingFor ?? ''}|${active?.id ?? ''}`}
@@ -972,7 +974,7 @@ const styles = StyleSheet.create({
   findPanel: { gap: spacing.sm },
   // B84: outlined fields draw a 1 pt inputBorder outline (≥ 3:1), not a hairline divider.
   findInput: { minHeight: touchTarget, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.md, fontSize: 16 },
-  list: { padding: spacing.lg, gap: spacing.sm, paddingBottom: 100, ...readable },
+  list: { padding: spacing.lg, gap: spacing.sm, paddingBottom: 100 },
   cue: { gap: spacing.xs, padding: spacing.sm, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth },
   cueRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   time: { minWidth: 44, minHeight: touchTarget, justifyContent: 'center' },

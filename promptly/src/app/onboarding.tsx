@@ -12,6 +12,7 @@ import { support } from '../services/deviceSupport';
 import { useSettings } from '../state/settings';
 import { useTheme } from '../theme/ThemeProvider';
 import { radius, readable, spacing } from '../theme/tokens';
+import { useReadableGutter } from '../theme/useReadableGutter';
 import { recognizerSettled, useRecheckUntil } from '../hooks/useRecheckUntil';
 
 /**
@@ -36,6 +37,7 @@ const recognizerFeaturesSettled = () => recognizerSettled(support.captions()) &&
 export default function Onboarding() {
   useRecheckUntil(recognizerFeaturesSettled);
   const { colors } = useTheme();
+  const gutter = useReadableGutter();
   const { points, subtitle } = welcomeCopy();
   const finish = () => {
     useSettings.getState().set({ onboardingDone: true });
@@ -48,7 +50,7 @@ export default function Onboarding() {
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: colors.background }]}>
       {/* Scrolls so the points never slide under the footer at large Dynamic Type sizes. */}
-      <ScrollView style={styles.flex} contentContainerStyle={styles.body}>
+      <ScrollView style={styles.flex} contentContainerStyle={[styles.body, { paddingHorizontal: spacing.xl + gutter }]}>
         <View {...decorative} style={[styles.logo, { backgroundColor: colors.primary }]}>
           <Ionicons name="reader-outline" size={34} color="#fff" />
         </View>
@@ -81,7 +83,7 @@ export default function Onboarding() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  body: { flexGrow: 1, padding: spacing.xl, gap: spacing.lg, justifyContent: 'center', ...readable },
+  body: { flexGrow: 1, padding: spacing.xl, gap: spacing.lg, justifyContent: 'center' },
   logo: { width: 64, height: 64, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center' },
   points: { gap: spacing.md, marginTop: spacing.md },
   point: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },

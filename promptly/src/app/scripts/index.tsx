@@ -33,6 +33,7 @@ import { useDurationWpm } from '../../state/speakingRate';
 import { FolderNameTakenError, type FolderWithCount, type Script, type ScriptSort } from '../../storage/repositories';
 import { useTheme } from '../../theme/ThemeProvider';
 import { MAX_FONT_SCALE, radius, readable, spacing } from '../../theme/tokens';
+import { useReadableGutter } from '../../theme/useReadableGutter';
 
 type SheetState =
   | { kind: 'script'; script: Script }
@@ -113,6 +114,7 @@ const LIST_BOTTOM_ROOM = 120;
 
 export default function Library() {
   const { colors } = useTheme();
+  const gutter = useReadableGutter();
   const [query, setQuery] = useState('');
   // A double tap on + must not create two Untitled scripts, nor open a screen twice.
   const once = useSingleFlight();
@@ -416,7 +418,7 @@ export default function Library() {
         testID="library-list"
         data={failed ? [] : (scripts ?? [])}
         keyExtractor={(s) => s.id}
-        contentContainerStyle={[styles.list, { paddingBottom: listBottom }]}
+        contentContainerStyle={[styles.list, { paddingHorizontal: spacing.lg + gutter, paddingBottom: listBottom }]}
         // With the search field focused, the first tap on a result or its "..." acts instead of only
         // closing the keyboard; scrolling the results closes it.
         keyboardShouldPersistTaps="handled"
@@ -464,7 +466,7 @@ const styles = StyleSheet.create({
   controls: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.md },
   search: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: radius.pill, paddingHorizontal: spacing.lg, borderWidth: 1, minHeight: 48 },
   searchInput: { flex: 1, fontSize: 16, paddingVertical: spacing.sm },
-  list: { paddingHorizontal: spacing.lg, gap: spacing.md, ...readable },
+  list: { gap: spacing.md },
   item: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.lg, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   snackbar: { position: 'absolute', left: spacing.lg, right: spacing.lg, flexDirection: 'row', alignItems: 'center', paddingStart: spacing.lg, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },

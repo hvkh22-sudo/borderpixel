@@ -25,6 +25,7 @@ import { useSession } from '../state/session';
 import type { RecordingSummary } from '../storage/repositories';
 import { useTheme } from '../theme/ThemeProvider';
 import { radius, readable, spacing } from '../theme/tokens';
+import { useReadableGutter } from '../theme/useReadableGutter';
 
 type Colors = ReturnType<typeof useTheme>['colors'];
 
@@ -159,6 +160,7 @@ const keyOf = (r: RecordingSummary) => r.id;
 
 export default function Takes() {
   const { colors } = useTheme();
+  const gutter = useReadableGutter();
   const insets = useSafeAreaInsets();
   // From the editor: only that script's takes (B113).
   const { scriptId } = useLocalSearchParams<{ scriptId?: string }>();
@@ -232,7 +234,7 @@ export default function Takes() {
       testID="takes-list"
       style={{ backgroundColor: colors.background }}
       // The list runs to the screen's bottom edge: the last rows clear the navigation bar / home indicator.
-      contentContainerStyle={[styles.list, { paddingBottom: spacing.lg + insets.bottom }]}
+      contentContainerStyle={[styles.list, { paddingHorizontal: spacing.lg + gutter, paddingBottom: spacing.lg + insets.bottom }]}
       data={list}
       keyExtractor={keyOf}
       ListHeaderComponent={header ?? undefined}
@@ -255,7 +257,7 @@ const styles = StyleSheet.create({
   // The count and total stay readable next to the Manage button in long languages.
   summary: { flex: 1, minWidth: 120 },
   shrink: { flexShrink: 1 },
-  list: { padding: spacing.lg, gap: spacing.md, ...readable },
+  list: { padding: spacing.lg, gap: spacing.md },
   header: { gap: spacing.xs },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   rowWrap: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },

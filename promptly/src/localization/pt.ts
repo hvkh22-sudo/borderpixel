@@ -361,7 +361,6 @@ export const pt: Strings = {
     permissionBodyMic: 'O Verbelo precisa do microfone para gravar sua voz. As gravações ficam guardadas no seu celular.',
     permissionBodyCamera: 'O Verbelo precisa da câmera para gravar seu vídeo. As gravações ficam guardadas no seu celular.',
     permissionSettings: 'Abrir Ajustes',
-    speechPermissionBody: 'A Rolagem por voz ouve sua fala para avançar o roteiro. O áudio é processado no seu aparelho quando há suporte.',
     noCamera: 'Nenhuma câmera disponível.',
     remaining: 'Faltam {time}',
     textSmaller: 'Texto menor',

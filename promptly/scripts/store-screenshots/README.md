@@ -101,8 +101,8 @@ counts the PNGs of one set and checks each size against the store's list for tha
 
 ## Hebrew / RTL
 
-For `he` the text block is right-aligned and laid out right-to-left. Fonts: Inter (Latin, if
-installed) or DejaVu Sans; Hebrew uses FreeSans or DejaVu Sans (Inter has no Hebrew glyphs).
+For `he` the text block is right-aligned and laid out right-to-left. Fonts: Inter (Latin; CI
+installs `fonts-inter`) or DejaVu Sans; Hebrew uses FreeSans or DejaVu Sans (Inter has no Hebrew glyphs).
 The script prints whether Pillow has **libraqm**:
 
 - **yes** (this environment): full Unicode bidi and shaping, mixed text like "AI" or "SRT" is correct.

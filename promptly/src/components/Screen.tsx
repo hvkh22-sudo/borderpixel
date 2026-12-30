@@ -5,6 +5,7 @@ import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 import { useTheme } from '../theme/ThemeProvider';
 import { readable, spacing } from '../theme/tokens';
+import { useReadableGutter } from '../theme/useReadableGutter';
 import { keyboardAvoidBehavior } from './keyboardBehavior';
 
 interface Props {
@@ -18,18 +19,19 @@ interface Props {
 
 export function Screen({ children, scroll = true, edges = ['bottom'], footer, contentStyle, keyboard }: Props) {
   const { colors } = useTheme();
+  const gutter = useReadableGutter();
   // The header grows with the text size, so offset by its measured height rather than a constant.
   const headerHeight = useContext(HeaderHeightContext) ?? 90;
   const body = scroll ? (
     <ScrollView
-      contentContainerStyle={[styles.content, contentStyle]}
+      contentContainerStyle={[styles.content, { paddingHorizontal: spacing.lg + gutter }, contentStyle]}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="interactive"
     >
       {children}
     </ScrollView>
   ) : (
-    <View style={[styles.flex, styles.content, contentStyle]}>{children}</View>
+    <View style={[styles.flex, styles.content, readable, contentStyle]}>{children}</View>
   );
   const inner = (
     <>
@@ -57,7 +59,7 @@ export function Screen({ children, scroll = true, edges = ['bottom'], footer, co
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { padding: spacing.lg, gap: spacing.lg, ...readable },
+  content: { padding: spacing.lg, gap: spacing.lg },
   // The hairline spans the screen; the buttons inside keep to the content column.
   footer: { padding: spacing.lg, gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth },
   footerInner: { gap: spacing.sm, ...readable },
