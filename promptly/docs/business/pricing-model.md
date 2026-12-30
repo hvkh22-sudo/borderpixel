@@ -7,7 +7,7 @@
 
 | | Free | Pro Monthly | Pro Annual | Lifetime |
 |---|---|---|---|---|
-| Price (USD, proposed) | $0 | $6.99 | $34.99 | $59.99 (launch) |
+| Price (USD, decided 2026-12-30) | $0 | $6.99 | $34.99 | $59.99 (launch) |
 | Scripts, editor, library | Unlimited | Unlimited | Unlimited | Unlimited |
 | Manual + timed prompter, display settings | ✓ | ✓ | ✓ | ✓ |
 | 1080p recording, export, **no watermark** | ✓ | ✓ | ✓ | ✓ |
@@ -55,13 +55,11 @@ entitlement: `pro`, attached to all three products (monthly, annual **and lifeti
 - Lifetime is a differentiator vs. major competitors, bounded to on-device features + a fixed AI grant.
 - No weekly plan; trials (if any) must show the charge date clearly.
 
-## Lifetime purchase terms (draft wording for the paywall/store listing)
-"Lifetime unlocks all current and future **on-device** Pro features of Promptly, permanently, plus 300 AI
-Script Studio credits. Additional AI credits are available as optional purchases. Cloud-based features
-that are introduced later may require a subscription." — needs legal review before use.
+## Lifetime purchase terms
+The wording is on the Terms page (`apps/promptly/terms/index.html`, "Lifetime purchase"). The earlier draft
+promised "all current and future" features "permanently"; that was dropped on 2026-12-30 (D15).
 
 ## Open questions for the founder
-1. Approve $6.99 / $34.99 / $59.99 or test $7.99 monthly / $79.99 lifetime (research suggests lifetime is
-   only 1.7× annual).
-2. Free trial for annual (e.g. 7 days) — yes/no.
+1. ~~Prices~~ Decided 2026-12-30 (`DECISIONS.md` D15): $6.99 / $34.99 / $59.99.
+2. ~~Free trial~~ None in 1.0 (D15): the paywall does not show trial terms.
 3. AI model decision (affects the Pro allowance).

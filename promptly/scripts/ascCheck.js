@@ -103,7 +103,7 @@ async function main(env = process.env) {
   if (certs.status !== 200) failed = true;
   if (bundleId && !wrongId) {
     const ids = await ascGet(token, `/v1/bundleIds?filter[identifier]=${encodeURIComponent(bundleId)}&limit=1`);
-    if (ids.status === 200) console.log(`INFO bundle id ${bundleId}: ${ids.count ? 'already registered' : 'not registered yet (EAS registers it)'}`);
+    if (ids.status === 200) console.log(`INFO bundle id ${bundleId}: ${ids.count ? 'already registered (its Declared Age Range capability must be on, docs/launch/age-signal.md)' : 'not registered yet: register it with the Declared Age Range capability before the first signing (docs/launch/age-signal.md)'}`);
     else console.log(`FAIL ${explainStatus('look up the bundle id', ids.status)}`);
   }
   return failed ? 1 : 0;

@@ -133,6 +133,12 @@
    "textId": "371567d5d899"
   },
   {
+   "name": "expo-age-range",
+   "version": "58.0.3",
+   "license": "MIT",
+   "textId": "371567d5d899"
+  },
+  {
    "name": "expo-application",
    "version": "58.1.2",
    "license": "MIT",

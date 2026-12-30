@@ -46,7 +46,7 @@ and iPad are unverified.
   5. Focused, polished v1; not a video editor.
 - **Languages:** English and Hebrew UI (full RTL); Spanish, Brazilian Portuguese, French, German and
   Arabic as machine-translated drafts awaiting native review. Founder is Hebrew-speaking.
-- **Spec:** `docs/product/prd.md`. Pricing analysis: `docs/business/`. Prices are not decided.
+- **Spec:** `docs/product/prd.md`. Pricing analysis: `docs/business/`. Prices: `DECISIONS.md` D15.
 
 ## 2. Tech stack and architecture
 - Expo SDK 58, React Native 0.88, TypeScript, Expo Router. Version 1.0.0.

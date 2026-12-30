@@ -13,7 +13,13 @@ this cloud environment. The order of work is in `release-checklist-he.md`.
   phone verified in the Play Console app). Android cannot be public next week
   (`docs/testing/android-play-he.md`).
 
+- **Register the App ID with the Declared Age Range capability** (founder, about 3 minutes, before the first
+  signing): `age-signal.md`. Expo's tool does not switch it on.
+
 ## Verify
+- **The legal pages have a newer version on the work branch (2026-12-30, D15).** The site still shows the older
+  text until the founder approves the push. The app already asks for the age range, so publish them before
+  the submission.
 - **Legal pages: on the site since 2026-12-27, not opened in a browser yet.** The founder approved publishing
   `apps/promptly/` (that folder only): `main` is `7d09ec3`, and the "pages build and deployment" run
   52143445810 succeeded. The app and the store texts link to
@@ -28,12 +34,13 @@ this cloud environment. The order of work is in `release-checklist-he.md`.
   goes to review (`revenuecat-setup-he.md`).
 
 ## Decide
-- **Prices**; age rating answers (draft in `age-rating.md`). Still open. The name is decided: Verbelo
+- Prices, age rating answers and the Device ID answer were decided on 2026-12-30 (D15); the founder enters
+  them. The name is decided: Verbelo
   (2026-12-27, `DECISIONS.md` D14). The bundle id and the Android
   package are decided: `com.borderpixel.teleprompter` (2026-12-27, `DECISIONS.md` D13).
 - **Trader status** (above).
 - **Legal review** of the published privacy and terms pages. The wording was decided 2026-12-13
-  (`privacy-consistency-2026-12-10.md`); the legal review is still open.
+  (`privacy-consistency-2026-12-10.md`); the founder has no lawyer for now (2026-12-30), so the review is not done.
 
 Already decided on 2026-12-13 and not open: support e-mail (the default in `src/services/config.ts`),
 iPad supported (so rows IPAD-01 to IPAD-03 of `docs/testing/test-plan.md` must pass on a real iPad),

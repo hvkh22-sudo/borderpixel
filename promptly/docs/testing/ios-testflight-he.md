@@ -32,6 +32,9 @@
 
 4. **מזהה האפליקציה ובדיקה:** ה-bundle id נקבע ב-27.12.2026: `com.borderpixel.teleprompter` (לא ניתן לשינוי
    אחרי ההעלאה הראשונה, והוא לא סוד). כותבים לי "הוספתי". אני מריץ בדיקה שמדפיסה רק "קיים / חסר / לא תקין", בלי ערכים.
+   - **לפני החתימה, אצלכם (כ-3 דקות):** ב-developer.apple.com ← Account ← Identifiers ← ‎+‎ ← App IDs ← App
+     רושמים את המזהה `com.borderpixel.teleprompter` (Explicit), ומסמנים ברשימת Capabilities את
+     **Declared Age Range**. בלי הסימון החתימה צפויה להיכשל. ההסבר: `../launch/age-signal.md`.
 5. **חתימה חד-פעמית (אצלי):** GitHub יוצר את אישור החתימה ואת הפרופיל עם המפתח. אם זה נכשל, הדרך
    החלופית היא כ-10 דקות במחשב שלכם דרך Remote Control.
 6. **אפליקציה ב-App Store Connect (פעם אחת):** Apps ← ‎+‎ ← New App ← iOS. ממלאים שם ושפה, בוחרים את

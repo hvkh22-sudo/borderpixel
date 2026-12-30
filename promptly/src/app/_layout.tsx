@@ -9,6 +9,7 @@ import { AppErrorScreen } from '../components/AppErrorScreen';
 import { createSheetDetents } from '../components/sheetDetents';
 import { useBootstrap } from '../hooks/useBootstrap';
 import { t } from '../localization/i18n';
+import { requestAgeSignalIfRequired } from '../services/ageSignal';
 import { installGlobalErrorHandler, logDiagnostic } from '../services/diagnosticsLog';
 import { logFirstRender } from '../services/startupMarker';
 import { ThemeProvider, useTheme } from '../theme/ThemeProvider';
@@ -25,6 +26,10 @@ function Navigator() {
   const { colors, dark } = useTheme();
   const { ready } = useBootstrap();
   const createDetents = createSheetDetents(useWindowDimensions(), Platform.OS === 'ios' && Platform.isPad);
+  // At the first launch, over the first screen: some laws require it (services/ageSignal.ts).
+  useEffect(() => {
+    if (ready) void requestAgeSignalIfRequired();
+  }, [ready]);
   if (!ready) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background }}>

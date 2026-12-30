@@ -105,7 +105,7 @@ the next update. I'll write back when it's out.
 ## 10. "My free Voice Follow takes ran out"
 **EN:** Thanks for trying Voice Follow! The first 10 takes with Voice Follow are free; each recording
 started with Voice Follow uses one. After that, Voice Follow is part of Promptly Pro. Everything else
-stays free: Manual and Timed scrolling, recording, captions, caption styles and export. Deleting your data
+is free in the current version: Manual and Timed scrolling, recording, captions, caption styles and export. Deleting your data
 doesn't reset the count. If you already bought Pro, open the Promptly Pro screen and tap "Restore
 purchases".
 

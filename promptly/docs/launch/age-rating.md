@@ -28,7 +28,7 @@ Re-check before a build that turns the AI service on.
 | User-generated content shared with others | No | Scripts and videos stay on the device unless the user exports them through the system share sheet |
 | Messaging or chat | No | |
 | Advertising | No | |
-| Parental controls / age assurance | No | |
+| Parental controls / age assurance | No | Decided 2026-12-30. Apple describes age assurance as checking that a person meets the age requirement for some content, and names the Declared Age Range API as one way. Verbelo calls that API only where a law requires asking (`age-signal.md`); it has no age requirement and holds nothing back. If the form asks whether the API is used at all, answer Yes |
 | Gun or weapon references | None | |
 | Location sharing (new, November 2026) | No | |
 | Dating (new, November 2026) | No | |

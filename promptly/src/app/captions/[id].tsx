@@ -86,7 +86,7 @@ import { leaveGuardsOff } from '../../state/session';
 import { useSettings } from '../../state/settings';
 import type { Recording } from '../../storage/repositories';
 import { useTheme } from '../../theme/ThemeProvider';
-import { MAX_FONT_SCALE, radius, readable, spacing, touchTarget } from '../../theme/tokens';
+import { MAX_FONT_SCALE, radius, spacing, touchTarget } from '../../theme/tokens';
 import { useReadableGutter } from '../../theme/useReadableGutter';
 import { recognizerSettled, useRecheckUntil } from '../../hooks/useRecheckUntil';
 

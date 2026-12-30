@@ -28,7 +28,7 @@ jest.mock('expo-router', () => {
   };
 });
 
-const USED_UP = 'You’ve used your 10 free Voice Follow takes. Voice Follow is part of Pro; Timed and Manual stay free.';
+const USED_UP = 'You’ve used your 10 free Voice Follow takes. Voice Follow is part of Pro; Timed and Manual are free.';
 
 async function openPrepare() {
   const s = await mockRepos.scripts.create({ title: 'T', body: 'Hello world' });

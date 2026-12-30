@@ -24,7 +24,7 @@ import { logDiagnostic } from '../services/diagnosticsLog';
 import { useSession } from '../state/session';
 import type { RecordingSummary } from '../storage/repositories';
 import { useTheme } from '../theme/ThemeProvider';
-import { radius, readable, spacing } from '../theme/tokens';
+import { radius, spacing } from '../theme/tokens';
 import { useReadableGutter } from '../theme/useReadableGutter';
 
 type Colors = ReturnType<typeof useTheme>['colors'];

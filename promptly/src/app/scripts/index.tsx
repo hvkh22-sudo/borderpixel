@@ -32,7 +32,7 @@ import { announce } from '../../hooks/useAnnounce';
 import { useDurationWpm } from '../../state/speakingRate';
 import { FolderNameTakenError, type FolderWithCount, type Script, type ScriptSort } from '../../storage/repositories';
 import { useTheme } from '../../theme/ThemeProvider';
-import { MAX_FONT_SCALE, radius, readable, spacing } from '../../theme/tokens';
+import { MAX_FONT_SCALE, radius, spacing } from '../../theme/tokens';
 import { useReadableGutter } from '../../theme/useReadableGutter';
 
 type SheetState =

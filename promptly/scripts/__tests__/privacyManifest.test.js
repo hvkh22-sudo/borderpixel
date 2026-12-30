@@ -105,7 +105,7 @@ describe('iOS privacy manifest versus the App Privacy answers', () => {
     const declared = manifest.NSPrivacyCollectedDataTypes.map((t) => t.NSPrivacyCollectedDataType);
     const no = notCollectedRows(DOC);
     expect(no).toEqual(
-      expect.arrayContaining(['NSPrivacyCollectedDataTypeAudioData', 'NSPrivacyCollectedDataTypeDeviceID', 'NSPrivacyCollectedDataTypeCoarseLocation', 'NSPrivacyCollectedDataTypeCrashData']),
+      expect.arrayContaining(['NSPrivacyCollectedDataTypeAudioData', 'NSPrivacyCollectedDataTypeCoarseLocation', 'NSPrivacyCollectedDataTypeCrashData']),
     );
     expect(declared.filter((d) => no.includes(d))).toEqual([]);
   });

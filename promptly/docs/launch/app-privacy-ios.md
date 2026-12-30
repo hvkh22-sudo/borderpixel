@@ -6,9 +6,9 @@
 
 ## Founder decision 2026-12-13: declare the AI rows in the launch build too
 
-The App Store Connect answers for the launch build (AI off) now **declare all four data types that the
-`app.json` privacy manifest lists**: Purchase History, User ID, **Other Usage Data** and **Other User
-Content** (rows and linkage as in §2). `app.json` is not changed.
+The App Store Connect answers for the launch build (AI off) **declare all data types that the
+`app.json` privacy manifest lists**: Purchase History, User ID, Device ID (added 2026-12-30), **Other Usage
+Data** and **Other User Content** (rows and linkage as in §2). `app.json` lists the same types.
 
 Why: Apple expects the App Privacy answers and the app's `NSPrivacyCollectedDataTypes` to agree, and the
 manifest already lists the two AI types. Declaring them while the launch build does not use them is
@@ -30,7 +30,7 @@ Dependencies added since this draft, and what they mean for the label:
 
 **Result for the launch build (AI off):** ~~the label in §2 minus the AI rows~~ **superseded 2026-12-13:**
 the full label in §2, AI rows included (see the founder decision above). In practice only Purchases
-(Purchase History) and Identifiers (User ID) for RevenueCat are collected by the launch build; Other Usage
+(Purchase History) and Identifiers (User ID, Device ID) for RevenueCat are collected by the launch build; Other Usage
 Data and Other User Content are declared because the manifest lists them and a later build will use them. The manifest in §3 is unchanged: no new required-reason API comes from these dependencies
 (re-check with `expo prebuild -p ios` before submission).
 
@@ -58,22 +58,22 @@ No ads SDK, no IDFA, no `AppTrackingTransparency`, no location (location permiss
 |---|---|---|---|---|---|
 | **Purchases → Purchase History** | Yes | **Yes** (conservative), see note L | No | App Functionality, Analytics | RevenueCat says every RevenueCat app must declare Purchase History with at least App Functionality and Analytics (receipt validation and entitlements, plus dashboard charts). |
 | **Identifiers → User ID** | Yes | **Yes** (conservative), see note L | No | App Functionality | The anonymous RevenueCat app user ID is an "assigned user ID". It is stored by RevenueCat and by the Promptly Worker (quota counters). |
+| **Identifiers → Device ID** | Yes (2026-12-30) | **Yes** | No | App Functionality | The IDFV, which the RevenueCat SDK sends with every request (note D). Our own code sends no device ID, and there is no IDFA. |
 | **Usage Data → Other Usage Data** | Yes | Yes | No | App Functionality | The Worker counts AI requests per user ID per month or lifetime. Optional to drop if legal judges counters to be "not usage data", but declaring is safer. |
 | **User Content → Other User Content** | Yes (declared from the launch build on, per the 2026-12-13 decision; the data is sent only when AI is on in the build and the server) | **No** | No | App Functionality | Free-form script text sent to Anthropic. Anthropic may keep it for up to 30 days, which is longer than "the time it takes … to service the request", so it counts as "collected". With a zero-data-retention agreement it could arguably be left out. **ASSUMPTION:** not linked, because the Worker does not store it and does not pass the ID to Anthropic. |
 | Audio Data | **No** | — | — | — | Audio is recorded and transcribed on the device. Apple's own server recognition is Apple's to disclose. |
 | Photos or Videos | **No** | — | — | — | Recordings never leave the device unless the user shares them through the system share sheet. |
 | Coarse / Precise Location | **No** | — | — | — | The IP is used only for rate limiting, never to derive location. Apple: "Declare the relevant data types based on how you use IP address". **ASSUMPTION:** a counter keyed by IP for abuse prevention needs no location declaration. Legal should confirm. Optionally add it under User ID or Other Data with the purpose App Functionality. |
-| Device ID | **No** (decide, see note D) | — | — | — | No IDFA is collected and our code sends no device ID. The RevenueCat SDK sends the IDFV itself (note D). RevenueCat's guidance requires Device ID only when IDFA or ad IDs are collected. |
 | Diagnostics (Crash, Performance) | **No** (v1) | — | — | — | No crash SDK. Apple-collected crash logs are Apple's to disclose. |
 | Contact Info, Health, Financial Info, Sensitive Info, Contacts, Browsing, Search History | No | — | — | — | — |
 
 **Note D (IDFV), checked 2026-12-25 in the source of the pinned SDK** (`react-native-purchases` 10.15.0 →
 PurchasesHybridCommon 19.12.0 → RevenueCat iOS 5.95.0, `HTTPClient.swift`): every request to RevenueCat
 carries the header `X-Apple-Device-Identifier` with the IDFV. RevenueCat's own privacy manifest in that
-version declares only Purchase History (App Functionality, not linked, no tracking), so this draft keeps
-"No". Declaring Device ID (App Functionality, no tracking) is the more cautious answer; if it is chosen, add
-`NSPrivacyCollectedDataTypeDeviceID` to the manifest in `app.json` too, so the two still agree. The privacy
-policy mentions the IDFV either way. **Founder/legal decision.**
+version declares only Purchase History (App Functionality, not linked, no tracking). **Decided 2026-12-30
+(the founder asked for the protective choice): declare Device ID**, linked, App Functionality, no tracking,
+in the label and in the manifest. Declaring more than needed is allowed; leaving out something that is sent
+is not. The privacy policy already names the IDFV.
 
 **Note L (Linked).** RevenueCat's guidance says apps that use only anonymous IDs may answer "No" for linked. Apple's page says *"'Personal Information' and 'Personal Data', as defined under relevant privacy laws, are considered linked to the user"*, and under GDPR a persistent online identifier counts as personal data. **Recommendation: answer Linked = Yes** for User ID, Purchase History and Other Usage Data. The App Store page would then read "Data Linked to You: Purchases, Identifiers, Usage Data". **Founder/legal decision.** Whatever is chosen, keep the label and the `NSPrivacyCollectedDataTypes` in §3 consistent with each other.
 
@@ -153,6 +153,12 @@ App code: `Paths.availableDiskSpace` (`src/services/files.ts`) blocks recording 
     },
     {
       "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeUserID",
+      "NSPrivacyCollectedDataTypeLinked": true,
+      "NSPrivacyCollectedDataTypeTracking": false,
+      "NSPrivacyCollectedDataTypePurposes": ["NSPrivacyCollectedDataTypePurposeAppFunctionality"]
+    },
+    {
+      "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeDeviceID",
       "NSPrivacyCollectedDataTypeLinked": true,
       "NSPrivacyCollectedDataTypeTracking": false,
       "NSPrivacyCollectedDataTypePurposes": ["NSPrivacyCollectedDataTypePurposeAppFunctionality"]

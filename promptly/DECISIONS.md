@@ -126,7 +126,22 @@ native-speaker review (F15).
   "Promptly" until the founder approves another push there; the name is set by hand in App Store Connect,
   RevenueCat and Play Console.
 
+### D15 — Protective choices before the first submission (2026-12-30)
+The founder has no lawyer for now and asked for "what you understand best, while protecting me" on the open
+decisions. Research and judgement, not legal advice.
+- **Age range request in 1.0.0, not in 1.0.1.** California AB 1043 applies from 2027-01-01, before the app can
+  be released. iOS says whether the user is covered; the answer is not stored, logged or sent
+  (`docs/launch/age-signal.md`). Needs one manual step in the Apple Developer portal before the first signing.
+- **Declare Device ID** in App Privacy and in the manifest: the RevenueCat SDK sends the IDFV
+  (`docs/launch/app-privacy-ios.md`, note D).
+- **Prices: $6.99 / $34.99 / $59.99**, no trial. Yearly equals the closest competitor. The founder types them
+  in App Store Connect and can change them there.
+- **Age rating:** the drafted answers stand (`docs/launch/age-rating.md`), expected 4+.
+- **Terms, privacy and support pages rewritten on the work branch:** no open-ended lifetime promise, a cap on
+  liability, Israeli law without taking consumer rights away, consent of people being recorded, no copy of
+  recordings on our side, who the controller is, legal bases. Not on the public site until the founder
+  approves that push.
+
 ## Business decisions pending founder approval
-- Prices ($6.99 / $34.99 / $59.99 proposed) and trial.
 - AI model and allowances; enabling billable AI.
 - Analytics provider (none wired; events go to a no-op sink in release).
