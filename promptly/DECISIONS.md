@@ -139,8 +139,8 @@ decisions. Research and judgement, not legal advice.
 - **Age rating:** the drafted answers stand (`docs/launch/age-rating.md`), expected 4+.
 - **Terms, privacy and support pages rewritten on the work branch:** no open-ended lifetime promise, a cap on
   liability, Israeli law without taking consumer rights away, consent of people being recorded, no copy of
-  recordings on our side, who the controller is, legal bases. Not on the public site until the founder
-  approves that push.
+  recordings on our side, who the controller is, legal bases. On the public site since 2026-12-30
+  (`d05790b`, founder approved).
 
 ## Business decisions pending founder approval
 - AI model and allowances; enabling billable AI.

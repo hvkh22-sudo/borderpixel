@@ -17,9 +17,8 @@ this cloud environment. The order of work is in `release-checklist-he.md`.
   signing): `age-signal.md`. Expo's tool does not switch it on.
 
 ## Verify
-- **The legal pages have a newer version on the work branch (2026-12-30, D15).** The site still shows the older
-  text until the founder approves the push. The app already asks for the age range, so publish them before
-  the submission.
+- The new legal pages (D15) are on `main` since 2026-12-30 (`d05790b`, founder approved) and the site build
+  passed. The live pages could not be opened from here; the founder opens each once.
 - **Legal pages: on the site since 2026-12-27, not opened in a browser yet.** The founder approved publishing
   `apps/promptly/` (that folder only): `main` is `7d09ec3`, and the "pages build and deployment" run
   52143445810 succeeded. The app and the store texts link to
