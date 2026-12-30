@@ -54,4 +54,17 @@
     by Expo SDK patch releases; take them with the next `expo` patch update (versions from
     `node_modules/expo/bundledNativeModules.json`).
 
+## 2026-12-30
+
+`npm audit --omit=dev`:
+
+- **server/**: 0 vulnerabilities.
+- **app**: 18 advisories (1 critical, 7 high, 10 moderate). Same picture: build tooling (`cross-spawn` on Windows
+  only, `@expo/cli`, `zod`, `node-forge`, `ws`, `js-yaml`, `terser`, `glob`, `minimatch`). New: `css-select`,
+  `css-what` and `domutils` through `react-native-svg`'s CSS part; they are not in the generated licence list of
+  bundled packages. `semver` 7.8.5 (slow range parsing) is in that list; the app's own code never calls it and
+  gives it no user text.
+- Not applied: the fixes move Expo or replace `react-native-svg` with version 10. Take them with the next Expo SDK 58
+  patch, after the first device test and with a full CI run.
+
 Re-run before a store submission: `npm audit --omit=dev` (app) and `cd server && npm audit --omit=dev`.
