@@ -2152,6 +2152,14 @@ describe('Record: failures and interruptions', () => {
     act(async () => screen.getByTestId('camera', { includeHiddenElements: true }).props.onInterruptionStarted(reason));
   const interruptionEnded = () => act(async () => screen.getByTestId('camera', { includeHiddenElements: true }).props.onInterruptionEnded());
 
+  it('clears the notice when the camera runs again, even if iOS never reports the end of the interruption', async () => {
+    await openRecord();
+    await interruptionStarted('video-device-not-available-with-multiple-foreground-apps');
+    expect(screen.getByTestId('record-notice')).toBeTruthy();
+    await act(async () => screen.getByTestId('camera', { includeHiddenElements: true }).props.onStarted());
+    expect(screen.queryByTestId('record-notice')).toBeNull();
+  });
+
   it('iPad multitasking with no take: says the camera needs full screen, not that a recording was interrupted', async () => {
     await openRecord();
     await interruptionStarted('video-device-not-available-with-multiple-foreground-apps');

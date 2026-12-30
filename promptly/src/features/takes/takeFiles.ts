@@ -2,6 +2,7 @@
  * Takes and export helpers (B113). Pure: no file system, no UI text.
  */
 import { joinCueTextList, type Cue } from '../captions/captions';
+import { RLM, textNeedsRlm } from '../teleprompter/textDirection';
 
 const TITLE_PART_MAX = 40;
 
@@ -32,9 +33,12 @@ export function srtFileName(title: string | null, createdAt: number): string {
 /**
  * The caption text as one paragraph, for a post description (timing dropped). Cues join as a cue
  * merge joins them: no space between two of a no-space script (Chinese, Japanese, Thai).
+ * A Hebrew or Arabic text whose first word is Latin starts with an RLM, as in the SRT, so the field
+ * it is pasted into lays it out right-to-left.
  */
 export function captionPlainText(cues: readonly Cue[]): string {
-  return joinCueTextList(cues.map((c) => c.text.replace(/\s+/g, ' ').trim()).filter(Boolean));
+  const text = joinCueTextList(cues.map((c) => c.text.replace(/\s+/g, ' ').trim()).filter(Boolean));
+  return textNeedsRlm(text) ? RLM + text : text;
 }
 
 export type SizeUnit = 'kb' | 'mb' | 'gb';

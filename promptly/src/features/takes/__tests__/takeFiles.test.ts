@@ -55,6 +55,13 @@ describe('captionPlainText', () => {
 
   const cues = (...texts: string[]) => texts.map((text, i) => ({ id: `c${i}`, startMs: i, endMs: i + 1, text }));
 
+  it('marks a Hebrew or Arabic text that starts with a Latin word as right-to-left', () => {
+    expect(captionPlainText(cues('iPhone החדש', 'הגיע לחנויות'))).toBe('\u200FiPhone החדש הגיע לחנויות');
+    expect(captionPlainText(cues('iPhone الجديد', 'وصل اليوم'))).toBe('\u200FiPhone الجديد وصل اليوم');
+    // An English text that quotes a Hebrew word stays as it is.
+    expect(captionPlainText(cues('The word שלום', 'means peace'))).toBe('The word שלום means peace');
+  });
+
   it('puts no space between two Chinese cues', () => {
     expect(captionPlainText(cues('我们今天讲', '这个问题'))).toBe('我们今天讲这个问题');
     expect(captionPlainText(cues(' 我们今天讲。 ', '这个问题'))).toBe('我们今天讲。这个问题');

@@ -805,6 +805,9 @@ export default function RecordScreen() {
         // lock on, a vertical take stays vertical even if the phone tilts. Device test REC-07.
         orientationSource="interface"
         onStarted={() => {
+          // Also here, not only in onInterruptionEnded: after the background the session was stopped by
+          // us, and iOS may start it again without reporting the end of the interruption.
+          setNotice(null);
           setCameraHeld(false);
           session.cameraStarted();
         }}
