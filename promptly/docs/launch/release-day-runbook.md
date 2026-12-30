@@ -1,4 +1,4 @@
-# Release-day runbook (draft 2026-12-09, updated 2026-12-25)
+# Release-day runbook (draft 2026-12-09, updated 2026-12-30)
 
 The mechanics of releasing 1.0.0 and of reacting when something goes wrong. The marketing side
 (channels, day-by-day posts, metrics, decision points) is in `launch-plan-2-weeks-2026-12-08.md`.
@@ -7,6 +7,8 @@ Every store action here needs founder approval; nothing is submitted or released
 ## Read first
 - **Paid Apps Agreement, tax forms and bank account** (App Store Connect › Business) must be Active:
   nothing sells before that, not even in the sandbox, and Apple gives no guaranteed time.
+- **App ID:** registered by hand on developer.apple.com with **Declared Age Range** ticked, before the first
+  signing (`age-signal.md`); Expo's tool does not switch that capability on, and signing is expected to fail without it.
 - **EU Digital Services Act:** declare trader or non-trader before the first submission.
 - **Google Play is not public next week:** a new personal account needs a closed test with 12+ testers
   for 14 days in a row first.
