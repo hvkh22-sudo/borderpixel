@@ -22,7 +22,7 @@ trademark and no "AI" (guideline 2.3.7). `scripts/__tests__/storeMetadata.test.j
 
 Claims to keep true: no AI wording while the AI service ships off; "made on your phone" for captions
 (enforced on iPhone since 2026-10-31); Voice Follow on-device depends on the language and platform.
-The name is Verbelo (founder decision 2026-12-27, `DECISIONS.md` D14). It is not a trademark clearance.
+The name is Camfident (founder decision 2026-12-31, `DECISIONS.md` D16). It is not a trademark clearance.
 
 ## In-app purchases
 `in-app-purchases.md`: the products, the subscription group and their texts per language, and the order

@@ -135,7 +135,7 @@ Si te suena útil, sígueme — y salúdame en los comentarios.`,
 ];
 
 export const sample: SampleScript = {
-  title: 'Mi primer video con Verbelo',
+  title: 'Mi primer video con Camfident',
   body: `¡Hola! Este es mi primer video grabado con teleprompter.
 
 El truco es este: estoy leyendo esto ahora mismo, pero no se nota — porque las palabras están justo debajo de la cámara.

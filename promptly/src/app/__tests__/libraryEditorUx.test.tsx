@@ -329,7 +329,7 @@ describe('Editor paste of a clip with U+0000', () => {
 describe('Editor paste when iOS denies clipboard access', () => {
   const os = Platform.OS;
   const DENIED =
-    'Verbelo couldn’t read the clipboard. Allow pasting from other apps in Settings, or long-press in a script’s text and tap Paste.';
+    'Camfident couldn’t read the clipboard. Allow pasting from other apps in Settings, or long-press in a script’s text and tap Paste.';
   beforeEach(() => Object.defineProperty(Platform, 'OS', { value: 'ios', configurable: true }));
   afterEach(() => {
     Object.defineProperty(Platform, 'OS', { value: os, configurable: true });

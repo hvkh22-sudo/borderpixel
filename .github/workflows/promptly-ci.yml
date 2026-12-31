@@ -1,4 +1,4 @@
-# Verbelo CI: JS checks plus native compile checks (no signing, no store upload, no secrets).
+# Camfident CI: JS checks plus native compile checks (no signing, no store upload, no secrets).
 # Native jobs prove that the app and the local module `modules/promptly-media` compile; they do not
 # run anything on a device.
 name: promptly-ci
@@ -638,14 +638,14 @@ jobs:
           echo "Podfile.lock sha256: $(shasum -a 256 Podfile.lock | cut -d' ' -f1)"
       - name: Resolve Swift packages
         working-directory: promptly/ios
-        run: xcodebuild -resolvePackageDependencies -workspace Verbelo.xcworkspace -scheme Verbelo 2>&1 | tail -n 60
+        run: xcodebuild -resolvePackageDependencies -workspace Camfident.xcworkspace -scheme Camfident 2>&1 | tail -n 60
       # Release config: JS bundle embedded, so the simulator run below needs no dev server.
       - name: Build for simulator (unsigned)
         working-directory: promptly/ios
         run: |
           ccache -z >/dev/null || true
           echo "ccache restored: $(find "$CCACHE_DIR" -type f 2>/dev/null | wc -l | tr -d ' ') file(s)"
-          xcodebuild -workspace Verbelo.xcworkspace -scheme Verbelo -configuration Release \
+          xcodebuild -workspace Camfident.xcworkspace -scheme Camfident -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 \
             || { grep -n -E 'error:|fatal|Could not resolve' -A12 build.log | head -250;
@@ -682,11 +682,11 @@ jobs:
       # (promptly-ios-stress), so both can run flows without rebuilding.
       - name: Keep the simulator app
         working-directory: promptly/ios
-        run: ditto -c -k --keepParent build/Build/Products/Release-iphonesimulator/Verbelo.app Verbelo-sim.zip
+        run: ditto -c -k --keepParent build/Build/Products/Release-iphonesimulator/Camfident.app Camfident-sim.zip
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: promptly-ios-sim-app
-          path: promptly/ios/Verbelo-sim.zip
+          path: promptly/ios/Camfident-sim.zip
           retention-days: 7
           if-no-files-found: error
 
@@ -723,8 +723,8 @@ jobs:
       - name: Unpack the simulator app
         run: |
           mkdir -p ios/build/Build/Products/Release-iphonesimulator
-          ditto -x -k ios-sim-app/Verbelo-sim.zip ios/build/Build/Products/Release-iphonesimulator
-          test -d ios/build/Build/Products/Release-iphonesimulator/Verbelo.app || { echo "::error::Verbelo.app missing from promptly-ios-sim-app"; exit 1; }
+          ditto -x -k ios-sim-app/Camfident-sim.zip ios/build/Build/Products/Release-iphonesimulator
+          test -d ios/build/Build/Products/Release-iphonesimulator/Camfident.app || { echo "::error::Camfident.app missing from promptly-ios-sim-app"; exit 1; }
       # B102: Maestro 2.13.0 from the official release zip, sha256-pinned and cached; the action fails
       # unless `maestro --version` prints 2.13.0, and puts it on PATH for later steps (was curl | bash in ios-e2e.sh).
       - uses: ./.github/actions/setup-maestro

@@ -125,8 +125,8 @@ jobs:
             || { echo "::error::no available '$IOS_SIM_IPHONE' simulator on runtime '$IOS_SIM_RUNTIME' (see above); update IOS_SIM_* here and in promptly-ci.yml on purpose"; exit 1; }
           echo "iPhone simulator: $IOS_SIM_IPHONE, $IOS_SIM_RUNTIME, $UDID"
           xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
-          (cd app && ditto -x -k Verbelo-sim.zip .)
-          xcrun simctl install "$UDID" app/Verbelo.app
+          (cd app && ditto -x -k Camfident-sim.zip .)
+          xcrun simctl install "$UDID" app/Camfident.app
           xcrun simctl launch "$UDID" com.borderpixel.teleprompter ; sleep 20
           bash .github/scripts/ios-stress.sh "$UDID" "$PROBE_ROUNDS" "$SUITE_ROUNDS" "$FLOW14_ROUNDS"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0

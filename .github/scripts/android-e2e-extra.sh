@@ -24,7 +24,7 @@
 #   B107 dark-mode screenshots of Prepare, Record, the take preview and the export sheet (the dark tour
 #        skips the camera screens) (dark-record-take.yaml). For human review.
 #   B108 the app icon in the launcher (home screen and app drawer), light and dark, with a zoomed crop
-#        of the icon. For human review; the check only finds the "Verbelo" label in the drawer.
+#        of the icon. For human review; the check only finds the "Camfident" label in the drawer.
 #   B87  clickables without an accessibility label on Home, Setup, Record and Settings
 #        (a11y-hierarchy-android.sh, capped at 300 s; report only). Ran in android-e2e before.
 #   VF-E2E a Voice Follow take (voice-follow-take.yaml, 2026-12-18): Setup › Voice Follow, record about
@@ -205,7 +205,7 @@ for mode in light dark; do
   adb shell input swipe $((W / 2)) $((H * 4 / 5)) $((W / 2)) $((H / 5)) 300 ; sleep 3
   adb exec-out screencap -p > "$OUT/b108/screenshot-b108-drawer-$mode.png"
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-  B=$(adb shell cat /sdcard/ui.xml | grep -o -E '(text|content-desc)="Verbelo"[^>]*bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -n 1 | grep -o -E '[0-9]+' | tail -n 4 | tr '\n' ' ')
+  B=$(adb shell cat /sdcard/ui.xml | grep -o -E '(text|content-desc)="Camfident"[^>]*bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -n 1 | grep -o -E '[0-9]+' | tail -n 4 | tr '\n' ' ')
   if [ -n "$B" ]; then
     ICON_FOUND="$ICON_FOUND $mode"
     # shellcheck disable=SC2086
@@ -220,8 +220,8 @@ for mode in light dark; do
 done
 adb shell cmd uimode night no ; sleep 2
 case "$ICON_FOUND" in
-  *light*dark*) result "B108 launcher icon" "PASS (\"Verbelo\" found in the app drawer, light and dark; review the b108 screenshots)" ;;
-  *) result "B108 launcher icon" "INCONCLUSIVE (\"Verbelo\" found in the app drawer in:${ICON_FOUND:- neither mode}; review the b108 screenshots)" ;;
+  *light*dark*) result "B108 launcher icon" "PASS (\"Camfident\" found in the app drawer, light and dark; review the b108 screenshots)" ;;
+  *) result "B108 launcher icon" "INCONCLUSIVE (\"Camfident\" found in the app drawer in:${ICON_FOUND:- neither mode}; review the b108 screenshots)" ;;
 esac
 
 # --- B51: camera and microphone refused ---

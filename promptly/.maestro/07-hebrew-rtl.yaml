@@ -5,7 +5,7 @@
 #     or on Android 13+ try the per-app language command in .maestro/README.md.
 #   - iOS Simulator / Android emulator: start it in Hebrew, e.g.
 #       maestro start-device --platform ios --device-locale he_IL
-#   - iPhone (manual only): Settings → Verbelo → Language → עברית.
+#   - iPhone (manual only): Settings → Camfident → Language → עברית.
 # The flow clears app data so onboarding shows again, and checks Hebrew text is on screen.
 # Run on its own (excluded from a full run by the "hebrew" tag):
 #   maestro test .maestro/07-hebrew-rtl.yaml

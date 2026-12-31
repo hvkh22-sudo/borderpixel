@@ -56,9 +56,9 @@ describe('majorityDirection (script base direction for the prompter and the edit
   const { majorityDirection, MAJORITY_SAMPLE_LETTERS } = require('../textDirection') as typeof import('../textDirection');
 
   it('reads a Hebrew or Arabic script that opens with a Latin title as right-to-left', () => {
-    expect(majorityDirection('Verbelo: שלום לכולם וברוכים הבאים לסרטון החדש')).toBe('rtl');
+    expect(majorityDirection('Camfident: שלום לכולם וברוכים הבאים לסרטון החדש')).toBe('rtl');
     expect(majorityDirection('YouTube Shorts\n\nמה שלומכם? היום נדבר על תאורה')).toBe('rtl');
-    expect(majorityDirection('Verbelo: مرحبا بكم في قناتنا اليوم')).toBe('rtl');
+    expect(majorityDirection('Camfident: مرحبا بكم في قناتنا اليوم')).toBe('rtl');
   });
 
   it('reads a mostly English script that opens with a Hebrew word as left-to-right', () => {

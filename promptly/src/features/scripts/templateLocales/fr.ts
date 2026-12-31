@@ -136,7 +136,7 @@ Si ça vous parle, abonnez-vous — et dites bonjour en commentaire.`,
 ];
 
 export const sample: SampleScript = {
-  title: 'Ma première vidéo avec Verbelo',
+  title: 'Ma première vidéo avec Camfident',
   body: `Bonjour ! C’est ma première vidéo filmée avec un téléprompteur.
 
 L’astuce : je lis ce texte en ce moment même, mais ça ne se voit pas — parce que les mots sont juste sous la caméra.

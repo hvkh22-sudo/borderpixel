@@ -820,7 +820,7 @@ export default function RecordScreen() {
         onInterruptionStarted={(reason) => {
           // Read before interrupt(): it cancels the countdown and stops the take.
           const takeActive = session.hasActiveTake || session.getState().status === 'countdown';
-          // iPad Split View, Slide Over or Stage Manager: the camera stays off until Verbelo is the only
+          // iPad Split View, Slide Over or Stage Manager: the camera stays off until Camfident is the only
           // app on screen. Say so, with or without a take (the review screen says the take was cut short).
           if (reason === 'video-device-not-available-with-multiple-foreground-apps') {
             setNotice(t('record.cameraNeedsFullScreen'));

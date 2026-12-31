@@ -132,7 +132,7 @@ describe('ios-e2e.sh (B86 AX5, B108 home screen)', () => {
     expect(linkLog).toBeGreaterThan(exitLine);
     expect(lines[linkLog]).toMatch(/\[ "\$CODE" = 0 \] \|\|/);
     // The end-of-run app log drops the driver's "(error: (null))" lines, which filled its 80-line tail.
-    const appLog = lines.find((l) => /log show --start "\$LOG_START" --predicate 'process == "Verbelo"'/.test(l));
+    const appLog = lines.find((l) => /log show --start "\$LOG_START" --predicate 'process == "Camfident"'/.test(l));
     expect(appLog).toMatch(/grep -v 'com\.apple\.dt\.xctest' \| grep -i -E 'error\|fault\|exception\|crash'/);
   });
 });
@@ -168,7 +168,7 @@ describe('flow 14 failure probe (B62 follow-up)', () => {
 });
 
 describe('late iOS link alert (B62, stress run 49437208539)', () => {
-  // Round 1: no 'Open in "Verbelo"?' alert within 30 s of openLink; round 2: that alert came up minutes
+  // Round 1: no 'Open in "Camfident"?' alert within 30 s of openLink; round 2: that alert came up minutes
   // later over the next launch, and Open then delivered the URL (SpringBoard UIOpenURLAction).
   const iosBranch = (file) => {
     const steps = yaml.loadAll(read(`promptly/.maestro/shared/${file}`))[1];
@@ -205,7 +205,7 @@ describe('late iOS link alert (B62, stress run 49437208539)', () => {
   it('launch.yaml cancels (never confirms) a late link alert left over from an earlier flow, on iOS', () => {
     const steps = yaml.loadAll(read('promptly/.maestro/shared/launch.yaml'))[1];
     const block = steps.find((c) => c.runFlow && c.runFlow.when && c.runFlow.when.visible && /Open in/.test(String(c.runFlow.when.visible.text)));
-    expect(block.runFlow.when).toEqual({ platform: 'iOS', visible: { text: 'Open in .Verbelo.\\?' } });
+    expect(block.runFlow.when).toEqual({ platform: 'iOS', visible: { text: 'Open in .Camfident.\\?' } });
     expect(block.runFlow.commands).toEqual([{ takeScreenshot: 'e2e/out/late-link-alert-cancelled' }, { tapOn: { text: 'Cancel' } }]);
     const launches = steps.map((c, i) => (c.runFlow && JSON.stringify(c.runFlow.commands).includes('launchApp') ? i : -1)).filter((i) => i >= 0);
     expect(steps.indexOf(block)).toBeGreaterThan(Math.max(...launches));
@@ -229,13 +229,13 @@ describe('ios-link-log.sh (B62 follow-up)', () => {
       `#!/bin/sh
 echo "$*" > "$XCRUN_ARGS"
 cat <<'EOF'
-2026-12-14 23:57:30.1 Df Verbelo[1:2] [com.apple.dt.xctest:Default] Received request to open url query (error: (null))
-2026-12-14 23:57:31.2 Df SpringBoard[3:4] [com.apple.SpringBoard:Application] Opening URL verbelo://export/does-not-exist for com.borderpixel.teleprompter
-2026-12-14 23:57:31.9 E  Verbelo[1:2] (UIKitCore) Attempt to present <RNSScreen: 0x1> on <UIViewController: 0x2> which is already presenting
-2026-12-14 23:57:31.95 I  Verbelo[1:2] [com.facebook.react.log:native] Sending \`url\` with no listeners registered.
-2026-12-14 23:57:31.96 Df Verbelo[1:2] (UIKitCore) Attempt to present while a presentation is in progress
-2026-12-14 23:57:31.97 Df Verbelo[1:2] [RNScreens] modal update skipped
-2026-12-14 23:57:32.0 Df Verbelo[1:2] (Verbelo) loaded fonts
+2026-12-14 23:57:30.1 Df Camfident[1:2] [com.apple.dt.xctest:Default] Received request to open url query (error: (null))
+2026-12-14 23:57:31.2 Df SpringBoard[3:4] [com.apple.SpringBoard:Application] Opening URL camfident://export/does-not-exist for com.borderpixel.teleprompter
+2026-12-14 23:57:31.9 E  Camfident[1:2] (UIKitCore) Attempt to present <RNSScreen: 0x1> on <UIViewController: 0x2> which is already presenting
+2026-12-14 23:57:31.95 I  Camfident[1:2] [com.facebook.react.log:native] Sending \`url\` with no listeners registered.
+2026-12-14 23:57:31.96 Df Camfident[1:2] (UIKitCore) Attempt to present while a presentation is in progress
+2026-12-14 23:57:31.97 Df Camfident[1:2] [RNScreens] modal update skipped
+2026-12-14 23:57:32.0 Df Camfident[1:2] (Camfident) loaded fonts
 EOF
 `,
     );
@@ -249,11 +249,11 @@ EOF
     expect(r.status).toBe(0);
     const args = fs.readFileSync(path.join(tmp, 'args'), 'utf8');
     expect(args).toContain('simctl spawn UDID-1 log show --info --start 2026-12-14 23:37:14');
-    expect(args).toMatch(/process == "Verbelo"/);
+    expect(args).toMatch(/process == "Camfident"/);
     expect(args).toMatch(/process == "SpringBoard"/);
     // RCTLogWarn and UIKit warnings can be logged at info level: log show needs --info to include them.
     expect(args).toContain('--info');
-    expect(r.stdout).toContain('Opening URL verbelo://export/does-not-exist');
+    expect(r.stdout).toContain('Opening URL camfident://export/does-not-exist');
     expect(r.stdout).toContain('Attempt to present <RNSScreen');
     expect(r.stdout).toContain('with no listeners registered');
     expect(r.stdout).toContain('while a presentation is in progress');
@@ -549,7 +549,7 @@ exit 0
 `,
     );
     fs.chmodSync(path.join(tmp, 'bin/maestro'), 0o755);
-    put('bin/xcrun', '#!/bin/sh\necho "x SpringBoard[1:2] Opening URL verbelo://export/does-not-exist (args: $*)"\n');
+    put('bin/xcrun', '#!/bin/sh\necho "x SpringBoard[1:2] Opening URL camfident://export/does-not-exist (args: $*)"\n');
     fs.chmodSync(path.join(tmp, 'bin/xcrun'), 0o755);
     const png = put('fixture.png', PNG);
     // Part 0 (cold start, unlabeled clickables) is tested in iosStressExtras.test.js.
@@ -582,7 +582,7 @@ exit 0
     expect(out).not.toContain('navigation trace');
     // The failed round's URL and presentation log lines, read from the round's own start.
     const round2 = out.slice(out.indexOf('flow 14 round 2: FAIL'), out.indexOf('flow 14 round 3'));
-    expect(round2).toMatch(/Opening URL verbelo:\/\/export\/does-not-exist \(args: simctl spawn UDID-1 log show --info --start \d{4}-\d\d-\d\d \d\d:\d\d:\d\d /);
+    expect(round2).toMatch(/Opening URL camfident:\/\/export\/does-not-exist \(args: simctl spawn UDID-1 log show --info --start \d{4}-\d\d-\d\d \d\d:\d\d:\d\d /);
     expect(out.match(/Opening URL \w+:\/\//g)).toHaveLength(1);
     expect(out).toMatch(/^flow 14: 3\/4 passed$/m);
     expect(out).toContain('suite round 1: exit 0');

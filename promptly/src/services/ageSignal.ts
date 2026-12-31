@@ -3,7 +3,7 @@
  * 2027-01-01, Texas SB 2420, Brazil; docs/launch/age-signal.md). iOS itself says whether this user is
  * covered, so everyone else sees nothing, and it shows its own sheet if it needs the user's answer.
  *
- * The answer is dropped: Verbelo has the same content for every age, so nothing depends on it. It is
+ * The answer is dropped: Camfident has the same content for every age, so nothing depends on it. It is
  * never stored, logged or sent (Purchases and analytics included). Only "asked" is stored, once the
  * user has shared or declined; any failure leaves it unset and the next launch tries again.
  *

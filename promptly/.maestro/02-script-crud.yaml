@@ -21,7 +21,7 @@ tags:
     timeout: 20000
 - tapOn:
     id: editor-body
-- inputText: "Maestro body line. Testing the Verbelo editor."
+- inputText: "Maestro body line. Testing the Camfident editor."
 - hideKeyboard:
     optional: true
 

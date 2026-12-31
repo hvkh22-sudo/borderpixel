@@ -1,11 +1,11 @@
 {
   "ios": {
-    "CFBundleDisplayName": "Verbelo",
-    "NSCameraUsageDescription": "Verbelo utilise l’appareil photo pour filmer vos vidéos. Les enregistrements sont stockés sur cet appareil.",
-    "NSMicrophoneUsageDescription": "Verbelo enregistre votre voix avec la vidéo et peut suivre votre parole pour faire défiler le script.",
+    "CFBundleDisplayName": "Camfident",
+    "NSCameraUsageDescription": "Camfident utilise l’appareil photo pour filmer vos vidéos. Les enregistrements sont stockés sur cet appareil.",
+    "NSMicrophoneUsageDescription": "Camfident enregistre votre voix avec la vidéo et peut suivre votre parole pour faire défiler le script.",
     "NSSpeechRecognitionUsageDescription": "Le Suivi vocal fait défiler le script pendant que vous parlez, et les sous-titres sont créés à partir de l’enregistrement. Sans reconnaissance sur l’appareil, l’audio du Suivi vocal est envoyé à Apple.",
-    "NSPhotoLibraryAddUsageDescription": "Verbelo enregistre les vidéos que vous exportez dans votre photothèque.",
-    "NSPhotoLibraryUsageDescription": "Verbelo enregistre les vidéos que vous exportez dans votre photothèque.",
-    "NSFaceIDUsageDescription": "Verbelo ne demande pas Face ID. Ce texte est obligatoire, car le stockage sécurisé de l’app le prend en charge."
+    "NSPhotoLibraryAddUsageDescription": "Camfident enregistre les vidéos que vous exportez dans votre photothèque.",
+    "NSPhotoLibraryUsageDescription": "Camfident enregistre les vidéos que vous exportez dans votre photothèque.",
+    "NSFaceIDUsageDescription": "Camfident ne demande pas Face ID. Ce texte est obligatoire, car le stockage sécurisé de l’app le prend en charge."
   }
 }

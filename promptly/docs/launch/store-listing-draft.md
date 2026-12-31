@@ -6,7 +6,7 @@
 > is planned for a later version; add it to the listing only in the build that turns it on.
 > The submitted texts live in `store/metadata/*` and `store/play/*` (checked by `node scripts/storeClaims.js`).
 
-**Name:** Verbelo (founder decision 2026-12-27; not a trademark clearance)
+**Name:** Camfident (founder decision 2026-12-31; not a trademark clearance)
 **Subtitle (iOS, ≤ 30 chars):** Teleprompter that follows you
 **Short description (Play, ≤ 80 chars):** Teleprompter that follows your voice. Record, add captions, export in minutes.
 

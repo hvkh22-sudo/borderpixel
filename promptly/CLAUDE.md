@@ -1,6 +1,6 @@
 # Promptly — project context for Claude Code
 
-Verbelo (final name, founder decision 2026-12-27; the folder `promptly/`, the EAS slug and internal
+Camfident (name chosen by the founder on 2026-12-31, replacing Verbelo; the folder `promptly/`, the EAS slug and internal
 ids keep the old working name "Promptly") is an AI teleprompter + video app for short-form creators
 (TikTok / Reels / Shorts / YouTube), iOS + Android, Expo SDK 58 / React Native 0.88. Read
 `DEVELOPMENT_PLAN.md` for current state and `QUALITY_CHECKLIST.md` for what is verified.

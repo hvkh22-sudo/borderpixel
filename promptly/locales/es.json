@@ -1,11 +1,11 @@
 {
   "ios": {
-    "CFBundleDisplayName": "Verbelo",
-    "NSCameraUsageDescription": "Verbelo usa la cámara para grabar tus videos. Las grabaciones se guardan en este dispositivo.",
-    "NSMicrophoneUsageDescription": "Verbelo graba tu voz junto con el video y puede seguir lo que dices para desplazar el guion.",
+    "CFBundleDisplayName": "Camfident",
+    "NSCameraUsageDescription": "Camfident usa la cámara para grabar tus videos. Las grabaciones se guardan en este dispositivo.",
+    "NSMicrophoneUsageDescription": "Camfident graba tu voz junto con el video y puede seguir lo que dices para desplazar el guion.",
     "NSSpeechRecognitionUsageDescription": "El Seguimiento de voz desplaza el guion mientras hablas, y los subtítulos se crean a partir de tu grabación. Si no hay reconocimiento en el dispositivo, el audio del Seguimiento de voz se envía a Apple.",
-    "NSPhotoLibraryAddUsageDescription": "Verbelo guarda los videos que exportas en tu fototeca.",
-    "NSPhotoLibraryUsageDescription": "Verbelo guarda los videos que exportas en tu fototeca.",
-    "NSFaceIDUsageDescription": "Verbelo no pide Face ID. Este texto es obligatorio porque el almacenamiento seguro de la app es compatible con él."
+    "NSPhotoLibraryAddUsageDescription": "Camfident guarda los videos que exportas en tu fototeca.",
+    "NSPhotoLibraryUsageDescription": "Camfident guarda los videos que exportas en tu fototeca.",
+    "NSFaceIDUsageDescription": "Camfident no pide Face ID. Este texto es obligatorio porque el almacenamiento seguro de la app es compatible con él."
   }
 }

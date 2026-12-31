@@ -1,5 +1,5 @@
 # Open-source licenses, the diagnostics deep link, Copy report and editor paste (B68).
-#   1. In a release build verbelo://settings/diagnostics must NOT open Diagnostics before the hidden
+#   1. In a release build camfident://settings/diagnostics must NOT open Diagnostics before the hidden
 #      gesture (it lands on Settings; src/features/diagnostics/tapUnlock.ts). Skipped with DEV_CLIENT=true
 #      (a dev build opens it directly).
 #   2. Settings › Open-source licenses: the list opens and the first entry expands to its license text.
@@ -23,7 +23,7 @@ tags:
       - runFlow:
           file: shared/open-link-id.yaml
           env:
-            LINK: verbelo://settings/diagnostics
+            LINK: camfident://settings/diagnostics
             EXPECT_ID: appearance-system
       - assertNotVisible:
           id: diagnostics-copy
@@ -75,7 +75,7 @@ tags:
 - runFlow:
     file: shared/open-link-id.yaml
     env:
-      LINK: verbelo://settings/diagnostics
+      LINK: camfident://settings/diagnostics
       EXPECT_ID: diagnostics-copy
 
 # --- 4. Copy report, paste it into a new script ---
@@ -108,7 +108,7 @@ tags:
           optional: true
 - extendedWaitUntil:
     visible:
-      text: "(?s)Verbelo diagnostics report.*"
+      text: "(?s)Camfident diagnostics report.*"
     timeout: 10000
 - assertNotVisible:
     id: editor-paste-empty

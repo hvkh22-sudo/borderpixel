@@ -91,7 +91,7 @@ describe('promptly-store-screenshots.yml', () => {
     it('builds as before only when no app was found (or a rebuild was asked for)', () => {
       expect(build.if).toBe("needs.app.outputs.run == ''");
       expect(wf.jobs.app.steps.find((s) => s.id === 'pick').run).toMatch(/if \[ "\$REBUILD" = "true" \]/);
-      expect(runs(build)).toMatch(/xcodebuild -workspace Verbelo\.xcworkspace -scheme Verbelo -configuration Release/);
+      expect(runs(build)).toMatch(/xcodebuild -workspace Camfident\.xcworkspace -scheme Camfident -configuration Release/);
       const up = build.steps.find((s) => (s.uses ?? '').startsWith('actions/upload-artifact@'));
       expect(up.with.name).toBe('promptly-store-sim-app');
     });
@@ -107,7 +107,7 @@ describe('promptly-store-screenshots.yml', () => {
         expect(ci.with['run-id']).toBe('${{ needs.app.outputs.run }}');
         expect(dl.find((s) => s.with.name === 'promptly-store-sim-app').if).toBe("needs.app.outputs.run == ''");
         expect(runs(job)).not.toMatch(/xcodebuild -workspace|pod install|npm ci|expo prebuild/);
-        expect(runs(job)).toMatch(/ditto -x -k ios-sim-app\/Verbelo-sim\.zip ios\/build\/Build\/Products\/Release-iphonesimulator/);
+        expect(runs(job)).toMatch(/ditto -x -k ios-sim-app\/Camfident-sim\.zip ios\/build\/Build\/Products\/Release-iphonesimulator/);
       }
     });
 
@@ -118,7 +118,7 @@ describe('promptly-store-screenshots.yml', () => {
       // Neither does the store workflow's own build, nor anything else in it (B47).
       expect(JSON.stringify(wf)).not.toMatch(/EXPO_PUBLIC_/);
       const up = ios.steps.find((s) => (s.uses ?? '').startsWith('actions/upload-artifact@') && s.with.name === 'promptly-ios-sim-app');
-      expect(up.with.path).toBe('promptly/ios/Verbelo-sim.zip');
+      expect(up.with.path).toBe('promptly/ios/Camfident-sim.zip');
     });
   });
 

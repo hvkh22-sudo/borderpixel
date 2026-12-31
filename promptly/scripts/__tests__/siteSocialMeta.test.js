@@ -62,7 +62,7 @@ describe('social preview card', () => {
     it('has the Open Graph tags', () => {
       expect(html).toMatch(new RegExp(`<html[^>]*\\blang="${lang}"`));
       expect(meta['og:type']).toBe(type);
-      expect(meta['og:site_name']).toBe('Verbelo');
+      expect(meta['og:site_name']).toBe('Camfident');
       expect(meta['og:locale']).toBe(locale);
       expect(meta['og:url']).toBe(url);
       expect(meta['og:image']).toBe(BASE + IMAGE);

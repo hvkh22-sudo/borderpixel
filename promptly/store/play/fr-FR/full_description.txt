@@ -1,4 +1,4 @@
-Lisez votre script naturellement pendant que vous filmez. Verbelo affiche vos mots juste sous la caméra, et ils n’apparaissent jamais dans la vidéo.
+Lisez votre script naturellement pendant que vous filmez. Camfident affiche vos mots juste sous la caméra, et ils n’apparaissent jamais dans la vidéo.
 
 IL SUIT VOTRE VOIX
 • Le Suivi vocal fait avancer le script pendant que vous parlez, et attend quand vous marquez une pause

@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "Verbelo",
+    "name": "Camfident",
     "slug": "promptly",
-    "scheme": "verbelo",
+    "scheme": "camfident",
     "version": "1.0.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
@@ -11,10 +11,10 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.borderpixel.teleprompter",
       "infoPlist": {
-        "NSCameraUsageDescription": "Verbelo uses the camera to record your videos. Recordings are stored on this device.",
-        "NSMicrophoneUsageDescription": "Verbelo records your voice with your video and can follow your speech to scroll the script.",
+        "NSCameraUsageDescription": "Camfident uses the camera to record your videos. Recordings are stored on this device.",
+        "NSMicrophoneUsageDescription": "Camfident records your voice with your video and can follow your speech to scroll the script.",
         "NSSpeechRecognitionUsageDescription": "Voice Follow scrolls your script as you speak, and captions are made from your recording. If on-device recognition isn’t available, Voice Follow audio is sent to Apple.",
-        "NSFaceIDUsageDescription": "Verbelo does not ask for Face ID. This text is required because the app’s secure storage supports it.",
+        "NSFaceIDUsageDescription": "Camfident does not ask for Face ID. This text is required because the app’s secure storage supports it.",
         "ITSAppUsesNonExemptEncryption": false
       },
       "entitlements": {
@@ -125,8 +125,8 @@
       [
         "expo-media-library",
         {
-          "savePhotosPermission": "Verbelo saves your exported videos to your photo library.",
-          "photosPermission": "Verbelo saves your exported videos to your photo library.",
+          "savePhotosPermission": "Camfident saves your exported videos to your photo library.",
+          "photosPermission": "Camfident saves your exported videos to your photo library.",
           "isAccessMediaLocationEnabled": false,
           "granularPermissions": []
         }
@@ -134,7 +134,7 @@
       [
         "expo-speech-recognition",
         {
-          "microphonePermission": "Verbelo records your voice with your video and can follow your speech to scroll the script.",
+          "microphonePermission": "Camfident records your voice with your video and can follow your speech to scroll the script.",
           "speechRecognitionPermission": "Voice Follow scrolls your script as you speak, and captions are made from your recording. If on-device recognition isn’t available, Voice Follow audio is sent to Apple.",
           "androidSpeechServicePackages": [
             "com.google.android.googlequicksearchbox",
@@ -145,7 +145,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "Verbelo records your voice with your video and can follow your speech to scroll the script.",
+          "microphonePermission": "Camfident records your voice with your video and can follow your speech to scroll the script.",
           "recordAudioAndroid": true,
           "enableBackgroundRecording": false,
           "enableBackgroundPlayback": false

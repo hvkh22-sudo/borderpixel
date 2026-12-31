@@ -272,7 +272,7 @@ describe('Export my scripts', () => {
 
     await waitFor(() => expect(mockShare).toHaveBeenCalledTimes(1));
     const [uri, opts] = mockShare.mock.calls[0]! as [string, { mimeType: string }];
-    expect(uri).toMatch(/verbelo-scripts-\d{4}-\d{2}-\d{2}\.json$/);
+    expect(uri).toMatch(/camfident-scripts-\d{4}-\d{2}-\d{2}\.json$/);
     expect(opts.mimeType).toBe('application/json');
     const text = mockWritten[uri]!;
     expect(JSON.parse(text).format).toBe(BACKUP_FORMAT);

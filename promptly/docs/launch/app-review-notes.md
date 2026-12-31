@@ -9,7 +9,7 @@ and no claim the launch build does not back (burn-in, AI, opt-in analytics, the 
 ## Notes (paste-ready, ≤ 4000 characters)
 
 ```
-Verbelo is a teleprompter camera for people who record talking-head videos. There is no account or
+Camfident is a teleprompter camera for people who record talking-head videos. There is no account or
 sign-in; recording, captions and export work offline on the device. It runs on iPhone and iPad.
 
 HOW TO TEST (about 2 minutes)

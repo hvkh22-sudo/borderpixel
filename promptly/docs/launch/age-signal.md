@@ -27,7 +27,7 @@ family approval. Below iOS 26.2 the package would report a made-up adult, so the
 Expo's signing tool does not know this capability: it skips it, and does not turn it off when it is on. Without
 it on the App ID, signing is expected to fail. So, once, before the "credentials" run:
 1. developer.apple.com › Account › Certificates, Identifiers & Profiles › Identifiers › **+** › App IDs › App.
-2. Description `Verbelo`; Bundle ID **Explicit**: `com.borderpixel.teleprompter`.
+2. Description `Camfident`; Bundle ID **Explicit**: `com.borderpixel.teleprompter`.
 3. Under Capabilities tick **Declared Age Range**. Leave the rest as it is.
 4. Continue, then Register. This also shows whether the id is free.
 

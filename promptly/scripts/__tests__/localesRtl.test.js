@@ -1,9 +1,9 @@
 /**
  * Native permission prompts in Hebrew and Arabic (locales/he.json, ar.json -> InfoPlist.strings).
- * A string whose first strong character is Latin ("Verbelo ...") gets a left-to-right paragraph
+ * A string whose first strong character is Latin ("Camfident ...") gets a left-to-right paragraph
  * direction in the system dialog, so the Hebrew sentence reads in scrambled order. Such values
  * start with U+200F (RLM), like the in-app dictionaries (bug hunt round 13). The app's display
- * name is a name, not a sentence, and must stay exactly "Verbelo".
+ * name is a name, not a sentence, and must stay exactly "Camfident".
  */
 const fs = require('fs');
 const path = require('path');

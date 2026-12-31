@@ -345,8 +345,8 @@ export async function importBackup(repos: BackupRepos, text: string, newId: () =
   };
 }
 
-/** File name for an export, e.g. `verbelo-scripts-2026-10-20.json` (local date). */
+/** File name for an export, e.g. `camfident-scripts-2026-10-20.json` (local date). */
 export function backupFileName(at: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `verbelo-scripts-${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}.json`;
+  return `camfident-scripts-${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}.json`;
 }

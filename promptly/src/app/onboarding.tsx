@@ -43,7 +43,7 @@ export default function Onboarding() {
     useSettings.getState().set({ onboardingDone: true });
     track({ name: 'onboarding_completed' });
     // On a first run Home itself draws this screen, so the setting above is enough and dismissTo stays
-    // where it is. Opened by a verbelo://onboarding link (warm, or cold start via initialRouteName
+    // where it is. Opened by a camfident://onboarding link (warm, or cold start via initialRouteName
     // 'index') it returns to the Home underneath instead of stacking a second one.
     router.dismissTo('/');
   };

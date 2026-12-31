@@ -1,11 +1,11 @@
 {
   "ios": {
-    "CFBundleDisplayName": "Verbelo",
-    "NSCameraUsageDescription": "يستخدم Verbelo الكاميرا لتسجيل الفيديوهات. تُحفظ التسجيلات على هذا الجهاز.",
-    "NSMicrophoneUsageDescription": "يسجّل Verbelo الصوت مع الفيديو، ويمكنه متابعة الكلام لتمرير النص.",
+    "CFBundleDisplayName": "Camfident",
+    "NSCameraUsageDescription": "يستخدم Camfident الكاميرا لتسجيل الفيديوهات. تُحفظ التسجيلات على هذا الجهاز.",
+    "NSMicrophoneUsageDescription": "يسجّل Camfident الصوت مع الفيديو، ويمكنه متابعة الكلام لتمرير النص.",
     "NSSpeechRecognitionUsageDescription": "تمرّر المتابعة الصوتية النص أثناء الكلام، وتُنشأ التسميات التوضيحية من التسجيل. إذا لم يتوفر التعرّف على الكلام على الجهاز، يُرسَل صوت المتابعة الصوتية إلى Apple.",
-    "NSPhotoLibraryAddUsageDescription": "يحفظ Verbelo الفيديوهات المُصدَّرة في مكتبة الصور.",
-    "NSPhotoLibraryUsageDescription": "يحفظ Verbelo الفيديوهات المُصدَّرة في مكتبة الصور.",
-    "NSFaceIDUsageDescription": "لا يطلب Verbelo استخدام Face ID. هذا النص مطلوب لأن التخزين الآمن في التطبيق يدعمه."
+    "NSPhotoLibraryAddUsageDescription": "يحفظ Camfident الفيديوهات المُصدَّرة في مكتبة الصور.",
+    "NSPhotoLibraryUsageDescription": "يحفظ Camfident الفيديوهات المُصدَّرة في مكتبة الصور.",
+    "NSFaceIDUsageDescription": "لا يطلب Camfident استخدام Face ID. هذا النص مطلوب لأن التخزين الآمن في التطبيق يدعمه."
   }
 }

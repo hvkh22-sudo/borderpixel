@@ -178,7 +178,7 @@ describe('contentDirectionStyle', () => {
   });
 
   it('follows the dominant script, like the prompter: a Hebrew script that opens with a Latin title is right-to-left', () => {
-    expect(contentDirectionStyle('Verbelo: שלום לכולם וברוכים הבאים', false)).toEqual({ writingDirection: 'rtl', textAlign: 'right' });
+    expect(contentDirectionStyle('Camfident: שלום לכולם וברוכים הבאים', false)).toEqual({ writingDirection: 'rtl', textAlign: 'right' });
     expect(contentDirectionStyle('שלום! Today we talk about lighting for video', true)).toEqual({ writingDirection: 'ltr', textAlign: 'left' });
   });
 

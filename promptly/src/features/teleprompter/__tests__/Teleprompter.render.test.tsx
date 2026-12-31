@@ -276,7 +276,7 @@ describe('Teleprompter script direction', () => {
   const directions = () => chunkTexts().map((c) => [flatStyle(c.props.style).writingDirection, flatStyle(c.props.style).textAlign]);
 
   it('lays out a Hebrew script that opens with a Latin title right-to-left, on every line', async () => {
-    await render(ui('Verbelo: שלום לכולם וברוכים הבאים.\n\nהיום נדבר על תאורה לסרטונים.'));
+    await render(ui('Camfident: שלום לכולם וברוכים הבאים.\n\nהיום נדבר על תאורה לסרטונים.'));
     expect(directions().length).toBeGreaterThan(1);
     // DEFAULT_PROMPTER aligns to the start of the line: the right edge for an RTL script in an LTR layout.
     for (const d of directions()) expect(d).toEqual(['rtl', 'right']);

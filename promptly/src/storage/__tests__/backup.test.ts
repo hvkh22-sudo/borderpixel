@@ -173,7 +173,7 @@ describe('backup format', () => {
   });
 
   it('names export files by local date', () => {
-    expect(backupFileName(new Date(2026, 0, 5))).toBe('verbelo-scripts-2026-01-05.json');
+    expect(backupFileName(new Date(2026, 0, 5))).toBe('camfident-scripts-2026-01-05.json');
   });
 });
 

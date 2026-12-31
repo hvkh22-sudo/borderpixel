@@ -15,7 +15,7 @@ describe('support e-mail prefill', () => {
   it('opens a mail to support with a subject and only the app version, OS and device model', () => {
     const mail = parse(supportEmailUrl('help@example.com', facts));
     expect(mail.to).toBe('help@example.com');
-    expect(mail.subject).toBe('Verbelo support');
+    expect(mail.subject).toBe('Camfident support');
     // Room to write first; the details come last and say they can be deleted.
     expect(mail.body).toBe(['', '', '', '---', 'Technical details (you can delete them):', 'App version: 1.0.0 (42)', 'Operating system: iOS 18.2', 'Device: iPhone'].join('\n'));
   });
@@ -31,7 +31,7 @@ describe('support e-mail prefill', () => {
   it('is written in the app language', () => {
     setLanguage('he');
     const mail = parse(supportEmailUrl('help@example.com', facts));
-    expect(mail.subject).not.toBe('Verbelo support');
+    expect(mail.subject).not.toBe('Camfident support');
     expect(mail.body).toContain('1.0.0 (42)');
   });
 });

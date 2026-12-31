@@ -160,7 +160,7 @@ describe('Paywall', () => {
   it('renders without store configuration and explains purchases are unavailable', async () => {
     const Paywall = require('../paywall').default;
     await renderScreen(<Paywall />);
-    expect(screen.getByText('Verbelo Pro')).toBeTruthy();
+    expect(screen.getByText('Camfident Pro')).toBeTruthy();
     expect(await screen.findByText('Purchases aren’t available right now. Please try again later.')).toBeTruthy();
   });
 });

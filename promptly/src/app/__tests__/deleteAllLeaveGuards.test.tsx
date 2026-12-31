@@ -347,7 +347,7 @@ it('does not reload the lists when the import added nothing', async () => {
   const before = useSession.getState().scriptsVersion;
   await act(async () => fireEvent.press(screen.getByTestId('privacy-import-scripts')));
   await act(async () => {});
-  expect(Alert.alert).toHaveBeenLastCalledWith('Everything in this file is already in Verbelo.', undefined, [{ text: 'OK' }]);
+  expect(Alert.alert).toHaveBeenLastCalledWith('Everything in this file is already in Camfident.', undefined, [{ text: 'OK' }]);
   expect(useSession.getState().scriptsVersion).toBe(before);
 });
 

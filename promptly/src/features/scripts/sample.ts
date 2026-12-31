@@ -9,7 +9,7 @@ import type { SampleScript } from './templateTypes';
 export type { SampleScript } from './templateTypes';
 
 const EN: SampleScript = {
-  title: 'My first Verbelo video',
+  title: 'My first Camfident video',
   body: `Hey! This is my first video recorded with a teleprompter.
 
 Here's the trick: I'm reading this right now, but it doesn't look like it — because the words sit right under the camera.
@@ -20,7 +20,7 @@ Try it yourself: tap Record, read this out loud, and see how natural it feels.`,
 };
 
 const HE: SampleScript = {
-  title: 'הסרטון הראשון שלי ב-Verbelo',
+  title: 'הסרטון הראשון שלי ב-Camfident',
   body: `היי! זה הסרטון הראשון שלי שהוקלט עם טלפרומפטר.
 
 הנה הטריק: המילים מול העיניים שלי ממש עכשיו, אבל זה לא נראה ככה — כי הן נמצאות ממש מתחת למצלמה.

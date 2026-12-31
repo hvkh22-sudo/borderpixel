@@ -1,8 +1,12 @@
 # Rename checklist
 
+**Renamed again on 2026-12-31: the app is named Camfident** (`DECISIONS.md` D16). `rename.js` only starts from
+"Promptly", so this one was a plain replacement of "Verbelo"/"verbelo" in every tracked file except the
+history in the planning docs; the two images were redrawn with their scripts.
+
 **Done on 2026-12-27: the app is named Verbelo** (`DECISIONS.md` D14). The rest of this page is how the
-rename was made, kept for the case that a store refuses the name before submission. Since the rename the
-visible name in the files is "Verbelo", so "Promptly" below means the name at that time.
+rename was made, kept for the case that a store refuses the name before submission. Since then the
+visible name in the files is no longer "Promptly", so "Promptly" below means the name at that time.
 
 "Promptly" is a working name. The name can change until the app is submitted for review. The bundle id
 and the Android package are decided and permanent: `com.borderpixel.teleprompter` (founder, 2026-12-27,

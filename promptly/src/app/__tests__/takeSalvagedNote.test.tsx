@@ -3,7 +3,7 @@
  */
 /* A take salvaged in the session (recorder error mid-take, or the recorder never confirming the user's
    own Stop) was labelled "Recording was interrupted" even after a Stop, hid the "end may be missing"
-   note on first view, and later said "Recovered after Verbelo closed" although the app never closed.
+   note on first view, and later said "Recovered after Camfident closed" although the app never closed.
    Startup recovery after a real close keeps its own text. */
 import { screen, waitFor } from '@testing-library/react-native';
 
@@ -56,7 +56,7 @@ jest.mock('expo-router', () => {
 
 const INTERRUPTED = 'Recording was interrupted. Everything up to that point was saved.';
 const SALVAGED = 'This take ended unexpectedly. The end of the video may be missing.';
-const APP_CLOSED = 'Recovered after Verbelo closed during recording. The end of the video may be missing.';
+const APP_CLOSED = 'Recovered after Camfident closed during recording. The end of the video may be missing.';
 
 beforeEach(async () => {
   useAccess.setState({ loaded: true });

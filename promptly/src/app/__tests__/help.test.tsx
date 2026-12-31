@@ -16,7 +16,7 @@ const Help = require('../settings/help').default;
 
 const DATA = {
   generatedAt: Date.UTC(2026, 11, 13),
-  app: { name: 'Verbelo', version: '1.0.0', build: '42', runtime: 'standalone, sdk 58, release' },
+  app: { name: 'Camfident', version: '1.0.0', build: '42', runtime: 'standalone, sdk 58, release' },
   os: { name: 'ios', version: '18.2' },
   device: { os: 'ios', recognitionAvailable: true, recognizerCanPersistAudio: true, mediaModuleAvailable: true, onDeviceRecognition: true, remoteKeys: true },
   support: { voiceFollow: { ok: true }, captions: { ok: true }, burnIn: { ok: false, reason: 'flag_off' } },
@@ -41,7 +41,7 @@ describe('Help FAQ', () => {
     for (const q of [
       'What can I do with the SRT captions file?',
       'How many free Voice Follow takes do I get?',
-      'I reinstalled Verbelo. How do I get Pro back?',
+      'I reinstalled Camfident. How do I get Pro back?',
       'How do I move my scripts to a new phone?',
       'Can I use an external or Bluetooth mic?',
     ]) {
@@ -56,7 +56,7 @@ describe('Bluetooth mic answer', () => {
   it('says Voice Follow does not use a Bluetooth mic on iOS', async () => {
     jest.replaceProperty(Platform, 'OS', 'ios');
     await renderScreen(<Help />);
-    expect(screen.getByText(/With Voice Follow on, Verbelo doesn’t use Bluetooth mics/)).toBeTruthy();
+    expect(screen.getByText(/With Voice Follow on, Camfident doesn’t use Bluetooth mics/)).toBeTruthy();
     expect(screen.queryByText(/lag or missed words/)).toBeNull();
   });
 
@@ -74,7 +74,7 @@ describe('Contact support', () => {
     expect(openURL).toHaveBeenCalledTimes(1);
     const url = String(openURL.mock.calls[0]![0]);
     // Encoded here, so a renamed app with a space in its name still matches.
-    expect(url.startsWith(`mailto:help@example.com?subject=${encodeURIComponent('Verbelo support')}&body=`)).toBe(true);
+    expect(url.startsWith(`mailto:help@example.com?subject=${encodeURIComponent('Camfident support')}&body=`)).toBe(true);
     const body = decodeURIComponent(url.split('&body=')[1]!);
     const details = body.split('\n').filter((l) => l.includes(':'));
     expect(details.map((l) => l.split(':')[0])).toEqual(['Technical details (you can delete them)', 'App version', 'Operating system', 'Device']);
@@ -99,7 +99,7 @@ describe('Copy technical report', () => {
     await fireEvent.press(screen.getByTestId('help-copy-report'));
     await waitFor(() => expect(Clipboard.setStringAsync).toHaveBeenCalledTimes(1));
     const report = (Clipboard.setStringAsync as jest.Mock).mock.calls[0]![0] as string;
-    expect(report).toMatch(/^Verbelo diagnostics report/);
+    expect(report).toMatch(/^Camfident diagnostics report/);
     expect(report).toContain('version: 1.0.0');
     expect(report).toContain('export video_share — Export failed for <path>');
     expect(await screen.findByText('Technical report copied. Paste it into your e-mail to support.')).toBeTruthy();

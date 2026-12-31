@@ -1,7 +1,7 @@
-# Open a verbelo:// link and wait for a text on the screen it leads to.
+# Open a camfident:// link and wait for a text on the screen it leads to.
 # Env: LINK, EXPECT (a text; for a testID use open-link-id.yaml, which handles the dialog the same way).
 #
-# iOS asks 'Open in "Verbelo"?' for a custom-scheme link, sometimes several seconds late, and a tap
+# iOS asks 'Open in "Camfident"?' for a custom-scheme link, sometimes several seconds late, and a tap
 # that lands while the alert is still sliding in can be lost (B62: flow 14 failed about 1 run in 11
 # that way). So on iOS, while the expected screen is not there (at most 3 rounds): wait for the
 # alert's "Open" button, tap it, and wait briefly for the screen. Each round ends as soon as the

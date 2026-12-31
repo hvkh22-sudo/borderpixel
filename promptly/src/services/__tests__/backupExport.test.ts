@@ -35,15 +35,15 @@ beforeEach(() => {
 });
 
 test('the backup is written to the exports cache and then shared', async () => {
-  await expect(shareScriptsBackup('{}', 'verbelo-scripts-2026-12-13.json', 'Export')).resolves.toBe('shared');
+  await expect(shareScriptsBackup('{}', 'camfident-scripts-2026-12-13.json', 'Export')).resolves.toBe('shared');
   expect(mockCalls).toEqual([
-    'write:file:///cache/exports/verbelo-scripts-2026-12-13.json',
-    'share:file:///cache/exports/verbelo-scripts-2026-12-13.json',
+    'write:file:///cache/exports/camfident-scripts-2026-12-13.json',
+    'share:file:///cache/exports/camfident-scripts-2026-12-13.json',
   ]);
 });
 
 test('nothing is written when the share sheet is unavailable', async () => {
   mockSharing.available = false;
-  await expect(shareScriptsBackup('{}', 'verbelo-scripts-2026-12-13.json', 'Export')).resolves.toBe('unavailable');
+  await expect(shareScriptsBackup('{}', 'camfident-scripts-2026-12-13.json', 'Export')).resolves.toBe('unavailable');
   expect(mockCalls).toEqual([]);
 });

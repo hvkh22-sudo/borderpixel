@@ -1,6 +1,6 @@
 #!/bin/bash
 # iOS e2e on the Simulator (ci job ios-e2e). Run from promptly/ with the simulator app unpacked at
-# ios/build/Build/Products/Release-iphonesimulator/Verbelo.app:  bash ../.github/scripts/ios-e2e.sh
+# ios/build/Build/Products/Release-iphonesimulator/Camfident.app:  bash ../.github/scripts/ios-e2e.sh
 #
 # Exit status: the core flows' result first. Setup problems (Maestro install, no iPhone simulator,
 # app not installable) fail at once. When the core flows passed, the groups promoted in B45 decide:
@@ -23,7 +23,7 @@ set +o pipefail
 GATES="selftest-flow16 selftest-report new-flows hebrew-07 hebrew-01-first-run hebrew-06-paywall hebrew-10-ai-hidden hebrew-15-settings-persist ipad-flow20"
 rm -rf e2e-ios/gates e2e-ios/junit
 
-APP=ios/build/Build/Products/Release-iphonesimulator/Verbelo.app
+APP=ios/build/Build/Products/Release-iphonesimulator/Camfident.app
 BUNDLE=com.borderpixel.teleprompter
 # B65: one exact simulator model and runtime (set in promptly-ci.yml ios-e2e; these defaults match it).
 IOS_SIM_RUNTIME=${IOS_SIM_RUNTIME:-iOS 26.5}
@@ -39,7 +39,7 @@ UDID=$(xcrun simctl list -j | python3 ../.github/scripts/ios-sim-udid.py "$IOS_S
 echo "iPhone simulator: $IOS_SIM_IPHONE, $IOS_SIM_RUNTIME, $UDID"
 xcrun simctl boot "$UDID" || echo "simctl boot $UDID exited non-zero (already booted?)"
 xcrun simctl bootstatus "$UDID" -b || echo "::warning::simctl bootstatus failed for $UDID"
-xcrun simctl install "$UDID" "$APP" || { echo "::error::could not install Verbelo.app on the iPhone simulator"; exit 1; }
+xcrun simctl install "$UDID" "$APP" || { echo "::error::could not install Camfident.app on the iPhone simulator"; exit 1; }
 mkdir -p e2e-ios e2e-ios/junit
 xcrun simctl launch "$UDID" "$BUNDLE" ; sleep 20
 echo "--- smoke: app process" ; xcrun simctl spawn "$UDID" launchctl list | grep -i -F com.borderpixel.teleprompter || echo "NOT RUNNING"
@@ -177,7 +177,7 @@ for mode in light dark; do
 done
 xcrun simctl ui "$UDID" appearance light || echo "::warning::could not switch the simulator back to light mode"
 sh ../.github/scripts/print-failure-shots.sh e2e-ios/b108 'b108-ios-home-*.png'
-echo "B108: review the b108-ios-home-light/dark shots above (if Verbelo is not on page 1, it is on a later page)"
+echo "B108: review the b108-ios-home-light/dark shots above (if Camfident is not on page 1, it is on a later page)"
 
 echo "--- Hebrew / RTL (07)"
 xcrun simctl spawn "$UDID" defaults write NSGlobalDomain AppleLanguages -array he en || echo "::warning::could not set AppleLanguages"
@@ -233,7 +233,7 @@ for f in 01-first-run 06-paywall 10-ai-hidden 15-settings-persist; do
 done
 
 # B62: late iOS link alerts (report only). open-link*.yaml asks for a link again when iOS never showed
-# its 'Open in "Verbelo"?' alert, and launch.yaml cancels such an alert left over from an earlier flow;
+# its 'Open in "Camfident"?' alert, and launch.yaml cancels such an alert left over from an earlier flow;
 # each leaves a marker screenshot. Counted here so neither happens unnoticed.
 LINK_AGAIN=$(find e2e-ios -name 'link-rerequested*.png' 2>/dev/null | wc -l | tr -d ' ')
 LATE_ALERT=$(find e2e-ios -name 'late-link-alert-cancelled*.png' 2>/dev/null | wc -l | tr -d ' ')
@@ -245,12 +245,12 @@ fi
 # --- Diagnostics (always printed, whatever failed above) ---
 sh ../.github/scripts/print-failure-shots.sh e2e-ios
 sh ../.github/scripts/print-e2e-diagnostics.sh e2e-ios/debug e2e-ios/out e2e-ios/maestro-home
-echo "--- iOS crash reports for Verbelo (simulator)"
-# Newest first by time; the report names (Verbelo-<date>.ips) contain no spaces.
+echo "--- iOS crash reports for Camfident (simulator)"
+# Newest first by time; the report names (Camfident-<date>.ips) contain no spaces.
 # shellcheck disable=SC2012
-for f in $(ls -t ~/Library/Logs/DiagnosticReports/Verbelo* 2>/dev/null | head -n 3); do echo "=== $f"; head -c 6000 "$f"; echo; done
+for f in $(ls -t ~/Library/Logs/DiagnosticReports/Camfident* 2>/dev/null | head -n 3); do echo "=== $f"; head -c 6000 "$f"; echo; done
 # The XCTest driver's own lines ("... (error: (null))") are dropped: on acc191c they were all 80 lines.
-xcrun simctl spawn "$UDID" log show --start "$LOG_START" --predicate 'process == "Verbelo"' --style compact 2>/dev/null | grep -v 'com.apple.dt.xctest' | grep -i -E 'error|fault|exception|crash' | tail -n 80 || true
+xcrun simctl spawn "$UDID" log show --start "$LOG_START" --predicate 'process == "Camfident"' --style compact 2>/dev/null | grep -v 'com.apple.dt.xctest' | grep -i -E 'error|fault|exception|crash' | tail -n 80 || true
 
 # --- iPad: the tour is non-gating (screenshots only); flow 20 is the gate ipad-flow20 ---
 echo "--- iPad tour (08, non-gating)"
@@ -260,7 +260,7 @@ if [ -n "$IPAD" ]; then
   xcrun simctl shutdown "$UDID" || true
   xcrun simctl boot "$IPAD" || echo "simctl boot $IPAD exited non-zero (already booted?)"
   xcrun simctl bootstatus "$IPAD" -b >/dev/null || echo "::warning::simctl bootstatus failed for the iPad simulator"
-  xcrun simctl install "$IPAD" "$APP" || echo "::warning::could not install Verbelo.app on the iPad simulator"
+  xcrun simctl install "$IPAD" "$APP" || echo "::warning::could not install Camfident.app on the iPad simulator"
   xcrun simctl launch "$IPAD" "$BUNDLE" ; sleep 20
   mkdir -p e2e-ios/ipad
   if maestro --device "$IPAD" test -e SHOT=ipad .maestro/08-tour.yaml --test-output-dir e2e-ios/out-ipad; then echo "iPad tour: PASS"

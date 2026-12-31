@@ -25,7 +25,7 @@ export function markDiagnosticsUnlocked(): void {
 
 /**
  * The diagnostics screen holds test switches (burn-in, integrity headers): in release builds it opens
- * only after the gesture, not from a deep link such as verbelo://settings/diagnostics.
+ * only after the gesture, not from a deep link such as camfident://settings/diagnostics.
  */
 export function diagnosticsUnlocked(dev: boolean = typeof __DEV__ !== 'undefined' && __DEV__): boolean {
   return dev || unlocked;

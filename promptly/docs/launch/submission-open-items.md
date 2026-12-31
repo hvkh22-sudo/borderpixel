@@ -25,7 +25,8 @@ this cloud environment. The order of work is in `release-checklist-he.md`.
   `https://hvkh22-sudo.github.io/borderpixel/apps/promptly/{privacy,terms,support}/` (`src/services/config.ts`).
   github.io cannot be reached from this environment, so the founder opens each link once on a phone. The
   pages carry the name "Verbelo" since 2026-12-28: the founder approved it, `main` is `ef59fda` (seven files,
-  only the name changed) and GitHub Pages deployed it. A later change to them needs a new approval.
+  only the name changed) and GitHub Pages deployed it. **They must say "Camfident" before submission**
+  (renamed 2026-12-31, D16): the new pages are ready on the work branch and need the founder's approval.
 - **Products in App Store Connect** match the app: Pro Monthly + Pro Annual in one subscription group,
   Pro Lifetime non-consumable; no AI credit pack while AI is off; no intro offer (the paywall doesn't show
   trial terms).
@@ -34,8 +35,8 @@ this cloud environment. The order of work is in `release-checklist-he.md`.
 
 ## Decide
 - Prices, age rating answers and the Device ID answer were decided on 2026-12-30 (D15); the founder enters
-  them. The name is decided: Verbelo
-  (2026-12-27, `DECISIONS.md` D14). The bundle id and the Android
+  them. The name is decided: Camfident
+  (2026-12-31, `DECISIONS.md` D16). The bundle id and the Android
   package are decided: `com.borderpixel.teleprompter` (2026-12-27, `DECISIONS.md` D13).
 - **Trader status** (above).
 - **Legal review** of the published privacy and terms pages. The wording was decided 2026-12-13
