@@ -42,7 +42,7 @@ it('rejects files that are not backups', async () => {
   const Privacy = require('../settings/privacy').default;
   await renderScreen(<Privacy />);
   await fireEvent.press(screen.getByLabelText('Import scripts'));
-  await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('This file isn’t a Camfident scripts backup.', undefined, OK_BUTTON));
+  await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('This file isn’t a Verbelo scripts backup.', undefined, OK_BUTTON));
 });
 
 it('says the file is too large instead of "not a backup" when the picker refuses it', async () => {
@@ -50,7 +50,7 @@ it('says the file is too large instead of "not a backup" when the picker refuses
   const Privacy = require('../settings/privacy').default;
   await renderScreen(<Privacy />);
   await fireEvent.press(screen.getByLabelText('Import scripts'));
-  await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('This file is too large to be a Camfident scripts backup.', undefined, OK_BUTTON));
+  await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('This file is too large to be a Verbelo scripts backup.', undefined, OK_BUTTON));
 });
 
 it('restores a script that was deleted after the backup was made', async () => {
@@ -125,7 +125,7 @@ describe('import result message', () => {
   it('says nothing was new only when no scripts, folders or versions were added', async () => {
     jest.spyOn(backup, 'importBackup').mockResolvedValue(result({ skippedScripts: 2 }));
     await runImport();
-    await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Everything in this file is already in Camfident.', undefined, OK_BUTTON));
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Everything in this file is already in Verbelo.', undefined, OK_BUTTON));
   });
 
   it('keeps the scripts and folders summary when scripts were added', async () => {

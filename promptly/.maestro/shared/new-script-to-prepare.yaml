@@ -11,7 +11,7 @@ appId: com.borderpixel.teleprompter
     timeout: 10000
 - tapOn:
     id: editor-body
-- inputText: "Hello, this is an automated Camfident test take. One, two, three, four, five."
+- inputText: "Hello, this is an automated Verbelo test take. One, two, three, four, five."
 - hideKeyboard:
     optional: true
 # On the iPad Simulator in landscape, hideKeyboard itself landed on the record button (CI job

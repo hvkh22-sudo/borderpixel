@@ -24,7 +24,7 @@ tags:
     element: "How many free Voice Follow takes do I get\\?"
     direction: DOWN
 - scrollUntilVisible:
-    element: "I reinstalled Camfident\\. How do I get Pro back\\?"
+    element: "I reinstalled Verbelo\\. How do I get Pro back\\?"
     direction: DOWN
 - scrollUntilVisible:
     element: "How do I move my scripts to a new phone\\?"

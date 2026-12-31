@@ -1,7 +1,7 @@
 /**
  * Reading text for Paste, telling an empty clipboard apart from one iOS would not let us read.
  *
- * iOS 16+: when the user denies the "Allow Paste" prompt, or Settings › Camfident › Paste from
+ * iOS 16+: when the user denies the "Allow Paste" prompt, or Settings › Verbelo › Paste from
  * Other Apps is Deny, `UIPasteboard.general.string` is nil and expo-clipboard resolves ''. The
  * clipboard still holds their text, so saying "empty" would be false. `hasStringAsync`
  * (`UIPasteboard.hasStrings`) only checks the type of what is there and never shows the prompt.

@@ -14,7 +14,7 @@ import { installGlobalErrorHandler, logDiagnostic } from '../services/diagnostic
 import { logFirstRender } from '../services/startupMarker';
 import { ThemeProvider, useTheme } from '../theme/ThemeProvider';
 
-// A deep link opened with the app closed (camfident://paywall, …/record/<id>) still gets Home under it,
+// A deep link opened with the app closed (verbelo://paywall, …/record/<id>) still gets Home under it,
 // so Back / Close always has somewhere to go (several screens have no header and no back gesture).
 export const unstable_settings = { initialRouteName: 'index' };
 

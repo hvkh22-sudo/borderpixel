@@ -2,12 +2,12 @@
  * @jest-environment node
  */
 /*
- * Deep links (camfident://paywall, camfident://record/<id>, ...) that arrive while Record is open,
+ * Deep links (verbelo://paywall, verbelo://record/<id>, ...) that arrive while Record is open,
  * against Expo Router's real stack. VisionCamera is a fake whose recorder finishes on stop, and the
  * take's finalize step is held open by the test so a link can land while the take is being saved.
  *
  * Links go through Expo Router's own URL listener (the app's +native-intent module), the path an
- * opened camfident:// link takes.
+ * opened verbelo:// link takes.
  *
  * Before the fix a screen a link pushed over Record while its take was finalizing was replaced by
  * the take (router.replace acts on the top route), leaving Record mounted underneath, its camera on.
@@ -35,7 +35,7 @@ let mockRepos: Awaited<ReturnType<typeof createRepos>>;
 const mockFinalize: { pending: { input: FinalizeInput; resolve: (r: FinalizeResult) => void }[] } = { pending: [] };
 /** Every isActive value the camera was rendered with. */
 const mockCam = { isActive: [] as boolean[] };
-/** Expo Router's listener for incoming URLs (what an opened camfident:// link calls). */
+/** Expo Router's listener for incoming URLs (what an opened verbelo:// link calls). */
 let urlListener: ((url: string) => void) | null = null;
 /** Expo Router reads incoming URLs through the app's +native-intent module. */
 const nativeIntent = {
@@ -177,7 +177,7 @@ it('keeps a screen a link opened while the take was saving, with the take under 
   await recordTakeUntilFinalizing();
   expect(mockFinalize.pending[0]!.input.scriptId).toBe(s.id);
 
-  // A deep link (camfident://paywall) lands while the take is being written.
+  // A deep link (verbelo://paywall) lands while the take is being written.
   await openLink('/paywall');
   expect(stackRouteNames(r)).toEqual(['index', 'record/[id]', 'paywall']);
 

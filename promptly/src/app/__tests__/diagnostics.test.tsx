@@ -118,7 +118,7 @@ describe('Diagnostics screen', () => {
     await fireEvent.press(screen.getByTestId('diagnostics-copy'));
     expect(mockCopy).toHaveBeenCalledTimes(1);
     const report = mockCopy.mock.calls[0]![0];
-    expect(report).toContain('Camfident diagnostics report');
+    expect(report).toContain('Verbelo diagnostics report');
     expect(report).toContain('build: 42');
     expect(report).toContain('speech audio-capture');
     expect(report).not.toContain('private');

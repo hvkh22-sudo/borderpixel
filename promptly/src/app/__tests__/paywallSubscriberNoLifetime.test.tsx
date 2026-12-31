@@ -72,7 +72,7 @@ describe('paths that must stay as they were', () => {
     useAccess.setState({ access: { ...FREE_ACCESS, isPro: true, source: 'lifetime', productId: 'promptly_lifetime' }, loaded: true });
     mockFetchPackages.mockResolvedValue({ monthly, annual, lifetime });
     await renderScreen(<Paywall />);
-    expect(await screen.findByText('You own Camfident Lifetime. Thank you!')).toBeTruthy();
+    expect(await screen.findByText('You own Verbelo Lifetime. Thank you!')).toBeTruthy();
     await screen.findByTestId('paywall-legal');
     expect(screen.queryByRole('radio')).toBeNull();
     expect(screen.queryByTestId('paywall-unavailable')).toBeNull();

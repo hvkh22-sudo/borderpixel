@@ -236,11 +236,11 @@ test('cleanExports deletes old export copies, keeps recent ones and never touche
   // Recordings, however old, stay.
   mockFs.set(dir + 'take_1.mp4', 100);
   mockMtime.set(dir + 'take_1.mp4', 0);
-  mockFs.set(dir + 'camfident-scripts-2026-01-01.json', 100);
-  mockMtime.set(dir + 'camfident-scripts-2026-01-01.json', 0);
+  mockFs.set(dir + 'verbelo-scripts-2026-01-01.json', 100);
+  mockMtime.set(dir + 'verbelo-scripts-2026-01-01.json', 0);
   cleanExports(DAY, NOW);
   expect([...mockFs.keys()].sort()).toEqual(
-    [exp + 'fresh.mp4', exp + 'no-mtime.mp4', dir + 'camfident-scripts-2026-01-01.json', dir + 'take_1.mp4'].sort(),
+    [exp + 'fresh.mp4', exp + 'no-mtime.mp4', dir + 'verbelo-scripts-2026-01-01.json', dir + 'take_1.mp4'].sort(),
   );
 });
 
@@ -257,7 +257,7 @@ test('cleanExports goes on past a file it cannot read or delete', () => {
 
 test('a plain-text scripts backup from an earlier launch is removed at any age', () => {
   const name = backupFileName(new Date(2026, 11, 13));
-  expect(name).toBe('camfident-scripts-2026-12-13.json');
+  expect(name).toBe('verbelo-scripts-2026-12-13.json');
   mockFs.set(exp + name, 10);
   mockMtime.set(exp + name, NOW - 60_000);
   mockFs.set(exp + 'other.json', 10);
@@ -268,14 +268,14 @@ test('a plain-text scripts backup from an earlier launch is removed at any age',
 });
 
 test('a backup shared in this session is kept: its share sheet may still be reading it', () => {
-  mockFs.set(exp + 'camfident-scripts-2026-12-14.json', 10);
-  mockMtime.set(exp + 'camfident-scripts-2026-12-14.json', NOW - 60_000);
+  mockFs.set(exp + 'verbelo-scripts-2026-12-14.json', 10);
+  mockMtime.set(exp + 'verbelo-scripts-2026-12-14.json', NOW - 60_000);
   cleanExports(DAY, NOW, NOW - 120_000);
-  expect(mockFs.has(exp + 'camfident-scripts-2026-12-14.json')).toBe(true);
+  expect(mockFs.has(exp + 'verbelo-scripts-2026-12-14.json')).toBe(true);
   // Even with the default session start (module load), a file written just now stays.
-  mockMtime.set(exp + 'camfident-scripts-2026-12-14.json', Date.now());
+  mockMtime.set(exp + 'verbelo-scripts-2026-12-14.json', Date.now());
   cleanExports(DAY);
-  expect(mockFs.has(exp + 'camfident-scripts-2026-12-14.json')).toBe(true);
+  expect(mockFs.has(exp + 'verbelo-scripts-2026-12-14.json')).toBe(true);
 });
 
 const scr = 'file:///cache/scratch/';

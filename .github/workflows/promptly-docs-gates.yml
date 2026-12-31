@@ -1,4 +1,4 @@
-# Camfident docs gates: the JS tests and the store-claims check for pushes that touch only docs or store
+# Verbelo docs gates: the JS tests and the store-claims check for pushes that touch only docs or store
 # texts. promptly-ci.yml skips *.md and promptly/docs/** so a docs push does not start its native and
 # macOS jobs, yet its js job's tests (appReviewNotes, privacyWording, storeMetadata, privacyManifest,
 # androidBackupManifest, ...) and scripts/storeClaims.js read exactly those files. This workflow runs

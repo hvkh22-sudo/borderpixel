@@ -62,11 +62,11 @@ Founder-owned items are listed with their backlog ID (`docs/launch/autonomous-ba
    (overlay absent from the saved file) is still a release blocker on both platforms (the B55 gate is
    Android emulator evidence only).
 2. **Credentials and builds (F2):** the 5 GitHub secrets, then the TestFlight and Play internal runs.
-3. **Store setup (F1, F3, F8):** first the Paid Apps Agreement (products cannot be tested before it is Active); name (decided: Camfident, D16)
+3. **Store setup (F1, F3, F8):** first the Paid Apps Agreement (products cannot be tested before it is Active); name (decided: Verbelo, D14)
    (the bundle ID and package are decided: `com.borderpixel.teleprompter`, D13), RevenueCat products and prices, console forms. Also the EU trader declaration (address, phone and e-mail
    become public in the EU; fallback: release without EU countries) and, for RevenueCat, the App Store In-App Purchase key
    (Users and Access → Integrations → In-App Purchase; not the App Store Connect API key).
-4. **Legal pages:** on the site since 2026-12-27 (`main` 7d09ec3; they still say Verbelo since 2026-12-28, ef59fda; the Camfident pages wait for approval); the founder opens each URL once
+4. **Legal pages:** on the site since 2026-12-27 (`main` 7d09ec3; as Verbelo since 2026-12-28, ef59fda); the founder opens each URL once
    (`docs/launch/submission-open-items.md`, "Verify").
 5. **Product decisions F5, F6 and F11:** decided and implemented on 2026-12-23 (`DECISIONS.md` D12;
    Jest only, not checked on a device). F4 and F7 (Pro contents, caption styles when burn-in returns) were decided

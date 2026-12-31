@@ -3,7 +3,7 @@ import { createTapUnlock, diagnosticsUnlocked, markDiagnosticsUnlocked } from '.
 
 const data = (o: Partial<DiagnosticsData> = {}): DiagnosticsData => ({
   generatedAt: Date.UTC(2026, 9, 21, 12, 0, 0),
-  app: { name: 'Camfident', version: '1.0.0', build: '7', runtime: 'bare, sdk 58.0.0, release' },
+  app: { name: 'Verbelo', version: '1.0.0', build: '7', runtime: 'bare, sdk 58.0.0, release' },
   os: { name: 'ios', version: '19.1' },
   device: {
     os: 'ios',
@@ -34,7 +34,7 @@ const data = (o: Partial<DiagnosticsData> = {}): DiagnosticsData => ({
 describe('formatDiagnosticsReport', () => {
   it('formats every section as plain text', () => {
     const r = formatDiagnosticsReport(data());
-    expect(r).toContain('Camfident diagnostics report (2026-10-21T12:00:00.000Z)');
+    expect(r).toContain('Verbelo diagnostics report (2026-10-21T12:00:00.000Z)');
     expect(r).toContain('version: 1.0.0');
     expect(r).toContain('build: 7');
     expect(r).toContain('platform: ios');

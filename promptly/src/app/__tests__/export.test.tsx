@@ -107,7 +107,7 @@ describe('Export', () => {
   });
 
   describe('a burn-in interrupted by leaving the app', () => {
-    const interrupted = 'Rendering stopped when Camfident left the screen. Your original take is safe. Keep Camfident open while captions are rendered, then try again.';
+    const interrupted = 'Rendering stopped when Verbelo left the screen. Your original take is safe. Keep Verbelo open while captions are rendered, then try again.';
     const failed = 'Export failed. Your original take is safe. Try again.';
     let appState: ReturnType<typeof captureAppState>;
     beforeEach(() => (appState = captureAppState()));

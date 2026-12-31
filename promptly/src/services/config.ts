@@ -20,7 +20,7 @@ export function secureAiBaseUrl(raw: string | undefined, dev: boolean): string {
 }
 
 /** The app's visible name (a brand, not translated). Working name: scripts/rename.js changes it. */
-export const APP_NAME = 'Camfident';
+export const APP_NAME = 'Verbelo';
 
 const SITE = process.env.EXPO_PUBLIC_SITE_URL || 'https://hvkh22-sudo.github.io/borderpixel/apps/promptly';
 

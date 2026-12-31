@@ -35,7 +35,7 @@ and iPad are unverified.
 ## 1. Product
 - **What:** a teleprompter + video app for short-form creators (TikTok / Reels / Shorts / YouTube).
   The script scrolls right under the front camera while you record; the text never appears in the
-  video. The name is Camfident (2026-12-31, before that Verbelo); "Promptly" was the working name and remains in
+  video. The name is Verbelo (final, 2026-12-27); "Promptly" was the working name and remains in
   folder names and internal ids.
 - **Fixed founder decisions:**
   1. Audience: people talking to their phone camera.
@@ -278,7 +278,7 @@ and iPad are unverified.
    - "Photos" vs "Gallery" on Android.
 5. **Device testing** via TestFlight (`docs/testing/founder-checklist-he.md`). This is the real gate.
 6. **Live legal pages:** `apps/promptly/` has been on `main` since 2026-12-27 (`7d09ec3`, approved by the
-   founder) and GitHub Pages deployed it; with the old name Verbelo since 2026-12-28 (`ef59fda`; the Camfident pages wait for approval). Opening each link on a phone is still to do
+   founder) and GitHub Pages deployed it; with the name Verbelo since 2026-12-28 (`ef59fda`). Opening each link on a phone is still to do
    (`docs/launch/submission-open-items.md`, "Verify").
 
 Decided on 2026-12-13 and no longer open: iPad is supported; the support e-mail is the founder's

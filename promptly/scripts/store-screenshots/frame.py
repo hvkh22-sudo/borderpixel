@@ -339,8 +339,8 @@ def compose_feature(tagline: str, locale: str) -> Image.Image:
     y = (H - block_h) / 2
     x_edge = W - text_left if rtl else text_left
     # The product name stays Latin in every locale (working name, see store-listing-draft.md).
-    Text(False).draw(d, (x_edge - name_f.getlength("Camfident") if rtl else x_edge, y),
-                     "Camfident", name_f, WHITE, "start")
+    Text(False).draw(d, (x_edge - name_f.getlength("Verbelo") if rtl else x_edge, y),
+                     "Verbelo", name_f, WHITE, "start")
     y += name_f.size * 1.15 + 18
     for line in tag_lines:
         t.draw(d, (x_edge, y), line, tag_f, VIOLET_100, "start")

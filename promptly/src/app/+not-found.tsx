@@ -6,7 +6,7 @@ import { Text } from '../components/Text';
 import { t } from '../localization/i18n';
 
 /**
- * Any camfident:// path the app does not know (an old or mistyped link) lands here instead of
+ * Any verbelo:// path the app does not know (an old or mistyped link) lands here instead of
  * Expo Router's default "Unmatched Route" developer screen. Links to a deleted item have their own
  * not-found states on the screens they open (take, export, captions, editor, prepare, record).
  */

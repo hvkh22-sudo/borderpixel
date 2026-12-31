@@ -34,7 +34,7 @@ export const MAJORITY_SAMPLE_LETTERS = 2000;
 
 /**
  * Direction by majority of strong letters, not the first one: a Hebrew caption cut so that it
- * starts with "iPhone", or a Hebrew script that opens with a Latin brand or title ("Camfident:
+ * starts with "iPhone", or a Hebrew script that opens with a Latin brand or title ("Verbelo:
  * שלום לכולם ..."), is still right-to-left. The prompter and the script editor use this for the
  * script's base direction. Only the first MAJORITY_SAMPLE_LETTERS letters are counted. Digits,
  * punctuation, emoji and whitespace do not count. Ties and text with no letters fall back to

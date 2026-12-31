@@ -6,7 +6,7 @@
 #
 #   bash scripts/store-screenshots/capture-intl.sh iphone|ipad LANG...      (from promptly/)
 #
-# Needs the simulator app at ios/build/Build/Products/Release-iphonesimulator/Camfident.app.
+# Needs the simulator app at ios/build/Build/Products/Release-iphonesimulator/Verbelo.app.
 # Per language: the simulator is set to that language (manifest-simulator.json sample_scripts:
 # apple_languages, apple_locale) and rebooted, then flow 11 types that language's sample script.
 # Files: store/store-<tag>-N-*.png, tag = LANG on the iPhone and ipad-LANG on the iPad.
@@ -26,7 +26,7 @@ for lang in "$@"; do
   case "$lang" in en | he | *[!a-z]* | '') echo "::error::capture-intl.sh: bad language '$lang' (en and he are captured by the screenshots job)"; exit 2 ;; esac
 done
 
-APP=ios/build/Build/Products/Release-iphonesimulator/Camfident.app
+APP=ios/build/Build/Products/Release-iphonesimulator/Verbelo.app
 MANIFEST=scripts/store-screenshots/manifest-simulator.json
 [ -d "$APP" ] || { echo "::error::$APP is missing"; exit 1; }
 

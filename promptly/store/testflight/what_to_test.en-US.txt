@@ -1,4 +1,4 @@
-Thanks for testing Camfident! This build is the one we plan to ship: captions are exported as a separate subtitle file (.srt) next to the video.
+Thanks for testing Verbelo! This build is the one we plan to ship: captions are exported as a separate subtitle file (.srt) next to the video.
 
 Most important (needs a real iPhone or iPad): Settings > tap the version number 5 times > Diagnostics > "Run media self-test". Tell us whether it passed, and paste the copied report (it holds no scripts or recordings).
 

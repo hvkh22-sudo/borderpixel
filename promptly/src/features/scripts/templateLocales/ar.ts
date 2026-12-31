@@ -140,7 +140,7 @@ export const templates: ScriptTemplate[] = [
 ];
 
 export const sample: SampleScript = {
-  title: 'أول فيديو لي على Camfident',
+  title: 'أول فيديو لي على Verbelo',
   body: `مرحبًا! هذا أول فيديو أسجّله باستخدام الملقّن.
 
 وإليكم السر: أنا أقرأ هذا الكلام الآن، لكن لا يبدو ذلك — لأن الكلمات موجودة أسفل الكاميرا مباشرة.

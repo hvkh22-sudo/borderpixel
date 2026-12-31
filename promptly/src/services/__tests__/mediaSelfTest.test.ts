@@ -287,9 +287,9 @@ describe('runMediaSelfTest', () => {
     const r = await runMediaSelfTest();
     const calls = PromptlyMedia.burnInCaptions.mock.calls as [string, { text: string; words?: unknown[] }[], { highlightColor: string | null }][];
     expect(calls).toHaveLength(3);
-    expect(calls[0]![1][0]!.text).toBe('Camfident self-test');
+    expect(calls[0]![1][0]!.text).toBe('Verbelo self-test');
     // RTL majority, Latin first word: the payload starts with an RLM.
-    expect(calls[1]![1][0]!.text).toBe('\u200FCamfident שלום לכולם היום');
+    expect(calls[1]![1][0]!.text).toBe('\u200FVerbelo שלום לכולם היום');
     expect(calls[1]![1][0]!.words).toBeUndefined();
     // Highlight: word timing sent, and the style's highlight colour.
     expect(calls[2]![1][0]!.words).toEqual([

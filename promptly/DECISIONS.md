@@ -142,19 +142,16 @@ decisions. Research and judgement, not legal advice.
   recordings on our side, who the controller is, legal bases. On the public site since 2026-12-30
   (`d05790b`, founder approved).
 
-### D16 — The app is renamed Camfident (2026-12-31)
-- Founder decision (cam + confident); it replaces Verbelo (D14). Nothing had been registered with Apple or
-  Google under the old name. Applied to the visible name in seven languages, the iOS permission texts, the
-  store texts, the site pages on the work branch, the deep-link scheme (`camfident://`), the backup file name
-  and the Xcode project name used by CI. The feature graphic and the social image were redrawn.
-- Unchanged, as in D14: the app id (D13), the EAS slug, folder and workflow names, `promptly.db`, the backup
-  format id and the RevenueCat product ids. Name to type at Apple: `Camfident Teleprompter`.
-- Not a trademark clearance: a web search found no app with this exact name. The founder accepted the known
-  similarity to ConfiCam, a teleprompter app on the App Store. Also found: Confident Creator (teleprompter,
-  Google Play), a course named Camfidence, and Camfident Co. (cosmetics, same name). No trademark register
-  was searched; the founder checks them before the name goes into App Store Connect.
-- Still to do: the public pages on `main` say "Verbelo" until the founder approves a push; the store
-  screenshots need a fresh run.
+### D16 — The name stays Verbelo; Camfident was tried and dropped (2026-12-31)
+- The founder chose Camfident, it was applied (`a6590f3`) and reverted the same day. A search inside the App
+  Store then found "Public Speaking - Camfident" (id 6832748294, released 2026-11-16): on-camera practice with
+  a scrolling script and captions, a direct competitor. The web searches before the rename had missed it.
+- Lesson: before a rename, query the stores themselves (`itunes.apple.com/search`, the Play search page), not
+  only a web search.
+- Verbelo, same check: no app with this or a close name on the App Store (US) or Google Play (US), and no
+  identical US trademark (closest: VERBERO, live, in other classes). Not checked: the EU, WIPO and Israeli
+  registers. Not a trademark clearance.
+- Camfident never reached the public site, Apple or Google.
 
 ## Business decisions pending founder approval
 - AI model and allowances; enabling billable AI.
